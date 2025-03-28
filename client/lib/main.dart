@@ -29,12 +29,13 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   List<String> textList = [''];
   List<FocusNode> focusNodes = [FocusNode()];
-  List<TextStyle> textStyles = [TextStyle(fontSize: 24)];
+  List<TextStyle> textStyles = [TextStyle(fontSize: 24, color: Colors.black)];
   List<TextEditingController> controllers = [TextEditingController()];
   int currentIndex = 0;
   bool showCursor = true;
   Timer? cursorTimer;
   bool isTextSelected = false;
+  TextSelectionControls selectionControls = MaterialTextSelectionControls();
 
   @override
   void initState() {
@@ -63,17 +64,31 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  void handleEnterKey(int index) {
-    print("here");
+  void addNewNode(int index) {
     setState(() {
       textList.insert(index + 1, '');
-      FocusNode newFocusNode = FocusNode();
-      focusNodes.insert(index + 1, newFocusNode);
       controllers.insert(index + 1, TextEditingController());
-      textStyles.insert(index + 1, TextStyle(fontSize: 24));
-      currentIndex = index + 1;
-      newFocusNode.requestFocus();
+      focusNodes.insert(index + 1, FocusNode());
+      textStyles.insert(
+        index + 1,
+        TextStyle(fontSize: 24, color: Colors.black),
+      );
     });
+    focusNodes[index + 1].requestFocus();
+  }
+
+  void removeNode(int index) {
+    if (textList.length > 1) {
+      setState(() {
+        textList.removeAt(index);
+        controllers.removeAt(index);
+        focusNodes.removeAt(index);
+        textStyles.removeAt(index);
+      });
+      if (index > 0) {
+          focusNodes[index - 1].requestFocus(); // Move focus back
+        }
+    }
   }
 
   @override
@@ -91,7 +106,11 @@ class _HomePageState extends State<HomePage> {
                     onPressed: () {
                       applyHeadingStyle(
                         currentIndex,
-                        TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                        TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black,
+                        ),
                       );
                     },
                     child: Text('H1', style: TextStyle(color: Colors.black)),
@@ -100,14 +119,21 @@ class _HomePageState extends State<HomePage> {
                     onPressed: () {
                       applyHeadingStyle(
                         currentIndex,
-                        TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                        TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black,
+                        ),
                       );
                     },
                     child: Text('H2', style: TextStyle(color: Colors.black)),
                   ),
                   TextButton(
                     onPressed: () {
-                      applyHeadingStyle(currentIndex, TextStyle(fontSize: 24));
+                      applyHeadingStyle(
+                        currentIndex,
+                        TextStyle(fontSize: 24, color: Colors.black),
+                      );
                     },
                     child: Text(
                       'Normal',
@@ -120,7 +146,6 @@ class _HomePageState extends State<HomePage> {
               child: ListView.builder(
                 itemCount: textList.length,
                 itemBuilder: (context, index) {
-                  String text = textList[index];
                   FocusNode focusNode = focusNodes[index];
                   TextEditingController controller = controllers[index];
                   TextStyle style = textStyles[index];
@@ -142,75 +167,29 @@ class _HomePageState extends State<HomePage> {
                           });
                         },
                         child: EditableText(
-                            controller: controller,
-                            focusNode: focusNode,
-                            style: style,
-                            showCursor: true,
-                            cursorColor: Colors.black,
-                            backgroundCursorColor: Colors.grey,
-                            onSelectionChanged: (selection, cause) {
-                              setState(() {
-                                isTextSelected = !selection.isCollapsed;
-                              });
-                            },
-                          ),
-                        /*
-                        child: KeyboardListener(
+                          controller: controller,
                           focusNode: focusNode,
-                          autofocus: index == currentIndex,
-                          onKeyEvent: (KeyEvent event) {
-                            if (event is KeyDownEvent) {
-                              setState(() {
-                                if (event.logicalKey ==
-                                    LogicalKeyboardKey.backspace) {
-                                  if (text.isNotEmpty) {
-                                    textList[index] = text.substring(
-                                      0,
-                                      text.length - 1,
-                                    );
-                                  } else if (textList.length > 1) {
-                                    textList.removeAt(index);
-                                    focusNodes.removeAt(index);
-                                    textStyles.removeAt(index);
-                                    currentIndex = index == 0 ? 0 : index - 1;
-                                  }
-                                } else if (event.logicalKey ==
-                                    LogicalKeyboardKey.enter) {
-                                  handleEnterKey(index);
-                                } else {
-                                  textList[index] += event.character ?? '';
-                                }
-                              });
-                            }
+                          style: style,
+                          showCursor: true,
+                          cursorColor: Colors.black,
+                          backgroundCursorColor: Colors.grey,
+                          selectionControls: selectionControls,
+                          keyboardType:
+                              TextInputType.text, // Required to accept input
+                          textInputAction:
+                              TextInputAction
+                                  .newline, // Enables Enter key behavior
+                          onSelectionChanged: (selection, cause) {
+                            setState(() {
+                              isTextSelected = !selection.isCollapsed;
+                            });
                           },
-                          child: EditableText(
-                            controller: controller,
-                            focusNode: focusNode,
-                            style: style,
-                            cursorColor: Colors.black,
-                            backgroundCursorColor: Colors.grey,
-                            onSelectionChanged: (selection, cause) {
-                              setState(() {
-                                isTextSelected = !selection.isCollapsed;
-                              });
-                            },
-                          ),
-                          
-                          SelectableText(
-                            text,
-                            style: style,
-                            showCursor: true,
-                            cursorColor: Colors.black,
-                            onSelectionChanged: (selection, cause) {
-                              if (cause == SelectionChangedCause.longPress ||
-                                  cause == SelectionChangedCause.tap) {
-                                setState(() {
-                                  isTextSelected = !selection.isCollapsed;
-                                });
-                              }
-                            },
-                          ),*/
+                          onChanged: (value) {
+                            textList[index] = value;
+                          },
+                          onSubmitted: (_) => addNewNode(index),
                         ),
+                      ),
                     ],
                   );
                 },
