@@ -30,6 +30,7 @@ class _HomePageState extends State<HomePage> {
   List<String> textList = [''];
   List<FocusNode> focusNodes = [FocusNode()];
   List<TextStyle> textStyles = [TextStyle(fontSize: 24)];
+  List<TextEditingController> controllers = [TextEditingController()];
   int currentIndex = 0;
   bool showCursor = true;
   Timer? cursorTimer;
@@ -59,6 +60,19 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       textStyles[index] = style;
       isTextSelected = false; // Hide buttons after applying style
+    });
+  }
+
+  void handleEnterKey(int index) {
+    print("here");
+    setState(() {
+      textList.insert(index + 1, '');
+      FocusNode newFocusNode = FocusNode();
+      focusNodes.insert(index + 1, newFocusNode);
+      controllers.insert(index + 1, TextEditingController());
+      textStyles.insert(index + 1, TextStyle(fontSize: 24));
+      currentIndex = index + 1;
+      newFocusNode.requestFocus();
     });
   }
 
@@ -108,6 +122,7 @@ class _HomePageState extends State<HomePage> {
                 itemBuilder: (context, index) {
                   String text = textList[index];
                   FocusNode focusNode = focusNodes[index];
+                  TextEditingController controller = controllers[index];
                   TextStyle style = textStyles[index];
                   return Column(
                     children: [
@@ -126,6 +141,20 @@ class _HomePageState extends State<HomePage> {
                             isTextSelected = true;
                           });
                         },
+                        child: EditableText(
+                            controller: controller,
+                            focusNode: focusNode,
+                            style: style,
+                            showCursor: true,
+                            cursorColor: Colors.black,
+                            backgroundCursorColor: Colors.grey,
+                            onSelectionChanged: (selection, cause) {
+                              setState(() {
+                                isTextSelected = !selection.isCollapsed;
+                              });
+                            },
+                          ),
+                        /*
                         child: KeyboardListener(
                           focusNode: focusNode,
                           autofocus: index == currentIndex,
@@ -147,22 +176,27 @@ class _HomePageState extends State<HomePage> {
                                   }
                                 } else if (event.logicalKey ==
                                     LogicalKeyboardKey.enter) {
-                                  textList.insert(index + 1, '');
-                                  FocusNode newFocusNode = FocusNode();
-                                  focusNodes.insert(index + 1, newFocusNode);
-                                  textStyles.insert(
-                                    index + 1,
-                                    TextStyle(fontSize: 24),
-                                  );
-                                  currentIndex = index + 1;
-                                  newFocusNode.requestFocus();
+                                  handleEnterKey(index);
                                 } else {
                                   textList[index] += event.character ?? '';
                                 }
                               });
                             }
                           },
-                          child: SelectableText(
+                          child: EditableText(
+                            controller: controller,
+                            focusNode: focusNode,
+                            style: style,
+                            cursorColor: Colors.black,
+                            backgroundCursorColor: Colors.grey,
+                            onSelectionChanged: (selection, cause) {
+                              setState(() {
+                                isTextSelected = !selection.isCollapsed;
+                              });
+                            },
+                          ),
+                          
+                          SelectableText(
                             text,
                             style: style,
                             showCursor: true,
@@ -175,11 +209,8 @@ class _HomePageState extends State<HomePage> {
                                 });
                               }
                             },
-                          ),
+                          ),*/
                         ),
-                      ),
-                      if (index < textList.length - 1)
-                        Divider(color: Colors.black, thickness: 1.0),
                     ],
                   );
                 },
