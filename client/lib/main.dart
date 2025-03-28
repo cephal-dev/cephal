@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -27,7 +29,38 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   List<String> textList = [''];
   List<FocusNode> focusNodes = [FocusNode()];
+  List<TextStyle> textStyles = [TextStyle(fontSize: 24)];
   int currentIndex = 0;
+  bool showCursor = true;
+  Timer? cursorTimer;
+  bool isTextSelected = false;
+
+  @override
+  void initState() {
+    super.initState();
+    startCursorTimer();
+  }
+
+  @override
+  void dispose() {
+    cursorTimer?.cancel();
+    super.dispose();
+  }
+
+  void startCursorTimer() {
+    cursorTimer = Timer.periodic(Duration(milliseconds: 500), (timer) {
+      setState(() {
+        showCursor = !showCursor;
+      });
+    });
+  }
+
+  void applyHeadingStyle(int index, TextStyle style) {
+    setState(() {
+      textStyles[index] = style;
+      isTextSelected = false; // Hide buttons after applying style
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,47 +68,124 @@ class _HomePageState extends State<HomePage> {
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(textList.length, (index) {
-            String text = textList[index];
-            FocusNode focusNode = focusNodes[index];
-            return KeyboardListener(
-              focusNode: focusNode,
-              autofocus: index == currentIndex,
-              onKeyEvent: (KeyEvent event) {
-                if (event is KeyDownEvent) {
-                  setState(() {
-                    if (event.logicalKey == LogicalKeyboardKey.backspace) {
-                      if (text.isNotEmpty) {
-                        textList[index] = text.substring(0, text.length - 1);
-                      } else if (textList.length > 1) {
-                        textList.removeAt(index);
-                        focusNodes.removeAt(index);
-                        currentIndex = index == 0 ? 0 : index - 1;
-                      }
-                    } else if (event.logicalKey == LogicalKeyboardKey.enter) {
-                      textList.insert(index + 1, '');
-                      FocusNode newFocusNode = FocusNode();
-                      focusNodes.insert(index + 1, newFocusNode);
-                      currentIndex = index + 1;
-                      // Request focus on the new node
-                      newFocusNode.requestFocus();
-                    } else {
-                      textList[index] += event.character ?? '';
-                    }
-                  });
-                }
-              },
-              child: GestureDetector(
-                onTap: () {
-                  setState(() {
-                    currentIndex = index;
-                    focusNode.requestFocus();
-                  });
-                },
-                child: Text(text, style: TextStyle(fontSize: 24)),
+          children: [
+            if (isTextSelected)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TextButton(
+                    onPressed: () {
+                      applyHeadingStyle(
+                        currentIndex,
+                        TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                      );
+                    },
+                    child: Text('H1', style: TextStyle(color: Colors.black)),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      applyHeadingStyle(
+                        currentIndex,
+                        TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                      );
+                    },
+                    child: Text('H2', style: TextStyle(color: Colors.black)),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      applyHeadingStyle(currentIndex, TextStyle(fontSize: 24));
+                    },
+                    child: Text(
+                      'Normal',
+                      style: TextStyle(color: Colors.black),
+                    ),
+                  ),
+                ],
               ),
-            );
-          }),
+            Expanded(
+              child: ListView.builder(
+                itemCount: textList.length,
+                itemBuilder: (context, index) {
+                  String text = textList[index];
+                  FocusNode focusNode = focusNodes[index];
+                  TextStyle style = textStyles[index];
+                  return Column(
+                    children: [
+                      GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            currentIndex = index;
+                            focusNode.requestFocus();
+                            isTextSelected = false;
+                          });
+                        },
+                        onDoubleTap: () {
+                          setState(() {
+                            currentIndex = index;
+                            focusNode.requestFocus();
+                            isTextSelected = true;
+                          });
+                        },
+                        child: KeyboardListener(
+                          focusNode: focusNode,
+                          autofocus: index == currentIndex,
+                          onKeyEvent: (KeyEvent event) {
+                            if (event is KeyDownEvent) {
+                              setState(() {
+                                if (event.logicalKey ==
+                                    LogicalKeyboardKey.backspace) {
+                                  if (text.isNotEmpty) {
+                                    textList[index] = text.substring(
+                                      0,
+                                      text.length - 1,
+                                    );
+                                  } else if (textList.length > 1) {
+                                    textList.removeAt(index);
+                                    focusNodes.removeAt(index);
+                                    textStyles.removeAt(index);
+                                    currentIndex = index == 0 ? 0 : index - 1;
+                                  }
+                                } else if (event.logicalKey ==
+                                    LogicalKeyboardKey.enter) {
+                                  textList.insert(index + 1, '');
+                                  FocusNode newFocusNode = FocusNode();
+                                  focusNodes.insert(index + 1, newFocusNode);
+                                  textStyles.insert(
+                                    index + 1,
+                                    TextStyle(fontSize: 24),
+                                  );
+                                  currentIndex = index + 1;
+                                  newFocusNode.requestFocus();
+                                } else {
+                                  textList[index] += event.character ?? '';
+                                }
+                              });
+                            }
+                          },
+                          child: SelectableText(
+                            text,
+                            style: style,
+                            showCursor: true,
+                            cursorColor: Colors.black,
+                            onSelectionChanged: (selection, cause) {
+                              if (cause == SelectionChangedCause.longPress ||
+                                  cause == SelectionChangedCause.tap) {
+                                setState(() {
+                                  isTextSelected = !selection.isCollapsed;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+                      if (index < textList.length - 1)
+                        Divider(color: Colors.black, thickness: 1.0),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
