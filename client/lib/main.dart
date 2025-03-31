@@ -155,7 +155,7 @@ class _HomePageState extends State<HomePage> {
 
     final caretOffset = textPainter.getOffsetForCaret(
       TextPosition(offset: cursorPosition),
-      Rect.fromLTWH(0, 0, textPainter.width, textPainter.height),
+      Rect.zero,
     );
     return caretOffset;
   }
@@ -171,7 +171,7 @@ class _HomePageState extends State<HomePage> {
             itemCount: textList.length,
             itemBuilder: (context, index) {
               return Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: const EdgeInsets.all(16.0),
                 child: GestureDetector(
                   onTapDown: (details) => {handleTap(details, index)},
                   child: SelectionArea(
