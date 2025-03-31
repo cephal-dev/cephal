@@ -1,5 +1,5 @@
 import 'dart:async';
-
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -29,10 +29,11 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   List<String> textList = [''];
   List<FocusNode> focusNodes = [FocusNode()];
-  List<TextStyle> textStyles = [TextStyle(fontSize: 24, color: Colors.black)];
+  List<TextStyle> textStyles = [TextStyle(fontSize: 22, color: Colors.black)];
   List<TextEditingController> controllers = [TextEditingController()];
   int currentIndex = 0;
   bool showCursor = true;
+  int cursorPosition = 0;
   Timer? cursorTimer;
   bool isTextSelected = false;
   TextSelectionControls selectionControls = MaterialTextSelectionControls();
@@ -40,6 +41,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    focusNodes[currentIndex].requestFocus();
     startCursorTimer();
   }
 
@@ -57,13 +59,6 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  void applyHeadingStyle(int index, TextStyle style) {
-    setState(() {
-      textStyles[index] = style;
-      isTextSelected = false; // Hide buttons after applying style
-    });
-  }
-
   void addNewNode(int index) {
     setState(() {
       textList.insert(index + 1, '');
@@ -75,6 +70,8 @@ class _HomePageState extends State<HomePage> {
       );
     });
     focusNodes[index + 1].requestFocus();
+    currentIndex = index + 1;
+    cursorPosition = 0;
   }
 
   void removeNode(int index) {
@@ -86,116 +83,118 @@ class _HomePageState extends State<HomePage> {
         textStyles.removeAt(index);
       });
       if (index > 0) {
-          focusNodes[index - 1].requestFocus(); // Move focus back
-        }
+        focusNodes[index - 1].requestFocus(); // Move focus back
+        currentIndex = index - 1;
+        cursorPosition = textList[index - 1].length;
+      }
     }
+  }
+
+  void handleKeyEvent(KeyEvent event) {
+    if (event is KeyDownEvent) {
+      if (event.logicalKey == LogicalKeyboardKey.enter) {
+        addNewNode(currentIndex);
+      } else if (event.logicalKey == LogicalKeyboardKey.backspace) {
+        if (textList[currentIndex] == '') {
+          removeNode(currentIndex);
+        } else {
+          setState(() {
+            textList[currentIndex] =
+                textList[currentIndex].substring(0, cursorPosition - 1) +
+                textList[currentIndex].substring(cursorPosition);
+            cursorPosition--;
+          });
+        }
+      } else if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+        cursorPosition = max(0, cursorPosition - 1);
+      } else if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+        cursorPosition = cursorPosition + 1;
+      } else if (event.character != null) {
+        setState(() {
+          textList[currentIndex] =
+              textList[currentIndex].substring(0, cursorPosition) +
+              event.character! +
+              textList[currentIndex].substring(cursorPosition);
+          cursorPosition++;
+        });
+      }
+    }
+  }
+
+  void handleTap(TapDownDetails details, int index) {
+    final textPainter = TextPainter(
+      text: TextSpan(text: textList[index], style: textStyles[index]),
+      textDirection: TextDirection.ltr,
+      maxLines: 1000,
+    )..layout();
+
+    final tapOffset = details.localPosition.dx;
+
+    for (int i = 0; i <= textList[index].length; i++) {
+      final caretOffset = textPainter.getOffsetForCaret(
+        TextPosition(offset: i),
+        Rect.zero,
+      );
+      if (caretOffset.dx >= tapOffset) {
+        setState(() {
+          cursorPosition = i;
+          currentIndex = index;
+        });
+        break;
+      }
+    }
+  }
+
+  Offset _calculateCursorPosition(int index) {
+    final textPainter = TextPainter(
+      text: TextSpan(text: textList[index], style: textStyles[index]),
+      textDirection: TextDirection.ltr,
+      maxLines: 1000,
+    );
+    textPainter.layout();
+
+    final caretOffset = textPainter.getOffsetForCaret(
+      TextPosition(offset: cursorPosition),
+      Rect.fromLTWH(0, 0, textPainter.width, textPainter.height),
+    );
+    return caretOffset;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (isTextSelected)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  TextButton(
-                    onPressed: () {
-                      applyHeadingStyle(
-                        currentIndex,
-                        TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black,
-                        ),
-                      );
-                    },
-                    child: Text('H1', style: TextStyle(color: Colors.black)),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      applyHeadingStyle(
-                        currentIndex,
-                        TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black,
-                        ),
-                      );
-                    },
-                    child: Text('H2', style: TextStyle(color: Colors.black)),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      applyHeadingStyle(
-                        currentIndex,
-                        TextStyle(fontSize: 24, color: Colors.black),
-                      );
-                    },
-                    child: Text(
-                      'Normal',
-                      style: TextStyle(color: Colors.black),
+        child: KeyboardListener(
+          focusNode: focusNodes[currentIndex],
+          onKeyEvent: handleKeyEvent,
+          child: ListView.builder(
+            itemCount: textList.length,
+            itemBuilder: (context, index) {
+              return Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: GestureDetector(
+                  onTapDown: (details) => {handleTap(details, index)},
+                  child: SelectionArea(
+                    child: Stack(
+                      children: [
+                        Text(textList[index], style: textStyles[index]),
+                        if (showCursor && index == currentIndex)
+                          Positioned(
+                            top: _calculateCursorPosition(index).dy,
+                            left: _calculateCursorPosition(index).dx,
+                            child: Container(
+                              width: 2,
+                              height: 28,
+                              color: Colors.black,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: textList.length,
-                itemBuilder: (context, index) {
-                  FocusNode focusNode = focusNodes[index];
-                  TextEditingController controller = controllers[index];
-                  TextStyle style = textStyles[index];
-                  return Column(
-                    children: [
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            currentIndex = index;
-                            focusNode.requestFocus();
-                            isTextSelected = false;
-                          });
-                        },
-                        onDoubleTap: () {
-                          setState(() {
-                            currentIndex = index;
-                            focusNode.requestFocus();
-                            isTextSelected = true;
-                          });
-                        },
-                        child: EditableText(
-                          controller: controller,
-                          focusNode: focusNode,
-                          style: style,
-                          showCursor: true,
-                          cursorColor: Colors.black,
-                          backgroundCursorColor: Colors.grey,
-                          selectionControls: selectionControls,
-                          keyboardType:
-                              TextInputType.text, // Required to accept input
-                          textInputAction:
-                              TextInputAction
-                                  .newline, // Enables Enter key behavior
-                          onSelectionChanged: (selection, cause) {
-                            setState(() {
-                              isTextSelected = !selection.isCollapsed;
-                            });
-                          },
-                          onChanged: (value) {
-                            textList[index] = value;
-                          },
-                          onSubmitted: (_) => addNewNode(index),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
