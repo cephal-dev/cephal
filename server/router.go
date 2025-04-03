@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
-	"github.com/gorilla/mux"
+	"github.com/gin-gonic/gin"
 )
 
 // User represents the user model
@@ -13,24 +13,21 @@ type User struct {
 }
 
 // LoginHandler handles the /login route
-func LoginHandler(w http.ResponseWriter, r *http.Request) {
+func LoginHandler(c *gin.Context) {
 	// Implement login logic here
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Login route"))
+	c.JSON(http.StatusOK, gin.H{"message": "Login route"})
 }
 
 // RegisterHandler handles the /register route
-func RegisterHandler(w http.ResponseWriter, r *http.Request) {
+func RegisterHandler(c *gin.Context) {
 	// Implement registration logic here
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Register route"))
+	c.JSON(http.StatusOK, gin.H{"message": "Register route"})
 }
 
 func main() {
-	router := mux.NewRouter()
-	router.HandleFunc("/login", LoginHandler).Methods("POST")
-	router.HandleFunc("/register", RegisterHandler).Methods("POST")
+	r := gin.Default()
+	r.POST("/login", LoginHandler)
+	r.POST("/register", RegisterHandler)
 
-	http.Handle("/", router)
-	http.ListenAndServe(":8080", nil)
+	r.Run(":8080")
 }
