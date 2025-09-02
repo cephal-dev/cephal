@@ -1,3 +1,6 @@
 [submodule "cephalcore"]
 	path = cephalcore
 	url = git@github.com:cephal-dev/cephalcore.git
+[submodule "client/rust"]
+	path = client/rust
+	url = git@github.com:cephal-dev/cephalcore.git
