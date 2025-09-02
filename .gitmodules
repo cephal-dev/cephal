@@ -1,3 +1,0 @@
-[submodule "client/rust"]
-	path = client/rust
-	url = git@github.com:cephal-dev/cephalcore.git
