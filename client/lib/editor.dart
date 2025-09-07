@@ -22,8 +22,9 @@ class Editor extends StatefulWidget {
 class _EditorState extends State<Editor> {
   late final RichTextEditingController _controller;
   late final TextEditingController _titleController;
-  late BuildContext _context;
+
   int _isSync = 0;
+
   @override
   void initState() {
     super.initState();
@@ -35,11 +36,6 @@ class _EditorState extends State<Editor> {
     _isSync = widget.initialSyncStatus;
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _context = context;
-  }
 
   void _toggleBoldOnSelection() {
     final sel = _controller.selection;

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'editor.dart';
-
+import 'package:client/components/expendablefab.dart';
+// 
 class HomePage extends StatefulWidget {
   @override
   _HomePageState createState() => _HomePageState();
@@ -30,7 +31,7 @@ class _HomePageState extends State<HomePage> {
           'content TEXT, '
           'created_at TEXT DEFAULT CURRENT_TIMESTAMP, '
           'updated_at TEXT DEFAULT CURRENT_TIMESTAMP, '
-          'is_sync INT DEFAULT 0)',
+          'is_sync INT DEFAULT 0);',
         );
       },
       version: 1,
@@ -71,7 +72,12 @@ class _HomePageState extends State<HomePage> {
     _loadNotes();
   }
 
-  Future<void> _updateNote(int id, String title, String content, int is_sync) async {
+  Future<void> _updateNote(
+    int id,
+    String title,
+    String content,
+    int is_sync,
+  ) async {
     await _database.update(
       'notes',
       {
@@ -109,6 +115,11 @@ class _HomePageState extends State<HomePage> {
         builder:
             (context) => Editor(
               onSave: (title, content, is_sync) {
+                if (title == "") {
+                  if (content == "") {
+                    return;
+                  }
+                }
                 if (note != null) {
                   _updateNote(note['id'], title, content, is_sync);
                 } else {
@@ -122,6 +133,25 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  static const _actionTitles = ['New Note', 'New Folder'];
+
+  // void _showAction(BuildContext context, int index) {
+  //   showDialog<void>(
+  //     context: context,
+  //     builder: (context) {
+  //       return AlertDialog(
+  //         content: Text(_actionTitles[index]),
+  //         actions: [
+  //           TextButton(
+  //             onPressed: () => Navigator.of(context).pop(),
+  //             child: const Text('CLOSE'),
+  //           ),
+  //         ],
+  //       );
+  //     },
+  //   );
+  // }
 
   @override
   Widget build(BuildContext context) {
@@ -184,6 +214,19 @@ class _HomePageState extends State<HomePage> {
         tooltip: 'Add Note',
         child: const Icon(Icons.add),
       ),
+      // floatingActionButton: ExpandableFab(
+      //   distance: 112,
+      //   children: [
+      //     ActionButton(
+      //       onPressed: () => _showAction(context, 0),
+      //       icon: const Icon(Icons.add),
+      //     ),
+      //     ActionButton(
+      //       onPressed: () => _showAction(context, 1),
+      //       icon: const Icon(Icons.folder),
+      //     ),
+      //   ],
+      // ),
     );
   }
 }
