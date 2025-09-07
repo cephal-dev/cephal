@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'editor.dart';
-import 'package:client/components/expendablefab.dart';
-// 
+
+import 'package:client/models/note.dart';
+
 class HomePage extends StatefulWidget {
   @override
   _HomePageState createState() => _HomePageState();
@@ -40,10 +41,28 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadNotes() async {
-    final List<Map<String, dynamic>> notes = await _database.query('notes');
+    final List<Map<String, dynamic>> notes = await _database.query(
+      'notes',
+      orderBy: "updated_at desc",
+    );
     setState(() {
       _notes = notes;
     });
+  }
+
+  Future<Note?> _loadNote(int id) async {
+    final List<Map<String, dynamic>> result = await _database.rawQuery(
+      'SELECT * FROM notes WHERE id = ?',
+      [id],
+    );
+    if (result.isNotEmpty) {
+      final map = result.first;
+      return Note()
+        ..id = map['id'] as int?
+        ..title = map['title'] as String?
+        ..content = map['content'] as String?;
+    }
+    return null;
   }
 
   Future<void> _searchNotes(String query) async {
@@ -134,7 +153,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  static const _actionTitles = ['New Note', 'New Folder'];
+  // static const _actionTitles = ['New Note', 'New Folder'];
 
   // void _showAction(BuildContext context, int index) {
   //   showDialog<void>(
