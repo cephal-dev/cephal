@@ -4,7 +4,7 @@ import 'package:path/path.dart';
 import 'editor.dart';
 
 import 'package:client/models/note.dart';
- 
+
 class HomePage extends StatefulWidget {
   @override
   _HomePageState createState() => _HomePageState();
@@ -41,7 +41,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadNotes() async {
-    final List<Map<String, dynamic>> notes = await _database.query('notes');
+    final List<Map<String, dynamic>> notes = await _database.query(
+      'notes',
+      orderBy: "updated_at desc",
+    );
     setState(() {
       _notes = notes;
     });
