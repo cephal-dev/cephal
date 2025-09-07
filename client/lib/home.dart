@@ -150,7 +150,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  static const _actionTitles = ['New Note', 'New Folder'];
+  // static const _actionTitles = ['New Note', 'New Folder'];
 
   // void _showAction(BuildContext context, int index) {
   //   showDialog<void>(
