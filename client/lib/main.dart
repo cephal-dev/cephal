@@ -1,11 +1,19 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:client/home.dart';
 
 void main() {
-  sqfliteFfiInit();
-  databaseFactory = databaseFactoryFfi;
+   if (Platform.isAndroid || Platform.isIOS) {
+    // Use normal sqflite
+    // databaseFactory = databaseFactory; // default, no override needed
+  } else if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+    // Use FFI version
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
   runApp(const MyApp());
 }
 

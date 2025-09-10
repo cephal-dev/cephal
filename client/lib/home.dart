@@ -31,12 +31,43 @@ class _HomePageState extends State<HomePage> {
               'CREATE TABLE notes('
               'id INTEGER PRIMARY KEY AUTOINCREMENT, '
               'title TEXT, '
-              'content TEXT, '
+              'body TEXT, '
               'created_at TEXT DEFAULT CURRENT_TIMESTAMP, '
               'updated_at TEXT DEFAULT CURRENT_TIMESTAMP, '
               'is_sync INT DEFAULT 0, '
               'folder_id INTEGER);',
             )
+            .then((_) {
+              return db.execute(
+                'CREATE VIRTUAL TABLE notes_fts USING fts5('
+                'title,'
+                'body,'
+                'content=\'notes\','
+                'content_rowid=\'id\');',
+              );
+            })
+            .then((_) {
+              return db.execute(
+                'CREATE TRIGGER notes_ai AFTER INSERT ON notes BEGIN '
+                'INSERT INTO notes_fts(rowid, title, body) VALUES (new.id, new.title, new.body);'
+                'END;',
+              );
+            })
+            .then((_) {
+              return db.execute(
+                'CREATE TRIGGER notes_au AFTER UPDATE ON notes BEGIN '
+                'INSERT INTO notes_fts(notes_fts, rowid, title, body) VALUES (\'delete\', old.id, old.title, old.body);'
+                'INSERT INTO notes_fts(rowid, title, body) VALUES (new.id, new.title, new.body);'
+                'END;',
+              );
+            })
+            .then((_) {
+              return db.execute(
+                'CREATE TRIGGER notes_ad AFTER DELETE ON notes BEGIN '
+                'INSERT INTO notes_fts(notes_fts, rowid, title, body) VALUES (\'delete\', old.id, old.title, old.body);'
+                'END;',
+              );
+            })
             .then((_) {
               return db.execute(
                 'CREATE TABLE folders('
@@ -114,7 +145,7 @@ class _HomePageState extends State<HomePage> {
       return Note(
         id: result[0]['id'],
         title: result[0]['title'],
-        content: result[0]['content'],
+        body: result[0]['body'],
         folder_id: result[0]['folder_id'],
       );
     }
@@ -128,8 +159,8 @@ class _HomePageState extends State<HomePage> {
     }
 
     final List<Map<String, dynamic>> notes = await _database.rawQuery(
-      'SELECT * FROM notes WHERE title LIKE ? OR content LIKE ?',
-      ['%$query%', '%$query%'],
+      'SELECT notes.* FROM notes JOIN notes_fts ON notes.id = notes_fts.rowid WHERE notes_fts MATCH ?',
+      ['$query'],
     );
     setState(() {
       _notes = notes;
@@ -140,7 +171,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _addNote(String title, String content) async {
     await _database.insert('notes', {
       'title': title,
-      'content': content,
+      'body': content,
       'created_at': DateTime.now().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
     });
@@ -157,7 +188,7 @@ class _HomePageState extends State<HomePage> {
       'notes',
       {
         'title': title,
-        'content': content,
+        'body': content,
         'updated_at': DateTime.now().toIso8601String(),
         'is_sync': is_sync,
       },
@@ -202,7 +233,7 @@ class _HomePageState extends State<HomePage> {
                 }
               },
               initialTitle: note?['title'] as String? ?? '',
-              initialContent: note?['content'] as String? ?? '',
+              initialContent: note?['body'] as String? ?? '',
               initialSyncStatus: note?['is_sync'] as int? ?? 0,
             ),
       ),
