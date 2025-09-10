@@ -1,8 +1,8 @@
 changelog:
   categories:
     - title: Features
-      types:
-        - Feature
+      labels:
+        - feature
     - title: Bugs
-      types:
-        - Bug
+      labels:
+        - bug
