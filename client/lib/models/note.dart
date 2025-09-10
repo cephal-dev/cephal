@@ -1,8 +1,8 @@
 class Note {
   int? id;
   String? title;
-  String? content;
+  String? body;
   int? folder_id;
 
-  Note({this.id, this.title, this.content, this.folder_id});
+  Note({this.id, this.title, this.body, this.folder_id});
 }
