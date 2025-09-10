@@ -1,0 +1,8 @@
+changelog:
+  categories:
+    - title: Features
+      types:
+        - Feature
+    - title: Bugs
+      types:
+        - Bug
