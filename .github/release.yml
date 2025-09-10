@@ -6,3 +6,6 @@ changelog:
     - title: Bugs
       labels:
         - bug
+    - title: Refactoring
+      labels:
+        - refactoring
