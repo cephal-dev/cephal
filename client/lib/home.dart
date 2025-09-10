@@ -1,7 +1,9 @@
+import 'package:client/p2p/p2p_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'editor.dart';
+import 'folder_page.dart';
 
 import 'package:client/models/note.dart';
 
@@ -16,10 +18,14 @@ class _HomePageState extends State<HomePage> {
   List<Map<String, dynamic>> _folders = [];
   String _searchQuery = '';
 
+  late final P2PManager p2p;
+
   @override
   void initState() {
     super.initState();
     _initDatabase();
+    p2p = P2PManager();
+    p2p.init();
   }
 
   Future<void> _initDatabase() async {
@@ -55,6 +61,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadNotes() async {
     final List<Map<String, dynamic>> notes = await _database.query(
       'notes',
+      where: 'folder_id IS NULL',
       orderBy: "updated_at desc",
     );
     setState(() {
@@ -183,6 +190,19 @@ class _HomePageState extends State<HomePage> {
     _loadNotes();
   }
 
+  void _navigateToFolder(context, {Map<String, dynamic>? folder}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (context) => FolderPage(
+              folderId: folder!['id'],
+              folderName: folder['name'] as String,
+            ),
+      ),
+    );
+  }
+
   void _navigateToEditor(context, {Map<String, dynamic>? note}) {
     Navigator.push(
       context,
@@ -284,9 +304,7 @@ class _HomePageState extends State<HomePage> {
               child: ListTile(
                 leading: const Icon(Icons.folder),
                 title: Text(folder['name'] as String),
-                onTap: () {
-                  // Handle folder tap, e.g., navigate to folder contents
-                },
+                onTap: () => _navigateToFolder(context, folder: folder),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete),
                   onPressed: () => _deleteFolder(folder['id']),
