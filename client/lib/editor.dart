@@ -1,5 +1,111 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'editor_controller.dart';
+
+class RichTextEditor extends StatefulWidget {
+  const RichTextEditor({super.key});
+
+  @override
+  _RichTextEditorState createState() => _RichTextEditorState();
+}
+
+class HeaderState extends ChangeNotifier {
+  int _isHeader = 0;
+
+  int get isHeader => _isHeader;
+
+  set isHeader(int val) {
+    _isHeader = val;
+    notifyListeners();
+  }
+}
+
+class HFormatter extends TextInputFormatter {
+  final HeaderState headerState;
+
+  HFormatter(this.headerState);
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = newValue.text;
+    if (text.startsWith('# ')) {
+      headerState._isHeader = 1;
+      final newText = text.substring(2);
+      return TextEditingValue(text: newText);
+    }
+
+    if (text.startsWith('## ')) {
+      headerState._isHeader = 2;
+      final newText = text.substring(3);
+      return TextEditingValue(text: newText);
+    }
+    return newValue;
+  }
+}
+
+class CustomTextController extends TextEditingController {
+  final HeaderState headerState;
+
+  CustomTextController(this.headerState) {
+    headerState.addListener((){
+      notifyListeners();
+    });
+  }
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    final text = this.text;
+
+    if (headerState._isHeader == 1) {
+      return TextSpan(text: text, style: style?.copyWith(fontSize: 40));
+    }
+
+    if (headerState._isHeader == 2) {
+      return TextSpan(text: text, style: style?.copyWith(fontSize: 30));
+    }
+
+    return TextSpan(text: text, style: style);
+  }
+}
+
+class _RichTextEditorState extends State<RichTextEditor> {
+  Color cursorColor = Colors.black;
+  TextStyle style = TextStyle(color: Colors.black);
+  Color backgroundCursorColor = Colors.blue;
+
+  late HeaderState headerState;
+
+  late CustomTextController _controller;
+  FocusNode _focusNode = FocusNode();
+  late HFormatter _hformatter;
+
+  @override
+  void initState() {
+    super.initState();
+    headerState = HeaderState();
+    _controller = CustomTextController(headerState);
+    _hformatter = HFormatter(headerState);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return EditableText(
+      controller: _controller,
+      focusNode: _focusNode,
+      inputFormatters: [_hformatter],
+      style: style,
+      cursorColor: cursorColor,
+      backgroundCursorColor: backgroundCursorColor,
+    );
+  }
+}
 
 class Editor extends StatefulWidget {
   final Function(String, String, int) onSave;
@@ -22,25 +128,17 @@ class Editor extends StatefulWidget {
 class _EditorState extends State<Editor> {
   late final RichTextEditingController _controller;
   late final TextEditingController _titleController;
+  final FocusNode _focusNode = FocusNode();
 
   int _isSync = 0;
 
   @override
   void initState() {
     super.initState();
-    _controller = RichTextEditingController(
-      baseStyle: const TextStyle(fontSize: 16, color: Colors.black),
-    );
+    _controller = RichTextEditingController();
     _titleController = TextEditingController(text: widget.initialTitle);
     _controller.text = widget.initialContent;
     _isSync = widget.initialSyncStatus;
-  }
-
-
-  void _toggleBoldOnSelection() {
-    final sel = _controller.selection;
-    if (!sel.isValid || sel.isCollapsed) return;
-    _controller.toggleBold(sel.start, sel.end);
   }
 
   void _toggleSyncStatus() {
@@ -54,6 +152,7 @@ class _EditorState extends State<Editor> {
     widget.onSave(_titleController.text, _controller.text, _isSync);
     _controller.dispose();
     _titleController.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -86,31 +185,11 @@ class _EditorState extends State<Editor> {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: "Bold",
-            icon: const Icon(Icons.format_bold),
-            onPressed: _toggleBoldOnSelection,
-          ),
-        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                maxLines: null,
-                      decoration: const InputDecoration.collapsed(
-                        hintText: "Type, select, and press Bold",
-                      ),
-                    ),
-            ),
-          ],
-        ),
+        child: Column(children: [Expanded(child: RichTextEditor())]),
       ),
     );
   }
 }
-
