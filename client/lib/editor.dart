@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'editor_controller.dart';
 
+// Block used in the editor for multiple paragraphs
 class EditorBlock {
   late TextEditingController controller;
   late FocusNode focusNode;
+  late HeaderState headerState;
 
   EditorBlock(String initialText) {
     controller = TextEditingController(text: initialText);
     focusNode = FocusNode();
+    headerState = HeaderState();
   }
 }
 
@@ -123,8 +126,12 @@ class _RichTextEditorState extends State<RichTextEditor> {
     _hformatter = HFormatter(headerState);
   }
 
+  // TODO: need to capture Enter to add a block a index+1
+  // TODO: need to keep track of which block is focused with index
+
   @override
   Widget build(BuildContext context) {
+    // TODO: Need to render the list of all the blocks
     return EditableText(
       controller: _controller,
       focusNode: _focusNode,
@@ -178,6 +185,8 @@ class _EditorState extends State<Editor> {
 
   @override
   void dispose() {
+    // TODO: somehow need to get all text + text style from the Editor
+    // TODO: to convert them into markdown and store them in the sqlite db
     widget.onSave(_titleController.text, _controller.text, _isSync);
     _controller.dispose();
     _titleController.dispose();
