@@ -2,6 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'editor_controller.dart';
 
+class EditorBlock {
+  late TextEditingController controller;
+  late FocusNode focusNode;
+
+  EditorBlock(String initialText) {
+    controller = TextEditingController(text: initialText);
+    focusNode = FocusNode();
+  }
+}
+
 class RichTextEditor extends StatefulWidget {
   const RichTextEditor({super.key});
 
@@ -42,6 +52,18 @@ class HFormatter extends TextInputFormatter {
       final newText = text.substring(3);
       return TextEditingValue(text: newText);
     }
+
+    if (text.startsWith('### ')) {
+      headerState._isHeader = 3;
+      final newText = text.substring(4);
+      return TextEditingValue(text: newText);
+    }
+
+    if (text.isEmpty) {
+      headerState._isHeader = 0;
+      final newText = text;
+      return TextEditingValue(text: newText);
+    }
     return newValue;
   }
 }
@@ -50,7 +72,7 @@ class CustomTextController extends TextEditingController {
   final HeaderState headerState;
 
   CustomTextController(this.headerState) {
-    headerState.addListener((){
+    headerState.addListener(() {
       notifyListeners();
     });
   }
@@ -64,11 +86,15 @@ class CustomTextController extends TextEditingController {
     final text = this.text;
 
     if (headerState._isHeader == 1) {
-      return TextSpan(text: text, style: style?.copyWith(fontSize: 40));
+      return TextSpan(text: text, style: style?.copyWith(fontSize: 30));
     }
 
     if (headerState._isHeader == 2) {
-      return TextSpan(text: text, style: style?.copyWith(fontSize: 30));
+      return TextSpan(text: text, style: style?.copyWith(fontSize: 25));
+    }
+
+    if (headerState._isHeader == 3) {
+      return TextSpan(text: text, style: style?.copyWith(fontSize: 20));
     }
 
     return TextSpan(text: text, style: style);
@@ -82,6 +108,8 @@ class _RichTextEditorState extends State<RichTextEditor> {
 
   late HeaderState headerState;
 
+  List<EditorBlock> blocks = [];
+
   late CustomTextController _controller;
   FocusNode _focusNode = FocusNode();
   late HFormatter _hformatter;
@@ -89,6 +117,7 @@ class _RichTextEditorState extends State<RichTextEditor> {
   @override
   void initState() {
     super.initState();
+    blocks.add(EditorBlock(''));
     headerState = HeaderState();
     _controller = CustomTextController(headerState);
     _hformatter = HFormatter(headerState);
@@ -174,6 +203,7 @@ class _EditorState extends State<Editor> {
                   fontWeight: FontWeight.bold,
                   color: Colors.black,
                 ),
+                autofocus: true,
               ),
             ),
             IconButton(
