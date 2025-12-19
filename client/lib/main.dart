@@ -14,11 +14,11 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   }
-  runApp(const MyApp());
+  runApp(const Cephal());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class Cephal extends StatelessWidget {
+  const Cephal({super.key});
   @override
   Widget build(BuildContext context) {
     return MaterialApp(

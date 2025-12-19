@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'editor_controller.dart';
+import 'formatters/header.dart';
 
 // Block used in the editor for multiple paragraphs
 class EditorBlock {
@@ -22,55 +22,6 @@ class RichTextEditor extends StatefulWidget {
   _RichTextEditorState createState() => _RichTextEditorState();
 }
 
-class HeaderState extends ChangeNotifier {
-  int _isHeader = 0;
-
-  int get isHeader => _isHeader;
-
-  set isHeader(int val) {
-    _isHeader = val;
-    notifyListeners();
-  }
-}
-
-class HFormatter extends TextInputFormatter {
-  final HeaderState headerState;
-
-  HFormatter(this.headerState);
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = newValue.text;
-    if (text.startsWith('# ')) {
-      headerState._isHeader = 1;
-      final newText = text.substring(2);
-      return TextEditingValue(text: newText);
-    }
-
-    if (text.startsWith('## ')) {
-      headerState._isHeader = 2;
-      final newText = text.substring(3);
-      return TextEditingValue(text: newText);
-    }
-
-    if (text.startsWith('### ')) {
-      headerState._isHeader = 3;
-      final newText = text.substring(4);
-      return TextEditingValue(text: newText);
-    }
-
-    if (text.isEmpty) {
-      headerState._isHeader = 0;
-      final newText = text;
-      return TextEditingValue(text: newText);
-    }
-    return newValue;
-  }
-}
-
 class CustomTextController extends TextEditingController {
   final HeaderState headerState;
 
@@ -88,15 +39,15 @@ class CustomTextController extends TextEditingController {
   }) {
     final text = this.text;
 
-    if (headerState._isHeader == 1) {
+    if (headerState.isHeader == 1) {
       return TextSpan(text: text, style: style?.copyWith(fontSize: 30));
     }
 
-    if (headerState._isHeader == 2) {
+    if (headerState.isHeader == 2) {
       return TextSpan(text: text, style: style?.copyWith(fontSize: 25));
     }
 
-    if (headerState._isHeader == 3) {
+    if (headerState.isHeader == 3) {
       return TextSpan(text: text, style: style?.copyWith(fontSize: 20));
     }
 
@@ -139,6 +90,7 @@ class _RichTextEditorState extends State<RichTextEditor> {
       style: style,
       cursorColor: cursorColor,
       backgroundCursorColor: backgroundCursorColor,
+      maxLines: null,
     );
   }
 }
