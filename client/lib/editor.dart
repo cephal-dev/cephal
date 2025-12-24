@@ -1,17 +1,25 @@
+import 'package:client/formatters/enterkey.dart';
 import 'package:flutter/material.dart';
 import 'editor_controller.dart';
 import 'formatters/header.dart';
 
 // Block used in the editor for multiple paragraphs
 class EditorBlock {
-  late TextEditingController controller;
+  final String id = UniqueKey().toString();
+
+  late CustomTextController controller;
   late FocusNode focusNode;
   late HeaderState headerState;
+  late EnterKeyFormatter formatter;
+  late HFormatter hformatter;
 
-  EditorBlock(String initialText) {
-    controller = TextEditingController(text: initialText);
-    focusNode = FocusNode();
+  EditorBlock(String initialText, {required void Function(EditorBlock) onEnter}) {
     headerState = HeaderState();
+    controller = CustomTextController(headerState);
+    focusNode = FocusNode();
+
+    formatter = EnterKeyFormatter(onEnter: () => onEnter(this));
+    hformatter = HFormatter(headerState);
   }
 }
 
@@ -23,9 +31,10 @@ class RichTextEditor extends StatefulWidget {
 }
 
 class CustomTextController extends TextEditingController {
-  final HeaderState headerState;
+  late HeaderState headerState;
 
-  CustomTextController(this.headerState) {
+  CustomTextController(HeaderState headerState) {
+    this.headerState = headerState;
     headerState.addListener(() {
       notifyListeners();
     });
@@ -62,19 +71,34 @@ class _RichTextEditorState extends State<RichTextEditor> {
 
   late HeaderState headerState;
 
-  List<EditorBlock> blocks = [];
+  int focusedBlockIndex = 0;
 
-  late CustomTextController _controller;
-  FocusNode _focusNode = FocusNode();
-  late HFormatter _hformatter;
+  List<EditorBlock> blocks = [];
 
   @override
   void initState() {
     super.initState();
-    blocks.add(EditorBlock(''));
-    headerState = HeaderState();
-    _controller = CustomTextController(headerState);
-    _hformatter = HFormatter(headerState);
+    blocks.add(
+      EditorBlock('', onEnter: _addBlockAfter),
+    );
+  }
+
+  void _addBlockAfter(EditorBlock block) {
+    final index = blocks.indexOf(block);
+
+    if (index == -1) return;
+
+    final newBlock = EditorBlock('', onEnter: _addBlockAfter);
+
+    setState(() {
+      blocks.insert(index + 1, newBlock);
+      focusedBlockIndex = index + 1;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        FocusScope.of(context).requestFocus(newBlock.focusNode);
+      }
+    });
   }
 
   // TODO: need to capture Enter to add a block a index+1
@@ -82,15 +106,30 @@ class _RichTextEditorState extends State<RichTextEditor> {
 
   @override
   Widget build(BuildContext context) {
-    // TODO: Need to render the list of all the blocks
-    return EditableText(
-      controller: _controller,
-      focusNode: _focusNode,
-      inputFormatters: [_hformatter],
-      style: style,
-      cursorColor: cursorColor,
-      backgroundCursorColor: backgroundCursorColor,
-      maxLines: null,
+    return ListView.builder(
+      itemCount: blocks.length,
+      itemBuilder: (context, index) {
+        final block = blocks[index];
+        // Track focus
+        block.focusNode.addListener(() {
+          if (block.focusNode.hasFocus) {
+            focusedBlockIndex = index;
+          }
+        });
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: EditableText(
+            controller: block.controller,
+            focusNode: block.focusNode,
+            inputFormatters: [block.hformatter, block.formatter],
+            style: TextStyle(color: Colors.black),
+            cursorColor: Colors.black,
+            backgroundCursorColor: Colors.blue,
+            maxLines: null,
+          ),
+        );
+      },
     );
   }
 }
