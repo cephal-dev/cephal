@@ -13,7 +13,10 @@ class EditorBlock {
   late EnterKeyFormatter formatter;
   late HFormatter hformatter;
 
-  EditorBlock(String initialText, {required void Function(EditorBlock) onEnter}) {
+  EditorBlock(
+    String initialText, {
+    required void Function(EditorBlock) onEnter,
+  }) {
     headerState = HeaderState();
     controller = CustomTextController(headerState);
     focusNode = FocusNode();
@@ -49,15 +52,24 @@ class CustomTextController extends TextEditingController {
     final text = this.text;
 
     if (headerState.isHeader == 1) {
-      return TextSpan(text: text, style: style?.copyWith(fontSize: 30));
+      return TextSpan(
+        text: text,
+        style: style?.copyWith(fontSize: 30, height: 2.0),
+      );
     }
 
     if (headerState.isHeader == 2) {
-      return TextSpan(text: text, style: style?.copyWith(fontSize: 25));
+      return TextSpan(
+        text: text,
+        style: style?.copyWith(fontSize: 25, height: 1.8),
+      );
     }
 
     if (headerState.isHeader == 3) {
-      return TextSpan(text: text, style: style?.copyWith(fontSize: 20));
+      return TextSpan(
+        text: text,
+        style: style?.copyWith(fontSize: 20, height: 1.5),
+      );
     }
 
     return TextSpan(text: text, style: style);
@@ -78,9 +90,16 @@ class _RichTextEditorState extends State<RichTextEditor> {
   @override
   void initState() {
     super.initState();
-    blocks.add(
-      EditorBlock('', onEnter: _addBlockAfter),
-    );
+    blocks.add(EditorBlock('', onEnter: _addBlockAfter));
+  }
+
+  @override
+  void dispose() {
+    // TODO: implement dispose
+    for (var block in blocks) {
+      print(block.controller.text);
+    }
+    super.dispose();
   }
 
   void _addBlockAfter(EditorBlock block) {
@@ -101,9 +120,6 @@ class _RichTextEditorState extends State<RichTextEditor> {
     });
   }
 
-  // TODO: need to capture Enter to add a block a index+1
-  // TODO: need to keep track of which block is focused with index
-
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
@@ -123,10 +139,17 @@ class _RichTextEditorState extends State<RichTextEditor> {
             controller: block.controller,
             focusNode: block.focusNode,
             inputFormatters: [block.hformatter, block.formatter],
-            style: TextStyle(color: Colors.black),
+            style: TextStyle(color: Colors.black, fontSize: 16, height: 1.4),
             cursorColor: Colors.black,
             backgroundCursorColor: Colors.blue,
             maxLines: null,
+
+            // TODO the cursor is always very high but it must not
+            strutStyle: const StrutStyle(
+              forceStrutHeight: true,
+              height: 1.6,
+              fontSize: 20, // must be >= largest header font
+            ),
           ),
         );
       },
@@ -204,6 +227,9 @@ class _EditorState extends State<Editor> {
                   color: Colors.black,
                 ),
                 autofocus: true,
+                onSubmitted: (value) {
+                  // TODO focus the first node when pressing enter
+                },
               ),
             ),
             IconButton(
