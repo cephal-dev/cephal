@@ -135,20 +135,28 @@ class _RichTextEditorState extends State<RichTextEditor> {
 
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: EditableText(
-            controller: block.controller,
-            focusNode: block.focusNode,
-            inputFormatters: [block.hformatter, block.formatter],
-            style: TextStyle(color: Colors.black, fontSize: 16, height: 1.4),
-            cursorColor: Colors.black,
-            backgroundCursorColor: Colors.blue,
-            maxLines: null,
+          child: GestureDetector(
+            onDoubleTap: () {
+              print("double tap");
+              if(block.controller.text.isNotEmpty) {
+                block.controller.selection = TextSelection(baseOffset: 0, extentOffset: block.controller.text.length);
+              }
+            },
+            child: EditableText(
+              controller: block.controller,
+              focusNode: block.focusNode,
+              inputFormatters: [block.hformatter, block.formatter],
+              style: TextStyle(color: Colors.black, fontSize: 16, height: 1.4),
+              cursorColor: Colors.black,
+              backgroundCursorColor: Colors.blue,
+              maxLines: null,
 
-            // TODO the cursor is always very high but it must not
-            strutStyle: const StrutStyle(
-              forceStrutHeight: true,
-              height: 1.6,
-              fontSize: 20, // must be >= largest header font
+              // TODO the cursor is always very high but it must not
+              strutStyle: const StrutStyle(
+                forceStrutHeight: true,
+                height: 1.6,
+                fontSize: 20, // must be >= largest header font
+              ),
             ),
           ),
         );
