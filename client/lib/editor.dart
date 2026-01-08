@@ -1,5 +1,6 @@
 import 'package:client/formatters/enterkey.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'editor_controller.dart';
 import 'formatters/header.dart';
 
@@ -16,13 +17,35 @@ class EditorBlock {
   EditorBlock(
     String initialText, {
     required void Function(EditorBlock) onEnter,
+    required void Function(EditorBlock) onBackSpaceOrDelete,
   }) {
     headerState = HeaderState();
     controller = CustomTextController(headerState);
-    focusNode = FocusNode();
+    focusNode = FocusNode(
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent) {
+          return KeyEventResult.ignored;
+        }
+
+        if (event.logicalKey == LogicalKeyboardKey.backspace || event.logicalKey == LogicalKeyboardKey.delete) {
+          final text = controller.text;
+          final selection = controller.selection;
+
+          final isEmpty = text.isEmpty;
+          final isCursorAtStart = selection.isCollapsed && selection.baseOffset == 0;
+
+          if (isEmpty && isCursorAtStart) {
+            onBackSpaceOrDelete(this);
+            return KeyEventResult.handled;
+          }
+        }
+        return KeyEventResult.ignored;
+      }
+    );
 
     formatter = EnterKeyFormatter(onEnter: () => onEnter(this));
     hformatter = HFormatter(headerState);
+
   }
 }
 
@@ -90,7 +113,13 @@ class _RichTextEditorState extends State<RichTextEditor> {
   @override
   void initState() {
     super.initState();
-    blocks.add(EditorBlock('', onEnter: _addBlockAfter));
+    blocks.add(
+      EditorBlock(
+        '',
+        onEnter: _addBlockAfter,
+        onBackSpaceOrDelete: _deleteBlock,
+      ),
+    );
   }
 
   @override
@@ -107,7 +136,11 @@ class _RichTextEditorState extends State<RichTextEditor> {
 
     if (index == -1) return;
 
-    final newBlock = EditorBlock('', onEnter: _addBlockAfter);
+    final newBlock = EditorBlock(
+      '',
+      onEnter: _addBlockAfter,
+      onBackSpaceOrDelete: _deleteBlock,
+    );
 
     setState(() {
       blocks.insert(index + 1, newBlock);
@@ -116,6 +149,24 @@ class _RichTextEditorState extends State<RichTextEditor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         FocusScope.of(context).requestFocus(newBlock.focusNode);
+      }
+    });
+  }
+
+  void _deleteBlock(EditorBlock block) {
+    final index = blocks.indexOf(block);
+
+    if (index == -1 || blocks.length == 1) return;
+
+    setState(() {
+      blocks.removeAt(index);
+      focusedBlockIndex = index - 1;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        FocusScope.of(
+          context,
+        ).requestFocus(blocks[focusedBlockIndex].focusNode);
       }
     });
   }
@@ -138,7 +189,10 @@ class _RichTextEditorState extends State<RichTextEditor> {
           child: EditableText(
             controller: block.controller,
             focusNode: block.focusNode,
-            inputFormatters: [block.hformatter, block.formatter],
+            inputFormatters: [
+              block.hformatter,
+              block.formatter,
+            ],
             style: TextStyle(color: Colors.black, fontSize: 16, height: 1.4),
             cursorColor: Colors.black,
             backgroundCursorColor: Colors.blue,
