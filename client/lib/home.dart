@@ -16,7 +16,7 @@ class _HomePageState extends State<HomePage> {
   late Database _database;
   List<Map<String, dynamic>> _notes = [];
   List<Map<String, dynamic>> _folders = [];
-  String _searchQuery = '';
+  String searchQuery = '';
 
   @override
   void initState() {
@@ -169,7 +169,7 @@ class _HomePageState extends State<HomePage> {
     );
     setState(() {
       _notes = notes;
-      _searchQuery = query;
+      searchQuery = query;
     });
   }
 

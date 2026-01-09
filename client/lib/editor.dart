@@ -1,7 +1,6 @@
 import 'package:client/formatters/enterkey.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'editor_controller.dart';
 import 'formatters/header.dart';
 
 // Block used in the editor for multiple paragraphs
@@ -230,18 +229,14 @@ class Editor extends StatefulWidget {
 }
 
 class _EditorState extends State<Editor> {
-  late final RichTextEditingController _controller;
   late final TextEditingController _titleController;
-  final FocusNode _focusNode = FocusNode();
 
   int _isSync = 0;
 
   @override
   void initState() {
     super.initState();
-    _controller = RichTextEditingController();
     _titleController = TextEditingController(text: widget.initialTitle);
-    _controller.text = widget.initialContent;
     _isSync = widget.initialSyncStatus;
   }
 
@@ -255,10 +250,8 @@ class _EditorState extends State<Editor> {
   void dispose() {
     // TODO: somehow need to get all text + text style from the Editor
     // TODO: to convert them into markdown and store them in the sqlite db
-    widget.onSave(_titleController.text, _controller.text, _isSync);
-    _controller.dispose();
+    //widget.onSave(_titleController.text, _controller.text, _isSync);
     _titleController.dispose();
-    _focusNode.dispose();
     super.dispose();
   }
 
