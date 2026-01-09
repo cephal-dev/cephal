@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
@@ -14,7 +16,7 @@ class _HomePageState extends State<HomePage> {
   late Database _database;
   List<Map<String, dynamic>> _notes = [];
   List<Map<String, dynamic>> _folders = [];
-  String _searchQuery = '';
+  String searchQuery = '';
 
   @override
   void initState() {
@@ -31,20 +33,23 @@ class _HomePageState extends State<HomePage> {
               'CREATE TABLE notes('
               'id INTEGER PRIMARY KEY AUTOINCREMENT, '
               'title TEXT, '
-              'body TEXT, '
-              'created_at TEXT DEFAULT CURRENT_TIMESTAMP, '
-              'updated_at TEXT DEFAULT CURRENT_TIMESTAMP, '
+              'body TEXT NOT NULL DEFAULT \'\', '
+              'created_at INTEGER NOT NULL DEFAULT (strftime(\'%s\',\'now\')),'
+              'updated_at INTEGER NOT NULL DEFAULT (strftime(\'%s\',\'now\')), '
               'is_sync INT DEFAULT 0, '
               'folder_id INTEGER);',
             )
             .then((_) {
-              return db.execute(
-                'CREATE VIRTUAL TABLE notes_fts USING fts5('
-                'title,'
-                'body,'
-                'content=\'notes\','
-                'content_rowid=\'id\');',
-              );
+               final ftsTableSql = Platform.isLinux
+              ? '''
+                CREATE VIRTUAL TABLE notes_fts
+                USING fts5(title, body, content='notes', content_rowid='id')
+              '''
+              : '''
+                CREATE VIRTUAL TABLE notes_fts
+                USING fts4(title, body, content='notes')
+              ''';
+              return db.execute(ftsTableSql);
             })
             .then((_) {
               return db.execute(
@@ -164,7 +169,7 @@ class _HomePageState extends State<HomePage> {
     );
     setState(() {
       _notes = notes;
-      _searchQuery = query;
+      searchQuery = query;
     });
   }
 
