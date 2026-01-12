@@ -123,8 +123,8 @@ EditorBlocks → text → lost on dispose
 
 ## What
 
-- Every text change updates the corresponding Block.content
-- Header changes update Block.type
+- Every text change updates the corresponding `Block.content`
+- Header changes update `Block.type`
 
 ## Why
 
