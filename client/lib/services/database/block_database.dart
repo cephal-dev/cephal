@@ -36,19 +36,21 @@ class BlockDatabase {
     await db.insert('blocks', {
       'id': block.id,
       'note_id': block.noteId,
-      'content': block.content ?? '',
+      'content': block.content,
       'type': block.type.toString(),
       'order': block.order,
       'created_at': block.createdAt.millisecondsSinceEpoch,
       'updated_at': block.updatedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-
+/*
     // Optionally update FTS
     await db.insert('blocks_fts', {
       'rowid': block.id,
-      'content': block.content ?? '',
+      'content': block.content,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+*/
   }
+
 
   Future<void> upsertBlock(Block block, {Transaction? txn}) async {
     final db = txn ?? await database;
@@ -63,7 +65,7 @@ class BlockDatabase {
       await db.update(
         'blocks',
         {
-          'content': block.content ?? '',
+          'content': block.content,
           'type': block.type.toString(),
           'order': block.order,
           'updated_at': block.updatedAt.millisecondsSinceEpoch,
@@ -75,7 +77,7 @@ class BlockDatabase {
       // Update FTS
       await db.update(
         'blocks_fts',
-        {'content': block.content ?? ''},
+        {'content': block.content},
         where: 'rowid = ?',
         whereArgs: [block.id],
       );

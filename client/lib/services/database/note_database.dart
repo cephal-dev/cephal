@@ -39,43 +39,67 @@ class NoteDatabase {
   }
 
   /// Create a new note with its blocks (transactional)
-  Future<void> createNote(Note note) async {
-    final db = await database;
-    await db.transaction((txn) async {
-      await txn.insert('notes', {
-        'id': note.id,
-        'title': note.title,
-        'folder_id': note.folderId,
-        'created_at': note.createdAt.millisecondsSinceEpoch,
-        'updated_at': note.updatedAt.millisecondsSinceEpoch,
-        'is_sync': note.isSync,
-      });
-
-      for (var block in note.blocks) {
-        await BlockDatabase.instance.insertBlock(block, txn: txn);
-      }
+  Future<void> insertNote(Note note, {Transaction? txn}) async {
+    final db = txn ?? await database;
+    await db.insert('notes', {
+      'id': note.id,
+      'title': note.title,
+      'folder_id': note.folderId,
+      'created_at': note.createdAt.millisecondsSinceEpoch,
+      'updated_at': note.updatedAt.millisecondsSinceEpoch,
+      'is_sync': note.isSync,
     });
+
+    for (var block in note.blocks) {
+      await BlockDatabase.instance.insertBlock(block, txn: txn);
+    }
   }
 
   /// Update note and its blocks transactionally
-  Future<void> updateNote(Note note) async {
+  Future<void> updateNote(Note note, {Transaction? txn}) async {
+    final db = txn ?? await database;
+    await db.update(
+      'notes',
+      {
+        'title': note.title,
+        'folder_id': note.folderId,
+        'updated_at': note.updatedAt.millisecondsSinceEpoch,
+        'is_sync': note.isSync,
+      },
+      where: 'id = ?',
+      whereArgs: [note.id],
+    );
+
+    // Update or insert blocks
+    for (var block in note.blocks) {
+      await BlockDatabase.instance.upsertBlock(block, txn: txn);
+    }
+  }
+
+  Future<void> upsertNote(Note note) async {
     final db = await database;
     await db.transaction((txn) async {
-      await txn.update(
+      final exists = await txn.query(
         'notes',
-        {
-          'title': note.title,
-          'folder_id': note.folderId,
-          'updated_at': note.updatedAt.millisecondsSinceEpoch,
-          'is_sync': note.isSync,
-        },
         where: 'id = ?',
         whereArgs: [note.id],
       );
+      print("exists ?");
+      print(exists);
+      if (exists.isEmpty) {
+        await insertNote(note, txn: txn);
+      } else {
+        await updateNote(note, txn: txn);
 
-      // Update or insert blocks
-      for (var block in note.blocks) {
-        await BlockDatabase.instance.upsertBlock(block, txn: txn);
+        /*
+        // Update FTS
+        await db.update(
+          'blocks_fts',
+          {'content': block.content},
+          where: 'rowid = ?',
+          whereArgs: [block.id],
+        );
+        */
       }
     });
   }
