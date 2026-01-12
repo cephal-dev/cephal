@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:client/editor/editor.dart';
-import 'package:client/services/block_factory.dart';
-import 'package:client/services/note_factory.dart';
+import 'package:client/services/factories/block_factory.dart';
+import 'package:client/services/factories/note_factory.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
