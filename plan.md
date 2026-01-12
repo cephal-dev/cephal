@@ -140,7 +140,7 @@ This makes your editor stateless in meaning.
 
 Move logic from:
 
-- `addBlockAfter`
+- `_addBlockAfter`
 - `_deleteBlock`
 
 Into:
