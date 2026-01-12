@@ -1,6 +1,6 @@
 import 'package:client/models/note.dart';
-import 'package:client/services/block_factory.dart';
-import 'package:client/services/id_factory.dart';
+import 'package:client/services/factories/block_factory.dart';
+import 'package:client/services/factories/id_factory.dart';
 
 class NoteFactory {
   /// Create a new note with at least one initial block

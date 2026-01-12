@@ -1,4 +1,4 @@
-import '../models/block.dart';
+import '../../models/block.dart';
 import 'id_factory.dart';
 
 class BlockFactory {
