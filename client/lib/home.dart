@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:client/editor/editor.dart';
+import 'package:client/services/block_factory.dart';
+import 'package:client/services/note_factory.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
-import 'editor.dart';
 
 import 'package:client/models/note.dart';
 
@@ -140,7 +142,7 @@ class _HomePageState extends State<HomePage> {
     );
     _loadNotes();
   }
-
+/*
   Future<Note?> _loadNote(int id) async {
     final List<Map<String, dynamic>> result = await _database.rawQuery(
       'SELECT * FROM notes WHERE id = ?',
@@ -156,7 +158,7 @@ class _HomePageState extends State<HomePage> {
     }
     return null;
   }
-
+*/
   Future<void> _searchNotes(String query) async {
     if (query.isEmpty) {
       _loadNotes();
@@ -219,31 +221,44 @@ class _HomePageState extends State<HomePage> {
     _loadNotes();
   }
 
-  void _navigateToEditor(context, {Map<String, dynamic>? note}) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder:
-            (context) => Editor(
-              onSave: (title, content, is_sync) {
-                if (title == "") {
-                  if (content == "") {
-                    return;
-                  }
-                }
-                if (note != null) {
-                  _updateNote(note['id'], title, content, is_sync);
-                } else {
-                  _addNote(title, content);
-                }
-              },
-              initialTitle: note?['title'] as String? ?? '',
-              initialContent: note?['body'] as String? ?? '',
-              initialSyncStatus: note?['is_sync'] as int? ?? 0,
-            ),
-      ),
+Future<void> _navigateToEditor(
+  BuildContext context, {
+  Map<String, dynamic>? noteRow,
+}) async {
+  late final Note note;
+
+  if (noteRow == null) {
+    // New note
+    note = NoteFactory.create();
+  } else {
+    // Existing note (temporary body → block bridge)
+    note = Note(
+      id: noteRow['id'].toString(),
+      title: noteRow['title'] ?? '',
+      folderId: noteRow['folder_id']?.toString(),
+      isSync: noteRow['is_sync'] ?? 0,
+      createdAt: DateTime.parse(noteRow['created_at']),
+      updatedAt: DateTime.parse(noteRow['updated_at']),
+      blocks: [
+        BlockFactory.create(
+          noteId: noteRow['id'].toString(),
+          content: noteRow['body'] ?? '',
+          order: 0,
+        ),
+      ],
     );
   }
+
+  await Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => Editor(note: note),
+    ),
+  );
+
+  // Refresh list after editor closes
+  _loadNotes();
+}
 
   void _showCreateFolderDialog(BuildContext context) {
     final TextEditingController _folderNameController = TextEditingController();
@@ -339,7 +354,7 @@ class _HomePageState extends State<HomePage> {
             return ListTile(
               title: Text(note['title'] as String),
               subtitle: Text("Updated: $formattedDate"),
-              onTap: () => _navigateToEditor(context, note: note),
+              onTap: () => _navigateToEditor(context, noteRow: note),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
