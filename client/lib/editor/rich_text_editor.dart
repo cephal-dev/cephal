@@ -2,7 +2,7 @@
 import 'package:client/editor/editor_block.dart';
 import 'package:client/editor/formatters/header.dart';
 import 'package:client/models/block.dart';
-import 'package:client/services/block_factory.dart';
+import 'package:client/services/factories/block_factory.dart';
 import 'package:flutter/material.dart';
 
 class RichTextEditor extends StatefulWidget {
