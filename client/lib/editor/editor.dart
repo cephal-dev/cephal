@@ -1,23 +1,13 @@
+import 'package:client/editor/rich_text_editor.dart';
+import 'package:client/models/note.dart';
 import 'package:flutter/material.dart';
-import '../models/note.dart';
-
 
 class Editor extends StatefulWidget {
   final Function(String, String, int) onSave;
-  final String initialTitle;
-  final String initialContent;
-  final int initialSyncStatus;
 
   final Note note;
 
-  const Editor({
-    super.key,
-    required this.onSave,
-    required this.note,
-    this.initialTitle = '',
-    this.initialContent = '',
-    this.initialSyncStatus = 0,
-  });
+  const Editor({super.key, required this.onSave, required this.note});
 
   @override
   State<Editor> createState() => _EditorState();
@@ -26,18 +16,18 @@ class Editor extends StatefulWidget {
 class _EditorState extends State<Editor> {
   late final TextEditingController _titleController;
 
-  int _isSync = 0;
+  late int? isSync;
 
   @override
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.note.title);
-    _isSync = widget.initialSyncStatus;
+    isSync = widget.note.isSync;
   }
 
   void _toggleSyncStatus() {
     setState(() {
-      _isSync = _isSync == 1 ? 0 : 1;
+      isSync = isSync == 1 ? 0 : 1;
     });
   }
 
@@ -76,8 +66,8 @@ class _EditorState extends State<Editor> {
             ),
             IconButton(
               icon: Icon(
-                _isSync == 0 ? Icons.sync_disabled : Icons.sync,
-                color: _isSync == 0 ? Colors.red : Colors.green,
+                isSync == 0 ? Icons.sync_disabled : Icons.sync,
+                color: isSync == 0 ? Colors.red : Colors.green,
               ),
               onPressed: _toggleSyncStatus,
             ),
@@ -86,7 +76,11 @@ class _EditorState extends State<Editor> {
       ),
       body: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(children: [Expanded(child: RichTextEditor(widget.note.blco))]),
+        child: Column(
+          children: [
+            Expanded(child: RichTextEditor(blocks: widget.note.blocks)),
+          ],
+        ),
       ),
     );
   }
