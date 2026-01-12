@@ -7,7 +7,7 @@ class Note {
   final DateTime createdAt;
   DateTime updatedAt;
   final List<Block> blocks;
-  int? isSync;
+  int isSync;
 
   Note({
     required this.id,
@@ -15,5 +15,7 @@ class Note {
     this.folderId,
     required this.createdAt,
     required this.updatedAt,
+    required this.blocks,
+    required this.isSync,
   });
 }

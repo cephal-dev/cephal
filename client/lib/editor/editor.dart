@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 class Editor extends StatefulWidget {
   final Function(String, String, int) onSave;
-
   final Note note;
 
   const Editor({super.key, required this.onSave, required this.note});
