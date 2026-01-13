@@ -160,8 +160,9 @@ class _HomePageState extends State<HomePage> {
                   IconButton(
                     icon: const Icon(Icons.delete),
                     onPressed:
-                        () => {
-                          //_deleteNote(note['id']),
+                        () async {
+                          await NoteDatabase.instance.deleteNote(note.id);
+                          await _loadNotes();
                         },
                   ),
                 ],
