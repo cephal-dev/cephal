@@ -14,7 +14,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late Database _database;
+  late Database database;
   List<Note> _notes = [];
   List<Folder> _folders = [];
   String searchQuery = '';
@@ -26,7 +26,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _initDatabase() async {
-    _database = await NoteDatabase.instance.database;
+    database = await NoteDatabase.instance.database;
     await _loadNotes();
   }
 
@@ -130,7 +130,7 @@ class _HomePageState extends State<HomePage> {
                 },
                 trailing: IconButton(
                   icon: const Icon(Icons.delete),
-                  onPressed: () => {
+                  onPressed: () {
                     // _deleteFolder(folder['id']),
                   }
                 ),
