@@ -117,13 +117,12 @@ class RichTextEditorState extends State<RichTextEditor> {
 
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: EditableText(
+          child: TextField(
             controller: editorBlock.controller,
             focusNode: editorBlock.focusNode,
             inputFormatters: [editorBlock.hformatter, editorBlock.formatter],
             style: TextStyle(color: Colors.black, fontSize: 16, height: 1.4),
             cursorColor: Colors.black,
-            backgroundCursorColor: Colors.blue,
             maxLines: null,
 
             // TODO the cursor is always very high but it must not
