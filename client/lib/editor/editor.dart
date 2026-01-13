@@ -18,6 +18,9 @@ class _EditorState extends State<Editor> {
 
   late int? isSync;
 
+  final GlobalKey<RichTextEditorState> _editorKey =
+      GlobalKey<RichTextEditorState>();
+
   @override
   void initState() {
     super.initState();
@@ -33,25 +36,12 @@ class _EditorState extends State<Editor> {
 
   /// Persist all blocks + note when leaving
   Future<void> _persistNote() async {
-    print("persisting");
     widget.note.title = _titleController.text;
-    print(widget.note.title);
     await NoteDatabase.instance.upsertNote(widget.note);
-    /*
-    for (int i = 0; i < widget.note.blocks.length; i++) {
-      final block = widget.note.blocks[i];
-      //block.content = controllers[i].text;
-
-      await BlockDatabase.instance.upsertBlock(block);
-    }
-    */
   }
 
   @override
   void dispose() {
-    // TODO: somehow need to get all text + text style from the Editor
-    // TODO: to convert them into markdown and store them in the sqlite db
-    //widget.onSave(_titleController.text, _controller.text, _isSync);
     super.dispose();
   }
 
@@ -60,7 +50,6 @@ class _EditorState extends State<Editor> {
     // ignore: deprecated_member_use
     return PopScope(
       onPopInvokedWithResult: (didPop, result) async {
-        print("here");
         await _persistNote();
       },
       child: Scaffold(
@@ -80,8 +69,12 @@ class _EditorState extends State<Editor> {
                     color: Colors.black,
                   ),
                   autofocus: true,
-                  onSubmitted: (value) {
-                    // TODO focus the first node when pressing enter
+                  onSubmitted: (_) {
+                    FocusScope.of(context).unfocus();
+
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      _editorKey.currentState?.focusFirstBlock();
+                    });
                   },
                 ),
               ),
@@ -99,7 +92,12 @@ class _EditorState extends State<Editor> {
           padding: const EdgeInsets.all(12),
           child: Column(
             children: [
-              Expanded(child: RichTextEditor(blocks: widget.note.blocks)),
+              Expanded(
+                child: RichTextEditor(
+                  blocks: widget.note.blocks,
+                  key: _editorKey,
+                ),
+              ),
             ],
           ),
         ),

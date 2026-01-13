@@ -1,4 +1,3 @@
-
 import 'package:client/editor/editor_block.dart';
 import 'package:client/editor/formatters/header.dart';
 import 'package:client/models/block.dart';
@@ -10,10 +9,10 @@ class RichTextEditor extends StatefulWidget {
   const RichTextEditor({super.key, required this.blocks});
 
   @override
-  _RichTextEditorState createState() => _RichTextEditorState();
+  RichTextEditorState createState() => RichTextEditorState();
 }
 
-class _RichTextEditorState extends State<RichTextEditor> {
+class RichTextEditorState extends State<RichTextEditor> {
   Color cursorColor = Colors.black;
   TextStyle style = TextStyle(color: Colors.black);
   Color backgroundCursorColor = Colors.blue;
@@ -41,11 +40,11 @@ class _RichTextEditorState extends State<RichTextEditor> {
 
   @override
   void dispose() {
-    // TODO: implement dispose
-    //for (var block in blocks) {
-    //  print(block.controller.text);
-    //}
     super.dispose();
+  }
+
+  void focusFirstBlock() {
+    editorBlocks[0].focusNode.requestFocus();
   }
 
   void _addBlockAfter(EditorBlock editorBlock) {
