@@ -44,6 +44,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void focusFirstBlock() {
+    if (editorBlocks.isEmpty) return;
     editorBlocks[0].focusNode.requestFocus();
   }
 
