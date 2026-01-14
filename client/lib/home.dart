@@ -30,12 +30,19 @@ class _HomePageState extends State<HomePage> {
   Future<void> _initDatabase() async {
     database = await NoteDatabase.instance.database;
     await _loadNotes();
+    await _loadFolders();
   }
 
   Future<void> _loadNotes() async {
     final notes = await NoteDatabase.instance.listNotes();
     setState(() => _notes = notes);
+  }
 
+  Future<void> _loadFolders() async {
+    final folders = await FolderDatabase.instance.listFolders();
+    setState(() {
+      _folders = folders;
+    });
   }
 
   Future<void> _navigateToEditor(
@@ -73,11 +80,12 @@ class _HomePageState extends State<HomePage> {
             ),
             TextButton(
               child: const Text('Create'),
-              onPressed: () {
+              onPressed: () async {
                 if (_folderNameController.text.isNotEmpty) {
                   final folder = FolderFactory.create(name: _folderNameController.text);
                   FolderDatabase.instance.insertFolder(folder);
                   Navigator.of(context).pop();
+                  await _loadFolders();
                 }
               },
             ),
@@ -135,6 +143,7 @@ class _HomePageState extends State<HomePage> {
                   icon: const Icon(Icons.delete),
                   onPressed: () async {
                     FolderDatabase.instance.deleteFolder(folder.id);
+                    await _loadFolders();
                   }
                 ),
               ),
