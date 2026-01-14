@@ -91,8 +91,7 @@ class FolderDatabase {
     );
   }
 
-  Future<List<Folder>> listFolders(
-    Database db, {
+  Future<List<Folder>> listFolders({
     Transaction? txn,
     bool orderByUpdated = true,
   }) async {
