@@ -124,7 +124,11 @@ class RichTextEditorState extends State<RichTextEditor> {
             style: TextStyle(color: Colors.black, fontSize: 16, height: 1.4),
             cursorColor: Colors.black,
             maxLines: null,
-
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              isCollapsed: true,
+              contentPadding: EdgeInsets.zero,
+            ),
             // TODO the cursor is always very high but it must not
             strutStyle: const StrutStyle(
               forceStrutHeight: true,
