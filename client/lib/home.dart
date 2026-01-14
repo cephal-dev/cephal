@@ -1,7 +1,9 @@
 
 import 'package:client/editor/editor.dart';
 import 'package:client/models/folder.dart';
+import 'package:client/services/database/folder_database.dart';
 import 'package:client/services/database/note_database.dart';
+import 'package:client/services/factories/folder_factory.dart';
 import 'package:client/services/factories/note_factory.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -73,7 +75,8 @@ class _HomePageState extends State<HomePage> {
               child: const Text('Create'),
               onPressed: () {
                 if (_folderNameController.text.isNotEmpty) {
-                  //_createFolder(_folderNameController.text, null);
+                  final folder = FolderFactory.create(name: _folderNameController.text);
+                  FolderDatabase.instance.insertFolder(folder);
                   Navigator.of(context).pop();
                 }
               },
@@ -124,14 +127,14 @@ class _HomePageState extends State<HomePage> {
               color: Colors.grey[200],
               child: ListTile(
                 leading: const Icon(Icons.folder),
-                title: Text(folder.name as String),
+                title: Text(folder.name),
                 onTap: () {
                   // Handle folder tap, e.g., navigate to folder contents
                 },
                 trailing: IconButton(
                   icon: const Icon(Icons.delete),
-                  onPressed: () {
-                    // _deleteFolder(folder['id']),
+                  onPressed: () async {
+                    FolderDatabase.instance.deleteFolder(folder.id);
                   }
                 ),
               ),
