@@ -16,9 +16,9 @@ class FolderDatabase {
       CREATE TABLE folders(
         id TEXT PRIMARY KEY,
         name TEXT,
-        parent_id TEXT;
+        parent_id TEXT,
         created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
       )
     ''');
 
@@ -34,8 +34,8 @@ class FolderDatabase {
       'id': folder.id,
       'name': folder.name,
       'parent_id': folder.parentId,
-      'created_at': folder.createdAt,
-      'updated_at': folder.updatedAt,
+      'created_at': folder.createdAt.millisecondsSinceEpoch,
+      'updated_at': folder.updatedAt.millisecondsSinceEpoch,
     });
   }
 
