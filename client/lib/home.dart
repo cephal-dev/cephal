@@ -1,14 +1,14 @@
-
 import 'package:client/editor/editor.dart';
 import 'package:client/models/folder.dart';
 import 'package:client/services/database/folder_database.dart';
 import 'package:client/services/database/note_database.dart';
 import 'package:client/services/factories/folder_factory.dart';
 import 'package:client/services/factories/note_factory.dart';
+import 'package:client/models/note.dart';
+
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
-import 'package:client/models/note.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -45,11 +45,8 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Future<void> _navigateToEditor(
-    BuildContext context, {
-    Note? note,
-  }) async {
-    final editorNote = note ?? NoteFactory.create(); 
+  Future<void> _navigateToEditor(BuildContext context, {Note? note}) async {
+    final editorNote = note ?? NoteFactory.create();
 
     await Navigator.push(
       context,
@@ -82,7 +79,9 @@ class _HomePageState extends State<HomePage> {
               child: const Text('Create'),
               onPressed: () async {
                 if (_folderNameController.text.isNotEmpty) {
-                  final folder = FolderFactory.create(name: _folderNameController.text);
+                  final folder = FolderFactory.create(
+                    name: _folderNameController.text,
+                  );
                   FolderDatabase.instance.insertFolder(folder);
                   Navigator.of(context).pop();
                   await _loadFolders();
@@ -92,6 +91,55 @@ class _HomePageState extends State<HomePage> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildNoteTile(Note note) {
+    final isSync = note.isSync == 1;
+
+    return ListTile(
+      title: Text(note.title),
+      //subtitle: Text("Updated: $formattedDate"),
+      onTap: () => _navigateToEditor(context, note: note),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: Icon(
+              isSync ? Icons.sync : Icons.sync_disabled,
+              color: isSync ? Colors.green : Colors.red,
+            ),
+            onPressed: () {},
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete),
+            onPressed: () async {
+              await NoteDatabase.instance.deleteNote(note.id);
+              await _loadNotes();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFolderTile(Folder folder, {bool isHovering = false}) {
+    return Container(
+      color: isHovering ? Colors.blue.withOpacity(0.15) : Colors.grey[200],
+      child: ListTile(
+        leading: const Icon(Icons.folder),
+        title: Text(folder.name),
+        onTap: () {
+          // Handle folder tap, e.g., navigate to folder contents
+        },
+        trailing: IconButton(
+          icon: const Icon(Icons.delete),
+          onPressed: () async {
+            FolderDatabase.instance.deleteFolder(folder.id);
+            await _loadFolders();
+          },
+        ),
+      ),
     );
   }
 
@@ -131,53 +179,42 @@ class _HomePageState extends State<HomePage> {
         itemBuilder: (context, index) {
           if (index < _folders.length) {
             final folder = _folders[index];
-            return Container(
-              color: Colors.grey[200],
-              child: ListTile(
-                leading: const Icon(Icons.folder),
-                title: Text(folder.name),
-                onTap: () {
-                  // Handle folder tap, e.g., navigate to folder contents
-                },
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete),
-                  onPressed: () async {
-                    FolderDatabase.instance.deleteFolder(folder.id);
-                    await _loadFolders();
-                  }
-                ),
-              ),
+            return DragTarget<Note>(
+              builder: (context, candidateData, rejectedData) {
+                return _buildFolderTile(
+                  folder,
+                  isHovering: candidateData.isNotEmpty,
+                );
+              },
+              onAcceptWithDetails: (DragTargetDetails<Note> details) async {
+                print("here");
+                final note = details.data;
+                setState(() {
+                  note.folderId = folder.id;
+                });
+                print(note.folderId);
+                await NoteDatabase.instance.updateNote(note);
+              },
             );
           } else {
             final noteIndex = index - _folders.length;
             final note = _notes[noteIndex];
             //final updatedAt = DateTime.parse(note.updatedAt as String);
             //final formattedDate =
-             //   "${updatedAt.day}/${updatedAt.month}/${updatedAt.year}";
-            final isSync = note.isSync == 1;
-            return ListTile(
-              title: Text(note.title),
-              //subtitle: Text("Updated: $formattedDate"),
-              onTap: () => _navigateToEditor(context, note: note),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      isSync ? Icons.sync : Icons.sync_disabled,
-                      color: isSync ? Colors.green : Colors.red,
-                    ),
-                    onPressed: () {},
+            //   "${updatedAt.day}/${updatedAt.month}/${updatedAt.year}";
+            return Draggable<Note>(
+              data: note,
+              child: _buildNoteTile(note),
+              childWhenDragging: Opacity(opacity: 0.7),
+              feedback: Material(
+                color: Colors.transparent,
+                child: Opacity(
+                  opacity: 0.85,
+                  child: SizedBox(
+                    width: MediaQuery.of(context).size.width * 0.8,
+                    child: _buildNoteTile(note),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.delete),
-                    onPressed:
-                        () async {
-                          await NoteDatabase.instance.deleteNote(note.id);
-                          await _loadNotes();
-                        },
-                  ),
-                ],
+                ),
               ),
             );
           }
