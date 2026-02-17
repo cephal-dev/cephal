@@ -118,4 +118,5 @@ class FolderDatabase {
     }
     return folders;
   }
+
 }

@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:client/editor/editor.dart';
 import 'package:client/models/folder.dart';
 import 'package:client/services/database/folder_database.dart';
@@ -9,7 +11,6 @@ import 'package:client/models/note.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
-
 class HomePage extends StatefulWidget {
   @override
   _HomePageState createState() => _HomePageState();
@@ -19,6 +20,7 @@ class _HomePageState extends State<HomePage> {
   late Database database;
   List<Note> _notes = [];
   List<Folder> _folders = [];
+  Map<String, List<Note>> _notesInFolder = HashMap();
   String searchQuery = '';
 
   @override
@@ -35,7 +37,13 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadNotes() async {
     final notes = await NoteDatabase.instance.listNotes();
-    setState(() => _notes = notes);
+    setState(() {
+      _notes = notes;
+      _notesInFolder = groupBy(
+        notes,
+        (Note note) => note.folderId ?? 'no_folder',
+      );
+    });
   }
 
   Future<void> _loadFolders() async {
@@ -43,6 +51,15 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _folders = folders;
     });
+  }
+
+  Map<K, List<T>> groupBy<T, K>(Iterable<T> list, K Function(T) keyFunction) {
+    final map = <K, List<T>>{};
+    for (final element in list) {
+      final key = keyFunction(element);
+      map.putIfAbsent(key, () => []).add(element);
+    }
+    return map;
   }
 
   Future<void> _navigateToEditor(BuildContext context, {Note? note}) async {
@@ -124,21 +141,18 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildFolderTile(Folder folder, {bool isHovering = false}) {
-    return Container(
-      color: isHovering ? Colors.blue.withOpacity(0.15) : Colors.grey[200],
-      child: ListTile(
-        leading: const Icon(Icons.folder),
-        title: Text(folder.name),
-        onTap: () {
-          // Handle folder tap, e.g., navigate to folder contents
+    final notes = _notesInFolder[folder.id] ?? [];
+
+    return ExpansionTile(
+      leading: const Icon(Icons.folder),
+      title: Text(folder.name),
+      children: notes.map((note) => _buildNoteTile(note)).toList(),
+      trailing: IconButton(
+        icon: const Icon(Icons.delete),
+        onPressed: () async {
+          FolderDatabase.instance.deleteFolder(folder.id);
+          await _loadFolders();
         },
-        trailing: IconButton(
-          icon: const Icon(Icons.delete),
-          onPressed: () async {
-            FolderDatabase.instance.deleteFolder(folder.id);
-            await _loadFolders();
-          },
-        ),
       ),
     );
   }
@@ -187,13 +201,13 @@ class _HomePageState extends State<HomePage> {
                 );
               },
               onAcceptWithDetails: (DragTargetDetails<Note> details) async {
-                print("here");
                 final note = details.data;
                 setState(() {
                   note.folderId = folder.id;
                 });
                 print(note.folderId);
                 await NoteDatabase.instance.updateNote(note);
+                await _loadNotes();
               },
             );
           } else {

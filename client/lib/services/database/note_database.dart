@@ -141,6 +141,7 @@ class NoteDatabase {
     final db = await database;
     final notesResult = await db.query(
       'notes',
+      // where: 'folder_id IS NULL',
       orderBy: orderByUpdated ? 'updated_at DESC' : null,
     );
 
