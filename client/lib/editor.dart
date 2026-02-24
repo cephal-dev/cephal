@@ -1,8 +1,11 @@
 import 'package:client/formatters/enterkey.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'editor_controller.dart';
 import 'formatters/header.dart';
+import 'package:client/theme/theme_config.dart';
+import 'package:client/theme/theme_provider.dart';
 
 // Block used in the editor for multiple paragraphs
 class EditorBlock {
@@ -73,29 +76,42 @@ class CustomTextController extends TextEditingController {
     required bool withComposing,
   }) {
     final text = this.text;
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final isDarkMode = themeProvider.isDarkMode;
 
     if (headerState.isHeader == 1) {
       return TextSpan(
         text: text,
-        style: style?.copyWith(fontSize: 30, height: 2.0),
+        style: isDarkMode 
+            ? AppTheme.editorHeader1Style.copyWith(color: Colors.white)
+            : AppTheme.editorHeader1Style,
       );
     }
 
     if (headerState.isHeader == 2) {
       return TextSpan(
         text: text,
-        style: style?.copyWith(fontSize: 25, height: 1.8),
+        style: isDarkMode
+            ? AppTheme.editorHeader2Style.copyWith(color: Colors.white)
+            : AppTheme.editorHeader2Style,
       );
     }
 
     if (headerState.isHeader == 3) {
       return TextSpan(
         text: text,
-        style: style?.copyWith(fontSize: 20, height: 1.5),
+        style: isDarkMode
+            ? AppTheme.editorHeader3Style.copyWith(color: Colors.white)
+            : AppTheme.editorHeader3Style,
       );
     }
 
-    return TextSpan(text: text, style: style);
+    return TextSpan(
+      text: text,
+      style: isDarkMode 
+          ? AppTheme.editorBodyStyleDark
+          : AppTheme.editorBodyStyle,
+    );
   }
 }
 
@@ -186,24 +202,31 @@ class _RichTextEditorState extends State<RichTextEditor> {
 
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: EditableText(
-            controller: block.controller,
-            focusNode: block.focusNode,
-            inputFormatters: [
-              block.hformatter,
-              block.formatter,
-            ],
-            style: TextStyle(color: Colors.black, fontSize: 16, height: 1.4),
-            cursorColor: Colors.black,
-            backgroundCursorColor: Colors.blue,
-            maxLines: null,
+          child: Consumer<ThemeProvider>(
+            builder: (context, themeProvider, child) {
+              final isDarkMode = themeProvider.isDarkMode;
+              return EditableText(
+                controller: block.controller,
+                focusNode: block.focusNode,
+                inputFormatters: [
+                  block.hformatter,
+                  block.formatter,
+                ],
+                style: isDarkMode
+                    ? AppTheme.editorBodyStyleDark
+                    : AppTheme.editorBodyStyle,
+                cursorColor: Theme.of(context).colorScheme.primary,
+                backgroundCursorColor: Theme.of(context).colorScheme.primary,
+                maxLines: null,
 
-            // TODO the cursor is always very high but it must not
-            strutStyle: const StrutStyle(
-              forceStrutHeight: true,
-              height: 1.6,
-              fontSize: 20, // must be >= largest header font
-            ),
+                // TODO the cursor is always very high but it must not
+                strutStyle: const StrutStyle(
+                  forceStrutHeight: true,
+                  height: 1.6,
+                  fontSize: 20, // must be >= largest header font
+                ),
+              );
+            },
           ),
         );
       },

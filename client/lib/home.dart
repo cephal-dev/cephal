@@ -3,9 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'package:provider/provider.dart';
 import 'editor.dart';
 
-import 'package:client/models/note.dart';
+import 'package:client/theme/theme_provider.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -16,7 +17,6 @@ class _HomePageState extends State<HomePage> {
   late Database _database;
   List<Map<String, dynamic>> _notes = [];
   List<Map<String, dynamic>> _folders = [];
-  String _searchQuery = '';
 
   @override
   void initState() {
@@ -121,41 +121,7 @@ class _HomePageState extends State<HomePage> {
     _loadFolders();
   }
 
-  Future<void> _updateFolder(int id, String name, int? parentId) async {
-    await _database.update(
-      'folders',
-      {'name': name, 'parent_id': parentId},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-    _loadFolders();
-  }
 
-  Future<void> _moveNoteToFolder(int noteId, int? folderId) async {
-    await _database.update(
-      'notes',
-      {'folder_id': folderId},
-      where: 'id = ?',
-      whereArgs: [noteId],
-    );
-    _loadNotes();
-  }
-
-  Future<Note?> _loadNote(int id) async {
-    final List<Map<String, dynamic>> result = await _database.rawQuery(
-      'SELECT * FROM notes WHERE id = ?',
-      [id],
-    );
-    if (result.isNotEmpty) {
-      return Note(
-        id: result[0]['id'],
-        title: result[0]['title'],
-        body: result[0]['body'],
-        folder_id: result[0]['folder_id'],
-      );
-    }
-    return null;
-  }
 
   Future<void> _searchNotes(String query) async {
     if (query.isEmpty) {
@@ -169,7 +135,6 @@ class _HomePageState extends State<HomePage> {
     );
     setState(() {
       _notes = notes;
-      _searchQuery = query;
     });
   }
 
@@ -289,6 +254,17 @@ class _HomePageState extends State<HomePage> {
             icon: const Icon(Icons.create_new_folder),
             onPressed: () => _showCreateFolderDialog(context),
             tooltip: 'Create Folder',
+          ),
+          Consumer<ThemeProvider>(
+            builder: (context, themeProvider, child) {
+              return IconButton(
+                icon: Icon(
+                  themeProvider.isDarkMode ? Icons.brightness_7 : Icons.brightness_4,
+                ),
+                onPressed: () => themeProvider.toggleTheme(),
+                tooltip: 'Toggle Theme',
+              );
+            },
           ),
         ],
         bottom: PreferredSize(
