@@ -1,10 +1,13 @@
-import 'dart:io';
 
+import 'package:client/editor/editor.dart';
+import 'package:client/models/folder.dart';
+import 'package:client/models/note.dart';
+import 'package:client/services/database/note_database.dart';
+import 'package:client/services/factories/note_factory.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:provider/provider.dart';
-import 'editor.dart';
 
 import 'package:client/theme/theme_provider.dart';
 
@@ -25,189 +28,28 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _initDatabase() async {
-    _database = await openDatabase(
-      join(await getDatabasesPath(), 'notes_database.db'),
-      onCreate: (db, version) {
-        return db
-            .execute(
-              'CREATE TABLE notes('
-              'id INTEGER PRIMARY KEY AUTOINCREMENT, '
-              'title TEXT, '
-              'body TEXT NOT NULL DEFAULT \'\', '
-              'created_at INTEGER NOT NULL DEFAULT (strftime(\'%s\',\'now\')),'
-              'updated_at INTEGER NOT NULL DEFAULT (strftime(\'%s\',\'now\')), '
-              'is_sync INT DEFAULT 0, '
-              'folder_id INTEGER);',
-            )
-            .then((_) {
-               final ftsTableSql = Platform.isLinux
-              ? '''
-                CREATE VIRTUAL TABLE notes_fts
-                USING fts5(title, body, content='notes', content_rowid='id')
-              '''
-              : '''
-                CREATE VIRTUAL TABLE notes_fts
-                USING fts4(title, body, content='notes')
-              ''';
-              return db.execute(ftsTableSql);
-            })
-            .then((_) {
-              return db.execute(
-                'CREATE TRIGGER notes_ai AFTER INSERT ON notes BEGIN '
-                'INSERT INTO notes_fts(rowid, title, body) VALUES (new.id, new.title, new.body);'
-                'END;',
-              );
-            })
-            .then((_) {
-              return db.execute(
-                'CREATE TRIGGER notes_au AFTER UPDATE ON notes BEGIN '
-                'INSERT INTO notes_fts(notes_fts, rowid, title, body) VALUES (\'delete\', old.id, old.title, old.body);'
-                'INSERT INTO notes_fts(rowid, title, body) VALUES (new.id, new.title, new.body);'
-                'END;',
-              );
-            })
-            .then((_) {
-              return db.execute(
-                'CREATE TRIGGER notes_ad AFTER DELETE ON notes BEGIN '
-                'INSERT INTO notes_fts(notes_fts, rowid, title, body) VALUES (\'delete\', old.id, old.title, old.body);'
-                'END;',
-              );
-            })
-            .then((_) {
-              return db.execute(
-                'CREATE TABLE folders('
-                'id INTEGER PRIMARY KEY AUTOINCREMENT, '
-                'name TEXT, '
-                'parent_id INTEGER);',
-              );
-            });
-      },
-      version: 1,
-    );
-    _loadNotes();
-    _loadFolders();
+    _database = await NoteDatabase.instance.database;
+    await _loadNotes();
   }
 
   Future<void> _loadNotes() async {
-    final List<Map<String, dynamic>> notes = await _database.query(
-      'notes',
-      orderBy: "updated_at desc",
-    );
-    setState(() {
-      _notes = notes;
-    });
+    final notes = await NoteDatabase.instance.listNotes();
+    setState(() => _notes = notes);
+
   }
 
-  Future<void> _loadFolders() async {
-    final List<Map<String, dynamic>> folders = await _database.query(
-      'folders',
-      orderBy: "name",
-    );
-    setState(() {
-      _folders = folders;
-    });
-  }
+  Future<void> _navigateToEditor(
+    BuildContext context, {
+    Note? note,
+  }) async {
+    final editorNote = note ?? NoteFactory.create(); 
 
-  Future<void> _createFolder(String name, int? parentId) async {
-    await _database.insert('folders', {
-      'name': name,
-      'parent_id': parentId,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
-    _loadFolders();
-  }
-
-  Future<void> _deleteFolder(int id) async {
-    await _database.delete('folders', where: 'id = ?', whereArgs: [id]);
-    _loadFolders();
-  }
-
-
-
-  Future<void> _searchNotes(String query) async {
-    if (query.isEmpty) {
-      _loadNotes();
-      return;
-    }
-
-    final List<Map<String, dynamic>> notes = await _database.rawQuery(
-      'SELECT notes.* FROM notes JOIN notes_fts ON notes.id = notes_fts.rowid WHERE notes_fts MATCH ?',
-      ['$query'],
-    );
-    setState(() {
-      _notes = notes;
-    });
-  }
-
-  Future<void> _addNote(String title, String content) async {
-    await _database.insert('notes', {
-      'title': title,
-      'body': content,
-      'created_at': DateTime.now().toIso8601String(),
-      'updated_at': DateTime.now().toIso8601String(),
-    });
-    _loadNotes();
-  }
-
-  Future<void> _updateNote(
-    int id,
-    String title,
-    String content,
-    int is_sync,
-  ) async {
-    await _database.update(
-      'notes',
-      {
-        'title': title,
-        'body': content,
-        'updated_at': DateTime.now().toIso8601String(),
-        'is_sync': is_sync,
-      },
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-    _loadNotes();
-  }
-
-  Future<void> _toggleSyncStatus(int id, int currentStatus) async {
-    final newStatus = currentStatus == 1 ? 0 : 1;
-    await _database.update(
-      'notes',
-      {'is_sync': newStatus},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-    _loadNotes();
-  }
-
-  Future<void> _deleteNote(int id) async {
-    await _database.delete('notes', where: 'id = ?', whereArgs: [id]);
-    _loadNotes();
-  }
-
-  void _navigateToEditor(context, {Map<String, dynamic>? note}) {
-    Navigator.push(
+    await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder:
-            (context) => Editor(
-              onSave: (title, content, is_sync) {
-                if (title == "") {
-                  if (content == "") {
-                    return;
-                  }
-                }
-                if (note != null) {
-                  _updateNote(note['id'], title, content, is_sync);
-                } else {
-                  _addNote(title, content);
-                }
-              },
-              initialTitle: note?['title'] as String? ?? '',
-              initialContent: note?['body'] as String? ?? '',
-              initialSyncStatus: note?['is_sync'] as int? ?? 0,
-            ),
-      ),
+      MaterialPageRoute(builder: (_) => Editor(note: editorNote)),
     );
+
+    await _loadNotes();
   }
 
   void _showCreateFolderDialog(BuildContext context) {
@@ -233,7 +75,7 @@ class _HomePageState extends State<HomePage> {
               child: const Text('Create'),
               onPressed: () {
                 if (_folderNameController.text.isNotEmpty) {
-                  _createFolder(_folderNameController.text, null);
+                  //_createFolder(_folderNameController.text, null);
                   Navigator.of(context).pop();
                 }
               },
@@ -280,7 +122,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               onChanged: (query) {
-                _searchNotes(query);
+                //_searchNotes(query);
               },
             ),
           ),
@@ -295,26 +137,28 @@ class _HomePageState extends State<HomePage> {
               color: Colors.grey[200],
               child: ListTile(
                 leading: const Icon(Icons.folder),
-                title: Text(folder['name'] as String),
+                title: Text(folder.name as String),
                 onTap: () {
                   // Handle folder tap, e.g., navigate to folder contents
                 },
                 trailing: IconButton(
                   icon: const Icon(Icons.delete),
-                  onPressed: () => _deleteFolder(folder['id']),
+                  onPressed: () {
+                    // _deleteFolder(folder['id']),
+                  }
                 ),
               ),
             );
           } else {
             final noteIndex = index - _folders.length;
             final note = _notes[noteIndex];
-            final updatedAt = DateTime.parse(note['updated_at'] as String);
-            final formattedDate =
-                "${updatedAt.day}/${updatedAt.month}/${updatedAt.year}";
-            final isSync = note['is_sync'] == 1;
+            //final updatedAt = DateTime.parse(note.updatedAt as String);
+            //final formattedDate =
+             //   "${updatedAt.day}/${updatedAt.month}/${updatedAt.year}";
+            final isSync = note.isSync == 1;
             return ListTile(
-              title: Text(note['title'] as String),
-              subtitle: Text("Updated: $formattedDate"),
+              title: Text(note.title),
+              //subtitle: Text("Updated: $formattedDate"),
               onTap: () => _navigateToEditor(context, note: note),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -324,12 +168,15 @@ class _HomePageState extends State<HomePage> {
                       isSync ? Icons.sync : Icons.sync_disabled,
                       color: isSync ? Colors.green : Colors.red,
                     ),
-                    onPressed:
-                        () => _toggleSyncStatus(note['id'], note['is_sync']),
+                    onPressed: () {},
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete),
-                    onPressed: () => _deleteNote(note['id']),
+                    onPressed:
+                        () async {
+                          await NoteDatabase.instance.deleteNote(note.id);
+                          await _loadNotes();
+                        },
                   ),
                 ],
               ),
