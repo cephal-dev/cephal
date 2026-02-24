@@ -1,12 +1,9 @@
 
 import 'package:client/editor/editor.dart';
-import 'package:client/models/folder.dart';
 import 'package:client/models/note.dart';
 import 'package:client/services/database/note_database.dart';
 import 'package:client/services/factories/note_factory.dart';
 import 'package:flutter/material.dart';
-import 'package:sqflite/sqflite.dart';
-import 'package:path/path.dart';
 import 'package:provider/provider.dart';
 
 import 'package:client/theme/theme_provider.dart';
@@ -17,25 +14,31 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late Database _database;
-  List<Map<String, dynamic>> _notes = [];
-  List<Map<String, dynamic>> _folders = [];
+  List<Note> _notes = [];
 
   @override
   void initState() {
     super.initState();
-    _initDatabase();
-  }
-
-  Future<void> _initDatabase() async {
-    _database = await NoteDatabase.instance.database;
-    await _loadNotes();
+    _loadNotes();
   }
 
   Future<void> _loadNotes() async {
     final notes = await NoteDatabase.instance.listNotes();
     setState(() => _notes = notes);
+  }
 
+  Future<void> _toggleSyncStatus(Note note) async {
+    final updatedNote = Note(
+      id: note.id,
+      title: note.title,
+      folderId: note.folderId,
+      createdAt: note.createdAt,
+      updatedAt: DateTime.now(),
+      blocks: note.blocks,
+      isSync: note.isSync == 1 ? 0 : 1,
+    );
+    await NoteDatabase.instance.updateNote(updatedNote);
+    await _loadNotes();
   }
 
   Future<void> _navigateToEditor(
@@ -129,36 +132,14 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       body: ListView.builder(
-        itemCount: _folders.length + _notes.length,
+        itemCount: _notes.length,
         itemBuilder: (context, index) {
-          if (index < _folders.length) {
-            final folder = _folders[index];
-            return Container(
-              color: Colors.grey[200],
-              child: ListTile(
-                leading: const Icon(Icons.folder),
-                title: Text(folder.name as String),
-                onTap: () {
-                  // Handle folder tap, e.g., navigate to folder contents
-                },
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete),
-                  onPressed: () {
-                    // _deleteFolder(folder['id']),
-                  }
-                ),
-              ),
-            );
-          } else {
-            final noteIndex = index - _folders.length;
-            final note = _notes[noteIndex];
-            //final updatedAt = DateTime.parse(note.updatedAt as String);
-            //final formattedDate =
-             //   "${updatedAt.day}/${updatedAt.month}/${updatedAt.year}";
+            final note = _notes[index];
             final isSync = note.isSync == 1;
+            final formattedDate = "${note.updatedAt.day}/${note.updatedAt.month}/${note.updatedAt.year}";
             return ListTile(
               title: Text(note.title),
-              //subtitle: Text("Updated: $formattedDate"),
+              subtitle: Text("Updated: $formattedDate"),
               onTap: () => _navigateToEditor(context, note: note),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -168,20 +149,18 @@ class _HomePageState extends State<HomePage> {
                       isSync ? Icons.sync : Icons.sync_disabled,
                       color: isSync ? Colors.green : Colors.red,
                     ),
-                    onPressed: () {},
+                    onPressed: () => _toggleSyncStatus(note),
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete),
-                    onPressed:
-                        () async {
-                          await NoteDatabase.instance.deleteNote(note.id);
-                          await _loadNotes();
-                        },
+                    onPressed: () async {
+                      await NoteDatabase.instance.deleteNote(note.id);
+                      await _loadNotes();
+                    },
                   ),
                 ],
               ),
             );
-          }
         },
       ),
       floatingActionButton: FloatingActionButton(
