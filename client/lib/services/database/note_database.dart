@@ -1,5 +1,6 @@
 import 'package:client/models/note.dart';
 import 'package:client/services/database/block_database.dart';
+import 'package:client/services/database/folder_database.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -36,6 +37,8 @@ class NoteDatabase {
 
     // Blocks table delegated to BlockDatabase
     await BlockDatabase.onCreate(db, version);
+    // Folders table delegated to FolderDatabase
+    await FolderDatabase.onCreate(db, version);
   }
 
   /// Create a new note with its blocks (transactional)
@@ -84,8 +87,6 @@ class NoteDatabase {
         where: 'id = ?',
         whereArgs: [note.id],
       );
-      print("exists ?");
-      print(exists);
       if (exists.isEmpty) {
         await insertNote(note, txn: txn);
       } else {
@@ -105,8 +106,8 @@ class NoteDatabase {
   }
 
   /// Delete a note (blocks cascade)
-  Future<void> deleteNote(String noteId) async {
-    final db = await database;
+  Future<void> deleteNote(String noteId, {Transaction? txn}) async {
+    final db = txn ?? await database;
     await db.delete('notes', where: 'id = ?', whereArgs: [noteId]);
     // Blocks are deleted via foreign key ON DELETE CASCADE
   }
@@ -140,6 +141,7 @@ class NoteDatabase {
     final db = await database;
     final notesResult = await db.query(
       'notes',
+      // where: 'folder_id IS NULL',
       orderBy: orderByUpdated ? 'updated_at DESC' : null,
     );
 

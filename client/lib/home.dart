@@ -1,8 +1,14 @@
+import 'dart:collection';
 
 import 'package:client/editor/editor.dart';
 import 'package:client/models/note.dart';
+import 'package:client/models/folder.dart';
+import 'package:client/services/database/folder_database.dart';
 import 'package:client/services/database/note_database.dart';
+import 'package:client/services/factories/folder_factory.dart';
 import 'package:client/services/factories/note_factory.dart';
+import 'package:client/models/note.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,11 +21,20 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<Note> _notes = [];
+  List<Folder> _folders = [];
+  Map<String, List<Note>> _notesInFolder = HashMap();
+  String searchQuery = '';
 
   @override
   void initState() {
     super.initState();
-    _loadNotes();
+    _initDatabase();
+  }
+
+  Future<void> _initDatabase() async {
+    database = await NoteDatabase.instance.database;
+    await _loadNotes();
+    await _loadFolders();
   }
 
   Future<void> _loadNotes() async {
@@ -39,13 +54,33 @@ class _HomePageState extends State<HomePage> {
     );
     await NoteDatabase.instance.updateNote(updatedNote);
     await _loadNotes();
+    setState(() {
+      _notes = notes;
+      _notesInFolder = groupBy(
+        notes,
+        (Note note) => note.folderId ?? 'no_folder',
+      );
+    });
   }
 
-  Future<void> _navigateToEditor(
-    BuildContext context, {
-    Note? note,
-  }) async {
-    final editorNote = note ?? NoteFactory.create(); 
+  Future<void> _loadFolders() async {
+    final folders = await FolderDatabase.instance.listFolders();
+    setState(() {
+      _folders = folders;
+    });
+  }
+
+  Map<K, List<T>> groupBy<T, K>(Iterable<T> list, K Function(T) keyFunction) {
+    final map = <K, List<T>>{};
+    for (final element in list) {
+      final key = keyFunction(element);
+      map.putIfAbsent(key, () => []).add(element);
+    }
+    return map;
+  }
+
+  Future<void> _navigateToEditor(BuildContext context, {Note? note}) async {
+    final editorNote = note ?? NoteFactory.create();
 
     await Navigator.push(
       context,
@@ -76,16 +111,66 @@ class _HomePageState extends State<HomePage> {
             ),
             TextButton(
               child: const Text('Create'),
-              onPressed: () {
+              onPressed: () async {
                 if (_folderNameController.text.isNotEmpty) {
-                  //_createFolder(_folderNameController.text, null);
+                  final folder = FolderFactory.create(
+                    name: _folderNameController.text,
+                  );
+                  FolderDatabase.instance.insertFolder(folder);
                   Navigator.of(context).pop();
+                  await _loadFolders();
                 }
               },
             ),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildNoteTile(Note note) {
+    final isSync = note.isSync == 1;
+
+    return ListTile(
+      title: Text(note.title),
+      //subtitle: Text("Updated: $formattedDate"),
+      onTap: () => _navigateToEditor(context, note: note),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: Icon(
+              isSync ? Icons.sync : Icons.sync_disabled,
+              color: isSync ? Colors.green : Colors.red,
+            ),
+            onPressed: () {},
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete),
+            onPressed: () async {
+              await NoteDatabase.instance.deleteNote(note.id);
+              await _loadNotes();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFolderTile(Folder folder, {bool isHovering = false}) {
+    final notes = _notesInFolder[folder.id] ?? [];
+
+    return ExpansionTile(
+      leading: const Icon(Icons.folder),
+      title: Text(folder.name),
+      children: notes.map((note) => _buildNoteTile(note)).toList(),
+      trailing: IconButton(
+        icon: const Icon(Icons.delete),
+        onPressed: () async {
+          FolderDatabase.instance.deleteFolder(folder.id);
+          await _loadFolders();
+        },
+      ),
     );
   }
 
