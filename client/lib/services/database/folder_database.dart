@@ -1,3 +1,4 @@
+import 'package:client/models/folder.dart';
 import 'package:client/services/database/note_database.dart';
 import 'package:sqflite/sqflite.dart';
 
