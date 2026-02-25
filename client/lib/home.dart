@@ -140,13 +140,31 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _buildDraggableNoteTile(Note note) {
+    return Draggable<Note>(
+      data: note,
+      child: _buildNoteTile(note),
+      childWhenDragging: Opacity(opacity: 0.7),
+      feedback: Material(
+        color: Colors.transparent,
+        child: Opacity(
+          opacity: 0.85,
+          child: SizedBox(
+            width: MediaQuery.of(context).size.width * 0.8,
+            child: _buildNoteTile(note),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFolderTile(Folder folder, {bool isHovering = false}) {
     final notes = _notesInFolder[folder.id] ?? [];
 
     return ExpansionTile(
       leading: const Icon(Icons.folder),
       title: Text(folder.name),
-      children: notes.map((note) => _buildNoteTile(note)).toList(),
+      children: notes.map((note) => _buildDraggableNoteTile(note)).toList(),
       trailing: IconButton(
         icon: const Icon(Icons.delete),
         onPressed: () async {
@@ -216,21 +234,9 @@ class _HomePageState extends State<HomePage> {
             //final updatedAt = DateTime.parse(note.updatedAt as String);
             //final formattedDate =
             //   "${updatedAt.day}/${updatedAt.month}/${updatedAt.year}";
-            return Draggable<Note>(
-              data: note,
-              child: _buildNoteTile(note),
-              childWhenDragging: Opacity(opacity: 0.7),
-              feedback: Material(
-                color: Colors.transparent,
-                child: Opacity(
-                  opacity: 0.85,
-                  child: SizedBox(
-                    width: MediaQuery.of(context).size.width * 0.8,
-                    child: _buildNoteTile(note),
-                  ),
-                ),
-              ),
-            );
+            if (note.folderId == null) {
+              return _buildDraggableNoteTile(note);
+            }
           }
         },
       ),
