@@ -1,14 +1,12 @@
 import 'dart:collection';
 
 import 'package:client/editor/editor.dart';
-import 'package:client/models/note.dart';
 import 'package:client/models/folder.dart';
+import 'package:client/models/note.dart';
 import 'package:client/services/database/folder_database.dart';
 import 'package:client/services/database/note_database.dart';
 import 'package:client/services/factories/folder_factory.dart';
 import 'package:client/services/factories/note_factory.dart';
-import 'package:client/models/note.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -23,18 +21,12 @@ class _HomePageState extends State<HomePage> {
   List<Note> _notes = [];
   List<Folder> _folders = [];
   Map<String, List<Note>> _notesInFolder = HashMap();
-  String searchQuery = '';
 
   @override
   void initState() {
     super.initState();
-    _initDatabase();
-  }
-
-  Future<void> _initDatabase() async {
-    database = await NoteDatabase.instance.database;
-    await _loadNotes();
-    await _loadFolders();
+    _loadNotes();
+    _loadFolders();
   }
 
   Future<void> _loadNotes() async {
@@ -54,19 +46,18 @@ class _HomePageState extends State<HomePage> {
     );
     await NoteDatabase.instance.updateNote(updatedNote);
     await _loadNotes();
-    setState(() {
-      _notes = notes;
-      _notesInFolder = groupBy(
-        notes,
-        (Note note) => note.folderId ?? 'no_folder',
-      );
-    });
+    await _loadFolders();
   }
 
   Future<void> _loadFolders() async {
     final folders = await FolderDatabase.instance.listFolders();
+    final notes = await NoteDatabase.instance.listNotes();
     setState(() {
       _folders = folders;
+      _notesInFolder = groupBy(
+        notes,
+        (Note note) => note.folderId ?? 'no_folder',
+      );
     });
   }
 
@@ -88,6 +79,7 @@ class _HomePageState extends State<HomePage> {
     );
 
     await _loadNotes();
+    await _loadFolders();
   }
 
   void _showCreateFolderDialog(BuildContext context) {
@@ -133,7 +125,7 @@ class _HomePageState extends State<HomePage> {
 
     return ListTile(
       title: Text(note.title),
-      //subtitle: Text("Updated: $formattedDate"),
+      subtitle: Text("Updated: ${note.updatedAt.day}/${note.updatedAt.month}/${note.updatedAt.year}"),
       onTap: () => _navigateToEditor(context, note: note),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -143,13 +135,14 @@ class _HomePageState extends State<HomePage> {
               isSync ? Icons.sync : Icons.sync_disabled,
               color: isSync ? Colors.green : Colors.red,
             ),
-            onPressed: () {},
+            onPressed: () => _toggleSyncStatus(note),
           ),
           IconButton(
             icon: const Icon(Icons.delete),
             onPressed: () async {
               await NoteDatabase.instance.deleteNote(note.id);
               await _loadNotes();
+              await _loadFolders();
             },
           ),
         ],
@@ -235,7 +228,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       body: ListView.builder(
-        itemCount: _notes.length,
+        itemCount: _folders.length + _notes.where((note) => note.folderId == null).length,
         itemBuilder: (context, index) {
           if (index < _folders.length) {
             final folder = _folders[index];
@@ -248,23 +241,25 @@ class _HomePageState extends State<HomePage> {
               },
               onAcceptWithDetails: (DragTargetDetails<Note> details) async {
                 final note = details.data;
-                setState(() {
-                  note.folderId = folder.id;
-                });
-                print(note.folderId);
-                await NoteDatabase.instance.updateNote(note);
+                final updatedNote = Note(
+                  id: note.id,
+                  title: note.title,
+                  folderId: folder.id,
+                  createdAt: note.createdAt,
+                  updatedAt: DateTime.now(),
+                  blocks: note.blocks,
+                  isSync: note.isSync,
+                );
+                await NoteDatabase.instance.updateNote(updatedNote);
                 await _loadNotes();
+                await _loadFolders();
               },
             );
           } else {
             final noteIndex = index - _folders.length;
-            final note = _notes[noteIndex];
-            //final updatedAt = DateTime.parse(note.updatedAt as String);
-            //final formattedDate =
-            //   "${updatedAt.day}/${updatedAt.month}/${updatedAt.year}";
-            if (note.folderId == null) {
-              return _buildDraggableNoteTile(note);
-            }
+            final notesWithoutFolder = _notes.where((note) => note.folderId == null).toList();
+            final note = notesWithoutFolder[noteIndex];
+            return _buildDraggableNoteTile(note);
           }
         },
       ),
