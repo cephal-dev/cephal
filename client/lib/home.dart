@@ -52,12 +52,20 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadFolders() async {
     final folders = await FolderDatabase.instance.listFolders();
     final notes = await NoteDatabase.instance.listNotes();
+    
+    // Debug: Print folder grouping
+    final grouped = groupBy(
+      notes,
+      (Note note) => note.folderId ?? 'no_folder',
+    );
+    print('Folder grouping:');
+    grouped.forEach((key, value) {
+      print('Folder $key: ${value.length} notes');
+    });
+    
     setState(() {
       _folders = folders;
-      _notesInFolder = groupBy(
-        notes,
-        (Note note) => note.folderId ?? 'no_folder',
-      );
+      _notesInFolder = grouped;
     });
   }
 
@@ -170,6 +178,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildFolderTile(Folder folder, {bool isHovering = false}) {
     final notes = _notesInFolder[folder.id] ?? [];
+    
+    print('Building folder tile for ${folder.name}: ${notes.length} notes');
 
     return ExpansionTile(
       leading: const Icon(Icons.folder),
