@@ -8,7 +8,7 @@ class ImageBlockEditor extends StatefulWidget {
   final Function(Block) onBlockDeleted;
   final Function(Block) onAddBlockAfter;
   final bool isFocused;
-  final Function() onFocus;
+  final Function()? onFocus;
 
   const ImageBlockEditor({
     super.key,
@@ -76,7 +76,7 @@ class _ImageBlockEditorState extends State<ImageBlockEditor> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onFocus,
+      onTap: widget.onFocus ?? () {},
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.all(12),
@@ -186,7 +186,7 @@ class _ImageBlockEditorState extends State<ImageBlockEditor> {
                 child: Container(
                   height: 100,
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey[300]!, width: 2, style: BorderStyle.dashed),
+                    border: Border.all(color: Colors.grey[300]!, width: 2),
                     borderRadius: BorderRadius.circular(8),
                     color: Colors.grey[50],
                   ),

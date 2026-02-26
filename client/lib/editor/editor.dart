@@ -1,4 +1,5 @@
 import 'package:client/editor/rich_text_editor.dart';
+import 'package:client/models/block.dart';
 import 'package:client/models/note.dart';
 import 'package:client/services/database/note_database.dart';
 import 'package:flutter/material.dart';

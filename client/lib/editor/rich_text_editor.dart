@@ -49,7 +49,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       block: block,
       onBlockUpdated: (updatedBlock) => _updateBlock(updatedBlock),
       onBlockDeleted: (blockToDelete) => _deleteBlockById(blockToDelete.id),
-      onAddBlockAfter: (block, order) => _addBlockAfterById(block.id, order),
+      onAddBlockAfter: (block) => _addBlockAfterById(block.id, block.order + 1),
       onFocus: () => _focusBlockById(block.id),
     );
   }

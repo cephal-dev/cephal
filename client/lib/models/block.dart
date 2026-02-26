@@ -61,7 +61,7 @@ class Block {
   bool get isImage => type == BlockType.image;
 
   /// Get image URL for image blocks
-  String? get imageUrl => isImage ? metadata?['url'] as String? : null;
+  String? get imageUrl => isImage ? (metadata?['url'] as String?) : null;
 
   /// Get alt text for image blocks
   String get altText => isImage ? content : '';
