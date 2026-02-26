@@ -21,4 +21,20 @@ class BlockFactory {
       updatedAt: now,
     );
   }
+
+  /// Create a new image block
+  static Block createImage({
+    required String noteId,
+    required String imageUrl,
+    String altText = '',
+    int order = 0,
+  }) {
+    return Block.image(
+      id: IdFactory.generate(),
+      noteId: noteId,
+      imageUrl: imageUrl,
+      altText: altText,
+      order: order,
+    );
+  }
 }

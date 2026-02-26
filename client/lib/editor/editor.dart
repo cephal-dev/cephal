@@ -17,6 +17,7 @@ class _EditorState extends State<Editor> {
   late final TextEditingController _titleController;
 
   late int? isSync;
+  late List<Block> _blocks;
 
   final GlobalKey<RichTextEditorState> _editorKey =
       GlobalKey<RichTextEditorState>();
@@ -26,6 +27,7 @@ class _EditorState extends State<Editor> {
     super.initState();
     _titleController = TextEditingController(text: widget.note.title);
     isSync = widget.note.isSync;
+    _blocks = List.from(widget.note.blocks);
   }
 
   void _toggleSyncStatus() {
@@ -36,12 +38,31 @@ class _EditorState extends State<Editor> {
 
   /// Persist all blocks + note when leaving
   Future<void> _persistNote() async {
-    widget.note.title = _titleController.text;
-    await NoteDatabase.instance.upsertNote(widget.note);
+    final updatedNote = Note(
+      id: widget.note.id,
+      title: _titleController.text,
+      folderId: widget.note.folderId,
+      createdAt: widget.note.createdAt,
+      updatedAt: DateTime.now(),
+      blocks: _blocks,
+      isSync: isSync ?? 0,
+    );
+    await NoteDatabase.instance.upsertNote(updatedNote);
+  }
+
+  void _onBlocksUpdated(List<Block> updatedBlocks) {
+    setState(() {
+      _blocks = updatedBlocks;
+    });
+  }
+
+  void _addImageBlock() {
+    _editorKey.currentState?.addImageBlock();
   }
 
   @override
   void dispose() {
+    _titleController.dispose();
     super.dispose();
   }
 
@@ -88,19 +109,41 @@ class _EditorState extends State<Editor> {
             ],
           ),
         ),
-        body: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            children: [
-              Expanded(
+        body: Column(
+          children: [
+            // Toolbar for adding image blocks
+            _buildToolbar(),
+            const Divider(height: 1),
+            // Editor
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
                 child: RichTextEditor(
-                  blocks: widget.note.blocks,
+                  blocks: _blocks,
+                  onBlocksUpdated: _onBlocksUpdated,
                   key: _editorKey,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildToolbar() {
+    return SizedBox(
+      height: 48,
+      child: Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.image),
+            onPressed: _addImageBlock,
+            tooltip: 'Insert Image',
+            color: Colors.grey[700],
+          ),
+          // Add more toolbar items here as needed
+        ],
       ),
     );
   }
