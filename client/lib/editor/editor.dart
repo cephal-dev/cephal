@@ -83,12 +83,7 @@ class _EditorState extends State<Editor> {
                   controller: _titleController,
                   decoration: const InputDecoration(
                     hintText: "Enter title here",
-                    border: InputBorder.none,
-                  ),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
+                   // border: InputBorder.none,
                   ),
                   autofocus: true,
                   onSubmitted: (_) {

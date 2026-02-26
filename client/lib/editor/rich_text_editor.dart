@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 class RichTextEditor extends StatefulWidget {
   final List<Block> blocks;
   final Function(List<Block>)? onBlocksUpdated;
-  
+
   const RichTextEditor({super.key, required this.blocks, this.onBlocksUpdated});
 
   @override
@@ -31,17 +31,18 @@ class RichTextEditorState extends State<RichTextEditor> {
     super.initState();
 
     /// Build EditorBlocks from domain blocks
-    editorBlocks = widget.blocks.map((block) {
-      if (block.isImage) {
-        return _createImageBlockEditor(block);
-      } else {
-        return EditorBlock(
-          block,
-          onEnter: _addBlockAfter,
-          onBackSpaceOrDelete: _deleteBlock,
-        );
-      }
-    }).toList();
+    editorBlocks =
+        widget.blocks.map((block) {
+          if (block.isImage) {
+            return _createImageBlockEditor(block);
+          } else {
+            return EditorBlock(
+              block,
+              onEnter: _addBlockAfter,
+              onBackSpaceOrDelete: _deleteBlock,
+            );
+          }
+        }).toList();
   }
 
   ImageBlockEditor _createImageBlockEditor(Block block) {
@@ -112,11 +113,13 @@ class RichTextEditorState extends State<RichTextEditor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         if (editorBlocks[focusedBlockIndex] is EditorBlock) {
-          FocusScope.of(context).requestFocus((editorBlocks[focusedBlockIndex] as EditorBlock).focusNode);
+          FocusScope.of(context).requestFocus(
+            (editorBlocks[focusedBlockIndex] as EditorBlock).focusNode,
+          );
         }
       }
     });
-    
+
     if (widget.onBlocksUpdated != null) {
       widget.onBlocksUpdated!(List.from(widget.blocks));
     }
@@ -130,10 +133,10 @@ class RichTextEditorState extends State<RichTextEditor> {
     setState(() {
       widget.blocks.removeAt(index);
       editorBlocks.removeAt(index);
-      
+
       focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
     });
-    
+
     if (widget.onBlocksUpdated != null) {
       widget.onBlocksUpdated!(List.from(widget.blocks));
     }
@@ -141,17 +144,17 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   void _updateBlock(Block updatedBlock) {
     final index = widget.blocks.indexWhere((b) => b.id == updatedBlock.id);
-    
+
     if (index != -1) {
       setState(() {
         widget.blocks[index] = updatedBlock;
-        
+
         // Update the editor block if it's an image block
         if (updatedBlock.isImage) {
           editorBlocks[index] = _createImageBlockEditor(updatedBlock);
         }
       });
-      
+
       if (widget.onBlocksUpdated != null) {
         widget.onBlocksUpdated!(List.from(widget.blocks));
       }
@@ -160,23 +163,26 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   void _addBlockAfterById(String blockId, int newOrder) {
     final index = widget.blocks.indexWhere((b) => b.id == blockId);
-    
+
     if (index != -1) {
       final newBlock = BlockFactory.create(
         noteId: widget.blocks.first.noteId,
         order: newOrder,
       );
-      
+
       setState(() {
         widget.blocks.insert(newOrder, newBlock);
-        editorBlocks.insert(newOrder, EditorBlock(
-          newBlock,
-          onEnter: _addBlockAfter,
-          onBackSpaceOrDelete: _deleteBlock,
-        ));
+        editorBlocks.insert(
+          newOrder,
+          EditorBlock(
+            newBlock,
+            onEnter: _addBlockAfter,
+            onBackSpaceOrDelete: _deleteBlock,
+          ),
+        );
         focusedBlockIndex = newOrder;
       });
-      
+
       if (widget.onBlocksUpdated != null) {
         widget.onBlocksUpdated!(List.from(widget.blocks));
       }
@@ -185,17 +191,19 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   void _focusBlockById(String blockId) {
     final index = widget.blocks.indexWhere((b) => b.id == blockId);
-    
+
     if (index != -1) {
       setState(() {
         focusedBlockIndex = index;
       });
-      
+
       // Focus the block if it's a text block
       if (editorBlocks[index] is EditorBlock) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            FocusScope.of(context).requestFocus((editorBlocks[index] as EditorBlock).focusNode);
+            FocusScope.of(
+              context,
+            ).requestFocus((editorBlocks[index] as EditorBlock).focusNode);
           }
         });
       }
@@ -208,7 +216,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       itemCount: editorBlocks.length,
       itemBuilder: (context, index) {
         final editorBlock = editorBlocks[index];
-        
+
         if (editorBlock is ImageBlockEditor) {
           return editorBlock;
         } else if (editorBlock is EditorBlock) {
@@ -227,7 +235,6 @@ class RichTextEditorState extends State<RichTextEditor> {
               controller: editorBlock.controller,
               focusNode: editorBlock.focusNode,
               inputFormatters: [editorBlock.hformatter, editorBlock.formatter],
-              style: TextStyle(color: Colors.black, fontSize: 16, height: 1.4),
               cursorColor: Colors.black,
               maxLines: null,
               decoration: const InputDecoration(
@@ -244,7 +251,7 @@ class RichTextEditorState extends State<RichTextEditor> {
             ),
           );
         }
-        
+
         return const SizedBox.shrink();
       },
     );
@@ -253,7 +260,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// Add a new image block after the specified block
   void addImageBlockAfter(EditorBlock editorBlock) {
     final index = editorBlocks.indexOf(editorBlock);
-    
+
     if (index == -1) return;
 
     final newOrder = index + 1;
@@ -263,13 +270,13 @@ class RichTextEditorState extends State<RichTextEditor> {
       altText: '',
       order: newOrder,
     );
-    
+
     setState(() {
       widget.blocks.insert(newOrder, newBlock);
       editorBlocks.insert(newOrder, _createImageBlockEditor(newBlock));
       focusedBlockIndex = newOrder;
     });
-    
+
     if (widget.onBlocksUpdated != null) {
       widget.onBlocksUpdated!(List.from(widget.blocks));
     }
@@ -283,13 +290,13 @@ class RichTextEditorState extends State<RichTextEditor> {
       altText: '',
       order: widget.blocks.length,
     );
-    
+
     setState(() {
       widget.blocks.add(newBlock);
       editorBlocks.add(_createImageBlockEditor(newBlock));
       focusedBlockIndex = widget.blocks.length - 1;
     });
-    
+
     if (widget.onBlocksUpdated != null) {
       widget.onBlocksUpdated!(List.from(widget.blocks));
     }
