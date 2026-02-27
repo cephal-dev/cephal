@@ -1,4 +1,3 @@
-import 'package:client/editor/editor.dart';
 import 'package:client/editor/editor_block.dart';
 import 'package:client/editor/formatters/header.dart';
 import 'package:client/editor/image_block_editor.dart';
