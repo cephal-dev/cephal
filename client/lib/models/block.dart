@@ -1,4 +1,6 @@
 enum BlockType {
+  note,
+  folder,
   paragraph,
   heading1,
   heading2,

@@ -14,12 +14,15 @@ class EditorBlock {
   late FocusNode focusNode;
   late HeaderState headerState;
   late EnterKeyFormatter formatter;
+
+  // Header formatter
   late HFormatter hformatter;
 
   EditorBlock(
     this.block, {
     required void Function(EditorBlock) onEnter,
     required void Function(EditorBlock) onBackSpaceOrDelete,
+    required VoidCallback onStyleChanged,
   }) {
     headerState = HeaderState();
     _syncHeaderStateFromBlock();
@@ -67,6 +70,7 @@ class EditorBlock {
       if (block.type != newType) {
         block.type = newType;
         block.updatedAt = DateTime.now();
+        onStyleChanged();
       }
     });
   }

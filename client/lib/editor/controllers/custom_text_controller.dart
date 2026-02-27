@@ -18,7 +18,7 @@ class CustomTextController extends TextEditingController {
     required bool withComposing,
   }) {
     final text = this.text;
-
+    /*
     if (headerState.isHeader == 1) {
       return TextSpan(
         text: text,
@@ -39,7 +39,7 @@ class CustomTextController extends TextEditingController {
         style: style?.copyWith(fontSize: 20, height: 1.5),
       );
     }
-
+  */
     return TextSpan(text: text, style: style);
   }
 }

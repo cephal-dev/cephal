@@ -1,3 +1,4 @@
+import 'package:client/editor/editor.dart';
 import 'package:client/editor/editor_block.dart';
 import 'package:client/editor/formatters/header.dart';
 import 'package:client/editor/image_block_editor.dart';
@@ -40,6 +41,7 @@ class RichTextEditorState extends State<RichTextEditor> {
               block,
               onEnter: _addBlockAfter,
               onBackSpaceOrDelete: _deleteBlock,
+              onStyleChanged: () => setState(() {}),
             );
           }
         }).toList();
@@ -84,6 +86,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       newBlock,
       onEnter: _addBlockAfter,
       onBackSpaceOrDelete: _deleteBlock,
+      onStyleChanged: () => setState(() {}),
     );
 
     setState(() {
@@ -178,6 +181,7 @@ class RichTextEditorState extends State<RichTextEditor> {
             newBlock,
             onEnter: _addBlockAfter,
             onBackSpaceOrDelete: _deleteBlock,
+            onStyleChanged: () => setState(() {}),
           ),
         );
         focusedBlockIndex = newOrder;
@@ -207,6 +211,20 @@ class RichTextEditorState extends State<RichTextEditor> {
           }
         });
       }
+    }
+  }
+
+  TextStyle _resolveTextStyle(EditorBlock editorBlock) {
+    final textTheme = Theme.of(context).textTheme;
+    switch (editorBlock.block.type) {
+      case BlockType.heading1:
+        return textTheme.headlineLarge!;
+      case BlockType.heading2:
+        return textTheme.headlineMedium!;
+      case BlockType.heading3:
+        return textTheme.headlineSmall!;
+      default:
+        return textTheme.bodyLarge!;
     }
   }
 
@@ -242,16 +260,13 @@ class RichTextEditorState extends State<RichTextEditor> {
                 isCollapsed: true,
                 contentPadding: EdgeInsets.zero,
               ),
-              // TODO the cursor is always very high but it must not
-              strutStyle: const StrutStyle(
-                forceStrutHeight: true,
-                height: 1.6,
-                fontSize: 20, // must be >= largest header font
+              style: _resolveTextStyle(editorBlock),
+              strutStyle: StrutStyle.fromTextStyle(
+                _resolveTextStyle(editorBlock),
               ),
             ),
           );
         }
-
         return const SizedBox.shrink();
       },
     );
