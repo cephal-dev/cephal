@@ -56,10 +56,6 @@ class _HomePageState extends State<HomePage> {
 
     // Debug: Print folder grouping
     final grouped = groupBy(notes, (Note note) => note.folderId ?? 'no_folder');
-    print('Folder grouping:');
-    grouped.forEach((key, value) {
-      print('Folder $key: ${value.length} notes');
-    });
 
     setState(() {
       _folders = folders;
