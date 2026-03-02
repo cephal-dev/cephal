@@ -54,7 +54,6 @@ class _HomePageState extends State<HomePage> {
     final folders = await FolderDatabase.instance.listFolders();
     final notes = await NoteDatabase.instance.listNotes();
 
-    // Debug: Print folder grouping
     final grouped = groupBy(notes, (Note note) => note.folderId ?? 'no_folder');
 
     setState(() {
@@ -122,38 +121,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildNoteTile(Note note) {
-    final isSync = note.isSync == 1;
-
-    return ListTile(
-      title: Text(note.title),
-      subtitle: Text(
-        "Updated: ${note.updatedAt.day}/${note.updatedAt.month}/${note.updatedAt.year}",
-      ),
-      onTap: () => _navigateToEditor(context, note: note),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            icon: Icon(
-              isSync ? Icons.sync : Icons.sync_disabled,
-              color: isSync ? Colors.green : Colors.red,
-            ),
-            onPressed: () => _toggleSyncStatus(note),
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete),
-            onPressed: () async {
-              await NoteDatabase.instance.deleteNote(note.id);
-              await _loadNotes();
-              await _loadFolders();
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildDraggableNoteTile(Note note) {
     return Draggable<Note>(
       data: note,
@@ -174,7 +141,16 @@ class _HomePageState extends State<HomePage> {
           opacity: 0.85,
           child: SizedBox(
             width: MediaQuery.of(context).size.width * 0.8,
-            child: _buildNoteTile(note),
+            child: NoteTile(
+              note: note,
+              onTap: () => _navigateToEditor(context, note: note),
+              onToggleSync: () => _toggleSyncStatus(note),
+              onDelete: () async {
+                await NoteDatabase.instance.deleteNote(note.id);
+                await _loadNotes();
+                await _loadFolders();
+              },
+            ),
           ),
         ),
       ),
@@ -183,8 +159,6 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildFolderTile(Folder folder, {bool isHovering = false}) {
     final notes = _notesInFolder[folder.id] ?? [];
-
-    print('Building folder tile for ${folder.name}: ${notes.length} notes');
 
     return ExpansionTile(
       leading: const Icon(Icons.folder),
