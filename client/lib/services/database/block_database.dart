@@ -35,7 +35,7 @@ class BlockDatabase {
     final db = txn ?? await database;
     await db.insert('blocks', {
       'id': block.id,
-      'note_id': block.noteId,
+      'parent_id': block.parentId,
       'content': block.content,
       'type': block.type.toString(),
       'order': block.order,
@@ -68,6 +68,7 @@ class BlockDatabase {
           'content': block.content,
           'type': block.type.toString(),
           'order': block.order,
+          'parent_id': block.parentId,
           'updated_at': block.updatedAt.millisecondsSinceEpoch,
         },
         where: 'id = ?',
@@ -102,7 +103,7 @@ class BlockDatabase {
     return result.map((row) {
       return Block(
         id: row['id'] as String,
-        noteId: row['note_id'] as String,
+        parentId: row['parent_id'] as String,
         content: row['content'] as String,
         type: BlockType.values.firstWhere(
           (e) => e.toString() == row['type'],

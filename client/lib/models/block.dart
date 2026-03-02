@@ -13,7 +13,7 @@ enum BlockType {
 
 class Block {
   final String id;
-  final String noteId;
+  final String? parentId;
   String content;
   BlockType type;
   int order;
@@ -23,7 +23,7 @@ class Block {
 
   Block({
     required this.id,
-    required this.noteId,
+    required this.parentId,
     required this.content,
     this.type = BlockType.paragraph,
     required this.order,
@@ -31,33 +31,6 @@ class Block {
     required this.updatedAt,
     this.metadata,
   });
-
-  /// Create an image block
-  factory Block.image({
-    required String id,
-    required String noteId,
-    required String imageUrl,
-    String altText = '',
-    required int order,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  }) {
-    return Block(
-      id: id,
-      noteId: noteId,
-      content: altText,
-      type: BlockType.image,
-      order: order,
-      createdAt: createdAt ?? DateTime.now(),
-      updatedAt: updatedAt ?? DateTime.now(),
-      metadata: {
-        'url': imageUrl,
-        'alt': altText,
-        'width': '',
-        'height': '',
-      },
-    );
-  }
 
   /// Check if this block is an image block
   bool get isImage => type == BlockType.image;

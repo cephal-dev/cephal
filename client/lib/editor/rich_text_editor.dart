@@ -74,7 +74,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     final domainBlock = editorBlock.block;
 
     final newBlock = BlockFactory.create(
-      noteId: domainBlock.noteId,
+      parent: domainBlock.parentId,
       order: domainBlock.order + 1,
     );
 
@@ -168,7 +168,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     if (index != -1) {
       final newBlock = BlockFactory.create(
-        noteId: widget.blocks.first.noteId,
+        parent: widget.blocks.first.parentId,
         order: newOrder,
       );
 
@@ -272,47 +272,47 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   /// Add a new image block after the specified block
-  void addImageBlockAfter(EditorBlock editorBlock) {
-    final index = editorBlocks.indexOf(editorBlock);
+  // void addImageBlockAfter(EditorBlock editorBlock) {
+  //   final index = editorBlocks.indexOf(editorBlock);
 
-    if (index == -1) return;
+  //   if (index == -1) return;
 
-    final newOrder = index + 1;
-    final newBlock = BlockFactory.createImage(
-      noteId: widget.blocks.first.noteId,
-      imageUrl: '', // Empty URL, user will pick an image
-      altText: '',
-      order: newOrder,
-    );
+  //   final newOrder = index + 1;
+  //   final newBlock = BlockFactory.createImage(
+  //     noteId: widget.blocks.first.noteId,
+  //     imageUrl: '', // Empty URL, user will pick an image
+  //     altText: '',
+  //     order: newOrder,
+  //   );
 
-    setState(() {
-      widget.blocks.insert(newOrder, newBlock);
-      editorBlocks.insert(newOrder, _createImageBlockEditor(newBlock));
-      focusedBlockIndex = newOrder;
-    });
+  //   setState(() {
+  //     widget.blocks.insert(newOrder, newBlock);
+  //     editorBlocks.insert(newOrder, _createImageBlockEditor(newBlock));
+  //     focusedBlockIndex = newOrder;
+  //   });
 
-    if (widget.onBlocksUpdated != null) {
-      widget.onBlocksUpdated!(List.from(widget.blocks));
-    }
-  }
+  //   if (widget.onBlocksUpdated != null) {
+  //     widget.onBlocksUpdated!(List.from(widget.blocks));
+  //   }
+  // }
 
   /// Add a new image block at the end
-  void addImageBlock() {
-    final newBlock = BlockFactory.createImage(
-      noteId: widget.blocks.first.noteId,
-      imageUrl: '', // Empty URL, user will pick an image
-      altText: '',
-      order: widget.blocks.length,
-    );
+  // void addImageBlock() {
+  //   final newBlock = BlockFactory.createImage(
+  //     noteId: widget.blocks.first.noteId,
+  //     imageUrl: '', // Empty URL, user will pick an image
+  //     altText: '',
+  //     order: widget.blocks.length,
+  //   );
 
-    setState(() {
-      widget.blocks.add(newBlock);
-      editorBlocks.add(_createImageBlockEditor(newBlock));
-      focusedBlockIndex = widget.blocks.length - 1;
-    });
+  //   setState(() {
+  //     widget.blocks.add(newBlock);
+  //     editorBlocks.add(_createImageBlockEditor(newBlock));
+  //     focusedBlockIndex = widget.blocks.length - 1;
+  //   });
 
-    if (widget.onBlocksUpdated != null) {
-      widget.onBlocksUpdated!(List.from(widget.blocks));
-    }
-  }
+  //   if (widget.onBlocksUpdated != null) {
+  //     widget.onBlocksUpdated!(List.from(widget.blocks));
+  //   }
+  // }
 }

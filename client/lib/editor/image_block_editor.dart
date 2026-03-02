@@ -58,7 +58,7 @@ class _ImageBlockEditorState extends State<ImageBlockEditor> {
   void _updateBlock() {
     final updatedBlock = Block(
       id: widget.block.id,
-      noteId: widget.block.noteId,
+      parentId: widget.block.parentId,
       content: _altTextController.text,
       type: BlockType.image,
       order: widget.block.order,

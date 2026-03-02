@@ -57,9 +57,9 @@ class _EditorState extends State<Editor> {
     });
   }
 
-  void _addImageBlock() {
-    _editorKey.currentState?.addImageBlock();
-  }
+  // void _addImageBlock() {
+  //   _editorKey.currentState?.addImageBlock();
+  // }
 
   @override
   void dispose() {
@@ -134,19 +134,19 @@ class _EditorState extends State<Editor> {
         children: [
           IconButton(
             icon: const Icon(Icons.image),
-            onPressed: _addImageBlock,
+            onPressed: () => {},
             tooltip: 'Insert Image',
             color: Colors.grey[700],
           ),
           IconButton(
             icon: const Icon(Icons.format_list_bulleted),
-            onPressed: _addImageBlock,
+            onPressed: () => {},
             tooltip: 'Insert Bullet list',
             color: Colors.grey[700],
           ),
           IconButton(
             icon: const Icon(Icons.format_list_numbered),
-            onPressed: _addImageBlock,
+            onPressed: () => {},
             tooltip: 'Insert Numbered list',
             color: Colors.grey[700],
           ),
