@@ -138,6 +138,18 @@ class _EditorState extends State<Editor> {
             tooltip: 'Insert Image',
             color: Colors.grey[700],
           ),
+          IconButton(
+            icon: const Icon(Icons.format_list_bulleted),
+            onPressed: _addImageBlock,
+            tooltip: 'Insert Bullet list',
+            color: Colors.grey[700],
+          ),
+          IconButton(
+            icon: const Icon(Icons.format_list_numbered),
+            onPressed: _addImageBlock,
+            tooltip: 'Insert Numbered list',
+            color: Colors.grey[700],
+          ),
           // Add more toolbar items here as needed
         ],
       ),

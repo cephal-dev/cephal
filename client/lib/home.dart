@@ -1,5 +1,6 @@
 import 'dart:collection';
 
+import 'package:client/components/note_tile.dart';
 import 'package:client/editor/editor.dart';
 import 'package:client/models/folder.dart';
 import 'package:client/models/note.dart';
@@ -52,17 +53,14 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadFolders() async {
     final folders = await FolderDatabase.instance.listFolders();
     final notes = await NoteDatabase.instance.listNotes();
-    
+
     // Debug: Print folder grouping
-    final grouped = groupBy(
-      notes,
-      (Note note) => note.folderId ?? 'no_folder',
-    );
+    final grouped = groupBy(notes, (Note note) => note.folderId ?? 'no_folder');
     print('Folder grouping:');
     grouped.forEach((key, value) {
       print('Folder $key: ${value.length} notes');
     });
-    
+
     setState(() {
       _folders = folders;
       _notesInFolder = grouped;
@@ -133,7 +131,9 @@ class _HomePageState extends State<HomePage> {
 
     return ListTile(
       title: Text(note.title),
-      subtitle: Text("Updated: ${note.updatedAt.day}/${note.updatedAt.month}/${note.updatedAt.year}"),
+      subtitle: Text(
+        "Updated: ${note.updatedAt.day}/${note.updatedAt.month}/${note.updatedAt.year}",
+      ),
       onTap: () => _navigateToEditor(context, note: note),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -161,7 +161,16 @@ class _HomePageState extends State<HomePage> {
   Widget _buildDraggableNoteTile(Note note) {
     return Draggable<Note>(
       data: note,
-      child: _buildNoteTile(note),
+      child: NoteTile(
+        note: note,
+        onTap: () => _navigateToEditor(context, note: note),
+        onToggleSync: () => _toggleSyncStatus(note),
+        onDelete: () async {
+          await NoteDatabase.instance.deleteNote(note.id);
+          await _loadNotes();
+          await _loadFolders();
+        },
+      ),
       childWhenDragging: Opacity(opacity: 0.7),
       feedback: Material(
         color: Colors.transparent,
@@ -178,7 +187,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildFolderTile(Folder folder, {bool isHovering = false}) {
     final notes = _notesInFolder[folder.id] ?? [];
-    
+
     print('Building folder tile for ${folder.name}: ${notes.length} notes');
 
     return ExpansionTile(
@@ -210,7 +219,9 @@ class _HomePageState extends State<HomePage> {
             builder: (context, themeProvider, child) {
               return IconButton(
                 icon: Icon(
-                  themeProvider.isDarkMode ? Icons.brightness_7 : Icons.brightness_4,
+                  themeProvider.isDarkMode
+                      ? Icons.brightness_7
+                      : Icons.brightness_4,
                 ),
                 onPressed: () => themeProvider.toggleTheme(),
                 tooltip: 'Toggle Theme',
@@ -238,7 +249,9 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       body: ListView.builder(
-        itemCount: _folders.length + _notes.where((note) => note.folderId == null).length,
+        itemCount:
+            _folders.length +
+            _notes.where((note) => note.folderId == null).length,
         itemBuilder: (context, index) {
           if (index < _folders.length) {
             final folder = _folders[index];
@@ -267,7 +280,8 @@ class _HomePageState extends State<HomePage> {
             );
           } else {
             final noteIndex = index - _folders.length;
-            final notesWithoutFolder = _notes.where((note) => note.folderId == null).toList();
+            final notesWithoutFolder =
+                _notes.where((note) => note.folderId == null).toList();
             final note = notesWithoutFolder[noteIndex];
             return _buildDraggableNoteTile(note);
           }
