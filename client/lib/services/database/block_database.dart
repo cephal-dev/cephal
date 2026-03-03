@@ -13,7 +13,7 @@ class BlockDatabase {
   static Future<void> onCreate(Database db, int version) async {
     // Blocks table
     await db.execute('''
-      CREATE TABLE blocks(
+      CREATE TABLE block (
         id TEXT PRIMARY KEY,
         note_id TEXT NOT NULL,
         content TEXT DEFAULT '',
@@ -42,7 +42,7 @@ class BlockDatabase {
       'created_at': block.createdAt.millisecondsSinceEpoch,
       'updated_at': block.updatedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-/*
+    /*
     // Optionally update FTS
     await db.insert('blocks_fts', {
       'rowid': block.id,
@@ -50,7 +50,6 @@ class BlockDatabase {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
 */
   }
-
 
   Future<void> upsertBlock(Block block, {Transaction? txn}) async {
     final db = txn ?? await database;

@@ -2,6 +2,7 @@ import 'dart:collection';
 
 import 'package:client/components/note_tile.dart';
 import 'package:client/editor/editor.dart';
+import 'package:client/models/block.dart';
 import 'package:client/models/folder.dart';
 import 'package:client/models/note.dart';
 import 'package:client/services/database/folder_database.dart';
@@ -19,6 +20,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  List<Block> _blocks = [];
   List<Note> _notes = [];
   List<Folder> _folders = [];
   Map<String, List<Note>> _notesInFolder = HashMap();
