@@ -11,7 +11,6 @@ class NoteFactory {
     // Create initial block
     final initialBlock = BlockFactory.create(
       parent: noteId,
-      content: '',
       order: 0,
     );
 

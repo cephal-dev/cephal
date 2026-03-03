@@ -79,13 +79,6 @@ class BlockContentDatabase {
       await insertBlockContent(blockContent, block, txn: txn);
     } else {
       await updateBlockContent(blockContent, block, txn: txn);
-      // Update FTS
-      await db.update(
-        'blocks_content_fts',
-        {'content': block.content},
-        where: 'rowid = ?',
-        whereArgs: [block.id],
-      );
     }
   }
 

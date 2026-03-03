@@ -1,12 +1,18 @@
 import 'dart:collection';
 
+import 'package:client/components/block_tile.dart';
 import 'package:client/components/note_tile.dart';
 import 'package:client/editor/editor.dart';
 import 'package:client/models/block.dart';
+import 'package:client/models/block_content.dart';
 import 'package:client/models/folder.dart';
 import 'package:client/models/note.dart';
+import 'package:client/services/database/block_content_database.dart';
+import 'package:client/services/database/block_database.dart';
 import 'package:client/services/database/folder_database.dart';
 import 'package:client/services/database/note_database.dart';
+import 'package:client/services/factories/block_content_factory.dart';
+import 'package:client/services/factories/block_factory.dart';
 import 'package:client/services/factories/folder_factory.dart';
 import 'package:client/services/factories/note_factory.dart';
 import 'package:flutter/material.dart';
@@ -21,47 +27,16 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<Block> _blocks = [];
-  List<Note> _notes = [];
-  List<Folder> _folders = [];
-  Map<String, List<Note>> _notesInFolder = HashMap();
 
   @override
   void initState() {
     super.initState();
-    _loadNotes();
-    _loadFolders();
+    _loadBlocks();
   }
 
-  Future<void> _loadNotes() async {
-    final notes = await NoteDatabase.instance.listNotes();
-    setState(() => _notes = notes);
-  }
-
-  Future<void> _toggleSyncStatus(Note note) async {
-    final updatedNote = Note(
-      id: note.id,
-      title: note.title,
-      folderId: note.folderId,
-      createdAt: note.createdAt,
-      updatedAt: DateTime.now(),
-      blocks: note.blocks,
-      isSync: note.isSync == 1 ? 0 : 1,
-    );
-    await NoteDatabase.instance.updateNote(updatedNote);
-    await _loadNotes();
-    await _loadFolders();
-  }
-
-  Future<void> _loadFolders() async {
-    final folders = await FolderDatabase.instance.listFolders();
-    final notes = await NoteDatabase.instance.listNotes();
-
-    final grouped = groupBy(notes, (Note note) => note.folderId ?? 'no_folder');
-
-    setState(() {
-      _folders = folders;
-      _notesInFolder = grouped;
-    });
+  Future<void> _loadBlocks() async {
+    final blocks = await BlockDatabase.instance.listBlocks();
+    setState(() => _blocks = blocks);
   }
 
   Map<K, List<T>> groupBy<T, K>(Iterable<T> list, K Function(T) keyFunction) {
@@ -73,17 +48,16 @@ class _HomePageState extends State<HomePage> {
     return map;
   }
 
-  Future<void> _navigateToEditor(BuildContext context, {Note? note}) async {
-    final editorNote = note ?? NoteFactory.create();
+  // Future<void> _navigateToEditor(BuildContext context, {Note? note}) async {
+  //   final editorNote = note ?? NoteFactory.create();
 
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => Editor(note: editorNote)),
-    );
+  //   await Navigator.push(
+  //     context,
+  //     MaterialPageRoute(builder: (_) => Editor(note: editorNote)),
+  //   );
 
-    await _loadNotes();
-    await _loadFolders();
-  }
+  //   await _loadBlocks();
+  // }
 
   void _showCreateFolderDialog(BuildContext context) {
     final TextEditingController _folderNameController = TextEditingController();
@@ -108,12 +82,18 @@ class _HomePageState extends State<HomePage> {
               child: const Text('Create'),
               onPressed: () async {
                 if (_folderNameController.text.isNotEmpty) {
-                  final folder = FolderFactory.create(
-                    name: _folderNameController.text,
+                  final folder = BlockFactory.create(type: BlockType.folder);
+                  final folderContent = BlockContentFactory.create(
+                    content: _folderNameController.text,
+                    blockId: folder.id,
                   );
-                  FolderDatabase.instance.insertFolder(folder);
+                  BlockDatabase.instance.insertBlock(folder);
+                  BlockContentDatabase.instance.insertBlockContent(
+                    folderContent,
+                    folder,
+                  );
                   Navigator.of(context).pop();
-                  await _loadFolders();
+                  await _loadBlocks();
                 }
               },
             ),
@@ -123,58 +103,55 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildDraggableNoteTile(Note note) {
-    return Draggable<Note>(
-      data: note,
-      child: NoteTile(
-        note: note,
-        onTap: () => _navigateToEditor(context, note: note),
-        onToggleSync: () => _toggleSyncStatus(note),
-        onDelete: () async {
-          await NoteDatabase.instance.deleteNote(note.id);
-          await _loadNotes();
-          await _loadFolders();
-        },
-      ),
-      childWhenDragging: Opacity(opacity: 0.7),
-      feedback: Material(
-        color: Colors.transparent,
-        child: Opacity(
-          opacity: 0.85,
-          child: SizedBox(
-            width: MediaQuery.of(context).size.width * 0.8,
-            child: NoteTile(
-              note: note,
-              onTap: () => _navigateToEditor(context, note: note),
-              onToggleSync: () => _toggleSyncStatus(note),
-              onDelete: () async {
-                await NoteDatabase.instance.deleteNote(note.id);
-                await _loadNotes();
-                await _loadFolders();
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  // Widget _buildDraggableNoteTile(Note note) {
+  //   return Draggable<Note>(
+  //     data: note,
+  //     child: NoteTile(
+  //       note: note,
+  //       onTap: () => _navigateToEditor(context, note: note),
+  //       onDelete: () async {
+  //         await NoteDatabase.instance.deleteNote(note.id);
+  //         await _loadNotes();
+  //         await _loadFolders();
+  //       },
+  //     ),
+  //     childWhenDragging: Opacity(opacity: 0.7),
+  //     feedback: Material(
+  //       color: Colors.transparent,
+  //       child: Opacity(
+  //         opacity: 0.85,
+  //         child: SizedBox(
+  //           width: MediaQuery.of(context).size.width * 0.8,
+  //           child: NoteTile(
+  //             note: note,
+  //             onTap: () => _navigateToEditor(context, note: note),
+  //             onDelete: () async {
+  //               await NoteDatabase.instance.deleteNote(note.id);
+  //               await _loadFolders();
+  //             },
+  //           ),
+  //         ),
+  //       ),
+  //     ),
+  //   );
+  // }
 
-  Widget _buildFolderTile(Folder folder, {bool isHovering = false}) {
-    final notes = _notesInFolder[folder.id] ?? [];
+  // Widget _buildFolderTile(Folder folder, {bool isHovering = false}) {
+  //   final notes = _notesInFolder[folder.id] ?? [];
 
-    return ExpansionTile(
-      leading: const Icon(Icons.folder),
-      title: Text(folder.name),
-      children: notes.map((note) => _buildDraggableNoteTile(note)).toList(),
-      trailing: IconButton(
-        icon: const Icon(Icons.delete),
-        onPressed: () async {
-          FolderDatabase.instance.deleteFolder(folder.id);
-          await _loadFolders();
-        },
-      ),
-    );
-  }
+  //   return ExpansionTile(
+  //     leading: const Icon(Icons.folder),
+  //     title: Text(folder.name),
+  //     children: notes.map((note) => _buildDraggableNoteTile(note)).toList(),
+  //     trailing: IconButton(
+  //       icon: const Icon(Icons.delete),
+  //       onPressed: () async {
+  //         FolderDatabase.instance.deleteFolder(folder.id);
+  //         await _loadFolders();
+  //       },
+  //     ),
+  //   );
+  // }
 
   @override
   Widget build(BuildContext context) {
@@ -221,49 +198,57 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       body: ListView.builder(
-        itemCount:
-            _folders.length +
-            _notes.where((note) => note.folderId == null).length,
+        itemCount: _blocks.length,
         itemBuilder: (context, index) {
-          if (index < _folders.length) {
-            final folder = _folders[index];
-            return DragTarget<Note>(
-              builder: (context, candidateData, rejectedData) {
-                return _buildFolderTile(
-                  folder,
-                  isHovering: candidateData.isNotEmpty,
-                );
-              },
-              onAcceptWithDetails: (DragTargetDetails<Note> details) async {
-                final note = details.data;
-                final updatedNote = Note(
-                  id: note.id,
-                  title: note.title,
-                  folderId: folder.id,
-                  createdAt: note.createdAt,
-                  updatedAt: DateTime.now(),
-                  blocks: note.blocks,
-                  isSync: note.isSync,
-                );
-                await NoteDatabase.instance.updateNote(updatedNote);
-                await _loadNotes();
-                await _loadFolders();
-              },
-            );
-          } else {
-            final noteIndex = index - _folders.length;
-            final notesWithoutFolder =
-                _notes.where((note) => note.folderId == null).toList();
-            final note = notesWithoutFolder[noteIndex];
-            return _buildDraggableNoteTile(note);
-          }
+          return BlockTile(
+            block: _blocks[index],
+            blockContent: BlockContent(
+              id: "",
+              blockId: "",
+              content: "content",
+              createdAt: DateTime.now(),
+              updatedAt: DateTime.now(),
+            ),
+          );
+          // if (index < _folders.length) {
+          //   final folder = _folders[index];
+          //   return DragTarget<Note>(
+          //     builder: (context, candidateData, rejectedData) {
+          //       return _buildFolderTile(
+          //         folder,
+          //         isHovering: candidateData.isNotEmpty,
+          //       );
+          //     },
+          //     onAcceptWithDetails: (DragTargetDetails<Note> details) async {
+          //       final note = details.data;
+          //       final updatedNote = Note(
+          //         id: note.id,
+          //         title: note.title,
+          //         folderId: folder.id,
+          //         createdAt: note.createdAt,
+          //         updatedAt: DateTime.now(),
+          //         blocks: note.blocks,
+          //         isSync: note.isSync,
+          //       );
+          //       await NoteDatabase.instance.updateNote(updatedNote);
+          //       await _loadNotes();
+          //       await _loadFolders();
+          //     },
+          //   );
+          // } else {
+          //   final noteIndex = index - _folders.length;
+          //   final notesWithoutFolder =
+          //       _notes.where((note) => note.folderId == null).toList();
+          //   final note = notesWithoutFolder[noteIndex];
+          //   return _buildDraggableNoteTile(note);
+          // }
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _navigateToEditor(context),
-        tooltip: 'Add Note',
-        child: const Icon(Icons.add),
-      ),
+      // floatingActionButton: FloatingActionButton(
+      //   onPressed: () => _navigateToEditor(context),
+      //   tooltip: 'Add Note',
+      //   child: const Icon(Icons.add),
+      // ),
     );
   }
 }

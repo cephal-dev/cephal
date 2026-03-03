@@ -1,14 +1,15 @@
 import 'package:client/editor/rich_text_editor.dart';
 import 'package:client/models/block.dart';
+import 'package:client/models/block_node.dart';
 import 'package:client/models/note.dart';
 import 'package:client/services/database/note_database.dart';
 import 'package:flutter/material.dart';
 
 class Editor extends StatefulWidget {
   //final Function(String, String, int) onSave;
-  final Note note;
+  final BlockNode node;
 
-  const Editor({super.key, required this.note});
+  const Editor({super.key, required this.node});
 
   @override
   State<Editor> createState() => _EditorState();
@@ -18,7 +19,7 @@ class _EditorState extends State<Editor> {
   late final TextEditingController _titleController;
 
   late int? isSync;
-  late List<Block> _blocks;
+  late List<BlockNode> _nodes;
 
   final GlobalKey<RichTextEditorState> _editorKey =
       GlobalKey<RichTextEditorState>();
@@ -26,9 +27,9 @@ class _EditorState extends State<Editor> {
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: widget.note.title);
-    isSync = widget.note.isSync;
-    _blocks = List.from(widget.note.blocks);
+    _titleController = TextEditingController(text: widget.node.blockContent.content);
+    // isSync = widget.note.isSync;
+    // _blocks = List.from(widget.note.blocks);
   }
 
   void _toggleSyncStatus() {
@@ -38,22 +39,22 @@ class _EditorState extends State<Editor> {
   }
 
   /// Persist all blocks + note when leaving
-  Future<void> _persistNote() async {
-    final updatedNote = Note(
-      id: widget.note.id,
-      title: _titleController.text,
-      folderId: widget.note.folderId,
-      createdAt: widget.note.createdAt,
-      updatedAt: DateTime.now(),
-      blocks: _blocks,
-      isSync: isSync ?? 0,
-    );
-    await NoteDatabase.instance.upsertNote(updatedNote);
-  }
+  // Future<void> _persistNote() async {
+  //   final updatedNote = Note(
+  //     id: widget.note.id,
+  //     title: _titleController.text,
+  //     folderId: widget.note.folderId,
+  //     createdAt: widget.note.createdAt,
+  //     updatedAt: DateTime.now(),
+  //     blocks: _blocks,
+  //     isSync: isSync ?? 0,
+  //   );
+  //   await NoteDatabase.instance.upsertNote(updatedNote);
+  // }
 
-  void _onBlocksUpdated(List<Block> updatedBlocks) {
+  void _onNodesUpdated(List<BlockNode> updatedNodes) {
     setState(() {
-      _blocks = updatedBlocks;
+      _nodes = updatedNodes;
     });
   }
 
@@ -72,7 +73,7 @@ class _EditorState extends State<Editor> {
     // ignore: deprecated_member_use
     return PopScope(
       onPopInvokedWithResult: (didPop, result) async {
-        await _persistNote();
+        // await _persistNote();
       },
       child: Scaffold(
         appBar: AppBar(
@@ -115,9 +116,7 @@ class _EditorState extends State<Editor> {
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: RichTextEditor(
-                  blocks: _blocks,
-                  onBlocksUpdated: _onBlocksUpdated,
-                  key: _editorKey,
+                  key: _editorKey, node: widget.node,
                 ),
               ),
             ),

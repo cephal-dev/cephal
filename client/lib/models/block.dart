@@ -14,9 +14,8 @@ enum BlockType {
 class Block {
   final String id;
   final String? parentId;
-  String content;
   BlockType type;
-  int order;
+  double order;
   final DateTime createdAt;
   DateTime updatedAt;
   Map<String, dynamic>? metadata; // For image blocks: {url: '', alt: '', width: '', height: ''}
@@ -24,7 +23,6 @@ class Block {
   Block({
     required this.id,
     required this.parentId,
-    required this.content,
     this.type = BlockType.paragraph,
     required this.order,
     required this.createdAt,
@@ -38,6 +36,4 @@ class Block {
   /// Get image URL for image blocks
   String? get imageUrl => isImage ? (metadata?['url'] as String?) : null;
 
-  /// Get alt text for image blocks
-  String get altText => isImage ? content : '';
 }

@@ -1,15 +1,16 @@
 import 'package:client/editor/editor_block.dart';
 import 'package:client/editor/formatters/header.dart';
-import 'package:client/editor/image_block_editor.dart';
 import 'package:client/models/block.dart';
-import 'package:client/services/factories/block_factory.dart';
+import 'package:client/models/block_node.dart';
+import 'package:client/services/factories/block_content_factory.dart';
+import 'package:client/services/factories/id_factory.dart';
 import 'package:flutter/material.dart';
 
 class RichTextEditor extends StatefulWidget {
-  final List<Block> blocks;
-  final Function(List<Block>)? onBlocksUpdated;
+  final BlockNode node;
+  final Function(List<BlockNode>)? onNodesUpdated;
 
-  const RichTextEditor({super.key, required this.blocks, this.onBlocksUpdated});
+  const RichTextEditor({super.key, required this.node, this.onNodesUpdated});
 
   @override
   RichTextEditorState createState() => RichTextEditorState();
@@ -24,7 +25,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   int focusedBlockIndex = 0;
 
-  late List<dynamic> editorBlocks; // Can be EditorBlock or other block types
+  late List<EditorBlock>
+  editorBlocks; // Can be EditorBlock or other block types
 
   @override
   void initState() {
@@ -32,28 +34,16 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     /// Build EditorBlocks from domain blocks
     editorBlocks =
-        widget.blocks.map((block) {
-          if (block.isImage) {
-            return _createImageBlockEditor(block);
-          } else {
-            return EditorBlock(
-              block,
-              onEnter: _addBlockAfter,
-              onBackSpaceOrDelete: _deleteBlock,
-              onStyleChanged: () => setState(() {}),
-            );
-          }
+        widget.node.children.map((node) {
+          return EditorBlock(
+            node,
+            onEnter: _addBlockAfter,
+            onBackSpaceOrDelete: _deleteBlock,
+            onStyleChanged: () {
+              widget.onNodesUpdated?.call(widget.node.children);
+            },
+          );
         }).toList();
-  }
-
-  ImageBlockEditor _createImageBlockEditor(Block block) {
-    return ImageBlockEditor(
-      block: block,
-      onBlockUpdated: (updatedBlock) => _updateBlock(updatedBlock),
-      onBlockDeleted: (blockToDelete) => _deleteBlockById(blockToDelete.id),
-      onAddBlockAfter: (block) => _addBlockAfterById(block.id, block.order + 1),
-      onFocus: () => _focusBlockById(block.id),
-    );
   }
 
   @override
@@ -71,24 +61,32 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     if (index == -1) return;
 
-    final domainBlock = editorBlock.block;
+    final newId = IdFactory.generate();
 
-    final newBlock = BlockFactory.create(
-      parent: domainBlock.parentId,
-      order: domainBlock.order + 1,
+    final newNode = BlockNode(
+      id: newId,
+      type: BlockType.paragraph,
+      order: editorBlock.node.order + 1,
+      blockContent: BlockContentFactory.create(blockId: newId, content: ""),
+      children: [],
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
     );
 
-    widget.blocks.insert(index + 1, newBlock);
+    // widget.blocks.insert(index + 1, newBlock);
 
     /// Create UI projection
     final newEditorBlock = EditorBlock(
-      newBlock,
+      newNode,
       onEnter: _addBlockAfter,
       onBackSpaceOrDelete: _deleteBlock,
-      onStyleChanged: () => setState(() {}),
+      onStyleChanged: () {
+        widget.onNodesUpdated?.call(widget.node.children);
+      },
     );
 
     setState(() {
+      widget.node.children.insert(index + 1, newNode);
       editorBlocks.insert(index + 1, newEditorBlock);
       focusedBlockIndex = index + 1;
     });
@@ -106,7 +104,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (index == -1 || editorBlocks.length == 1) return;
 
     setState(() {
-      widget.blocks.removeAt(index);
+      widget.node.children.removeAt(index);
 
       editorBlocks.removeAt(index);
 
@@ -114,86 +112,81 @@ class RichTextEditorState extends State<RichTextEditor> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        if (editorBlocks[focusedBlockIndex] is EditorBlock) {
-          FocusScope.of(context).requestFocus(
-            (editorBlocks[focusedBlockIndex] as EditorBlock).focusNode,
-          );
-        }
+        FocusScope.of(
+          context,
+        ).requestFocus((editorBlocks[focusedBlockIndex]).focusNode);
       }
     });
 
-    if (widget.onBlocksUpdated != null) {
-      widget.onBlocksUpdated!(List.from(widget.blocks));
+    if (widget.onNodesUpdated != null) {
+      widget.onNodesUpdated!(List.from(widget.node.children));
     }
   }
 
   void _deleteBlockById(String blockId) {
-    final index = widget.blocks.indexWhere((b) => b.id == blockId);
+    final index = widget.node.children.indexWhere((b) => b.id == blockId);
 
-    if (index == -1 || widget.blocks.length == 1) return;
+    if (index == -1 || widget.node.children.length == 1) return;
 
     setState(() {
-      widget.blocks.removeAt(index);
+      widget.node.children.removeAt(index);
       editorBlocks.removeAt(index);
 
       focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
     });
 
-    if (widget.onBlocksUpdated != null) {
-      widget.onBlocksUpdated!(List.from(widget.blocks));
+    if (widget.onNodesUpdated != null) {
+      widget.onNodesUpdated!(List.from(widget.node.children));
     }
   }
 
-  void _updateBlock(Block updatedBlock) {
-    final index = widget.blocks.indexWhere((b) => b.id == updatedBlock.id);
+  void _updateBlock(BlockNode updatedBlock) {
+    final index = widget.node.children.indexWhere(
+      (b) => b.id == updatedBlock.id,
+    );
 
     if (index != -1) {
       setState(() {
-        widget.blocks[index] = updatedBlock;
-
-        // Update the editor block if it's an image block
-        if (updatedBlock.isImage) {
-          editorBlocks[index] = _createImageBlockEditor(updatedBlock);
-        }
+        widget.node.children[index] = updatedBlock;
       });
 
-      if (widget.onBlocksUpdated != null) {
-        widget.onBlocksUpdated!(List.from(widget.blocks));
+      if (widget.onNodesUpdated != null) {
+        widget.onNodesUpdated!(List.from(widget.node.children));
       }
     }
   }
 
-  void _addBlockAfterById(String blockId, int newOrder) {
-    final index = widget.blocks.indexWhere((b) => b.id == blockId);
+  // void _addBlockAfterById(String blockId, int newOrder) {
+  //   final index = widget.node.children.indexWhere((b) => b.id == blockId);
 
-    if (index != -1) {
-      final newBlock = BlockFactory.create(
-        parent: widget.blocks.first.parentId,
-        order: newOrder,
-      );
+  //   if (index != -1) {
+  //     final newBlock = BlockFactory.create(
+  //       parent: widget.node.children.first.parentId,
+  //       order: newOrder as double,
+  //     );
 
-      setState(() {
-        widget.blocks.insert(newOrder, newBlock);
-        editorBlocks.insert(
-          newOrder,
-          EditorBlock(
-            newBlock,
-            onEnter: _addBlockAfter,
-            onBackSpaceOrDelete: _deleteBlock,
-            onStyleChanged: () => setState(() {}),
-          ),
-        );
-        focusedBlockIndex = newOrder;
-      });
+  //     setState(() {
+  //       widget.blocks.insert(newOrder, newBlock);
+  //       editorBlocks.insert(
+  //         newOrder,
+  //         EditorBlock(
+  //           newBlock,
+  //           onEnter: _addBlockAfter,
+  //           onBackSpaceOrDelete: _deleteBlock,
+  //           onStyleChanged: () => setState(() {}),
+  //         ),
+  //       );
+  //       focusedBlockIndex = newOrder;
+  //     });
 
-      if (widget.onBlocksUpdated != null) {
-        widget.onBlocksUpdated!(List.from(widget.blocks));
-      }
-    }
-  }
+  //     if (widget.onBlocksUpdated != null) {
+  //       widget.onBlocksUpdated!(List.from(widget.blocks));
+  //     }
+  //   }
+  // }
 
   void _focusBlockById(String blockId) {
-    final index = widget.blocks.indexWhere((b) => b.id == blockId);
+    final index = widget.node.children.indexWhere((b) => b.id == blockId);
 
     if (index != -1) {
       setState(() {
@@ -201,21 +194,17 @@ class RichTextEditorState extends State<RichTextEditor> {
       });
 
       // Focus the block if it's a text block
-      if (editorBlocks[index] is EditorBlock) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            FocusScope.of(
-              context,
-            ).requestFocus((editorBlocks[index] as EditorBlock).focusNode);
-          }
-        });
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          FocusScope.of(context).requestFocus((editorBlocks[index]).focusNode);
+        }
+      });
     }
   }
 
   TextStyle _resolveTextStyle(EditorBlock editorBlock) {
     final textTheme = Theme.of(context).textTheme;
-    switch (editorBlock.block.type) {
+    switch (editorBlock.node.type) {
       case BlockType.heading1:
         return textTheme.headlineLarge!;
       case BlockType.heading2:
@@ -233,39 +222,34 @@ class RichTextEditorState extends State<RichTextEditor> {
       itemCount: editorBlocks.length,
       itemBuilder: (context, index) {
         final editorBlock = editorBlocks[index];
+        // Track focus
+        editorBlock.focusNode.addListener(() {
+          if (editorBlock.focusNode.hasFocus) {
+            setState(() {
+              focusedBlockIndex = index;
+            });
+          }
+        });
 
-        if (editorBlock is ImageBlockEditor) {
-          return editorBlock;
-        } else if (editorBlock is EditorBlock) {
-          // Track focus
-          editorBlock.focusNode.addListener(() {
-            if (editorBlock.focusNode.hasFocus) {
-              setState(() {
-                focusedBlockIndex = index;
-              });
-            }
-          });
-
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: TextField(
-              controller: editorBlock.controller,
-              focusNode: editorBlock.focusNode,
-              inputFormatters: [editorBlock.hformatter, editorBlock.formatter],
-              cursorColor: Colors.black,
-              maxLines: null,
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                isCollapsed: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-              style: _resolveTextStyle(editorBlock),
-              strutStyle: StrutStyle.fromTextStyle(
-                _resolveTextStyle(editorBlock),
-              ),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: TextField(
+            controller: editorBlock.controller,
+            focusNode: editorBlock.focusNode,
+            inputFormatters: [editorBlock.hformatter, editorBlock.formatter],
+            cursorColor: Colors.black,
+            maxLines: null,
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              isCollapsed: true,
+              contentPadding: EdgeInsets.zero,
             ),
-          );
-        }
+            style: _resolveTextStyle(editorBlock),
+            strutStyle: StrutStyle.fromTextStyle(
+              _resolveTextStyle(editorBlock),
+            ),
+          ),
+        );
         return const SizedBox.shrink();
       },
     );

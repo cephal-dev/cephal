@@ -3,12 +3,13 @@ import 'package:client/editor/controllers/custom_text_controller.dart';
 import 'package:client/editor/formatters/enterkey.dart';
 import 'package:client/editor/formatters/header.dart';
 import 'package:client/models/block.dart';
+import 'package:client/models/block_node.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class EditorBlock {
-  // Domain block (source of truth)
-  final Block block;
+  // Domain block node (source of truth)
+  final BlockNode node;
 
   late CustomTextController controller;
   late FocusNode focusNode;
@@ -19,7 +20,7 @@ class EditorBlock {
   late HFormatter hformatter;
 
   EditorBlock(
-    this.block, {
+    this.node, {
     required void Function(EditorBlock) onEnter,
     required void Function(EditorBlock) onBackSpaceOrDelete,
     required VoidCallback onStyleChanged,
@@ -28,12 +29,12 @@ class EditorBlock {
     _syncHeaderStateFromBlock();
 
     controller = CustomTextController(headerState);
-    controller.text = block.content;
+    controller.text = node.blockContent.content;
 
     controller.addListener(() {
-      if (block.content != controller.text) {
-        block.content = controller.text;
-        block.updatedAt = DateTime.now();
+      if (node.blockContent.content != controller.text) {
+        node.blockContent.content = controller.text;
+        node.blockContent.updatedAt = DateTime.now();
       }
     });
 
@@ -67,16 +68,16 @@ class EditorBlock {
 
     headerState.addListener(() {
       final newType = _blockTypeFromHeaderState();
-      if (block.type != newType) {
-        block.type = newType;
-        block.updatedAt = DateTime.now();
+      if (node.type != newType) {
+        node.type = newType;
+        node.updatedAt = DateTime.now();
         onStyleChanged();
       }
     });
   }
 
   void _syncHeaderStateFromBlock() {
-    switch (block.type) {
+    switch (node.type) {
       case BlockType.heading1:
         headerState.isHeader = 1;
         break;
