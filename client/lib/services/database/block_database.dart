@@ -1,4 +1,5 @@
 import 'package:client/models/block.dart';
+import 'package:client/services/database/block_content_database.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -19,26 +20,27 @@ class BlockDatabase {
     final path = join(await getDatabasesPath(), 'pkm_database.db');
     return await openDatabase(path, version: 1, onCreate: onCreate);
   }
+
   /// Called by NoteDatabase onCreate
   static Future<void> onCreate(Database db, int version) async {
     // Blocks table
     await db.execute('''
       CREATE TABLE block (
         id TEXT PRIMARY KEY,
-        note_id TEXT NOT NULL,
-        content TEXT DEFAULT '',
+        parent_id TEXT,
         type TEXT DEFAULT 'paragraph',
-        "order" INTEGER NOT NULL,
+        "order" DOUBLE NOT NULL,
         created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL,
-        FOREIGN KEY(note_id) REFERENCES notes(id) ON DELETE CASCADE
-      )
+        updated_at INTEGER NOT NULL
+      );
     ''');
 
+    await BlockContentDatabase.onCreate(db, version);
+
     // Optional FTS5 table for block content
-    await db.execute('''
-      CREATE VIRTUAL TABLE blocks_fts USING fts5(content, content='blocks', content_rowid='id');
-    ''');
+    // await db.execute('''
+    //   CREATE VIRTUAL TABLE blocks_fts USING fts5(content, content='blocks', content_rowid='id');
+    // ''');
   }
 
   Future<void> insertBlock(Block block, {Transaction? txn}) async {
@@ -82,7 +84,6 @@ class BlockDatabase {
         whereArgs: [block.id],
       );
     }
-
   }
 
   Future<void> deleteBlock(String blockId) async {
@@ -121,22 +122,19 @@ class BlockDatabase {
 
   Future<List<Block>> listBlocks() async {
     final db = await database;
-    final result = await db.query(
-      'block',
-      where: "parent_id is NULL"
-    );
+    final result = await db.query('block', where: "parent_id IS NULL");
     return result.map((row) {
       return Block(
         id: row['id'] as String,
-        parentId: row['parent_id'] as String,
+        parentId: row['parent_id'] as String?,
         order: row['order'] as double,
         createdAt: DateTime.fromMillisecondsSinceEpoch(
           row['created_at'] as int,
         ),
         updatedAt: DateTime.fromMillisecondsSinceEpoch(
           row['updated_at'] as int,
-        )
+        ),
       );
-      }).toList();
+    }).toList();
   }
 }

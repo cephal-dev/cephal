@@ -5,6 +5,7 @@ import 'package:client/components/note_tile.dart';
 import 'package:client/editor/editor.dart';
 import 'package:client/models/block.dart';
 import 'package:client/models/block_content.dart';
+import 'package:client/models/block_node.dart';
 import 'package:client/models/folder.dart';
 import 'package:client/models/note.dart';
 import 'package:client/services/database/block_content_database.dart';
@@ -27,6 +28,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<Block> _blocks = [];
+  List<BlockNode> _nodes = [];
 
   @override
   void initState() {
@@ -36,6 +38,8 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadBlocks() async {
     final blocks = await BlockDatabase.instance.listBlocks();
+    // final blockContents = await BlockContentDatabase.instance.selectBlockContent(blockId)
+    print(blocks);
     setState(() => _blocks = blocks);
   }
 
