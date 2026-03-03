@@ -1,1 +1,2 @@
-class BlockContentFactory {}
+class BlockContentFactory {
+}
