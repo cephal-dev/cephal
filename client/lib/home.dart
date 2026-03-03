@@ -1,21 +1,12 @@
-import 'dart:collection';
 
 import 'package:client/components/block_tile.dart';
-import 'package:client/components/note_tile.dart';
-import 'package:client/editor/editor.dart';
 import 'package:client/models/block.dart';
 import 'package:client/models/block_content.dart';
 import 'package:client/models/block_node.dart';
-import 'package:client/models/folder.dart';
-import 'package:client/models/note.dart';
 import 'package:client/services/database/block_content_database.dart';
 import 'package:client/services/database/block_database.dart';
-import 'package:client/services/database/folder_database.dart';
-import 'package:client/services/database/note_database.dart';
 import 'package:client/services/factories/block_content_factory.dart';
 import 'package:client/services/factories/block_factory.dart';
-import 'package:client/services/factories/folder_factory.dart';
-import 'package:client/services/factories/note_factory.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

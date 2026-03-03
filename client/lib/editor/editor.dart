@@ -1,8 +1,5 @@
 import 'package:client/editor/rich_text_editor.dart';
-import 'package:client/models/block.dart';
 import 'package:client/models/block_node.dart';
-import 'package:client/models/note.dart';
-import 'package:client/services/database/note_database.dart';
 import 'package:flutter/material.dart';
 
 class Editor extends StatefulWidget {
@@ -27,7 +24,9 @@ class _EditorState extends State<Editor> {
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: widget.node.blockContent.content);
+    _titleController = TextEditingController(
+      text: widget.node.blockContent.content,
+    );
     // isSync = widget.note.isSync;
     // _blocks = List.from(widget.note.blocks);
   }
@@ -84,7 +83,7 @@ class _EditorState extends State<Editor> {
                   controller: _titleController,
                   decoration: const InputDecoration(
                     hintText: "Enter title here",
-                   // border: InputBorder.none,
+                    // border: InputBorder.none,
                   ),
                   autofocus: true,
                   onSubmitted: (_) {
@@ -116,7 +115,9 @@ class _EditorState extends State<Editor> {
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: RichTextEditor(
-                  key: _editorKey, node: widget.node,
+                  key: _editorKey,
+                  node: widget.node,
+                  onNodesUpdated: _onNodesUpdated,
                 ),
               ),
             ),
