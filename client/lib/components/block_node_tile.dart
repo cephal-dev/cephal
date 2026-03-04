@@ -22,7 +22,7 @@ class BlockNodeTile extends StatelessWidget {
         );
       case BlockType.note:
         return ListTile(
-          title: Text(node.blockContent.content!),
+          title: Text(node.blockContent.content ?? ""),
           subtitle: Text(
             "Updated: ${node.updatedAt.day}/${node.updatedAt.month}/${node.updatedAt.year}",
           ),
@@ -32,7 +32,7 @@ class BlockNodeTile extends StatelessWidget {
           ),
         );
       case BlockType.paragraph:
-        return ExpansionTile(title: Text(node.blockContent.content!));
+        return ExpansionTile(title: Text(node.blockContent.content ?? ""));
       default:
         return Text("");
     }
