@@ -32,7 +32,8 @@ class BlockNodeTile extends StatelessWidget {
           ),
         );
       case BlockType.paragraph:
-        return ExpansionTile(title: Text(node.blockContent.content ?? ""));
+        return TextField(//
+        );
       default:
         return Text("");
     }
