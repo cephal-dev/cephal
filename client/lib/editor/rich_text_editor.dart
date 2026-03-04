@@ -252,49 +252,4 @@ TextStyle _resolveTextStyle(EditorBlock editorBlock) {
       },
     );
   }
-
-  /// Add a new image block after the specified block
-  // void addImageBlockAfter(EditorBlock editorBlock) {
-  //   final index = editorBlocks.indexOf(editorBlock);
-
-  //   if (index == -1) return;
-
-  //   final newOrder = index + 1;
-  //   final newBlock = BlockFactory.createImage(
-  //     noteId: widget.blocks.first.noteId,
-  //     imageUrl: '', // Empty URL, user will pick an image
-  //     altText: '',
-  //     order: newOrder,
-  //   );
-
-  //   setState(() {
-  //     widget.blocks.insert(newOrder, newBlock);
-  //     editorBlocks.insert(newOrder, _createImageBlockEditor(newBlock));
-  //     focusedBlockIndex = newOrder;
-  //   });
-
-  //   if (widget.onBlocksUpdated != null) {
-  //     widget.onBlocksUpdated!(List.from(widget.blocks));
-  //   }
-  // }
-
-  /// Add a new image block at the end
-  // void addImageBlock() {
-  //   final newBlock = BlockFactory.createImage(
-  //     noteId: widget.blocks.first.noteId,
-  //     imageUrl: '', // Empty URL, user will pick an image
-  //     altText: '',
-  //     order: widget.blocks.length,
-  //   );
-
-  //   setState(() {
-  //     widget.blocks.add(newBlock);
-  //     editorBlocks.add(_createImageBlockEditor(newBlock));
-  //     focusedBlockIndex = widget.blocks.length - 1;
-  //   });
-
-  //   if (widget.onBlocksUpdated != null) {
-  //     widget.onBlocksUpdated!(List.from(widget.blocks));
-  //   }
-  // }
 }
