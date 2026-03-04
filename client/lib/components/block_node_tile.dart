@@ -32,7 +32,7 @@ class BlockNodeTile extends StatelessWidget {
           ),
         );
       case BlockType.paragraph:
-        return TextField(//
+        return TextField(// TO MAKE THE EDITOR HERE
         );
       default:
         return Text("");
