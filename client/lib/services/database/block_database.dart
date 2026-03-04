@@ -48,7 +48,7 @@ class BlockDatabase {
     await db.insert('block', {
       'id': block.id,
       'parent_id': block.parentId,
-      'type': block.type.toString(),
+      'type': block.type.name,
       'order': block.order,
       'created_at': block.createdAt.millisecondsSinceEpoch,
       'updated_at': block.updatedAt.millisecondsSinceEpoch,
@@ -120,13 +120,14 @@ class BlockDatabase {
     }).toList();
   }
 
-  Future<List<Block>> listBlocks() async {
+  Future<List<Block>> listRootBlocks() async {
     final db = await database;
     final result = await db.query('block', where: "parent_id IS NULL");
     return result.map((row) {
       return Block(
         id: row['id'] as String,
         parentId: row['parent_id'] as String?,
+        type: BlockType.values.byName(row['type'] as String),
         order: row['order'] as double,
         createdAt: DateTime.fromMillisecondsSinceEpoch(
           row['created_at'] as int,

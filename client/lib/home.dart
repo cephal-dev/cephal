@@ -1,7 +1,7 @@
 
-import 'package:client/components/block_tile.dart';
+import 'package:client/components/block_node_tile.dart';
+import 'package:client/editor/editor.dart';
 import 'package:client/models/block.dart';
-import 'package:client/models/block_content.dart';
 import 'package:client/models/block_node.dart';
 import 'package:client/services/database/block_content_database.dart';
 import 'package:client/services/database/block_database.dart';
@@ -18,7 +18,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  List<Block> _blocks = [];
+  //List<Block> _blocks = [];
   List<BlockNode> _nodes = [];
 
   @override
@@ -28,10 +28,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadBlocks() async {
-    final blocks = await BlockDatabase.instance.listBlocks();
-    // final blockContents = await BlockContentDatabase.instance.selectBlockContent(blockId)
-    print(blocks);
-    setState(() => _blocks = blocks);
+    final blocks = await BlockDatabase.instance.listRootBlocks();
+    final blockContents = await BlockContentDatabase.instance.selectListBlockContent(blocks);
+    var nodes = BlockNode.buildRootNodes(blocks, blockContents);
+    //setState(() => _blocks = blocks);
+    setState(() => _nodes = nodes);
   }
 
   Map<K, List<T>> groupBy<T, K>(Iterable<T> list, K Function(T) keyFunction) {
@@ -43,16 +44,16 @@ class _HomePageState extends State<HomePage> {
     return map;
   }
 
-  // Future<void> _navigateToEditor(BuildContext context, {Note? note}) async {
-  //   final editorNote = note ?? NoteFactory.create();
+   Future<void> _navigateToEditor(BuildContext context, int order, {BlockNode? node}) async {
+     final editorNode = node ?? BlockNode.NoteFromScratch(order+1);
 
-  //   await Navigator.push(
-  //     context,
-  //     MaterialPageRoute(builder: (_) => Editor(note: editorNote)),
-  //   );
+     await Navigator.push(
+       context,
+       MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
+     );
 
-  //   await _loadBlocks();
-  // }
+     await _loadBlocks();
+  }
 
   void _showCreateFolderDialog(BuildContext context) {
     final TextEditingController _folderNameController = TextEditingController();
@@ -97,56 +98,6 @@ class _HomePageState extends State<HomePage> {
       },
     );
   }
-
-  // Widget _buildDraggableNoteTile(Note note) {
-  //   return Draggable<Note>(
-  //     data: note,
-  //     child: NoteTile(
-  //       note: note,
-  //       onTap: () => _navigateToEditor(context, note: note),
-  //       onDelete: () async {
-  //         await NoteDatabase.instance.deleteNote(note.id);
-  //         await _loadNotes();
-  //         await _loadFolders();
-  //       },
-  //     ),
-  //     childWhenDragging: Opacity(opacity: 0.7),
-  //     feedback: Material(
-  //       color: Colors.transparent,
-  //       child: Opacity(
-  //         opacity: 0.85,
-  //         child: SizedBox(
-  //           width: MediaQuery.of(context).size.width * 0.8,
-  //           child: NoteTile(
-  //             note: note,
-  //             onTap: () => _navigateToEditor(context, note: note),
-  //             onDelete: () async {
-  //               await NoteDatabase.instance.deleteNote(note.id);
-  //               await _loadFolders();
-  //             },
-  //           ),
-  //         ),
-  //       ),
-  //     ),
-  //   );
-  // }
-
-  // Widget _buildFolderTile(Folder folder, {bool isHovering = false}) {
-  //   final notes = _notesInFolder[folder.id] ?? [];
-
-  //   return ExpansionTile(
-  //     leading: const Icon(Icons.folder),
-  //     title: Text(folder.name),
-  //     children: notes.map((note) => _buildDraggableNoteTile(note)).toList(),
-  //     trailing: IconButton(
-  //       icon: const Icon(Icons.delete),
-  //       onPressed: () async {
-  //         FolderDatabase.instance.deleteFolder(folder.id);
-  //         await _loadFolders();
-  //       },
-  //     ),
-  //   );
-  // }
 
   @override
   Widget build(BuildContext context) {
@@ -193,57 +144,18 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       body: ListView.builder(
-        itemCount: _blocks.length,
+        itemCount: _nodes.length,
         itemBuilder: (context, index) {
-          return BlockTile(
-            block: _blocks[index],
-            blockContent: BlockContent(
-              id: "",
-              blockId: "",
-              content: "content",
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-            ),
+          return BlockNodeTile(
+            node: _nodes[index],
           );
-          // if (index < _folders.length) {
-          //   final folder = _folders[index];
-          //   return DragTarget<Note>(
-          //     builder: (context, candidateData, rejectedData) {
-          //       return _buildFolderTile(
-          //         folder,
-          //         isHovering: candidateData.isNotEmpty,
-          //       );
-          //     },
-          //     onAcceptWithDetails: (DragTargetDetails<Note> details) async {
-          //       final note = details.data;
-          //       final updatedNote = Note(
-          //         id: note.id,
-          //         title: note.title,
-          //         folderId: folder.id,
-          //         createdAt: note.createdAt,
-          //         updatedAt: DateTime.now(),
-          //         blocks: note.blocks,
-          //         isSync: note.isSync,
-          //       );
-          //       await NoteDatabase.instance.updateNote(updatedNote);
-          //       await _loadNotes();
-          //       await _loadFolders();
-          //     },
-          //   );
-          // } else {
-          //   final noteIndex = index - _folders.length;
-          //   final notesWithoutFolder =
-          //       _notes.where((note) => note.folderId == null).toList();
-          //   final note = notesWithoutFolder[noteIndex];
-          //   return _buildDraggableNoteTile(note);
-          // }
         },
       ),
-      // floatingActionButton: FloatingActionButton(
-      //   onPressed: () => _navigateToEditor(context),
-      //   tooltip: 'Add Note',
-      //   child: const Icon(Icons.add),
-      // ),
+       floatingActionButton: FloatingActionButton(
+         onPressed: () => _navigateToEditor(context, _nodes.length),
+         tooltip: 'Add Note',
+         child: const Icon(Icons.add),
+       ),
     );
   }
 }

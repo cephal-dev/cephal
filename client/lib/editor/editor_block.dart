@@ -29,7 +29,7 @@ class EditorBlock {
     _syncHeaderStateFromBlock();
 
     controller = CustomTextController(headerState);
-    controller.text = node.blockContent.content;
+    controller.text = node.blockContent.content ?? "";
 
     controller.addListener(() {
       if (node.blockContent.content != controller.text) {

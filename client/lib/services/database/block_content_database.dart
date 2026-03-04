@@ -106,6 +106,43 @@ class BlockContentDatabase {
     );
   }
 
+  Future<List<BlockContent>> selectListBlockContent(
+    List<Block> blocks, {
+    Transaction? txn,
+  }) async {
+    if (blocks.isEmpty) return [];
+
+    final db = txn ?? await database;
+
+    // Extract all block IDs
+    final blockIds = blocks.map((b) => b.id).toList();
+
+    // Create placeholders (?, ?, ?, ...)
+    final placeholders = List.filled(blockIds.length, '?').join(',');
+
+    // Query once using WHERE IN
+    final result = await db.query(
+      'block_content',
+      where: 'block_id IN ($placeholders)',
+      whereArgs: blockIds,
+    );
+
+    // Map results
+    return result.map((row) {
+      return BlockContent(
+        id: row['id'] as String,
+        blockId: row['block_id'] as String,
+        content: row['content'] as String,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          row['created_at'] as int,
+        ),
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(
+          row['updated_at'] as int,
+        ),
+      );
+    }).toList();
+  }
+
   Future<void> deleteBlockContent(
     String blockContentId, {
     Transaction? txn,

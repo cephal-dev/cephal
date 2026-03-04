@@ -15,7 +15,6 @@ class Editor extends StatefulWidget {
 class _EditorState extends State<Editor> {
   late final TextEditingController _titleController;
 
-  late int? isSync;
   late List<BlockNode> _nodes;
 
   final GlobalKey<RichTextEditorState> _editorKey =
@@ -27,14 +26,6 @@ class _EditorState extends State<Editor> {
     _titleController = TextEditingController(
       text: widget.node.blockContent.content,
     );
-    // isSync = widget.note.isSync;
-    // _blocks = List.from(widget.note.blocks);
-  }
-
-  void _toggleSyncStatus() {
-    setState(() {
-      isSync = isSync == 1 ? 0 : 1;
-    });
   }
 
   /// Persist all blocks + note when leaving
@@ -95,6 +86,7 @@ class _EditorState extends State<Editor> {
                   },
                 ),
               ),
+              /*
               IconButton(
                 icon: Icon(
                   isSync == 0 ? Icons.sync_disabled : Icons.sync,
@@ -102,6 +94,7 @@ class _EditorState extends State<Editor> {
                 ),
                 onPressed: _toggleSyncStatus,
               ),
+              */
             ],
           ),
         ),

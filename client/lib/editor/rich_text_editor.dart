@@ -25,8 +25,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   int focusedBlockIndex = 0;
 
-  late List<EditorBlock>
-  editorBlocks; // Can be EditorBlock or other block types
+  late List<EditorBlock> editorBlocks; // Can be EditorBlock or other block types
 
   @override
   void initState() {
@@ -34,13 +33,13 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     /// Build EditorBlocks from domain blocks
     editorBlocks =
-        widget.node.children.map((node) {
+        widget.node.children!.map((node) {
           return EditorBlock(
             node,
             onEnter: _addBlockAfter,
             onBackSpaceOrDelete: _deleteBlock,
             onStyleChanged: () {
-              widget.onNodesUpdated?.call(widget.node.children);
+              //widget.onNodesUpdated?.call(widget.node.children!);
             },
           );
         }).toList();
@@ -81,12 +80,12 @@ class RichTextEditorState extends State<RichTextEditor> {
       onEnter: _addBlockAfter,
       onBackSpaceOrDelete: _deleteBlock,
       onStyleChanged: () {
-        widget.onNodesUpdated?.call(widget.node.children);
+        widget.onNodesUpdated?.call(widget.node.children!);
       },
     );
 
     setState(() {
-      widget.node.children.insert(index + 1, newNode);
+      widget.node.children!.insert(index + 1, newNode);
       editorBlocks.insert(index + 1, newEditorBlock);
       focusedBlockIndex = index + 1;
     });
@@ -104,7 +103,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (index == -1 || editorBlocks.length == 1) return;
 
     setState(() {
-      widget.node.children.removeAt(index);
+      widget.node.children!.removeAt(index);
 
       editorBlocks.removeAt(index);
 
@@ -119,39 +118,39 @@ class RichTextEditorState extends State<RichTextEditor> {
     });
 
     if (widget.onNodesUpdated != null) {
-      widget.onNodesUpdated!(List.from(widget.node.children));
+      widget.onNodesUpdated!(List.from(widget.node.children!));
     }
   }
 
   void _deleteBlockById(String blockId) {
-    final index = widget.node.children.indexWhere((b) => b.id == blockId);
+    final index = widget.node.children!.indexWhere((b) => b.id == blockId);
 
-    if (index == -1 || widget.node.children.length == 1) return;
+    if (index == -1 || widget.node.children!.length == 1) return;
 
     setState(() {
-      widget.node.children.removeAt(index);
+      widget.node.children!.removeAt(index);
       editorBlocks.removeAt(index);
 
       focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
     });
 
     if (widget.onNodesUpdated != null) {
-      widget.onNodesUpdated!(List.from(widget.node.children));
+      widget.onNodesUpdated!(List.from(widget.node.children!));
     }
   }
 
   void _updateBlock(BlockNode updatedBlock) {
-    final index = widget.node.children.indexWhere(
+    final index = widget.node.children!.indexWhere(
       (b) => b.id == updatedBlock.id,
     );
 
     if (index != -1) {
       setState(() {
-        widget.node.children[index] = updatedBlock;
+        widget.node.children![index] = updatedBlock;
       });
 
       if (widget.onNodesUpdated != null) {
-        widget.onNodesUpdated!(List.from(widget.node.children));
+        widget.onNodesUpdated!(List.from(widget.node.children!));
       }
     }
   }
@@ -186,7 +185,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   // }
 
   void _focusBlockById(String blockId) {
-    final index = widget.node.children.indexWhere((b) => b.id == blockId);
+    final index = widget.node.children!.indexWhere((b) => b.id == blockId);
 
     if (index != -1) {
       setState(() {
@@ -202,20 +201,20 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
-  TextStyle _resolveTextStyle(EditorBlock editorBlock) {
-    final textTheme = Theme.of(context).textTheme;
-    switch (editorBlock.node.type) {
-      case BlockType.heading1:
-        return textTheme.headlineLarge!;
-      case BlockType.heading2:
-        return textTheme.headlineMedium!;
-      case BlockType.heading3:
-        return textTheme.headlineSmall!;
-      default:
-        return textTheme.bodyLarge!;
-    }
-  }
+TextStyle _resolveTextStyle(EditorBlock editorBlock) {
+  final textTheme = Theme.of(context).textTheme;
 
+  switch (editorBlock.node.type) {
+    case BlockType.heading1:
+      return textTheme.headlineLarge ?? const TextStyle(fontSize: 32);
+    case BlockType.heading2:
+      return textTheme.headlineMedium ?? const TextStyle(fontSize: 28);
+    case BlockType.heading3:
+      return textTheme.headlineSmall ?? const TextStyle(fontSize: 24);
+    default:
+      return textTheme.bodyLarge ?? const TextStyle(fontSize: 16);
+  }
+}
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
@@ -250,7 +249,6 @@ class RichTextEditorState extends State<RichTextEditor> {
             ),
           ),
         );
-        return const SizedBox.shrink();
       },
     );
   }

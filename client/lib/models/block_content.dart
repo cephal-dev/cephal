@@ -1,7 +1,7 @@
 class BlockContent {
   final String id;
   final String blockId;
-  String content;
+  String? content;
   final DateTime createdAt;
   DateTime updatedAt;
 

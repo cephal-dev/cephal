@@ -14,7 +14,7 @@ class BlockTile extends StatelessWidget {
       case BlockType.folder:
         return ExpansionTile(
           leading: const Icon(Icons.folder),
-          title: Text(blockContent.content),
+          title: Text(blockContent.content!),
           trailing: IconButton(
             icon: const Icon(Icons.delete),
             onPressed: () => {},
