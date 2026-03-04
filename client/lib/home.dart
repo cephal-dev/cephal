@@ -1,4 +1,3 @@
-
 import 'package:client/components/block_node_tile.dart';
 import 'package:client/editor/editor.dart';
 import 'package:client/models/block.dart';
@@ -29,10 +28,14 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadBlocks() async {
     final blocks = await BlockDatabase.instance.listRootBlocks();
-    final blockContents = await BlockContentDatabase.instance.selectListBlockContent(blocks);
+    final blockContents = await BlockContentDatabase.instance
+        .selectListBlockContent(blocks);
     var nodes = BlockNode.buildRootNodes(blocks, blockContents);
     //setState(() => _blocks = blocks);
     setState(() => _nodes = nodes);
+    for (final b in blocks) {
+      print("Root block: ${b.id} - parentId: ${b.parentId} - type: ${b.type}");
+    }
   }
 
   Map<K, List<T>> groupBy<T, K>(Iterable<T> list, K Function(T) keyFunction) {
@@ -44,15 +47,19 @@ class _HomePageState extends State<HomePage> {
     return map;
   }
 
-   Future<void> _navigateToEditor(BuildContext context, int order, {BlockNode? node}) async {
-     final editorNode = node ?? BlockNode.NoteFromScratch(order+1);
+  Future<void> _navigateToEditor(
+    BuildContext context,
+    int order, {
+    BlockNode? node,
+  }) async {
+    final editorNode = node ?? BlockNode.NoteFromScratch(order + 1);
 
-     await Navigator.push(
-       context,
-       MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
-     );
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
+    );
 
-     await _loadBlocks();
+    await _loadBlocks();
   }
 
   void _showCreateFolderDialog(BuildContext context) {
@@ -146,16 +153,14 @@ class _HomePageState extends State<HomePage> {
       body: ListView.builder(
         itemCount: _nodes.length,
         itemBuilder: (context, index) {
-          return BlockNodeTile(
-            node: _nodes[index],
-          );
+          return BlockNodeTile(node: _nodes[index]);
         },
       ),
-       floatingActionButton: FloatingActionButton(
-         onPressed: () => _navigateToEditor(context, _nodes.length),
-         tooltip: 'Add Note',
-         child: const Icon(Icons.add),
-       ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _navigateToEditor(context, _nodes.length),
+        tooltip: 'Add Note',
+        child: const Icon(Icons.add),
+      ),
     );
   }
 }

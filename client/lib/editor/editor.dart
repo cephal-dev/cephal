@@ -1,5 +1,7 @@
 import 'package:client/editor/rich_text_editor.dart';
 import 'package:client/models/block_node.dart';
+import 'package:client/services/database/block_content_database.dart';
+import 'package:client/services/database/block_database.dart';
 import 'package:flutter/material.dart';
 
 class Editor extends StatefulWidget {
@@ -28,29 +30,38 @@ class _EditorState extends State<Editor> {
     );
   }
 
-  /// Persist all blocks + note when leaving
-  // Future<void> _persistNote() async {
-  //   final updatedNote = Note(
-  //     id: widget.note.id,
-  //     title: _titleController.text,
-  //     folderId: widget.note.folderId,
-  //     createdAt: widget.note.createdAt,
-  //     updatedAt: DateTime.now(),
-  //     blocks: _blocks,
-  //     isSync: isSync ?? 0,
-  //   );
-  //   await NoteDatabase.instance.upsertNote(updatedNote);
-  // }
+  // Persist all blocks + note when leaving
+  Future<void> _persistNote() async {
+    widget.node.blockContent.content = _titleController.text;
+
+    final block = widget.node.toBlock(parentId: null);
+
+    await BlockDatabase.instance.upsertBlock(block);
+
+    await BlockContentDatabase.instance.upsertBlockContent(
+      widget.node.blockContent,
+      block,
+    );
+
+    // final children = widget.node.children ?? [];
+
+    // final updatedNote = Note(
+    //   id: widget.note.id,
+    //   title: _titleController.text,
+    //   folderId: widget.note.folderId,
+    //   createdAt: widget.note.createdAt,
+    //   updatedAt: DateTime.now(),
+    //   blocks: _blocks,
+    //   isSync: isSync ?? 0,
+    // );
+    // await NoteDatabase.instance.upsertNote(updatedNote);
+  }
 
   void _onNodesUpdated(List<BlockNode> updatedNodes) {
     setState(() {
       _nodes = updatedNodes;
     });
   }
-
-  // void _addImageBlock() {
-  //   _editorKey.currentState?.addImageBlock();
-  // }
 
   @override
   void dispose() {
@@ -63,7 +74,7 @@ class _EditorState extends State<Editor> {
     // ignore: deprecated_member_use
     return PopScope(
       onPopInvokedWithResult: (didPop, result) async {
-        // await _persistNote();
+        await _persistNote();
       },
       child: Scaffold(
         appBar: AppBar(
@@ -86,15 +97,6 @@ class _EditorState extends State<Editor> {
                   },
                 ),
               ),
-              /*
-              IconButton(
-                icon: Icon(
-                  isSync == 0 ? Icons.sync_disabled : Icons.sync,
-                  color: isSync == 0 ? Colors.red : Colors.green,
-                ),
-                onPressed: _toggleSyncStatus,
-              ),
-              */
             ],
           ),
         ),

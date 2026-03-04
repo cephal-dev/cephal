@@ -55,9 +55,7 @@ class BlockNode {
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       ),
-      children: [
-        BlockNode.paragraphFromScratch(0)
-      ],
+      children: [BlockNode.paragraphFromScratch(0)],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
@@ -75,6 +73,17 @@ class BlockNode {
       children: null,
       createdAt: block.createdAt,
       updatedAt: block.updatedAt,
+    );
+  }
+
+  Block toBlock({required String? parentId}) {
+    return Block(
+      id: id,
+      parentId: parentId,
+      type: type,
+      order: order,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
     );
   }
 

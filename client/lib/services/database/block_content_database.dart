@@ -71,7 +71,7 @@ class BlockContentDatabase {
   }) async {
     final db = txn ?? await database;
     final exists = await db.query(
-      'blocks',
+      'block',
       where: 'id = ?',
       whereArgs: [blockContent.id],
     );

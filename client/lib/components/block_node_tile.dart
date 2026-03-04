@@ -12,6 +12,8 @@ class BlockNodeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (node.type) {
       case BlockType.folder:
+        print("folder");
+        print(node.id);
         return ExpansionTile(
           leading: const Icon(Icons.folder),
           title: Text(node.blockContent.content!),
@@ -21,6 +23,7 @@ class BlockNodeTile extends StatelessWidget {
           ),
         );
       case BlockType.note:
+        print(node.id);
         return Draggable<BlockNode>(
           data: node,
           feedback: Material(
@@ -52,10 +55,6 @@ class BlockNodeTile extends StatelessWidget {
               icon: const Icon(Icons.delete),
             ),
           ),
-        );
-      case BlockType.paragraph:
-        return TextField(
-          // TO MAKE THE EDITOR HERE
         );
       default:
         return Text("");
