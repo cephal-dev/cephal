@@ -21,18 +21,40 @@ class BlockNodeTile extends StatelessWidget {
           ),
         );
       case BlockType.note:
-        return ListTile(
-          title: Text(node.blockContent.content ?? ""),
-          subtitle: Text(
-            "Updated: ${node.updatedAt.day}/${node.updatedAt.month}/${node.updatedAt.year}",
+        return Draggable<BlockNode>(
+          feedback: Material(
+            color: Colors.transparent,
+            child: Opacity(
+              opacity: 0.85,
+              child: SizedBox(
+                width: MediaQuery.of(context).size.width * 0.8,
+                child: ListTile(
+                  title: Text(node.blockContent.content ?? ""),
+                  subtitle: Text(
+                    "Updated: ${node.updatedAt.day}/${node.updatedAt.month}/${node.updatedAt.year}",
+                  ),
+                  trailing: IconButton(
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete),
+                  ),
+                ),
+              ),
+            ),
           ),
-          trailing: IconButton(
-            onPressed: onDelete,
-            icon: const Icon(Icons.delete),
+          child: ListTile(
+            title: Text(node.blockContent.content ?? ""),
+            subtitle: Text(
+              "Updated: ${node.updatedAt.day}/${node.updatedAt.month}/${node.updatedAt.year}",
+            ),
+            trailing: IconButton(
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete),
+            ),
           ),
         );
       case BlockType.paragraph:
-        return TextField(// TO MAKE THE EDITOR HERE
+        return TextField(
+          // TO MAKE THE EDITOR HERE
         );
       default:
         return Text("");
