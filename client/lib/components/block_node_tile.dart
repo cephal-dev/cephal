@@ -22,6 +22,7 @@ class BlockNodeTile extends StatelessWidget {
         );
       case BlockType.note:
         return Draggable<BlockNode>(
+          data: node,
           feedback: Material(
             color: Colors.transparent,
             child: Opacity(
