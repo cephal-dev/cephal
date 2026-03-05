@@ -1,2 +1,0 @@
-- [ ] Remove EditorBlock to only use BlockNode
-- [ ] 

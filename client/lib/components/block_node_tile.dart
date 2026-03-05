@@ -5,15 +5,15 @@ import 'package:flutter/material.dart';
 class BlockNodeTile extends StatelessWidget {
   final BlockNode node;
   final VoidCallback? onDelete;
+  final Future<void> Function(BuildContext, int, {BlockNode? node}) onTap;
+  final int order;
 
-  const BlockNodeTile({super.key, required this.node, this.onDelete});
+  const BlockNodeTile({super.key, required this.node, this.onDelete, required this.onTap, required this.order});
 
   @override
   Widget build(BuildContext context) {
     switch (node.type) {
       case BlockType.folder:
-        print("folder");
-        print(node.id);
         return ExpansionTile(
           leading: const Icon(Icons.folder),
           title: Text(node.blockContent.content!),
@@ -23,7 +23,6 @@ class BlockNodeTile extends StatelessWidget {
           ),
         );
       case BlockType.note:
-        print(node.id);
         return Draggable<BlockNode>(
           data: node,
           feedback: Material(
@@ -46,6 +45,7 @@ class BlockNodeTile extends StatelessWidget {
             subtitle: Text(
               "Updated: ${node.updatedAt.day}/${node.updatedAt.month}/${node.updatedAt.year}",
             ),
+            onTap: () => onTap(context, order, node: node),
             trailing: IconButton(
               onPressed: onDelete,
               icon: const Icon(Icons.delete),

@@ -31,6 +31,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   void initState() {
     super.initState();
 
+    widget.node.children ??= [BlockNode.paragraphFromScratch(0)];
+
     /// Build EditorBlocks from domain blocks
     editorBlocks =
         widget.node.children!.map((node) {

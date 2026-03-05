@@ -76,7 +76,7 @@ class _EditorState extends State<Editor> {
       onPopInvokedWithResult: (didPop, result) async {
         if (!didPop) {
           await _persistNote();
-          Navigator.pop(context, 1);
+          Navigator.pop(context, widget.node);
         }
       },
       child: Scaffold(

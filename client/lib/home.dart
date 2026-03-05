@@ -54,12 +54,24 @@ class _HomePageState extends State<HomePage> {
   }) async {
     final editorNode = node ?? BlockNode.NoteFromScratch(order + 1);
 
-    await Navigator.push(
+    final BlockNode? returnedNode = await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
     );
 
-    await _loadBlocks();
+    if (returnedNode == null) return;
+
+    setState(() {
+      final index = _nodes.indexWhere((n) => n.id == returnedNode.id);
+
+      if (index != -1) {
+        // Update existing node
+        _nodes[index] = returnedNode;
+      } else {
+        // New note
+        _nodes.insert(order, returnedNode);
+      }
+    });
   }
 
   void _showCreateFolderDialog(BuildContext context) {
@@ -153,7 +165,11 @@ class _HomePageState extends State<HomePage> {
       body: ListView.builder(
         itemCount: _nodes.length,
         itemBuilder: (context, index) {
-          return BlockNodeTile(node: _nodes[index]);
+          return BlockNodeTile(
+            node: _nodes[index],
+            onTap: _navigateToEditor,
+            order: index,
+          );
         },
       ),
       floatingActionButton: FloatingActionButton(
