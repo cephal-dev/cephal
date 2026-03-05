@@ -71,10 +71,13 @@ class _EditorState extends State<Editor> {
 
   @override
   Widget build(BuildContext context) {
-    // ignore: deprecated_member_use
     return PopScope(
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
-        await _persistNote();
+        if (!didPop) {
+          await _persistNote();
+          Navigator.pop(context, 1);
+        }
       },
       child: Scaffold(
         appBar: AppBar(
