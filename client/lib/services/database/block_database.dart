@@ -62,6 +62,21 @@ class BlockDatabase {
 */
   }
 
+  Future<void> updateBlock(Block block, {Transaction? txn}) async {
+    final db = txn ?? await database;
+    await db.update(
+      'block',
+      {
+        'type': block.type.name,
+        'order': block.order,
+        'parent_id': block.parentId,
+        'updated_at': block.updatedAt.millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [block.id],
+    );
+  }
+
   Future<void> upsertBlock(Block block, {Transaction? txn}) async {
     final db = txn ?? await database;
     final exists = await db.query(
@@ -72,17 +87,7 @@ class BlockDatabase {
     if (exists.isEmpty) {
       await insertBlock(block, txn: txn);
     } else {
-      await db.update(
-        'block',
-        {
-          'type': block.type.toString(),
-          'order': block.order,
-          'parent_id': block.parentId,
-          'updated_at': block.updatedAt.millisecondsSinceEpoch,
-        },
-        where: 'id = ?',
-        whereArgs: [block.id],
-      );
+      await updateBlock(block, txn: txn);
     }
   }
 
