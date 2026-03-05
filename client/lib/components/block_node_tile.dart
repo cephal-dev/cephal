@@ -37,10 +37,6 @@ class BlockNodeTile extends StatelessWidget {
                   subtitle: Text(
                     "Updated: ${node.updatedAt.day}/${node.updatedAt.month}/${node.updatedAt.year}",
                   ),
-                  trailing: IconButton(
-                    onPressed: onDelete,
-                    icon: const Icon(Icons.delete),
-                  ),
                 ),
               ),
             ),
