@@ -144,17 +144,12 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(56.0),
+          preferredSize: const Size.fromHeight(72.0),
           child: Padding(
             padding: const EdgeInsets.all(8.0),
-            child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Search notes...',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(25.0)),
-                ),
-              ),
+            child: SearchBar(
+              hintText: 'Search notes...',
+              leading: Icon(Icons.search),
               onChanged: (query) {
                 //_searchNotes(query);
               },
@@ -162,6 +157,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+
       body: ListView.builder(
         itemCount: _nodes.length,
         itemBuilder: (context, index) {
