@@ -1,3 +1,4 @@
+import 'package:any_link_preview/any_link_preview.dart';
 import 'package:client/editor/editor_block.dart';
 import 'package:client/editor/formatters/header.dart';
 import 'package:client/models/block.dart';
@@ -25,7 +26,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   int focusedBlockIndex = 0;
 
-  late List<EditorBlock> editorBlocks; // Can be EditorBlock or other block types
+  late List<EditorBlock>
+  editorBlocks; // Can be EditorBlock or other block types
 
   @override
   void initState() {
@@ -203,22 +205,48 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
-TextStyle _resolveTextStyle(EditorBlock editorBlock) {
-  final textTheme = Theme.of(context).textTheme;
+  TextStyle _resolveTextStyle(EditorBlock editorBlock) {
+    final textTheme = Theme.of(context).textTheme;
 
-  switch (editorBlock.node.type) {
-    case BlockType.heading1:
-      return textTheme.headlineLarge ?? const TextStyle(fontSize: 32);
-    case BlockType.heading2:
-      return textTheme.headlineMedium ?? const TextStyle(fontSize: 28);
-    case BlockType.heading3:
-      return textTheme.headlineSmall ?? const TextStyle(fontSize: 24);
-    default:
-      return textTheme.bodyLarge ?? const TextStyle(fontSize: 16);
+    switch (editorBlock.node.type) {
+      case BlockType.heading1:
+        return textTheme.headlineLarge ?? const TextStyle(fontSize: 32);
+      case BlockType.heading2:
+        return textTheme.headlineMedium ?? const TextStyle(fontSize: 28);
+      case BlockType.heading3:
+        return textTheme.headlineSmall ?? const TextStyle(fontSize: 24);
+      default:
+        return textTheme.bodyLarge ?? const TextStyle(fontSize: 16);
+    }
   }
-}
+
   @override
   Widget build(BuildContext context) {
+    return AnyLinkPreview(
+      link:
+          "https://medium.com/flutter-community/flutter-push-pop-push-1bb718b13c31",
+      displayDirection: UIDirection.uiDirectionHorizontal,
+      showMultimedia: true,
+      bodyMaxLines: 10,
+      bodyTextOverflow: TextOverflow.ellipsis,
+      titleStyle: TextStyle(
+        color: Colors.black,
+        fontWeight: FontWeight.bold,
+        fontSize: 15,
+      ),
+      bodyStyle: TextStyle(color: Colors.grey, fontSize: 12),
+      errorBody: 'Show my custom error body',
+      errorTitle: 'Show my custom error title',
+      errorWidget: Container(color: Colors.grey[300], child: Text('Oops!')),
+      errorImage: "https://google.com/",
+      cache: Duration(days: 7),
+      backgroundColor: Colors.grey[300],
+      borderRadius: 12,
+      removeElevation: false,
+      // userAgent: 'WhatsApp/2.21.12.21 A',
+      boxShadow: [BoxShadow(blurRadius: 3, color: Colors.grey)],
+      onTap: () {}, // This disables tap event
+    );
     return ListView.builder(
       itemCount: editorBlocks.length,
       itemBuilder: (context, index) {
