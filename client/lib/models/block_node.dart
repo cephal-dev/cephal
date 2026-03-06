@@ -5,7 +5,7 @@ import 'package:client/services/factories/id_factory.dart';
 class BlockNode {
   final String id;
   BlockType type;
-  final double order;
+  double order;
 
   final BlockContent blockContent;
   List<BlockNode>? children;

@@ -9,6 +9,7 @@ enum BlockType {
   quote,
   code,
   image,      // New image block type
+  webbookmark,
 }
 
 class Block {

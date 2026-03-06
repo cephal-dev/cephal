@@ -43,7 +43,9 @@ class RichTextEditorState extends State<RichTextEditor> {
             onEnter: _addBlockAfter,
             onBackSpaceOrDelete: _deleteBlock,
             onStyleChanged: () {
+              print("style changed");
               //widget.onNodesUpdated?.call(widget.node.children!);
+              setState(() {});
             },
           );
         }).toList();
@@ -54,11 +56,13 @@ class RichTextEditorState extends State<RichTextEditor> {
     super.dispose();
   }
 
+  /// Set to focus on the first editable block
   void focusFirstBlock() {
     if (editorBlocks.isEmpty) return;
     editorBlocks[0].focusNode.requestFocus();
   }
 
+  /// Add a new block directly after [editorBlock]
   void _addBlockAfter(EditorBlock editorBlock) {
     final index = editorBlocks.indexOf(editorBlock);
 
@@ -101,6 +105,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     });
   }
 
+  /// Delete the editable block [editorBlock]
   void _deleteBlock(EditorBlock editorBlock) {
     final index = editorBlocks.indexOf(editorBlock);
 
@@ -126,6 +131,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
+  /// Delete the block whith id [blockId]
   void _deleteBlockById(String blockId) {
     final index = widget.node.children!.indexWhere((b) => b.id == blockId);
 
@@ -143,6 +149,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
+  /// Update the editable block [updatedBlock]
   void _updateBlock(BlockNode updatedBlock) {
     final index = widget.node.children!.indexWhere(
       (b) => b.id == updatedBlock.id,
@@ -188,6 +195,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   //   }
   // }
 
+  /// Set focus on the editable block with id [blockId]
   void _focusBlockById(String blockId) {
     final index = widget.node.children!.indexWhere((b) => b.id == blockId);
 
@@ -205,6 +213,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
+  /// Return the theme to use for [editorBlock] depending of its type
   TextStyle _resolveTextStyle(EditorBlock editorBlock) {
     final textTheme = Theme.of(context).textTheme;
 
@@ -220,35 +229,94 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildTextField(EditorBlock editorBlock) {
+    return TextField(
+      controller: editorBlock.controller,
+      focusNode: editorBlock.focusNode,
+      inputFormatters: [editorBlock.hformatter, editorBlock.formatter],
+      cursorColor: Colors.black,
+      maxLines: null,
+      decoration: const InputDecoration(
+        border: InputBorder.none,
+        isCollapsed: true,
+        contentPadding: EdgeInsets.zero,
+      ),
+      style: _resolveTextStyle(editorBlock),
+      strutStyle: StrutStyle.fromTextStyle(_resolveTextStyle(editorBlock)),
+    );
+  }
+
+  Widget _buildBookmark(EditorBlock editorBlock) {
+    final url = editorBlock.node.blockContent.content;
+
+    if (url == null || url.isEmpty) {
+      return _buildTextField(editorBlock);
+    }
+
     return AnyLinkPreview(
-      link:
-          "https://medium.com/flutter-community/flutter-push-pop-push-1bb718b13c31",
+      link: url,
       displayDirection: UIDirection.uiDirectionHorizontal,
       showMultimedia: true,
       bodyMaxLines: 10,
       bodyTextOverflow: TextOverflow.ellipsis,
-      titleStyle: TextStyle(
+      titleStyle: const TextStyle(
         color: Colors.black,
         fontWeight: FontWeight.bold,
         fontSize: 15,
       ),
-      bodyStyle: TextStyle(color: Colors.grey, fontSize: 12),
-      errorBody: 'Show my custom error body',
-      errorTitle: 'Show my custom error title',
-      errorWidget: Container(color: Colors.grey[300], child: Text('Oops!')),
-      errorImage: "https://google.com/",
-      cache: Duration(days: 7),
-      backgroundColor: Colors.grey[300],
+      bodyStyle: const TextStyle(color: Colors.grey, fontSize: 12),
+      errorWidget: Container(
+        color: Colors.grey[300],
+        padding: const EdgeInsets.all(8),
+        child: const Text("Preview unavailable"),
+      ),
+      cache: const Duration(days: 7),
       borderRadius: 12,
-      removeElevation: false,
-      // userAgent: 'WhatsApp/2.21.12.21 A',
-      boxShadow: [BoxShadow(blurRadius: 3, color: Colors.grey)],
-      onTap: () {}, // This disables tap event
+      boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.grey)],
+      onTap: () {},
     );
-    return ListView.builder(
+  }
+
+  Widget _buildBlock(EditorBlock editorBlock) {
+    switch (editorBlock.node.type) {
+      case BlockType.webbookmark:
+        return _buildBookmark(editorBlock);
+
+      case BlockType.heading1:
+      case BlockType.heading2:
+      case BlockType.heading3:
+      case BlockType.paragraph:
+      default:
+        return _buildTextField(editorBlock);
+    }
+  }
+
+  void _onReorder(int oldIndex, int newIndex) {
+    if (newIndex > oldIndex) {
+      newIndex -= 1;
+    }
+
+    setState(() {
+      final editorBlock = editorBlocks.removeAt(oldIndex);
+      editorBlocks.insert(newIndex, editorBlock);
+
+      final node = widget.node.children!.removeAt(oldIndex);
+      widget.node.children!.insert(newIndex, node);
+
+      // update order field if you rely on it
+      for (int i = 0; i < widget.node.children!.length; i++) {
+        widget.node.children![i].order = i.toDouble();
+      }
+    });
+
+    widget.onNodesUpdated?.call(widget.node.children!);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ReorderableListView.builder(
       itemCount: editorBlocks.length,
+      onReorder: _onReorder,
       itemBuilder: (context, index) {
         final editorBlock = editorBlocks[index];
         // Track focus
@@ -261,23 +329,9 @@ class RichTextEditorState extends State<RichTextEditor> {
         });
 
         return Padding(
+          key: ValueKey(editorBlock.node.id),
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: TextField(
-            controller: editorBlock.controller,
-            focusNode: editorBlock.focusNode,
-            inputFormatters: [editorBlock.hformatter, editorBlock.formatter],
-            cursorColor: Colors.black,
-            maxLines: null,
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              isCollapsed: true,
-              contentPadding: EdgeInsets.zero,
-            ),
-            style: _resolveTextStyle(editorBlock),
-            strutStyle: StrutStyle.fromTextStyle(
-              _resolveTextStyle(editorBlock),
-            ),
-          ),
+          child: _buildBlock(editorBlock),
         );
       },
     );

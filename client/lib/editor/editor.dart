@@ -30,7 +30,7 @@ class _EditorState extends State<Editor> {
     );
   }
 
-  // Persist all blocks + note when leaving
+  /// Persists the current node
   Future<void> _persistNote() async {
     widget.node.blockContent.content = _titleController.text;
 

@@ -7,8 +7,11 @@ import 'package:client/models/block_node.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// A block that can be edited in the rich text editor
+///
+///
 class EditorBlock {
-  // Domain block node (source of truth)
+  // The domain block node (source of truth)
   final BlockNode node;
 
   late CustomTextController controller;
@@ -16,7 +19,7 @@ class EditorBlock {
   late HeaderState headerState;
   late EnterKeyFormatter formatter;
 
-  // Header formatter
+  /// The Header formatter
   late HFormatter hformatter;
 
   EditorBlock(
@@ -25,6 +28,12 @@ class EditorBlock {
     required void Function(EditorBlock) onBackSpaceOrDelete,
     required VoidCallback onStyleChanged,
   }) {
+    /// Checks if [text] is an HTTP URL
+    bool _isUrl(String text) {
+      final uri = Uri.tryParse(text.trim());
+      return uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
+    }
+
     headerState = HeaderState();
     _syncHeaderStateFromBlock();
 
@@ -32,9 +41,26 @@ class EditorBlock {
     controller.text = node.blockContent.content ?? "";
 
     controller.addListener(() {
-      if (node.blockContent.content != controller.text) {
+      final text = controller.text.trim();
+
+      if (node.blockContent.content != text) {
         node.blockContent.content = controller.text;
         node.blockContent.updatedAt = DateTime.now();
+      }
+
+      if (_isUrl(text)) {
+        print("is url");
+        if (node.type != BlockType.webbookmark) {
+          node.type = BlockType.webbookmark;
+          node.updatedAt = DateTime.now();
+          onStyleChanged();
+        }
+      } else {
+        if (node.type == BlockType.webbookmark) {
+          node.type = BlockType.paragraph;
+          node.updatedAt = DateTime.now();
+          onStyleChanged();
+        }
       }
     });
 

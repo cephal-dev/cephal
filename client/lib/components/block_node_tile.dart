@@ -1,3 +1,4 @@
+import 'package:any_link_preview/any_link_preview.dart';
 import 'package:client/models/block.dart';
 import 'package:client/models/block_node.dart';
 import 'package:flutter/material.dart';
@@ -8,7 +9,13 @@ class BlockNodeTile extends StatelessWidget {
   final Future<void> Function(BuildContext, int, {BlockNode? node}) onTap;
   final int order;
 
-  const BlockNodeTile({super.key, required this.node, this.onDelete, required this.onTap, required this.order});
+  const BlockNodeTile({
+    super.key,
+    required this.node,
+    this.onDelete,
+    required this.onTap,
+    required this.order,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +58,31 @@ class BlockNodeTile extends StatelessWidget {
               icon: const Icon(Icons.delete),
             ),
           ),
+        );
+      case BlockType.webbookmark:
+        return AnyLinkPreview(
+          link: node.blockContent.content!,
+          displayDirection: UIDirection.uiDirectionHorizontal,
+          showMultimedia: true,
+          bodyMaxLines: 10,
+          bodyTextOverflow: TextOverflow.ellipsis,
+          titleStyle: TextStyle(
+            color: Colors.black,
+            fontWeight: FontWeight.bold,
+            fontSize: 15,
+          ),
+          bodyStyle: TextStyle(color: Colors.grey, fontSize: 12),
+          errorBody: 'Show my custom error body',
+          errorTitle: 'Show my custom error title',
+          errorWidget: Container(color: Colors.grey[300], child: Text('Oops!')),
+          errorImage: "https://google.com/",
+          cache: Duration(days: 7),
+          backgroundColor: Colors.grey[300],
+          borderRadius: 12,
+          removeElevation: false,
+          // userAgent: 'WhatsApp/2.21.12.21 A',
+          boxShadow: [BoxShadow(blurRadius: 3, color: Colors.grey)],
+          onTap: () {}, // This disables tap event
         );
       default:
         return Text("");
