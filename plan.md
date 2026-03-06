@@ -1,3 +1,40 @@
+# Cephal Development Plan
+
+## Current Status: ✅ STEP 8 Partially Completed
+
+### Implementation Progress
+
+- **✅ STEP 0-7**: Block editor foundation complete
+- **✅ STEP 8 (Partial)**: Note repository with CRUD operations
+- **❌ STEP 9**: Parsing & indexing layer (NEXT PRIORITY)
+- **❌ STEP 10**: Backlinks & block references
+- **❌ STEP 11+**: Advanced features
+
+### What's Working Now
+
+1. **Block-Based Editor**: Fully functional with stable block identities
+2. **Database Persistence**: SQLite storage for notes and blocks
+3. **Transactional Operations**: Atomic note+block saving
+4. **Domain Models**: Proper Note and Block classes
+5. **Factory Pattern**: NoteFactory and BlockFactory for creation
+6. **Theme System**: Light/dark mode support
+
+### What Needs Implementation
+
+**Immediate Next Steps (STEP 9):**
+- Link parsing (`[[note links]]`)
+- Tag parsing (`#tags`)
+- Block reference parsing (`((block-id))`)
+- Indexing service for search
+- LinkService for relationship management
+- TagService for tag organization
+
+**Following Steps (STEP 10):**
+- Backlink computation and display
+- Block transclusion system
+- Reference tracking
+- Backlink UI components
+
 # STEP 0 — Freeze the current editor (baseline)
 
 ## What
@@ -210,7 +247,7 @@ This enables:
 - Use integers or fractional ordering
 - Never rely on UI index
 
-# STEP 8 — Introduce a Note repository
+# STEP 8 — Introduce a Note repository ✅ PARTIALLY COMPLETED
 
 ## What
 
@@ -228,7 +265,22 @@ This unlocks:
 - Graph view
 - Multiple open notes
 
-# STEP 9 — Add a parsing & indexing layer
+## What's Done
+
+✅ Basic NoteDatabase with CRUD operations
+✅ BlockDatabase for block management
+✅ Transactional note+block saving
+✅ NoteFactory for note creation
+✅ BlockFactory for block creation
+
+## What's Next
+
+❌ Linking system (wiki-style links, backlinks)
+❌ Note navigation UI
+❌ Graph view infrastructure
+❌ Search and discovery features
+
+# STEP 9 — Add a parsing & indexing layer ❌ NEXT PRIORITY
 
 ## What
 
@@ -252,7 +304,98 @@ Parser
 Indexes (links, tags)
 ```
 
-# STEP 10 — Implement backlinks & block references
+## Implementation Plan
+
+### 1. Database Schema Updates
+```sql
+CREATE TABLE links (
+  id TEXT PRIMARY KEY,
+  source_note_id TEXT NOT NULL,
+  target_note_id TEXT NOT NULL,
+  source_block_id TEXT,
+  link_type TEXT NOT NULL, -- 'reference', 'backlink', 'transclusion'
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (source_note_id) REFERENCES notes(id) ON DELETE CASCADE,
+  FOREIGN KEY (target_note_id) REFERENCES notes(id) ON DELETE CASCADE
+);
+
+CREATE TABLE tags (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE note_tags (
+  note_id TEXT NOT NULL,
+  tag_id TEXT NOT NULL,
+  PRIMARY KEY (note_id, tag_id),
+  FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
+  FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+);
+
+CREATE TABLE block_tags (
+  block_id TEXT NOT NULL,
+  tag_id TEXT NOT NULL,
+  PRIMARY KEY (block_id, tag_id),
+  FOREIGN KEY (block_id) REFERENCES blocks(id) ON DELETE CASCADE,
+  FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+);
+```
+
+### 2. Core Classes to Implement
+
+```dart
+// BlockParser - Extracts links, tags, and references from block content
+class BlockParser {
+  static List<LinkReference> parseLinks(String content);
+  static List<String> parseTags(String content);
+  static List<BlockReference> parseBlockReferences(String content);
+}
+
+// LinkService - Manages note-to-note relationships
+class LinkService {
+  Future<void> createLink({required String sourceNoteId, required String targetNoteId, String? sourceBlockId});
+  Future<List<Link>> getLinksForNote(String noteId);
+  Future<void> deleteLink(String linkId);
+  Future<void> rebuildAllLinks(); // Run on startup
+}
+
+// TagService - Handles tag management
+class TagService {
+  Future<Tag> createOrGetTag(String tagName);
+  Future<void> addTagToNote({required String noteId, required String tagName});
+  Future<void> addTagToBlock({required String blockId, required String tagName});
+  Future<List<Tag>> getTagsForNote(String noteId);
+  Future<List<Tag>> getTagsForBlock(String blockId);
+  Future<List<Note>> getNotesByTag(String tagName);
+}
+
+// IndexService - Maintains search indexes
+class IndexService {
+  Future<void> indexNote(Note note);
+  Future<void> indexBlock(Block block);
+  Future<void> rebuildAllIndexes();
+  Future<List<SearchResult>> search(String query, {List<String>? tags, DateTimeRange? dateRange});
+}
+```
+
+### 3. Editor Integration
+
+- Add link autocomplete when typing `[[`
+- Show tag suggestions when typing `#`
+- Visual indicators for detected links and tags
+- Real-time parsing as user types
+
+### 4. UI Components
+
+- Tag filter sidebar
+- Linked notes panel
+- Search interface with filters
+- Link creation dialog
+
+## Estimated Time: 2-3 weeks
+
+# STEP 10 — Implement backlinks & block references ❌ AFTER STEP 9
 
 ## What
 
@@ -267,6 +410,93 @@ This is core PKM functionality.
 
 - Click a block → see where it’s referenced
 - Embed blocks inside other notes
+
+## Implementation Plan
+
+### 1. BacklinkService
+```dart
+class BacklinkService {
+  Future<List<Backlink>> getBacklinksForNote(String noteId);
+  Future<List<Backlink>> getBacklinksForBlock(String blockId);
+  Future<void> rebuildAllBacklinks(); // Run on startup and after major changes
+}
+
+class Backlink {
+  final String id;
+  final String sourceNoteId;
+  final String sourceNoteTitle;
+  final String? sourceBlockId;
+  final String? sourceBlockContent;
+  final String targetNoteId;
+  final String? targetBlockId;
+  final BacklinkType type; // reference, transclusion, mention
+  
+  Backlink({...});
+}
+```
+
+### 2. Block Reference System
+```dart
+// Add to BlockParser
+static List<BlockReference> parseBlockReferences(String content) {
+  // Extract ((block-id)) references
+  final regex = RegExp(r'\(\(([a-f0-9-]+)\)\)');
+  // Return list of BlockReference objects
+}
+
+// Block transclusion component
+class BlockTransclusion extends StatelessWidget {
+  final String blockId;
+  
+  const BlockTransclusion({required this.blockId});
+  
+  @override
+  Widget build(BuildContext context) {
+    // Fetch and display the referenced block
+    // Show loading/error states
+    // Provide navigation to source
+  }
+}
+```
+
+### 3. UI Integration
+```dart
+// BacklinkPanel widget
+class BacklinkPanel extends StatelessWidget {
+  final String noteId;
+  
+  const BacklinkPanel({required this.noteId});
+  
+  @override
+  Widget build(BuildContext context) {
+    // Show backlinks for this note
+    // Group by source note
+    // Show context around each reference
+    // Provide navigation
+  }
+}
+
+// BlockReferenceIndicator
+class BlockReferenceIndicator extends StatelessWidget {
+  final String blockId;
+  
+  const BlockReferenceIndicator({required this.blockId});
+  
+  @override
+  Widget build(BuildContext context) {
+    // Show how many times this block is referenced
+    // Provide quick navigation to references
+  }
+}
+```
+
+### 4. Editor Enhancements
+- Add block reference autocomplete when typing `((`
+- Visual indicators for referenced blocks
+- Quick navigation to references
+- Transclusion preview
+
+## Estimated Time: 2 weeks
 
 # STEP 11 — Markdown import/export becomes trivial
 

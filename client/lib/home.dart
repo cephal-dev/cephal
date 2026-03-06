@@ -1,12 +1,15 @@
-
+import 'package:client/components/block_node_tile.dart';
 import 'package:client/editor/editor.dart';
-import 'package:client/models/folder.dart';
-import 'package:client/services/database/note_database.dart';
-import 'package:client/services/factories/note_factory.dart';
+import 'package:client/models/block.dart';
+import 'package:client/models/block_node.dart';
+import 'package:client/services/database/block_content_database.dart';
+import 'package:client/services/database/block_database.dart';
+import 'package:client/services/factories/block_content_factory.dart';
+import 'package:client/services/factories/block_factory.dart';
 import 'package:flutter/material.dart';
-import 'package:sqflite/sqflite.dart';
+import 'package:provider/provider.dart';
 
-import 'package:client/models/note.dart';
+import 'package:client/theme/theme_provider.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -14,40 +17,61 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late Database database;
-  List<Note> _notes = [];
-  List<Folder> _folders = [];
-  String searchQuery = '';
+  //List<Block> _blocks = [];
+  List<BlockNode> _nodes = [];
 
   @override
   void initState() {
     super.initState();
-    _initDatabase();
+    _loadBlocks();
   }
 
-  Future<void> _initDatabase() async {
-    database = await NoteDatabase.instance.database;
-    await _loadNotes();
+  Future<void> _loadBlocks() async {
+    final blocks = await BlockDatabase.instance.listRootBlocks();
+    final blockContents = await BlockContentDatabase.instance
+        .selectListBlockContent(blocks);
+    var nodes = BlockNode.buildRootNodes(blocks, blockContents);
+    //setState(() => _blocks = blocks);
+    setState(() => _nodes = nodes);
+    for (final b in blocks) {
+      print("Root block: ${b.id} - parentId: ${b.parentId} - type: ${b.type}");
+    }
   }
 
-  Future<void> _loadNotes() async {
-    final notes = await NoteDatabase.instance.listNotes();
-    setState(() => _notes = notes);
-
+  Map<K, List<T>> groupBy<T, K>(Iterable<T> list, K Function(T) keyFunction) {
+    final map = <K, List<T>>{};
+    for (final element in list) {
+      final key = keyFunction(element);
+      map.putIfAbsent(key, () => []).add(element);
+    }
+    return map;
   }
 
   Future<void> _navigateToEditor(
-    BuildContext context, {
-    Note? note,
+    BuildContext context,
+    int order, {
+    BlockNode? node,
   }) async {
-    final editorNote = note ?? NoteFactory.create(); 
+    final editorNode = node ?? BlockNode.NoteFromScratch(order + 1);
 
-    await Navigator.push(
+    final BlockNode? returnedNode = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => Editor(note: editorNote)),
+      MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
     );
 
-    await _loadNotes();
+    if (returnedNode == null) return;
+
+    setState(() {
+      final index = _nodes.indexWhere((n) => n.id == returnedNode.id);
+
+      if (index != -1) {
+        // Update existing node
+        _nodes[index] = returnedNode;
+      } else {
+        // New note
+        _nodes.insert(order, returnedNode);
+      }
+    });
   }
 
   void _showCreateFolderDialog(BuildContext context) {
@@ -71,10 +95,20 @@ class _HomePageState extends State<HomePage> {
             ),
             TextButton(
               child: const Text('Create'),
-              onPressed: () {
+              onPressed: () async {
                 if (_folderNameController.text.isNotEmpty) {
-                  //_createFolder(_folderNameController.text, null);
+                  final folder = BlockFactory.create(type: BlockType.folder);
+                  final folderContent = BlockContentFactory.create(
+                    content: _folderNameController.text,
+                    blockId: folder.id,
+                  );
+                  BlockDatabase.instance.insertBlock(folder);
+                  BlockContentDatabase.instance.insertBlockContent(
+                    folderContent,
+                    folder,
+                  );
                   Navigator.of(context).pop();
+                  await _loadBlocks();
                 }
               },
             ),
@@ -95,19 +129,27 @@ class _HomePageState extends State<HomePage> {
             onPressed: () => _showCreateFolderDialog(context),
             tooltip: 'Create Folder',
           ),
+          Consumer<ThemeProvider>(
+            builder: (context, themeProvider, child) {
+              return IconButton(
+                icon: Icon(
+                  themeProvider.isDarkMode
+                      ? Icons.brightness_7
+                      : Icons.brightness_4,
+                ),
+                onPressed: () => themeProvider.toggleTheme(),
+                tooltip: 'Toggle Theme',
+              );
+            },
+          ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(56.0),
+          preferredSize: const Size.fromHeight(72.0),
           child: Padding(
             padding: const EdgeInsets.all(8.0),
-            child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Search notes...',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(25.0)),
-                ),
-              ),
+            child: SearchBar(
+              hintText: 'Search notes...',
+              leading: Icon(Icons.search),
               onChanged: (query) {
                 //_searchNotes(query);
               },
@@ -115,64 +157,19 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+
       body: ListView.builder(
-        itemCount: _folders.length + _notes.length,
+        itemCount: _nodes.length,
         itemBuilder: (context, index) {
-          if (index < _folders.length) {
-            final folder = _folders[index];
-            return Container(
-              color: Colors.grey[200],
-              child: ListTile(
-                leading: const Icon(Icons.folder),
-                title: Text(folder.name as String),
-                onTap: () {
-                  // Handle folder tap, e.g., navigate to folder contents
-                },
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete),
-                  onPressed: () {
-                    // _deleteFolder(folder['id']),
-                  }
-                ),
-              ),
-            );
-          } else {
-            final noteIndex = index - _folders.length;
-            final note = _notes[noteIndex];
-            //final updatedAt = DateTime.parse(note.updatedAt as String);
-            //final formattedDate =
-             //   "${updatedAt.day}/${updatedAt.month}/${updatedAt.year}";
-            final isSync = note.isSync == 1;
-            return ListTile(
-              title: Text(note.title),
-              //subtitle: Text("Updated: $formattedDate"),
-              onTap: () => _navigateToEditor(context, note: note),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      isSync ? Icons.sync : Icons.sync_disabled,
-                      color: isSync ? Colors.green : Colors.red,
-                    ),
-                    onPressed: () {},
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete),
-                    onPressed:
-                        () async {
-                          await NoteDatabase.instance.deleteNote(note.id);
-                          await _loadNotes();
-                        },
-                  ),
-                ],
-              ),
-            );
-          }
+          return BlockNodeTile(
+            node: _nodes[index],
+            onTap: _navigateToEditor,
+            order: index,
+          );
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _navigateToEditor(context),
+        onPressed: () => _navigateToEditor(context, _nodes.length),
         tooltip: 'Add Note',
         child: const Icon(Icons.add),
       ),

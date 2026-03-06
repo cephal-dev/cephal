@@ -1,48 +1,59 @@
 import 'package:client/models/block.dart';
-import 'package:client/services/database/note_database.dart';
+import 'package:client/services/database/block_content_database.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
 
 class BlockDatabase {
   // Singleton
   BlockDatabase._privateConstructor();
   static final BlockDatabase instance = BlockDatabase._privateConstructor();
 
-  Future<Database> get database async => NoteDatabase.instance.database;
+  static Database? _database;
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    _database = await _initDatabase();
+    return _database!;
+  }
+
+  Future<Database> _initDatabase() async {
+    final path = join(await getDatabasesPath(), 'pkm_database.db');
+    return await openDatabase(path, version: 1, onCreate: onCreate);
+  }
 
   /// Called by NoteDatabase onCreate
   static Future<void> onCreate(Database db, int version) async {
     // Blocks table
     await db.execute('''
-      CREATE TABLE blocks(
+      CREATE TABLE block (
         id TEXT PRIMARY KEY,
-        note_id TEXT NOT NULL,
-        content TEXT DEFAULT '',
+        parent_id TEXT,
         type TEXT DEFAULT 'paragraph',
-        "order" INTEGER NOT NULL,
+        "order" DOUBLE NOT NULL,
         created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL,
-        FOREIGN KEY(note_id) REFERENCES notes(id) ON DELETE CASCADE
-      )
+        updated_at INTEGER NOT NULL
+      );
     ''');
 
+    await BlockContentDatabase.onCreate(db, version);
+
     // Optional FTS5 table for block content
-    await db.execute('''
-      CREATE VIRTUAL TABLE blocks_fts USING fts5(content, content='blocks', content_rowid='id');
-    ''');
+    // await db.execute('''
+    //   CREATE VIRTUAL TABLE blocks_fts USING fts5(content, content='blocks', content_rowid='id');
+    // ''');
   }
 
   Future<void> insertBlock(Block block, {Transaction? txn}) async {
     final db = txn ?? await database;
-    await db.insert('blocks', {
+    await db.insert('block', {
       'id': block.id,
-      'note_id': block.noteId,
-      'content': block.content,
-      'type': block.type.toString(),
+      'parent_id': block.parentId,
+      'type': block.type.name,
       'order': block.order,
       'created_at': block.createdAt.millisecondsSinceEpoch,
       'updated_at': block.updatedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-/*
+    /*
     // Optionally update FTS
     await db.insert('blocks_fts', {
       'rowid': block.id,
@@ -51,36 +62,32 @@ class BlockDatabase {
 */
   }
 
+  Future<void> updateBlock(Block block, {Transaction? txn}) async {
+    final db = txn ?? await database;
+    await db.update(
+      'block',
+      {
+        'type': block.type.name,
+        'order': block.order,
+        'parent_id': block.parentId,
+        'updated_at': block.updatedAt.millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [block.id],
+    );
+  }
 
   Future<void> upsertBlock(Block block, {Transaction? txn}) async {
     final db = txn ?? await database;
     final exists = await db.query(
-      'blocks',
+      'block',
       where: 'id = ?',
       whereArgs: [block.id],
     );
     if (exists.isEmpty) {
       await insertBlock(block, txn: txn);
     } else {
-      await db.update(
-        'blocks',
-        {
-          'content': block.content,
-          'type': block.type.toString(),
-          'order': block.order,
-          'updated_at': block.updatedAt.millisecondsSinceEpoch,
-        },
-        where: 'id = ?',
-        whereArgs: [block.id],
-      );
-
-      // Update FTS
-      await db.update(
-        'blocks_fts',
-        {'content': block.content},
-        where: 'rowid = ?',
-        whereArgs: [block.id],
-      );
+      await updateBlock(block, txn: txn);
     }
   }
 
@@ -93,7 +100,7 @@ class BlockDatabase {
   Future<List<Block>> getBlocksByNoteId(String noteId) async {
     final db = await database;
     final result = await db.query(
-      'blocks',
+      'block',
       where: 'note_id = ?',
       whereArgs: [noteId],
       orderBy: '"order" ASC',
@@ -102,13 +109,31 @@ class BlockDatabase {
     return result.map((row) {
       return Block(
         id: row['id'] as String,
-        noteId: row['note_id'] as String,
-        content: row['content'] as String,
+        parentId: row['parent_id'] as String,
         type: BlockType.values.firstWhere(
           (e) => e.toString() == row['type'],
           orElse: () => BlockType.paragraph,
         ),
-        order: row['order'] as int,
+        order: row['order'] as double,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          row['created_at'] as int,
+        ),
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(
+          row['updated_at'] as int,
+        ),
+      );
+    }).toList();
+  }
+
+  Future<List<Block>> listRootBlocks() async {
+    final db = await database;
+    final result = await db.query('block', where: "parent_id IS NULL");
+    return result.map((row) {
+      return Block(
+        id: row['id'] as String,
+        parentId: row['parent_id'] as String?,
+        type: BlockType.values.byName(row['type'] as String),
+        order: row['order'] as double,
         createdAt: DateTime.fromMillisecondsSinceEpoch(
           row['created_at'] as int,
         ),

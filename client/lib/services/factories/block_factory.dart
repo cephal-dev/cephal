@@ -4,21 +4,19 @@ import 'id_factory.dart';
 class BlockFactory {
   /// Create a new block with defaults
   static Block create({
-    required String noteId,
-    String content = '',
+    String? parent,
     BlockType type = BlockType.paragraph,
-    int order = 0,
-    String? parentBlockId,
+    double order = 0,
   }) {
     final now = DateTime.now();
     return Block(
       id: IdFactory.generate(),
-      noteId: noteId,
-      content: content,
+      parentId: parent,
       type: type,
       order: order,
       createdAt: now,
       updatedAt: now,
     );
   }
+
 }

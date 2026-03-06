@@ -3,34 +3,64 @@ import 'package:client/editor/controllers/custom_text_controller.dart';
 import 'package:client/editor/formatters/enterkey.dart';
 import 'package:client/editor/formatters/header.dart';
 import 'package:client/models/block.dart';
+import 'package:client/models/block_node.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// A block that can be edited in the rich text editor
+///
+///
 class EditorBlock {
-  // Domain block (source of truth)
-  final Block block;
+  // The domain block node (source of truth)
+  final BlockNode node;
 
   late CustomTextController controller;
   late FocusNode focusNode;
   late HeaderState headerState;
   late EnterKeyFormatter formatter;
+
+  /// The Header formatter
   late HFormatter hformatter;
 
   EditorBlock(
-    this.block, {
+    this.node, {
     required void Function(EditorBlock) onEnter,
     required void Function(EditorBlock) onBackSpaceOrDelete,
+    required VoidCallback onStyleChanged,
   }) {
+    /// Checks if [text] is an HTTP URL
+    bool _isUrl(String text) {
+      final uri = Uri.tryParse(text.trim());
+      return uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
+    }
+
     headerState = HeaderState();
     _syncHeaderStateFromBlock();
 
     controller = CustomTextController(headerState);
-    controller.text = block.content;
+    controller.text = node.blockContent.content ?? "";
 
     controller.addListener(() {
-      if (block.content != controller.text) {
-        block.content = controller.text;
-        block.updatedAt = DateTime.now();
+      final text = controller.text.trim();
+
+      if (node.blockContent.content != text) {
+        node.blockContent.content = controller.text;
+        node.blockContent.updatedAt = DateTime.now();
+      }
+
+      if (_isUrl(text)) {
+        print("is url");
+        if (node.type != BlockType.webbookmark) {
+          node.type = BlockType.webbookmark;
+          node.updatedAt = DateTime.now();
+          onStyleChanged();
+        }
+      } else {
+        if (node.type == BlockType.webbookmark) {
+          node.type = BlockType.paragraph;
+          node.updatedAt = DateTime.now();
+          onStyleChanged();
+        }
       }
     });
 
@@ -64,15 +94,16 @@ class EditorBlock {
 
     headerState.addListener(() {
       final newType = _blockTypeFromHeaderState();
-      if (block.type != newType) {
-        block.type = newType;
-        block.updatedAt = DateTime.now();
+      if (node.type != newType) {
+        node.type = newType;
+        node.updatedAt = DateTime.now();
+        onStyleChanged();
       }
     });
   }
 
   void _syncHeaderStateFromBlock() {
-    switch (block.type) {
+    switch (node.type) {
       case BlockType.heading1:
         headerState.isHeader = 1;
         break;
