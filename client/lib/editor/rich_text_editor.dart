@@ -26,8 +26,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   int focusedBlockIndex = 0;
 
-  late List<EditorBlock>
-  editorBlocks; // Can be EditorBlock or other block types
+  late List<EditorBlock> editorBlocks; // Can be EditorBlock or other block types
 
   @override
   void initState() {
