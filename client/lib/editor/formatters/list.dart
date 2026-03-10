@@ -22,11 +22,14 @@ class ListFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    // TODO: implement formatEditUpdate
-    final text = oldValue.text;
+    final text = newValue.text;
     if (text.startsWith('- ')) {
       listState.setIsList = 1;
+      return TextEditingValue(text: text.substring(2));
     }
-    throw UnimplementedError();
+    if (text.isEmpty) {
+      listState.setIsList = 0;
+    }
+    return newValue;
   }
 }

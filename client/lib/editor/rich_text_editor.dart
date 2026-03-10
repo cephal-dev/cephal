@@ -41,11 +41,7 @@ class RichTextEditorState extends State<RichTextEditor> {
             node,
             onEnter: _addBlockAfter,
             onBackSpaceOrDelete: _deleteBlock,
-            onStyleChanged: () {
-              print("style changed");
-              //widget.onNodesUpdated?.call(widget.node.children!);
-              setState(() {});
-            },
+            onStyleChanged: _onStyleChanged,
           );
         }).toList();
   }
@@ -55,23 +51,49 @@ class RichTextEditorState extends State<RichTextEditor> {
     super.dispose();
   }
 
+  /// Called when a block's type changes (heading, list, bookmark…).
+  /// Deferred to avoid calling setState during text input processing.
+  void _onStyleChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   /// Set to focus on the first editable block
   void focusFirstBlock() {
     if (editorBlocks.isEmpty) return;
     editorBlocks[0].focusNode.requestFocus();
   }
 
-  /// Add a new block directly after [editorBlock]
+  /// Add a new block directly after [editorBlock].
+  /// If [editorBlock] is an empty listItem, converts it to paragraph instead.
+  /// If [editorBlock] is a non-empty listItem, the new block inherits the listItem type.
   void _addBlockAfter(EditorBlock editorBlock) {
     final index = editorBlocks.indexOf(editorBlock);
-
     if (index == -1) return;
 
-    final newId = IdFactory.generate();
+    // Empty listItem + Enter → exit list mode
+    if (editorBlock.node.type == BlockType.listItem &&
+        editorBlock.controller.text.isEmpty) {
+      editorBlock.listState.isList = 0; // bypass notifyListeners to avoid mid-frame setState
+      setState(() {
+        editorBlock.node.type = BlockType.paragraph;
+        editorBlock.node.updatedAt = DateTime.now();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) editorBlock.focusNode.requestFocus();
+      });
+      return;
+    }
 
+    final newType = editorBlock.node.type == BlockType.listItem
+        ? BlockType.listItem
+        : BlockType.paragraph;
+
+    final newId = IdFactory.generate();
     final newNode = BlockNode(
       id: newId,
-      type: BlockType.paragraph,
+      type: newType,
       order: editorBlock.node.order + 1,
       blockContent: BlockContentFactory.create(blockId: newId, content: ""),
       children: [],
@@ -79,16 +101,11 @@ class RichTextEditorState extends State<RichTextEditor> {
       updatedAt: DateTime.now(),
     );
 
-    // widget.blocks.insert(index + 1, newBlock);
-
-    /// Create UI projection
     final newEditorBlock = EditorBlock(
       newNode,
       onEnter: _addBlockAfter,
       onBackSpaceOrDelete: _deleteBlock,
-      onStyleChanged: () {
-        widget.onNodesUpdated?.call(widget.node.children!);
-      },
+      onStyleChanged: _onStyleChanged,
     );
 
     setState(() {
@@ -130,88 +147,6 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
-  /// Delete the block whith id [blockId]
-  void _deleteBlockById(String blockId) {
-    final index = widget.node.children!.indexWhere((b) => b.id == blockId);
-
-    if (index == -1 || widget.node.children!.length == 1) return;
-
-    setState(() {
-      widget.node.children!.removeAt(index);
-      editorBlocks.removeAt(index);
-
-      focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
-    });
-
-    if (widget.onNodesUpdated != null) {
-      widget.onNodesUpdated!(List.from(widget.node.children!));
-    }
-  }
-
-  /// Update the editable block [updatedBlock]
-  void _updateBlock(BlockNode updatedBlock) {
-    final index = widget.node.children!.indexWhere(
-      (b) => b.id == updatedBlock.id,
-    );
-
-    if (index != -1) {
-      setState(() {
-        widget.node.children![index] = updatedBlock;
-      });
-
-      if (widget.onNodesUpdated != null) {
-        widget.onNodesUpdated!(List.from(widget.node.children!));
-      }
-    }
-  }
-
-  // void _addBlockAfterById(String blockId, int newOrder) {
-  //   final index = widget.node.children.indexWhere((b) => b.id == blockId);
-
-  //   if (index != -1) {
-  //     final newBlock = BlockFactory.create(
-  //       parent: widget.node.children.first.parentId,
-  //       order: newOrder as double,
-  //     );
-
-  //     setState(() {
-  //       widget.blocks.insert(newOrder, newBlock);
-  //       editorBlocks.insert(
-  //         newOrder,
-  //         EditorBlock(
-  //           newBlock,
-  //           onEnter: _addBlockAfter,
-  //           onBackSpaceOrDelete: _deleteBlock,
-  //           onStyleChanged: () => setState(() {}),
-  //         ),
-  //       );
-  //       focusedBlockIndex = newOrder;
-  //     });
-
-  //     if (widget.onBlocksUpdated != null) {
-  //       widget.onBlocksUpdated!(List.from(widget.blocks));
-  //     }
-  //   }
-  // }
-
-  /// Set focus on the editable block with id [blockId]
-  void _focusBlockById(String blockId) {
-    final index = widget.node.children!.indexWhere((b) => b.id == blockId);
-
-    if (index != -1) {
-      setState(() {
-        focusedBlockIndex = index;
-      });
-
-      // Focus the block if it's a text block
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          FocusScope.of(context).requestFocus((editorBlocks[index]).focusNode);
-        }
-      });
-    }
-  }
-
   /// Return the theme to use for [editorBlock] depending of its type
   TextStyle _resolveTextStyle(EditorBlock editorBlock) {
     final textTheme = Theme.of(context).textTheme;
@@ -232,7 +167,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     return TextField(
       controller: editorBlock.controller,
       focusNode: editorBlock.focusNode,
-      inputFormatters: [editorBlock.hformatter, editorBlock.formatter],
+      inputFormatters: [editorBlock.hformatter, editorBlock.lformatter, editorBlock.formatter],
       cursorColor: Colors.black,
       maxLines: null,
       decoration: const InputDecoration(
@@ -277,17 +212,28 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   Widget _buildBlock(EditorBlock editorBlock) {
-    switch (editorBlock.node.type) {
-      case BlockType.webbookmark:
-        return _buildBookmark(editorBlock);
-
-      case BlockType.heading1:
-      case BlockType.heading2:
-      case BlockType.heading3:
-      case BlockType.paragraph:
-      default:
-        return _buildTextField(editorBlock);
+    if (editorBlock.node.type == BlockType.webbookmark) {
+      return _buildBookmark(editorBlock);
     }
+
+    // Always use a Row so the TextField is never unmounted when toggling
+    // between listItem and paragraph — keeps focus intact.
+    final isList = editorBlock.node.type == BlockType.listItem;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 24,
+          child: isList
+              ? const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Text('•', style: TextStyle(fontSize: 16)),
+                )
+              : const SizedBox.shrink(),
+        ),
+        Expanded(child: _buildTextField(editorBlock)),
+      ],
+    );
   }
 
   void _onReorder(int oldIndex, int newIndex) {

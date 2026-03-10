@@ -18,7 +18,14 @@ class BlockDatabase {
 
   Future<Database> _initDatabase() async {
     final path = join(await getDatabasesPath(), 'pkm_database.db');
-    return await openDatabase(path, version: 1, onCreate: onCreate);
+    return await openDatabase(
+      path,
+      version: 1,
+      onCreate: onCreate,
+      onOpen: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+    );
   }
 
   /// Called by NoteDatabase onCreate
@@ -93,15 +100,24 @@ class BlockDatabase {
 
   Future<void> deleteBlock(String blockId) async {
     final db = await database;
-    await db.delete('blocks', where: 'id = ?', whereArgs: [blockId]);
-    await db.delete('blocks_fts', where: 'rowid = ?', whereArgs: [blockId]);
+    await db.delete('block', where: 'id = ?', whereArgs: [blockId]);
+  }
+
+  /// Deletes [blockId] and all its direct children in a single transaction.
+  /// block_content rows are removed via ON DELETE CASCADE (foreign_keys = ON).
+  Future<void> deleteBlockWithChildren(String blockId) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('block', where: 'parent_id = ?', whereArgs: [blockId]);
+      await txn.delete('block', where: 'id = ?', whereArgs: [blockId]);
+    });
   }
 
   Future<List<Block>> getBlocksByNoteId(String noteId) async {
     final db = await database;
     final result = await db.query(
       'block',
-      where: 'note_id = ?',
+      where: 'parent_id = ?',
       whereArgs: [noteId],
       orderBy: '"order" ASC',
     );

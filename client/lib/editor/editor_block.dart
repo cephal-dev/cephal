@@ -2,6 +2,7 @@
 import 'package:client/editor/controllers/custom_text_controller.dart';
 import 'package:client/editor/formatters/enterkey.dart';
 import 'package:client/editor/formatters/header.dart';
+import 'package:client/editor/formatters/list.dart';
 import 'package:client/models/block.dart';
 import 'package:client/models/block_node.dart';
 import 'package:flutter/material.dart';
@@ -17,10 +18,10 @@ class EditorBlock {
   late CustomTextController controller;
   late FocusNode focusNode;
   late HeaderState headerState;
+  late ListState listState;
   late EnterKeyFormatter formatter;
-
-  /// The Header formatter
   late HFormatter hformatter;
+  late ListFormatter lformatter;
 
   EditorBlock(
     this.node, {
@@ -35,7 +36,9 @@ class EditorBlock {
     }
 
     headerState = HeaderState();
+    listState = ListState();
     _syncHeaderStateFromBlock();
+    _syncListStateFromBlock();
 
     controller = CustomTextController(headerState);
     controller.text = node.blockContent.content ?? "";
@@ -89,11 +92,20 @@ class EditorBlock {
     );
 
     formatter = EnterKeyFormatter(onEnter: () => onEnter(this));
-
     hformatter = HFormatter(headerState);
+    lformatter = ListFormatter(listState);
 
     headerState.addListener(() {
-      final newType = _blockTypeFromHeaderState();
+      final newType = _blockTypeFromStates();
+      if (node.type != newType) {
+        node.type = newType;
+        node.updatedAt = DateTime.now();
+        onStyleChanged();
+      }
+    });
+
+    listState.addListener(() {
+      final newType = _blockTypeFromStates();
       if (node.type != newType) {
         node.type = newType;
         node.updatedAt = DateTime.now();
@@ -118,7 +130,12 @@ class EditorBlock {
     }
   }
 
-  BlockType _blockTypeFromHeaderState() {
+  void _syncListStateFromBlock() {
+    listState.setIsList = node.type == BlockType.listItem ? 1 : 0;
+  }
+
+  BlockType _blockTypeFromStates() {
+    if (listState.isList == 1) return BlockType.listItem;
     switch (headerState.isHeader) {
       case 1:
         return BlockType.heading1;

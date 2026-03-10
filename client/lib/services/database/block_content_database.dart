@@ -71,7 +71,7 @@ class BlockContentDatabase {
   }) async {
     final db = txn ?? await database;
     final exists = await db.query(
-      'block',
+      'block_content',
       where: 'id = ?',
       whereArgs: [blockContent.id],
     );
@@ -150,12 +150,12 @@ class BlockContentDatabase {
     final db = txn ?? await database;
 
     await db.delete(
-      'blocks_content',
+      'block_content',
       where: 'id = ?',
       whereArgs: [blockContentId],
     );
     await db.delete(
-      'blocks_content_fts',
+      'block_content_fts',
       where: 'rowid = ?',
       whereArgs: [blockContentId],
     );

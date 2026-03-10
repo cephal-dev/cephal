@@ -5,29 +5,39 @@
 ### Implementation Progress
 
 - **✅ STEP 0-7**: Block editor foundation complete
-- **✅ STEP 8 (Partial)**: Note repository with CRUD operations
+- **✅ STEP 8 (Partial)**: Block CRUD + persistence on back navigation
+- **✅ STEP 8 (Bugs fixed)**: Database query bugs + ListFormatter implemented
 - **❌ STEP 9**: Parsing & indexing layer (NEXT PRIORITY)
 - **❌ STEP 10**: Backlinks & block references
 - **❌ STEP 11+**: Advanced features
 
 ### What's Working Now
 
-1. **Block-Based Editor**: Fully functional with stable block identities
-2. **Database Persistence**: SQLite storage for notes and blocks
-3. **Transactional Operations**: Atomic note+block saving
-4. **Domain Models**: Proper Note and Block classes
-5. **Factory Pattern**: NoteFactory and BlockFactory for creation
-6. **Theme System**: Light/dark mode support
+1. **Block-Based Editor**: Fully functional — block split (Enter), delete (Backspace at start), drag-and-drop reorder
+2. **Formatting**: `# `, `## `, `### ` prefixes auto-convert to heading types; `- ` prefix auto-converts to list item (bullet); URL detection auto-converts block to webbookmark
+3. **Web Bookmarks**: AnyLinkPreview renders in editor and home list
+4. **Database Persistence**: SQLite storage, persisted on back navigation (PopScope)
+5. **Domain Models**: `Block`, `BlockContent`, `BlockNode` (tree), `BlockProperty` (unused)
+6. **Factory Pattern**: `BlockFactory`, `BlockContentFactory`, `IdFactory`
+7. **Theme System**: Light/dark mode toggle via Provider
+8. **Home Screen**: Note and folder creation, list display with delete, Material 3 SearchBar (UI only)
+
+### Stubs / Not Yet Implemented
+
+- Toolbar buttons (image, bullet list, numbered list) in `editor.dart` — no-ops
+- Search bar in `home.dart` — UI only, no functionality
+- `BlockProperty` — model + DB layer exist but nothing writes/reads properties yet
+- FTS5 virtual table (`blocks_content_fts`) created but not queried
 
 ### What Needs Implementation
 
-**Immediate Next Steps (STEP 9):**
+**Step 9 — Parsing & indexing:**
 - Link parsing (`[[note links]]`)
 - Tag parsing (`#tags`)
 - Block reference parsing (`((block-id))`)
-- Indexing service for search
-- LinkService for relationship management
-- TagService for tag organization
+- Indexing service for search (leverage existing FTS table)
+- `LinkService` for relationship management
+- `TagService` for tag organization
 
 **Following Steps (STEP 10):**
 - Backlink computation and display

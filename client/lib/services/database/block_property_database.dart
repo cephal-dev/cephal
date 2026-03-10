@@ -93,7 +93,7 @@ class BlockPropertyDatabase {
       return BlockProperty(
         id: row['id'] as String,
         blockId: row['block_id'] as String,
-        key: row['content'] as String,
+        key: row['key'] as String,
         value: row['value'] as String,
         createdAt: DateTime.fromMillisecondsSinceEpoch(
           row['created_at'] as int,
@@ -112,7 +112,7 @@ class BlockPropertyDatabase {
     final db = txn ?? await database;
 
     await db.delete(
-      'blocks_property',
+      'block_property',
       where: 'id = ?',
       whereArgs: [blockPropertyId],
     );

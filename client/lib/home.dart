@@ -74,6 +74,13 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  Future<void> _deleteNode(BlockNode node) async {
+    await BlockDatabase.instance.deleteBlockWithChildren(node.id);
+    setState(() {
+      _nodes.removeWhere((n) => n.id == node.id);
+    });
+  }
+
   void _showCreateFolderDialog(BuildContext context) {
     final TextEditingController _folderNameController = TextEditingController();
 
@@ -161,10 +168,12 @@ class _HomePageState extends State<HomePage> {
       body: ListView.builder(
         itemCount: _nodes.length,
         itemBuilder: (context, index) {
+          final node = _nodes[index];
           return BlockNodeTile(
-            node: _nodes[index],
+            node: node,
             onTap: _navigateToEditor,
             order: index,
+            onDelete: () => _deleteNode(node),
           );
         },
       ),

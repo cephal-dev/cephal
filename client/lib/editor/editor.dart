@@ -17,8 +17,6 @@ class Editor extends StatefulWidget {
 class _EditorState extends State<Editor> {
   late final TextEditingController _titleController;
 
-  late List<BlockNode> _nodes;
-
   final GlobalKey<RichTextEditorState> _editorKey =
       GlobalKey<RichTextEditorState>();
 
@@ -57,11 +55,7 @@ class _EditorState extends State<Editor> {
     // await NoteDatabase.instance.upsertNote(updatedNote);
   }
 
-  void _onNodesUpdated(List<BlockNode> updatedNodes) {
-    setState(() {
-      _nodes = updatedNodes;
-    });
-  }
+  void _onNodesUpdated(List<BlockNode> updatedNodes) {}
 
   @override
   void dispose() {
