@@ -1,5 +1,6 @@
 import 'package:client/models/block.dart';
 import 'package:client/services/database/block_content_database.dart';
+import 'package:client/services/database/link_database.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -20,7 +21,7 @@ class BlockDatabase {
     final path = join(await getDatabasesPath(), 'pkm_database.db');
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: onCreate,
       onUpgrade: _onUpgrade,
       onOpen: (db) async {
@@ -54,6 +55,9 @@ class BlockDatabase {
         );
       }
     }
+    if (oldVersion < 3) {
+      await LinkDatabase.onCreate(db, newVersion);
+    }
   }
 
   /// Called on first install
@@ -70,6 +74,7 @@ class BlockDatabase {
     ''');
 
     await BlockContentDatabase.onCreate(db, version);
+    await LinkDatabase.onCreate(db, version);
   }
 
   Future<void> insertBlock(Block block, {Transaction? txn}) async {
@@ -221,6 +226,22 @@ class BlockDatabase {
         ),
       );
     }).toList();
+  }
+
+  /// Fetches a single block by its ID, or null if not found.
+  Future<Block?> getBlockById(String id) async {
+    final db = await database;
+    final result = await db.query('block', where: 'id = ?', whereArgs: [id]);
+    if (result.isEmpty) return null;
+    final row = result.first;
+    return Block(
+      id: row['id'] as String,
+      parentId: row['parent_id'] as String?,
+      type: BlockType.values.byName(row['type'] as String),
+      order: row['order'] as double,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
+    );
   }
 
   /// Moves [blockId] under [newParentId] (null = root) and places it at the

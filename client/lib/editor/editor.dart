@@ -2,6 +2,7 @@ import 'package:client/editor/rich_text_editor.dart';
 import 'package:client/models/block_node.dart';
 import 'package:client/services/database/block_content_database.dart';
 import 'package:client/services/database/block_database.dart';
+import 'package:client/services/database/link_database.dart';
 import 'package:flutter/material.dart';
 
 class Editor extends StatefulWidget {
@@ -74,6 +75,53 @@ class _EditorState extends State<Editor> {
         ..clear()
         ..addAll(currentIds);
     });
+
+    // Sync the links table for every child block outside the transaction
+    // (link_database uses its own DB handle).
+    final currentChildren = widget.node.children ?? [];
+    for (final child in currentChildren) {
+      final titles = _extractLinkTitles(child.blockContent.content ?? '');
+      final targetIds = <String>[];
+      for (final title in titles) {
+        final id = await LinkDatabase.instance.getNoteIdByTitle(title);
+        if (id != null) targetIds.add(id);
+      }
+      await LinkDatabase.instance.syncLinksForBlock(child.id, targetIds);
+    }
+  }
+
+  static List<String> _extractLinkTitles(String text) {
+    return RegExp(r'\[\[([^\]\n]+)\]\]')
+        .allMatches(text)
+        .map((m) => m.group(1)!)
+        .toList();
+  }
+
+  /// Saves the current note and opens [noteId] in a new Editor page.
+  Future<void> _onNavigateToNote(String noteId) async {
+    await _persistNote();
+
+    final block = await BlockDatabase.instance.getBlockById(noteId);
+    if (block == null || !mounted) return;
+
+    final noteContent =
+        await BlockContentDatabase.instance.selectBlockContent(noteId);
+    final noteNode = BlockNode.fromBlockAndContent(block, noteContent);
+
+    final childBlocks = await BlockDatabase.instance.getBlocksByNoteId(noteId);
+    final childContents = await BlockContentDatabase.instance
+        .selectListBlockContent(childBlocks);
+    final contentMap = {for (final c in childContents) c.blockId: c};
+    noteNode.children = childBlocks
+        .map((b) => BlockNode.fromBlockAndContent(b, contentMap[b.id]!))
+        .toList();
+
+    if (mounted) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => Editor(node: noteNode)),
+      );
+    }
   }
 
   void _onNodesUpdated(List<BlockNode> updatedNodes) {}
@@ -128,6 +176,7 @@ class _EditorState extends State<Editor> {
                   key: _editorKey,
                   node: widget.node,
                   onNodesUpdated: _onNodesUpdated,
+                  onNavigateToNote: _onNavigateToNote,
                 ),
               ),
             ),

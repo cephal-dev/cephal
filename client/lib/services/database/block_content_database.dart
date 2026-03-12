@@ -1,5 +1,6 @@
 import 'package:client/models/block.dart';
 import 'package:client/models/block_content.dart';
+import 'package:client/models/note_link_suggestion.dart';
 import 'package:client/models/search_result.dart';
 import 'package:client/services/database/block_database.dart';
 import 'package:sqflite/sqflite.dart';
@@ -266,5 +267,61 @@ class BlockContentDatabase {
       // Malformed query or other FTS error — return empty rather than crash.
       return [];
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Note-link autocomplete
+  // ---------------------------------------------------------------------------
+
+  /// Returns note suggestions for the [[ autocomplete overlay.
+  ///
+  /// Empty [query] → most-recently-updated notes (up to 20).
+  /// Non-empty   → FTS search deduplicated by note, up to 10 results.
+  /// The current note [excludeNoteId] is omitted when provided.
+  Future<List<NoteLinkSuggestion>> searchNotesForLink(
+    String query, {
+    String? excludeNoteId,
+  }) async {
+    final db = await database;
+
+    if (query.trim().isEmpty) {
+      final rows = await db.rawQuery('''
+        SELECT b.id AS note_id, bc.content AS note_title
+        FROM block b
+        JOIN block_content bc ON bc.block_id = b.id
+        WHERE b.type = 'note'
+          AND bc.content IS NOT NULL AND bc.content != ''
+          ${excludeNoteId != null ? "AND b.id != '$excludeNoteId'" : ''}
+        ORDER BY b.updated_at DESC
+        LIMIT 20
+      ''');
+      return rows
+          .map(
+            (r) => NoteLinkSuggestion(
+              noteId: r['note_id'] as String,
+              noteTitle: r['note_title'] as String,
+            ),
+          )
+          .toList();
+    }
+
+    // Re-use FTS results and deduplicate by note in Dart.
+    final ftsResults = await searchBlocks(query);
+    final seen = <String>{};
+    final suggestions = <NoteLinkSuggestion>[];
+    for (final r in ftsResults) {
+      if (excludeNoteId != null && r.noteId == excludeNoteId) continue;
+      if (r.noteTitle.isEmpty) continue;
+      if (!seen.contains(r.noteId)) {
+        seen.add(r.noteId);
+        suggestions.add(NoteLinkSuggestion(
+          noteId: r.noteId,
+          noteTitle: r.noteTitle,
+          snippet: r.blockType != 'note' ? r.content : null,
+        ));
+      }
+      if (suggestions.length >= 10) break;
+    }
+    return suggestions;
   }
 }
