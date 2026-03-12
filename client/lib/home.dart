@@ -2,6 +2,7 @@ import 'package:client/components/block_node_tile.dart';
 import 'package:client/editor/editor.dart';
 import 'package:client/models/block.dart';
 import 'package:client/models/block_node.dart';
+import 'package:client/models/search_result.dart';
 import 'package:client/services/database/block_content_database.dart';
 import 'package:client/services/database/block_database.dart';
 import 'package:client/services/factories/block_content_factory.dart';
@@ -17,8 +18,12 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  //List<Block> _blocks = [];
   List<BlockNode> _nodes = [];
+
+  // Search state
+  String _searchQuery = '';
+  List<SearchResult> _searchResults = [];
+  bool _isSearching = false;
 
   @override
   void initState() {
@@ -28,31 +33,39 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadBlocks() async {
     final blocks = await BlockDatabase.instance.listRootBlocks();
-    final blockContents = await BlockContentDatabase.instance
-        .selectListBlockContent(blocks);
-    var nodes = BlockNode.buildRootNodes(blocks, blockContents);
-    //setState(() => _blocks = blocks);
+    final blockContents =
+        await BlockContentDatabase.instance.selectListBlockContent(blocks);
+    final nodes = BlockNode.buildRootNodes(blocks, blockContents);
     setState(() => _nodes = nodes);
-    for (final b in blocks) {
-      print("Root block: ${b.id} - parentId: ${b.parentId} - type: ${b.type}");
-    }
   }
 
-  Map<K, List<T>> groupBy<T, K>(Iterable<T> list, K Function(T) keyFunction) {
-    final map = <K, List<T>>{};
-    for (final element in list) {
-      final key = keyFunction(element);
-      map.putIfAbsent(key, () => []).add(element);
-    }
-    return map;
-  }
+  // ---------------------------------------------------------------------------
+  // Navigation
+  // ---------------------------------------------------------------------------
 
   Future<void> _navigateToEditor(
     BuildContext context,
     int order, {
     BlockNode? node,
   }) async {
-    final editorNode = node ?? BlockNode.NoteFromScratch(order + 1);
+    BlockNode editorNode;
+
+    if (node == null) {
+      editorNode = BlockNode.NoteFromScratch(order + 1);
+    } else {
+      // Load children from the DB before opening the editor.
+      final childBlocks =
+          await BlockDatabase.instance.getBlocksByNoteId(node.id);
+      final childContents = await BlockContentDatabase.instance
+          .selectListBlockContent(childBlocks);
+      final contentMap = {for (final c in childContents) c.blockId: c};
+
+      node.children = childBlocks
+          .map((b) => BlockNode.fromBlockAndContent(b, contentMap[b.id]!))
+          .toList();
+
+      editorNode = node;
+    }
 
     final BlockNode? returnedNode = await Navigator.push(
       context,
@@ -63,12 +76,9 @@ class _HomePageState extends State<HomePage> {
 
     setState(() {
       final index = _nodes.indexWhere((n) => n.id == returnedNode.id);
-
       if (index != -1) {
-        // Update existing node
         _nodes[index] = returnedNode;
       } else {
-        // New note
         _nodes.insert(order, returnedNode);
       }
     });
@@ -76,13 +86,49 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _deleteNode(BlockNode node) async {
     await BlockDatabase.instance.deleteBlockWithChildren(node.id);
-    setState(() {
-      _nodes.removeWhere((n) => n.id == node.id);
-    });
+    setState(() => _nodes.removeWhere((n) => n.id == node.id));
   }
 
+  // ---------------------------------------------------------------------------
+  // Search
+  // ---------------------------------------------------------------------------
+
+  Future<void> _onSearchChanged(String query) async {
+    setState(() {
+      _searchQuery = query;
+      _isSearching = query.isNotEmpty;
+    });
+
+    if (query.isEmpty) {
+      setState(() {
+        _searchResults = [];
+        _isSearching = false;
+      });
+      return;
+    }
+
+    final results = await BlockContentDatabase.instance.searchBlocks(query);
+
+    if (mounted) {
+      setState(() {
+        _searchResults = results;
+        _isSearching = false;
+      });
+    }
+  }
+
+  void _navigateToNoteFromSearch(BuildContext context, SearchResult result) {
+    final index = _nodes.indexWhere((n) => n.id == result.noteId);
+    if (index == -1) return;
+    _navigateToEditor(context, index, node: _nodes[index]);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Folder creation
+  // ---------------------------------------------------------------------------
+
   void _showCreateFolderDialog(BuildContext context) {
-    final TextEditingController _folderNameController = TextEditingController();
+    final TextEditingController controller = TextEditingController();
 
     showDialog(
       context: context,
@@ -90,27 +136,25 @@ class _HomePageState extends State<HomePage> {
         return AlertDialog(
           title: const Text('Create Folder'),
           content: TextField(
-            controller: _folderNameController,
-            decoration: const InputDecoration(hintText: "Enter folder name"),
+            controller: controller,
+            decoration: const InputDecoration(hintText: 'Enter folder name'),
           ),
-          actions: <Widget>[
+          actions: [
             TextButton(
               child: const Text('Cancel'),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
+              onPressed: () => Navigator.of(context).pop(),
             ),
             TextButton(
               child: const Text('Create'),
               onPressed: () async {
-                if (_folderNameController.text.isNotEmpty) {
+                if (controller.text.isNotEmpty) {
                   final folder = BlockFactory.create(type: BlockType.folder);
                   final folderContent = BlockContentFactory.create(
-                    content: _folderNameController.text,
+                    content: controller.text,
                     blockId: folder.id,
                   );
-                  BlockDatabase.instance.insertBlock(folder);
-                  BlockContentDatabase.instance.insertBlockContent(
+                  await BlockDatabase.instance.insertBlock(folder);
+                  await BlockContentDatabase.instance.insertBlockContent(
                     folderContent,
                     folder,
                   );
@@ -124,6 +168,10 @@ class _HomePageState extends State<HomePage> {
       },
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -156,32 +204,113 @@ class _HomePageState extends State<HomePage> {
             padding: const EdgeInsets.all(8.0),
             child: SearchBar(
               hintText: 'Search notes...',
-              leading: Icon(Icons.search),
-              onChanged: (query) {
-                //_searchNotes(query);
-              },
+              leading: const Icon(Icons.search),
+              onChanged: _onSearchChanged,
             ),
           ),
         ),
       ),
-
-      body: ListView.builder(
-        itemCount: _nodes.length,
-        itemBuilder: (context, index) {
-          final node = _nodes[index];
-          return BlockNodeTile(
-            node: node,
-            onTap: _navigateToEditor,
-            order: index,
-            onDelete: () => _deleteNode(node),
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _navigateToEditor(context, _nodes.length),
-        tooltip: 'Add Note',
-        child: const Icon(Icons.add),
-      ),
+      body: _searchQuery.isNotEmpty
+          ? _buildSearchResults(context)
+          : ListView.builder(
+              itemCount: _nodes.length,
+              itemBuilder: (context, index) {
+                final node = _nodes[index];
+                return BlockNodeTile(
+                  node: node,
+                  onTap: _navigateToEditor,
+                  order: index,
+                  onDelete: () => _deleteNode(node),
+                );
+              },
+            ),
+      floatingActionButton: _searchQuery.isEmpty
+          ? FloatingActionButton(
+              onPressed: () => _navigateToEditor(context, _nodes.length),
+              tooltip: 'Add Note',
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
+  }
+
+  Widget _buildSearchResults(BuildContext context) {
+    if (_isSearching) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_searchResults.isEmpty) {
+      return Center(
+        child: Text(
+          'No results for "$_searchQuery"',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      );
+    }
+
+    return ListView.builder(
+      itemCount: _searchResults.length,
+      itemBuilder: (context, index) {
+        final result = _searchResults[index];
+        return _SearchResultTile(
+          result: result,
+          onTap: () => _navigateToNoteFromSearch(context, result),
+        );
+      },
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Search result tile
+// ---------------------------------------------------------------------------
+
+class _SearchResultTile extends StatelessWidget {
+  final SearchResult result;
+  final VoidCallback onTap;
+
+  const _SearchResultTile({required this.result, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = _iconForType(result.blockType);
+    final isNoteTitle = result.blockType == 'note';
+
+    return ListTile(
+      leading: Icon(icon, size: 20),
+      title: Text(
+        result.content,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: isNoteTitle
+          ? null
+          : Text(
+              result.noteTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+      onTap: onTap,
+    );
+  }
+
+  IconData _iconForType(String type) {
+    switch (type) {
+      case 'note':
+        return Icons.article_outlined;
+      case 'heading1':
+      case 'heading2':
+      case 'heading3':
+        return Icons.title;
+      case 'listItem':
+        return Icons.format_list_bulleted;
+      case 'quote':
+        return Icons.format_quote;
+      case 'code':
+        return Icons.code;
+      default:
+        return Icons.notes;
+    }
   }
 }

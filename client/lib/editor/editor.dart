@@ -5,7 +5,6 @@ import 'package:client/services/database/block_database.dart';
 import 'package:flutter/material.dart';
 
 class Editor extends StatefulWidget {
-  //final Function(String, String, int) onSave;
   final BlockNode node;
 
   const Editor({super.key, required this.node});
@@ -17,6 +16,10 @@ class Editor extends StatefulWidget {
 class _EditorState extends State<Editor> {
   late final TextEditingController _titleController;
 
+  /// IDs of children that existed when the editor opened.
+  /// Used to detect blocks the user deleted during this session.
+  late final Set<String> _initialChildIds;
+
   final GlobalKey<RichTextEditorState> _editorKey =
       GlobalKey<RichTextEditorState>();
 
@@ -26,33 +29,51 @@ class _EditorState extends State<Editor> {
     _titleController = TextEditingController(
       text: widget.node.blockContent.content,
     );
+    _initialChildIds =
+        (widget.node.children ?? []).map((n) => n.id).toSet();
   }
 
-  /// Persists the current node
+  /// Persists the note and all its children in a single transaction.
+  /// Blocks that were deleted during this session are removed from the DB.
   Future<void> _persistNote() async {
     widget.node.blockContent.content = _titleController.text;
 
-    final block = widget.node.toBlock(parentId: null);
+    final db = await BlockDatabase.instance.database;
 
-    await BlockDatabase.instance.upsertBlock(block);
+    await db.transaction((txn) async {
+      // 1. Upsert root note block + its content (the title).
+      final noteBlock = widget.node.toBlock(parentId: null);
+      await BlockDatabase.instance.upsertBlock(noteBlock, txn: txn);
+      await BlockContentDatabase.instance.upsertBlockContent(
+        widget.node.blockContent,
+        noteBlock,
+        txn: txn,
+      );
 
-    await BlockContentDatabase.instance.upsertBlockContent(
-      widget.node.blockContent,
-      block,
-    );
+      // 2. Upsert every child block + its content.
+      final currentChildren = widget.node.children ?? [];
+      for (final childNode in currentChildren) {
+        final childBlock = childNode.toBlock(parentId: widget.node.id);
+        await BlockDatabase.instance.upsertBlock(childBlock, txn: txn);
+        await BlockContentDatabase.instance.upsertBlockContent(
+          childNode.blockContent,
+          childBlock,
+          txn: txn,
+        );
+      }
 
-    // final children = widget.node.children ?? [];
+      // 3. Delete blocks that were removed during this editing session.
+      final currentIds = currentChildren.map((n) => n.id).toSet();
+      final deletedIds = _initialChildIds.difference(currentIds);
+      for (final id in deletedIds) {
+        await BlockDatabase.instance.deleteBlock(id, txn: txn);
+      }
 
-    // final updatedNote = Note(
-    //   id: widget.note.id,
-    //   title: _titleController.text,
-    //   folderId: widget.note.folderId,
-    //   createdAt: widget.note.createdAt,
-    //   updatedAt: DateTime.now(),
-    //   blocks: _blocks,
-    //   isSync: isSync ?? 0,
-    // );
-    // await NoteDatabase.instance.upsertNote(updatedNote);
+      // Refresh so a second save in the same session is also correct.
+      _initialChildIds
+        ..clear()
+        ..addAll(currentIds);
+    });
   }
 
   void _onNodesUpdated(List<BlockNode> updatedNodes) {}
@@ -82,7 +103,6 @@ class _EditorState extends State<Editor> {
                   controller: _titleController,
                   decoration: const InputDecoration(
                     hintText: "Enter title here",
-                    // border: InputBorder.none,
                   ),
                   autofocus: true,
                   onSubmitted: (_) {
@@ -99,10 +119,8 @@ class _EditorState extends State<Editor> {
         ),
         body: Column(
           children: [
-            // Toolbar for adding image blocks
             _buildToolbar(),
             const Divider(height: 1),
-            // Editor
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -142,7 +160,6 @@ class _EditorState extends State<Editor> {
             tooltip: 'Insert Numbered list',
             color: Colors.grey[700],
           ),
-          // Add more toolbar items here as needed
         ],
       ),
     );

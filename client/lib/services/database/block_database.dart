@@ -20,17 +20,44 @@ class BlockDatabase {
     final path = join(await getDatabasesPath(), 'pkm_database.db');
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: onCreate,
+      onUpgrade: _onUpgrade,
       onOpen: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
     );
   }
 
-  /// Called by NoteDatabase onCreate
+  /// Migrations
+  static Future<void> _onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      // Drop the old incorrectly-defined FTS table (wrong content= reference
+      // and wrong rowid mapping). Recreate with the correct schema and
+      // re-index all existing block_content rows so old notes are searchable.
+      await db.execute('DROP TABLE IF EXISTS blocks_content_fts');
+      await db.execute('DROP TABLE IF EXISTS block_content_fts');
+      await BlockContentDatabase.createFtsTable(db);
+
+      final rows = await db.query(
+        'block_content',
+        columns: ['block_id', 'content'],
+      );
+      for (final row in rows) {
+        await db.rawInsert(
+          'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+          [row['content'] ?? '', row['block_id']],
+        );
+      }
+    }
+  }
+
+  /// Called on first install
   static Future<void> onCreate(Database db, int version) async {
-    // Blocks table
     await db.execute('''
       CREATE TABLE block (
         id TEXT PRIMARY KEY,
@@ -43,11 +70,6 @@ class BlockDatabase {
     ''');
 
     await BlockContentDatabase.onCreate(db, version);
-
-    // Optional FTS5 table for block content
-    // await db.execute('''
-    //   CREATE VIRTUAL TABLE blocks_fts USING fts5(content, content='blocks', content_rowid='id');
-    // ''');
   }
 
   Future<void> insertBlock(Block block, {Transaction? txn}) async {
@@ -60,13 +82,6 @@ class BlockDatabase {
       'created_at': block.createdAt.millisecondsSinceEpoch,
       'updated_at': block.updatedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-    /*
-    // Optionally update FTS
-    await db.insert('blocks_fts', {
-      'rowid': block.id,
-      'content': block.content,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
-*/
   }
 
   Future<void> updateBlock(Block block, {Transaction? txn}) async {
@@ -98,8 +113,13 @@ class BlockDatabase {
     }
   }
 
-  Future<void> deleteBlock(String blockId) async {
-    final db = await database;
+  Future<void> deleteBlock(String blockId, {Transaction? txn}) async {
+    final db = txn ?? await database;
+    // Clean up FTS before the cascade removes block_content.
+    await db.rawDelete(
+      'DELETE FROM block_content_fts WHERE block_id = ?',
+      [blockId],
+    );
     await db.delete('block', where: 'id = ?', whereArgs: [blockId]);
   }
 
@@ -108,6 +128,24 @@ class BlockDatabase {
   Future<void> deleteBlockWithChildren(String blockId) async {
     final db = await database;
     await db.transaction((txn) async {
+      // Clean up FTS for all children before CASCADE removes their block_content.
+      final children = await txn.query(
+        'block',
+        columns: ['id'],
+        where: 'parent_id = ?',
+        whereArgs: [blockId],
+      );
+      for (final child in children) {
+        await txn.rawDelete(
+          'DELETE FROM block_content_fts WHERE block_id = ?',
+          [child['id']],
+        );
+      }
+      await txn.rawDelete(
+        'DELETE FROM block_content_fts WHERE block_id = ?',
+        [blockId],
+      );
+
       await txn.delete('block', where: 'parent_id = ?', whereArgs: [blockId]);
       await txn.delete('block', where: 'id = ?', whereArgs: [blockId]);
     });
@@ -127,7 +165,7 @@ class BlockDatabase {
         id: row['id'] as String,
         parentId: row['parent_id'] as String,
         type: BlockType.values.firstWhere(
-          (e) => e.toString() == row['type'],
+          (e) => e.name == row['type'],
           orElse: () => BlockType.paragraph,
         ),
         order: row['order'] as double,
