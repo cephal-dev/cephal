@@ -4,6 +4,7 @@ import 'package:client/services/factories/id_factory.dart';
 
 class BlockNode {
   final String id;
+  String? parentId;
   BlockType type;
   double order;
 
@@ -15,6 +16,7 @@ class BlockNode {
 
   BlockNode({
     required this.id,
+    required this.parentId,
     required this.type,
     required this.order,
     required this.blockContent,
@@ -27,6 +29,7 @@ class BlockNode {
     String id = IdFactory.generate();
     return BlockNode(
       id: id,
+      parentId: null,
       type: BlockType.paragraph,
       order: order.toDouble(),
       blockContent: BlockContent(
@@ -46,6 +49,7 @@ class BlockNode {
     String id = IdFactory.generate();
     return BlockNode(
       id: id,
+      parentId: null,
       type: BlockType.note,
       order: order.toDouble(),
       blockContent: BlockContent(
@@ -67,6 +71,7 @@ class BlockNode {
   ) {
     return BlockNode(
       id: block.id,
+      parentId: block.parentId,
       type: block.type,
       order: block.order,
       blockContent: blockContent,

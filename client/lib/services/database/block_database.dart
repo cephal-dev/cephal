@@ -197,4 +197,60 @@ class BlockDatabase {
       );
     }).toList();
   }
+
+  /// Loads all home-level blocks (note, folder, webbookmark) at any nesting
+  /// depth so that [BlockNode.buildRootNodes] can assemble the full tree.
+  Future<List<Block>> listHomeBlocks() async {
+    final db = await database;
+    final result = await db.rawQuery('''
+      SELECT * FROM block
+      WHERE type IN ('note', 'folder', 'webbookmark')
+      ORDER BY "order" ASC
+    ''');
+    return result.map((row) {
+      return Block(
+        id: row['id'] as String,
+        parentId: row['parent_id'] as String?,
+        type: BlockType.values.byName(row['type'] as String),
+        order: row['order'] as double,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          row['created_at'] as int,
+        ),
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(
+          row['updated_at'] as int,
+        ),
+      );
+    }).toList();
+  }
+
+  /// Moves [blockId] under [newParentId] (null = root) and places it at the
+  /// end of the destination's children by assigning a new order value.
+  Future<void> updateBlockParent(
+    String blockId,
+    String? newParentId,
+  ) async {
+    final db = await database;
+
+    // Compute order so the block lands at the end of the destination.
+    final orderResult = newParentId != null
+        ? await db.rawQuery(
+            'SELECT MAX("order") AS m FROM block WHERE parent_id = ?',
+            [newParentId],
+          )
+        : await db.rawQuery(
+            'SELECT MAX("order") AS m FROM block WHERE parent_id IS NULL',
+          );
+    final maxOrder = (orderResult.first['m'] as double?) ?? 0.0;
+
+    await db.update(
+      'block',
+      {
+        'parent_id': newParentId,
+        'order': maxOrder + 1.0,
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [blockId],
+    );
+  }
 }

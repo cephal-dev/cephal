@@ -32,7 +32,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadBlocks() async {
-    final blocks = await BlockDatabase.instance.listRootBlocks();
+    final blocks = await BlockDatabase.instance.listHomeBlocks();
     final blockContents =
         await BlockContentDatabase.instance.selectListBlockContent(blocks);
     final nodes = BlockNode.buildRootNodes(blocks, blockContents);
@@ -67,26 +67,33 @@ class _HomePageState extends State<HomePage> {
       editorNode = node;
     }
 
-    final BlockNode? returnedNode = await Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
     );
 
-    if (returnedNode == null) return;
-
-    setState(() {
-      final index = _nodes.indexWhere((n) => n.id == returnedNode.id);
-      if (index != -1) {
-        _nodes[index] = returnedNode;
-      } else {
-        _nodes.insert(order, returnedNode);
-      }
-    });
+    // Always reload so the home tree reflects all changes (edits, new notes,
+    // notes that moved between folders while the editor was open, etc.).
+    await _loadBlocks();
   }
 
   Future<void> _deleteNode(BlockNode node) async {
     await BlockDatabase.instance.deleteBlockWithChildren(node.id);
-    setState(() => _nodes.removeWhere((n) => n.id == node.id));
+    await _loadBlocks();
+  }
+
+  Future<void> _onDroppedOntoFolder(
+    BlockNode dropped,
+    BlockNode target,
+  ) async {
+    if (dropped.id == target.id) return;
+    await BlockDatabase.instance.updateBlockParent(dropped.id, target.id);
+    await _loadBlocks();
+  }
+
+  Future<void> _onDroppedToRoot(BlockNode dropped) async {
+    await BlockDatabase.instance.updateBlockParent(dropped.id, null);
+    await _loadBlocks();
   }
 
   // ---------------------------------------------------------------------------
@@ -118,9 +125,19 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _navigateToNoteFromSearch(BuildContext context, SearchResult result) {
-    final index = _nodes.indexWhere((n) => n.id == result.noteId);
-    if (index == -1) return;
-    _navigateToEditor(context, index, node: _nodes[index]);
+    // Notes may be nested inside folders, so search the whole tree.
+    final note = _findNodeById(result.noteId, _nodes);
+    if (note == null) return;
+    _navigateToEditor(context, 0, node: note);
+  }
+
+  BlockNode? _findNodeById(String id, List<BlockNode> nodes) {
+    for (final n in nodes) {
+      if (n.id == id) return n;
+      final found = _findNodeById(id, n.children ?? []);
+      if (found != null) return found;
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------------------
@@ -212,17 +229,53 @@ class _HomePageState extends State<HomePage> {
       ),
       body: _searchQuery.isNotEmpty
           ? _buildSearchResults(context)
-          : ListView.builder(
-              itemCount: _nodes.length,
-              itemBuilder: (context, index) {
-                final node = _nodes[index];
-                return BlockNodeTile(
-                  node: node,
-                  onTap: _navigateToEditor,
-                  order: index,
-                  onDelete: () => _deleteNode(node),
-                );
-              },
+          : Column(
+              children: [
+                // Drop zone to move any nested item back to the root level.
+                DragTarget<BlockNode>(
+                  onWillAcceptWithDetails: (details) =>
+                      !_nodes.any((n) => n.id == details.data.id),
+                  onAcceptWithDetails: (details) =>
+                      _onDroppedToRoot(details.data),
+                  builder: (context, candidateData, _) {
+                    final isHovered = candidateData.isNotEmpty;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      height: isHovered ? 48 : 6,
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: isHovered
+                            ? Theme.of(context).colorScheme.secondaryContainer
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      alignment: Alignment.center,
+                      child: isHovered
+                          ? Text(
+                              'Move to root level',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            )
+                          : null,
+                    );
+                  },
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: _nodes.length,
+                    itemBuilder: (context, index) {
+                      final node = _nodes[index];
+                      return BlockNodeTile(
+                        node: node,
+                        onTap: _navigateToEditor,
+                        order: index,
+                        onDelete: _deleteNode,
+                        onDroppedOntoFolder: _onDroppedOntoFolder,
+                        onDroppedToRoot: _onDroppedToRoot,
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
       floatingActionButton: _searchQuery.isEmpty
           ? FloatingActionButton(

@@ -1,12 +1,11 @@
 # Cephal Development Plan
 
-## Current Status: ✅ STEP 8 Partially Completed
+## Current Status: ✅ STEP 8 Complete
 
 ### Implementation Progress
 
 - **✅ STEP 0-7**: Block editor foundation complete
-- **✅ STEP 8 (Partial)**: Block CRUD + persistence on back navigation
-- **✅ STEP 8 (Bugs fixed)**: Database query bugs + ListFormatter implemented
+- **✅ STEP 8**: Block CRUD + persistence + home screen fully working
 - **❌ STEP 9**: Parsing & indexing layer (NEXT PRIORITY)
 - **❌ STEP 10**: Backlinks & block references
 - **❌ STEP 11+**: Advanced features
@@ -16,18 +15,21 @@
 1. **Block-Based Editor**: Fully functional — block split (Enter), delete (Backspace at start), drag-and-drop reorder
 2. **Formatting**: `# `, `## `, `### ` prefixes auto-convert to heading types; `- ` prefix auto-converts to list item (bullet); URL detection auto-converts block to webbookmark
 3. **Web Bookmarks**: AnyLinkPreview renders in editor and home list
-4. **Database Persistence**: SQLite storage, persisted on back navigation (PopScope)
-5. **Domain Models**: `Block`, `BlockContent`, `BlockNode` (tree), `BlockProperty` (unused)
+4. **Database Persistence**: SQLite storage, persisted on back navigation (PopScope); `parentId` preserved on save (notes inside folders stay inside folders)
+5. **Domain Models**: `Block`, `BlockContent`, `BlockNode` (tree with `parentId`), `BlockProperty` (unused)
 6. **Factory Pattern**: `BlockFactory`, `BlockContentFactory`, `IdFactory`
 7. **Theme System**: Light/dark mode toggle via Provider
-8. **Home Screen**: Note and folder creation, list display with delete, Material 3 SearchBar (UI only)
+8. **Home Screen**:
+   - Note and folder creation, list display with delete
+   - Expandable folders (`ExpansionTile`) showing nested notes/sub-folders
+   - Drag notes into folders, drag folders into sub-folders (cycle detection)
+   - Drag notes/folders out of a folder back to root level (root DragTarget strip)
+   - Full-text search (FTS5) with weighted results by block type (note title ×5 → paragraph ×1)
 
 ### Stubs / Not Yet Implemented
 
 - Toolbar buttons (image, bullet list, numbered list) in `editor.dart` — no-ops
-- Search bar in `home.dart` — UI only, no functionality
 - `BlockProperty` — model + DB layer exist but nothing writes/reads properties yet
-- FTS5 virtual table (`blocks_content_fts`) created but not queried
 
 ### What Needs Implementation
 

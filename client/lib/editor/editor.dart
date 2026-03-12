@@ -42,7 +42,7 @@ class _EditorState extends State<Editor> {
 
     await db.transaction((txn) async {
       // 1. Upsert root note block + its content (the title).
-      final noteBlock = widget.node.toBlock(parentId: null);
+      final noteBlock = widget.node.toBlock(parentId: widget.node.parentId);
       await BlockDatabase.instance.upsertBlock(noteBlock, txn: txn);
       await BlockContentDatabase.instance.upsertBlockContent(
         widget.node.blockContent,

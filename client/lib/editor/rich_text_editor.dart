@@ -93,6 +93,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     final newId = IdFactory.generate();
     final newNode = BlockNode(
       id: newId,
+      parentId: editorBlock.node.parentId,
       type: newType,
       order: editorBlock.node.order + 1,
       blockContent: BlockContentFactory.create(blockId: newId, content: ""),
