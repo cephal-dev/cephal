@@ -8,6 +8,7 @@ import 'package:client/services/database/link_database.dart';
 import 'package:client/services/factories/block_content_factory.dart';
 import 'package:client/services/factories/id_factory.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class RichTextEditor extends StatefulWidget {
   final BlockNode node;
@@ -266,6 +267,13 @@ class RichTextEditorState extends State<RichTextEditor> {
       ),
       style: _resolveTextStyle(editorBlock),
       strutStyle: StrutStyle.fromTextStyle(_resolveTextStyle(editorBlock)),
+      onTap: () {
+        // After a tap the controller selection is already updated.
+        final offset = editorBlock.controller.selection.baseOffset;
+        if (offset < 0) return;
+        final title = editorBlock.controller.linkTitleAtOffset(offset);
+        if (title != null) editorBlock.onLinkTapped?.call(title);
+      },
     );
   }
 
@@ -293,7 +301,10 @@ class RichTextEditorState extends State<RichTextEditor> {
       cache: const Duration(days: 7),
       borderRadius: 12,
       boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.grey)],
-      onTap: () {},
+      onTap: () {
+        final uri = Uri.tryParse(url);
+        if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+      },
     );
   }
 

@@ -61,7 +61,7 @@ class EditorBlock {
     _syncHeaderStateFromBlock();
     _syncListStateFromBlock();
 
-    controller = CustomTextController(headerState, onLinkTapped: onLinkTapped);
+    controller = CustomTextController(headerState);
     controller.text = node.blockContent.content ?? '';
 
     controller.addListener(() {

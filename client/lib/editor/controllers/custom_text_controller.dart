@@ -1,14 +1,10 @@
 import 'package:client/editor/formatters/header.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 class CustomTextController extends TextEditingController {
   late HeaderState headerState;
 
-  /// Called when the user taps a [[Note Title]] link span.
-  final Future<void> Function(String noteTitle)? onLinkTapped;
-
-  CustomTextController(HeaderState headerState, {this.onLinkTapped}) {
+  CustomTextController(HeaderState headerState) {
     this.headerState = headerState;
     headerState.addListener(() {
       notifyListeners();
@@ -16,6 +12,16 @@ class CustomTextController extends TextEditingController {
   }
 
   static final _linkPattern = RegExp(r'\[\[([^\]\n]+)\]\]');
+
+  /// Returns the note title if [offset] falls inside a [[...]] span, else null.
+  String? linkTitleAtOffset(int offset) {
+    for (final match in _linkPattern.allMatches(text)) {
+      if (offset > match.start && offset <= match.end) {
+        return match.group(1);
+      }
+    }
+    return null;
+  }
 
   @override
   TextSpan buildTextSpan({
@@ -30,6 +36,9 @@ class CustomTextController extends TextEditingController {
       return TextSpan(text: text, style: style);
     }
 
+    // Recognizers are NOT used here — editable TextFields assert that
+    // TapGestureRecognizer is only valid on readOnly fields.
+    // Link taps are handled via TextField.onTap in RichTextEditor.
     final linkStyle = (style ?? const TextStyle()).copyWith(
       color: Theme.of(context).colorScheme.primary,
       decoration: TextDecoration.underline,
@@ -46,13 +55,7 @@ class CustomTextController extends TextEditingController {
           style: style,
         ));
       }
-      final noteTitle = match.group(1)!;
-      spans.add(TextSpan(
-        text: '[[${noteTitle}]]',
-        style: linkStyle,
-        recognizer: TapGestureRecognizer()
-          ..onTap = () => onLinkTapped?.call(noteTitle),
-      ));
+      spans.add(TextSpan(text: text.substring(match.start, match.end), style: linkStyle));
       lastEnd = match.end;
     }
 
