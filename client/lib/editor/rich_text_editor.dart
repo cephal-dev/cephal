@@ -233,7 +233,21 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
+  String? _textFieldHintText(EditorBlock editorBlock) {
+    switch (editorBlock.node.type) {
+      case BlockType.heading1:
+        return "Heading 1";
+      case BlockType.heading2:
+        return "Heading 2";
+      case BlockType.heading3:
+        return "Heading 3";
+      default:
+        return null;
+    }
+  }
+
   Widget _buildTextField(EditorBlock editorBlock) {
+    final hintText =_textFieldHintText(editorBlock);
     return TextField(
       controller: editorBlock.controller,
       focusNode: editorBlock.focusNode,
@@ -244,10 +258,11 @@ class RichTextEditorState extends State<RichTextEditor> {
       ],
       cursorColor: Colors.black,
       maxLines: null,
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
         border: InputBorder.none,
         isCollapsed: true,
         contentPadding: EdgeInsets.zero,
+        hintText: hintText,
       ),
       style: _resolveTextStyle(editorBlock),
       strutStyle: StrutStyle.fromTextStyle(_resolveTextStyle(editorBlock)),
