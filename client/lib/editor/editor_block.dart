@@ -136,6 +136,15 @@ class EditorBlock {
           }
         }
 
+        if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+          final selection = controller.selection;
+          print("arrow up; cursor at ${selection.baseOffset}");
+        }
+
+        if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          print("arrow down");
+        }
+
         return KeyEventResult.ignored;
       },
     );
