@@ -45,6 +45,26 @@ class BlockNode {
     );
   }
 
+  factory BlockNode.heading1FromScracth(int order) {
+    String id = IdFactory.generate();
+    return BlockNode(
+      id: id,
+      parentId: null,
+      type: BlockType.heading1,
+      order: order.toDouble(),
+      blockContent: BlockContent(
+        id: IdFactory.generate(),
+        blockId: id,
+        content: null,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+      children: [],
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+  }
+
   factory BlockNode.NoteFromScratch(int order) {
     String id = IdFactory.generate();
     return BlockNode(
@@ -141,5 +161,10 @@ class BlockNode {
     roots.sort((a, b) => a.order.compareTo(b.order));
 
     return roots;
+  }
+
+  void merge(BlockNode blockNode) {
+    blockContent.merge(blockNode.blockContent);
+    print("merged block node");
   }
 }

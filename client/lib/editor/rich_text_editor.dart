@@ -64,6 +64,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       node,
       onEnter: _addBlockAfter,
       onBackSpaceOrDelete: _deleteBlock,
+      onMerge: _mergeWithPreviousBlock,
       onStyleChanged: _onStyleChanged,
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
@@ -193,6 +194,29 @@ class RichTextEditorState extends State<RichTextEditor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) FocusScope.of(context).requestFocus(newEditorBlock.focusNode);
     });
+  }
+
+  void _mergeWithPreviousBlock(EditorBlock editorBlock) {
+    final index = editorBlocks.indexOf(editorBlock);
+    if (index == -1 || editorBlocks.length == 1) return;
+
+    setState(() {
+      editorBlocks[index - 1].merge(editorBlock);
+      print("merging");
+      widget.node.children!.removeAt(index);
+      editorBlocks.removeAt(index);
+      focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        FocusScope.of(context).requestFocus(
+          editorBlocks[focusedBlockIndex].focusNode,
+        );
+      }
+    });
+
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }
 
   void _deleteBlock(EditorBlock editorBlock) {

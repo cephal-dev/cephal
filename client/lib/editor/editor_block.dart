@@ -46,6 +46,7 @@ class EditorBlock {
     this.node, {
     required void Function(EditorBlock) onEnter,
     required void Function(EditorBlock) onBackSpaceOrDelete,
+    required void Function(EditorBlock) onMerge,
     required VoidCallback onStyleChanged,
     this.onLinkSearchStarted,
     this.onLinkSearchEnded,
@@ -126,7 +127,15 @@ class EditorBlock {
             onBackSpaceOrDelete(this);
             return KeyEventResult.handled;
           }
+
+          if (!isEmpty &&
+              isCursorAtStart &&
+              event.logicalKey == LogicalKeyboardKey.backspace) {
+            onMerge(this);
+            return KeyEventResult.handled;
+          }
         }
+
         return KeyEventResult.ignored;
       },
     );
@@ -152,6 +161,16 @@ class EditorBlock {
         onStyleChanged();
       }
     });
+  }
+
+  void merge(EditorBlock editorBlock) {
+    final previousLength = controller.text.length;
+    node.merge(editorBlock.node);
+    controller.value = TextEditingValue(
+      text: node.blockContent.content ?? '',
+      selection: TextSelection.collapsed(offset: previousLength),
+    );
+    print("merge editor block");
   }
 
   // ---------------------------------------------------------------------------
