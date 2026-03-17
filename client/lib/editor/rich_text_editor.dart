@@ -167,9 +167,10 @@ class RichTextEditorState extends State<RichTextEditor> {
       return;
     }
 
-    final newType = editorBlock.node.type == BlockType.listItem
-        ? BlockType.listItem
-        : BlockType.paragraph;
+    final newType =
+        editorBlock.node.type == BlockType.listItem
+            ? BlockType.listItem
+            : BlockType.paragraph;
 
     final newId = IdFactory.generate();
     final newNode = BlockNode(
@@ -192,7 +193,9 @@ class RichTextEditorState extends State<RichTextEditor> {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) FocusScope.of(context).requestFocus(newEditorBlock.focusNode);
+      if (mounted) {
+        FocusScope.of(context).requestFocus(newEditorBlock.focusNode);
+      }
     });
   }
 
@@ -210,9 +213,9 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        FocusScope.of(context).requestFocus(
-          editorBlocks[focusedBlockIndex].focusNode,
-        );
+        FocusScope.of(
+          context,
+        ).requestFocus(editorBlocks[focusedBlockIndex].focusNode);
       }
     });
 
@@ -231,9 +234,9 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        FocusScope.of(context).requestFocus(
-          editorBlocks[focusedBlockIndex].focusNode,
-        );
+        FocusScope.of(
+          context,
+        ).requestFocus(editorBlocks[focusedBlockIndex].focusNode);
       }
     });
 
@@ -272,7 +275,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   Widget _buildTextField(EditorBlock editorBlock) {
-    final hintText =_textFieldHintText(editorBlock);
+    final hintText = _textFieldHintText(editorBlock);
     return TextField(
       controller: editorBlock.controller,
       focusNode: editorBlock.focusNode,
@@ -343,12 +346,13 @@ class RichTextEditorState extends State<RichTextEditor> {
       children: [
         SizedBox(
           width: 24,
-          child: isList
-              ? const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: Text('•', style: TextStyle(fontSize: 16)),
-                )
-              : const SizedBox.shrink(),
+          child:
+              isList
+                  ? const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Text('•', style: TextStyle(fontSize: 16)),
+                  )
+                  : const SizedBox.shrink(),
         ),
         Expanded(child: _buildTextField(editorBlock)),
       ],
