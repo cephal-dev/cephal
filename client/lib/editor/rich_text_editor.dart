@@ -1,4 +1,4 @@
-import 'package:any_link_preview/any_link_preview.dart';
+import 'package:client/editor/blocks/block.dart';
 import 'package:client/editor/editor_block.dart';
 import 'package:client/editor/formatters/header.dart';
 import 'package:client/editor/widgets/link_search_overlay.dart';
@@ -8,7 +8,6 @@ import 'package:client/services/database/link_database.dart';
 import 'package:client/services/factories/block_content_factory.dart';
 import 'package:client/services/factories/id_factory.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class RichTextEditor extends StatefulWidget {
   final BlockNode node;
@@ -247,118 +246,6 @@ class RichTextEditorState extends State<RichTextEditor> {
   // Rendering helpers
   // ---------------------------------------------------------------------------
 
-  TextStyle _resolveTextStyle(EditorBlock editorBlock) {
-    final textTheme = Theme.of(context).textTheme;
-    switch (editorBlock.node.type) {
-      case BlockType.heading1:
-        return textTheme.headlineLarge ?? const TextStyle(fontSize: 32);
-      case BlockType.heading2:
-        return textTheme.headlineMedium ?? const TextStyle(fontSize: 28);
-      case BlockType.heading3:
-        return textTheme.headlineSmall ?? const TextStyle(fontSize: 24);
-      default:
-        return textTheme.bodyLarge ?? const TextStyle(fontSize: 16);
-    }
-  }
-
-  String? _textFieldHintText(EditorBlock editorBlock) {
-    switch (editorBlock.node.type) {
-      case BlockType.heading1:
-        return "Heading 1";
-      case BlockType.heading2:
-        return "Heading 2";
-      case BlockType.heading3:
-        return "Heading 3";
-      default:
-        return null;
-    }
-  }
-
-  Widget _buildTextField(EditorBlock editorBlock) {
-    final hintText = _textFieldHintText(editorBlock);
-    return TextField(
-      controller: editorBlock.controller,
-      focusNode: editorBlock.focusNode,
-      inputFormatters: [
-        editorBlock.hformatter,
-        editorBlock.lformatter,
-        editorBlock.formatter,
-      ],
-      cursorColor: Colors.black,
-      maxLines: null,
-      decoration: InputDecoration(
-        border: InputBorder.none,
-        isCollapsed: true,
-        contentPadding: EdgeInsets.zero,
-        hintText: hintText,
-      ),
-      style: _resolveTextStyle(editorBlock),
-      strutStyle: StrutStyle.fromTextStyle(_resolveTextStyle(editorBlock)),
-      onTap: () {
-        // After a tap the controller selection is already updated.
-        final offset = editorBlock.controller.selection.baseOffset;
-        if (offset < 0) return;
-        final title = editorBlock.controller.linkTitleAtOffset(offset);
-        if (title != null) editorBlock.onLinkTapped?.call(title);
-      },
-    );
-  }
-
-  Widget _buildBookmark(EditorBlock editorBlock) {
-    final url = editorBlock.node.blockContent.content;
-    if (url == null || url.isEmpty) return _buildTextField(editorBlock);
-
-    return AnyLinkPreview(
-      link: url,
-      displayDirection: UIDirection.uiDirectionHorizontal,
-      showMultimedia: true,
-      bodyMaxLines: 10,
-      bodyTextOverflow: TextOverflow.ellipsis,
-      titleStyle: const TextStyle(
-        color: Colors.black,
-        fontWeight: FontWeight.bold,
-        fontSize: 15,
-      ),
-      bodyStyle: const TextStyle(color: Colors.grey, fontSize: 12),
-      errorWidget: Container(
-        color: Colors.grey[300],
-        padding: const EdgeInsets.all(8),
-        child: const Text('Preview unavailable'),
-      ),
-      cache: const Duration(days: 7),
-      borderRadius: 12,
-      boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.grey)],
-      onTap: () {
-        final uri = Uri.tryParse(url);
-        if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
-      },
-    );
-  }
-
-  Widget _buildBlock(EditorBlock editorBlock) {
-    if (editorBlock.node.type == BlockType.webbookmark) {
-      return _buildBookmark(editorBlock);
-    }
-
-    final isList = editorBlock.node.type == BlockType.listItem;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 24,
-          child:
-              isList
-                  ? const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Text('•', style: TextStyle(fontSize: 16)),
-                  )
-                  : const SizedBox.shrink(),
-        ),
-        Expanded(child: _buildTextField(editorBlock)),
-      ],
-    );
-  }
-
   void _onReorder(int oldIndex, int newIndex) {
     if (newIndex > oldIndex) newIndex -= 1;
 
@@ -396,7 +283,7 @@ class RichTextEditorState extends State<RichTextEditor> {
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: CompositedTransformTarget(
             link: editorBlock.layerLink,
-            child: _buildBlock(editorBlock),
+            child: buildBlock(editorBlock, context),
           ),
         );
       },

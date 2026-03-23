@@ -1,0 +1,36 @@
+import 'package:any_link_preview/any_link_preview.dart';
+import 'package:client/editor/blocks/text.dart';
+import 'package:client/editor/editor_block.dart';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+Widget buildBookmark(EditorBlock editorBlock, BuildContext context) {
+  final url = editorBlock.node.blockContent.content;
+  if (url == null || url.isEmpty) return buildTextField(editorBlock, context);
+
+  return AnyLinkPreview(
+    link: url,
+    displayDirection: UIDirection.uiDirectionHorizontal,
+    showMultimedia: true,
+    bodyMaxLines: 10,
+    bodyTextOverflow: TextOverflow.ellipsis,
+    titleStyle: const TextStyle(
+      color: Colors.black,
+      fontWeight: FontWeight.bold,
+      fontSize: 15,
+    ),
+    bodyStyle: const TextStyle(color: Colors.grey, fontSize: 12),
+    errorWidget: Container(
+      color: Colors.grey[300],
+      padding: const EdgeInsets.all(8),
+      child: const Text('Preview unavailable'),
+    ),
+    cache: const Duration(days: 7),
+    borderRadius: 12,
+    boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.grey)],
+    onTap: () {
+      final uri = Uri.tryParse(url);
+      if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+    },
+  );
+}
