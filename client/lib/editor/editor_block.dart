@@ -42,6 +42,8 @@ class EditorBlock {
   /// Called when the user taps a [[Note Title]] rendered link.
   final Future<void> Function(String noteTitle)? onLinkTapped;
 
+  late final void Function(EditorBlock) onBackSpaceOrDelete;
+
   EditorBlock(
     this.node, {
     required void Function(EditorBlock) onEnter,
@@ -53,6 +55,8 @@ class EditorBlock {
     this.onLinkTapped,
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
+    this.onBackSpaceOrDelete = onBackSpaceOrDelete;
+
     bool isUrl(String text) {
       final uri = Uri.tryParse(text.trim());
       return uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
