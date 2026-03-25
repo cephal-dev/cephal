@@ -16,7 +16,7 @@ Widget buildBookmark(EditorBlock editorBlock, BuildContext context) {
           padding: EdgeInsets.only(top: 2),
           child: IconButton(
             icon: Icon(Icons.delete),
-            onPressed: () => editorBlock.onBackSpaceOrDelete(editorBlock)
+            onPressed: () => editorBlock.onBackSpaceOrDelete(editorBlock),
           ),
         ),
       ),
