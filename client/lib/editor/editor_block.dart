@@ -51,6 +51,7 @@ class EditorBlock {
     this.onLinkSearchStarted,
     this.onLinkSearchEnded,
     this.onLinkTapped,
+    required void Function(EditorBlock, int, int) onArrowChange,
   }) {
     bool isUrl(String text) {
       final uri = Uri.tryParse(text.trim());
@@ -139,10 +140,15 @@ class EditorBlock {
         if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
           final selection = controller.selection;
           print("arrow up; cursor at ${selection.baseOffset}");
+          onArrowChange(this, -1, selection.baseOffset);
+          return KeyEventResult.handled;
         }
 
         if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-          print("arrow down");
+          final selection = controller.selection;
+          print("arrow down; cursor at ${selection.baseOffset}");
+          onArrowChange(this, 1, selection.baseOffset);
+          return KeyEventResult.handled;
         }
 
         return KeyEventResult.ignored;

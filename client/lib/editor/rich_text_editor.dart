@@ -68,6 +68,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
       onLinkTapped: _onLinkTapped,
+      onArrowChange: _onArrowChanged,
     );
   }
 
@@ -229,6 +230,37 @@ class RichTextEditorState extends State<RichTextEditor> {
       widget.node.children!.removeAt(index);
       editorBlocks.removeAt(index);
       focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        FocusScope.of(
+          context,
+        ).requestFocus(editorBlocks[focusedBlockIndex].focusNode);
+      }
+    });
+
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
+  }
+
+  void _onArrowChanged(
+    EditorBlock editorBlock,
+    int direction,
+    int cursorPosition,
+  ) {
+    final index = editorBlocks.indexOf(editorBlock);
+    if (index == -1 || editorBlocks.length == 1) return;
+
+    setState(() {
+      focusedBlockIndex = (index + direction).clamp(0, editorBlocks.length - 1);
+      editorBlocks[focusedBlockIndex]
+          .controller
+          .selection = TextSelection.collapsed(
+        offset: cursorPosition.clamp(
+          0,
+          editorBlocks[focusedBlockIndex].controller.text.length,
+        ),
+      );
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
