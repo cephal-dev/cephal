@@ -15,8 +15,6 @@ class Editor extends StatefulWidget {
 }
 
 class _EditorState extends State<Editor> {
-  late final TextEditingController _titleController;
-
   /// IDs of children that existed when the editor opened.
   /// Used to detect blocks the user deleted during this session.
   late final Set<String> _initialChildIds;
@@ -27,9 +25,6 @@ class _EditorState extends State<Editor> {
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(
-      text: widget.node.blockContent.content,
-    );
     _initialChildIds =
         (widget.node.children ?? []).map((n) => n.id).toSet();
   }
@@ -37,7 +32,9 @@ class _EditorState extends State<Editor> {
   /// Persists the note and all its children in a single transaction.
   /// Blocks that were deleted during this session are removed from the DB.
   Future<void> _persistNote() async {
-    widget.node.blockContent.content = _titleController.text;
+    final children = widget.node.children ?? [];
+    widget.node.blockContent.content =
+        children.isNotEmpty ? children.first.blockContent.content : null;
 
     final db = await BlockDatabase.instance.database;
 
@@ -128,7 +125,6 @@ class _EditorState extends State<Editor> {
 
   @override
   void dispose() {
-    _titleController.dispose();
     super.dispose();
   }
 
@@ -143,7 +139,9 @@ class _EditorState extends State<Editor> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBar()
+        /*
+
           title: Row(
             children: [
               Expanded(
@@ -165,10 +163,10 @@ class _EditorState extends State<Editor> {
             ],
           ),
         ),
+        */,
         body: Column(
           children: [
-            _buildToolbar(),
-            const Divider(height: 1),
+            //const Divider(height: 1),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -177,39 +175,12 @@ class _EditorState extends State<Editor> {
                   node: widget.node,
                   onNodesUpdated: _onNodesUpdated,
                   onNavigateToNote: _onNavigateToNote,
+                  autofocus: widget.node.blockContent.content == null,
                 ),
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildToolbar() {
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.image),
-            onPressed: () => {},
-            tooltip: 'Insert Image',
-            color: Colors.grey[700],
-          ),
-          IconButton(
-            icon: const Icon(Icons.format_list_bulleted),
-            onPressed: () => {},
-            tooltip: 'Insert Bullet list',
-            color: Colors.grey[700],
-          ),
-          IconButton(
-            icon: const Icon(Icons.format_list_numbered),
-            onPressed: () => {},
-            tooltip: 'Insert Numbered list',
-            color: Colors.grey[700],
-          ),
-        ],
       ),
     );
   }

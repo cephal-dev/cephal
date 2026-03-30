@@ -15,12 +15,14 @@ class RichTextEditor extends StatefulWidget {
 
   /// Called when the user taps a [[Note Title]] link. Receives the target note ID.
   final Future<void> Function(String noteId)? onNavigateToNote;
+  final bool autofocus;
 
   const RichTextEditor({
     super.key,
     required this.node,
     this.onNodesUpdated,
     this.onNavigateToNote,
+    this.autofocus = false,
   });
 
   @override
@@ -50,6 +52,12 @@ class RichTextEditorState extends State<RichTextEditor> {
     super.initState();
     widget.node.children ??= [BlockNode.paragraphFromScratch(0)];
     editorBlocks = widget.node.children!.map(_makeEditorBlock).toList();
+
+    if (widget.autofocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) focusFirstBlock();
+      });
+    }
   }
 
   @override

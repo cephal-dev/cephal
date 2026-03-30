@@ -79,7 +79,7 @@ class BlockNode {
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       ),
-      children: [BlockNode.paragraphFromScratch(0)],
+      children: [BlockNode.heading1FromScratch(0)],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
