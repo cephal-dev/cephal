@@ -150,7 +150,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     editorBlocks[0].focusNode.requestFocus();
   }
 
-  void _addBlockAfter(EditorBlock editorBlock) {
+  void _addBlockAfter(EditorBlock editorBlock, String textAfterCursor) {
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1) return;
 
@@ -161,6 +161,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         editorBlock.node.type = BlockType.paragraph;
         editorBlock.node.updatedAt = DateTime.now();
       });
+
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) editorBlock.focusNode.requestFocus();
       });
@@ -178,7 +179,10 @@ class RichTextEditorState extends State<RichTextEditor> {
       parentId: editorBlock.node.parentId,
       type: newType,
       order: editorBlock.node.order + 1,
-      blockContent: BlockContentFactory.create(blockId: newId, content: ''),
+      blockContent: BlockContentFactory.create(
+        blockId: newId,
+        content: textAfterCursor,
+      ),
       children: [],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
@@ -195,6 +199,9 @@ class RichTextEditorState extends State<RichTextEditor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         FocusScope.of(context).requestFocus(newEditorBlock.focusNode);
+        newEditorBlock.controller.selection = TextSelection.collapsed(
+          offset: 0,
+        );
       }
     });
   }

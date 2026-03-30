@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 class EnterKeyFormatter extends TextInputFormatter {
-  final void Function() onEnter;
+  final void Function(String before, String after) onEnter;
 
   EnterKeyFormatter({required this.onEnter});
 
@@ -10,12 +10,15 @@ class EnterKeyFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    // Check if user inserted a newline
-    if (newValue.text.length > oldValue.text.length &&
-        newValue.text.endsWith('\n')) {
-      onEnter();
-      // Remove the newline (optional, since we will create a new block)
-      return oldValue;
+    final newlineIndex = newValue.text.indexOf('\n');
+    if (newlineIndex != -1) {
+      final before = newValue.text.substring(0, newlineIndex);
+      final after = newValue.text.substring(newlineIndex + 1);
+      onEnter(before, after);
+      return TextEditingValue(
+        text: before,
+        selection: TextSelection.collapsed(offset: before.length),
+      );
     }
     return newValue;
   }

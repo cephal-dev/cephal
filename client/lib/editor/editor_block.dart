@@ -46,7 +46,7 @@ class EditorBlock {
 
   EditorBlock(
     this.node, {
-    required void Function(EditorBlock) onEnter,
+    required void Function(EditorBlock, String textAfterCursor) onEnter,
     required void Function(EditorBlock) onBackSpaceOrDelete,
     required void Function(EditorBlock) onMerge,
     required VoidCallback onStyleChanged,
@@ -154,12 +154,31 @@ class EditorBlock {
           onArrowChange(this, 1, selection.baseOffset);
           return KeyEventResult.handled;
         }
+        if (event.logicalKey == LogicalKeyboardKey.enter) {
+          final offset = controller.selection.baseOffset.clamp(
+            0,
+            controller.text.length,
+          );
+          final text = controller.text;
+          final textBefore = text.substring(0, offset);
+          final textAfter = text.substring(offset);
+          this.node.blockContent.content = textBefore;
+          controller.value = TextEditingValue(
+            text: textBefore,
+            selection: TextSelection.collapsed(offset: textBefore.length),
+          );
+          onEnter(this, textAfter);
+          return KeyEventResult.handled;
+        }
 
         return KeyEventResult.ignored;
       },
     );
 
-    formatter = EnterKeyFormatter(onEnter: () => onEnter(this));
+    formatter = EnterKeyFormatter(onEnter: (before, after) {
+      this.node.blockContent.content = before;
+      onEnter(this, after);
+    });
     hformatter = HFormatter(headerState);
     lformatter = ListFormatter(listState);
 
