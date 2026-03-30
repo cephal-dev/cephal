@@ -175,10 +175,12 @@ class EditorBlock {
       },
     );
 
-    formatter = EnterKeyFormatter(onEnter: (before, after) {
-      this.node.blockContent.content = before;
-      onEnter(this, after);
-    });
+    formatter = EnterKeyFormatter(
+      onEnter: (before, after) {
+        this.node.blockContent.content = before;
+        onEnter(this, after);
+      },
+    );
     hformatter = HFormatter(headerState);
     lformatter = ListFormatter(listState);
 

@@ -45,7 +45,7 @@ class BlockNode {
     );
   }
 
-  factory BlockNode.heading1FromScracth(int order) {
+  factory BlockNode.heading1FromScratch(int order) {
     String id = IdFactory.generate();
     return BlockNode(
       id: id,
