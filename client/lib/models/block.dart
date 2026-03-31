@@ -8,8 +8,9 @@ enum BlockType {
   listItem,
   quote,
   code,
-  image,      // New image block type
+  image,
   webbookmark,
+  document,
 }
 
 class Block {
