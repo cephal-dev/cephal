@@ -33,8 +33,8 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadBlocks() async {
     final blocks = await BlockDatabase.instance.listHomeBlocks();
-    final blockContents =
-        await BlockContentDatabase.instance.selectListBlockContent(blocks);
+    final blockContents = await BlockContentDatabase.instance
+        .selectListBlockContent(blocks);
     final nodes = BlockNode.buildRootNodes(blocks, blockContents);
     setState(() => _nodes = nodes);
   }
@@ -54,15 +54,17 @@ class _HomePageState extends State<HomePage> {
       editorNode = BlockNode.NoteFromScratch(order + 1);
     } else {
       // Load children from the DB before opening the editor.
-      final childBlocks =
-          await BlockDatabase.instance.getBlocksByNoteId(node.id);
+      final childBlocks = await BlockDatabase.instance.getBlocksByNoteId(
+        node.id,
+      );
       final childContents = await BlockContentDatabase.instance
           .selectListBlockContent(childBlocks);
       final contentMap = {for (final c in childContents) c.blockId: c};
 
-      node.children = childBlocks
-          .map((b) => BlockNode.fromBlockAndContent(b, contentMap[b.id]!))
-          .toList();
+      node.children =
+          childBlocks
+              .map((b) => BlockNode.fromBlockAndContent(b, contentMap[b.id]!))
+              .toList();
 
       editorNode = node;
     }
@@ -82,10 +84,7 @@ class _HomePageState extends State<HomePage> {
     await _loadBlocks();
   }
 
-  Future<void> _onDroppedOntoFolder(
-    BlockNode dropped,
-    BlockNode target,
-  ) async {
+  Future<void> _onDroppedOntoFolder(BlockNode dropped, BlockNode target) async {
     if (dropped.id == target.id) return;
     await BlockDatabase.instance.updateBlockParent(dropped.id, target.id);
     await _loadBlocks();
@@ -99,6 +98,8 @@ class _HomePageState extends State<HomePage> {
   // ---------------------------------------------------------------------------
   // Search
   // ---------------------------------------------------------------------------
+
+  final TextEditingController _searchController = TextEditingController();
 
   Future<void> _onSearchChanged(String query) async {
     setState(() {
@@ -220,70 +221,90 @@ class _HomePageState extends State<HomePage> {
           child: Padding(
             padding: const EdgeInsets.all(8.0),
             child: SearchBar(
+              controller: _searchController,
               hintText: 'Search notes...',
               leading: const Icon(Icons.search),
               onChanged: _onSearchChanged,
+              trailing: [
+                IconButton(
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _searchQuery = "";
+                      _isSearching = false;
+                    });
+                  },
+                  icon: Icon(Icons.clear),
+                ),
+              ],
             ),
           ),
         ),
       ),
-      body: _searchQuery.isNotEmpty
-          ? _buildSearchResults(context)
-          : Column(
-              children: [
-                // Drop zone to move any nested item back to the root level.
-                DragTarget<BlockNode>(
-                  onWillAcceptWithDetails: (details) =>
-                      !_nodes.any((n) => n.id == details.data.id),
-                  onAcceptWithDetails: (details) =>
-                      _onDroppedToRoot(details.data),
-                  builder: (context, candidateData, _) {
-                    final isHovered = candidateData.isNotEmpty;
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      height: isHovered ? 48 : 6,
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      decoration: BoxDecoration(
-                        color: isHovered
-                            ? Theme.of(context).colorScheme.secondaryContainer
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      alignment: Alignment.center,
-                      child: isHovered
-                          ? Text(
-                              'Move to root level',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            )
-                          : null,
-                    );
-                  },
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: _nodes.length,
-                    itemBuilder: (context, index) {
-                      final node = _nodes[index];
-                      return BlockNodeTile(
-                        node: node,
-                        onTap: _navigateToEditor,
-                        order: index,
-                        onDelete: _deleteNode,
-                        onDroppedOntoFolder: _onDroppedOntoFolder,
-                        onDroppedToRoot: _onDroppedToRoot,
+      body:
+          _searchQuery.isNotEmpty
+              ? _buildSearchResults(context)
+              : Column(
+                children: [
+                  // Drop zone to move any nested item back to the root level.
+                  DragTarget<BlockNode>(
+                    onWillAcceptWithDetails:
+                        (details) =>
+                            !_nodes.any((n) => n.id == details.data.id),
+                    onAcceptWithDetails:
+                        (details) => _onDroppedToRoot(details.data),
+                    builder: (context, candidateData, _) {
+                      final isHovered = candidateData.isNotEmpty;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        height: isHovered ? 48 : 6,
+                        margin: const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: BoxDecoration(
+                          color:
+                              isHovered
+                                  ? Theme.of(
+                                    context,
+                                  ).colorScheme.secondaryContainer
+                                  : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        alignment: Alignment.center,
+                        child:
+                            isHovered
+                                ? Text(
+                                  'Move to root level',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                )
+                                : null,
                       );
                     },
                   ),
-                ),
-              ],
-            ),
-      floatingActionButton: _searchQuery.isEmpty
-          ? FloatingActionButton(
-              onPressed: () => _navigateToEditor(context, _nodes.length),
-              tooltip: 'Add Note',
-              child: const Icon(Icons.add),
-            )
-          : null,
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: _nodes.length,
+                      itemBuilder: (context, index) {
+                        final node = _nodes[index];
+                        return BlockNodeTile(
+                          node: node,
+                          onTap: _navigateToEditor,
+                          order: index,
+                          onDelete: _deleteNode,
+                          onDroppedOntoFolder: _onDroppedOntoFolder,
+                          onDroppedToRoot: _onDroppedToRoot,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+      floatingActionButton:
+          _searchQuery.isEmpty
+              ? FloatingActionButton(
+                onPressed: () => _navigateToEditor(context, _nodes.length),
+                tooltip: 'Add Note',
+                child: const Icon(Icons.add),
+              )
+              : null,
     );
   }
 
@@ -331,19 +352,16 @@ class _SearchResultTile extends StatelessWidget {
 
     return ListTile(
       leading: Icon(icon, size: 20),
-      title: Text(
-        result.content,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: isNoteTitle
-          ? null
-          : Text(
-              result.noteTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+      title: Text(result.content, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle:
+          isNoteTitle
+              ? null
+              : Text(
+                result.noteTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
       onTap: onTap,
     );
   }
