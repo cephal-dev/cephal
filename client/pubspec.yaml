@@ -44,6 +44,8 @@ dependencies:
   url_launcher: ^6.3.2
   flutter_pdfview: ^1.4.4
   flutter_launcher_icons: ^0.14.4
+  share_handler: ^0.0.25
+  # receive_sharing_intent: ^1.8.1
 
 dev_dependencies:
   flutter_test:
