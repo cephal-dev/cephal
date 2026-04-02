@@ -32,10 +32,17 @@ class BlockContentDatabase {
   /// Creates the FTS5 virtual table used for full-text search.
   /// Kept separate so migrations can call it independently.
   static Future<void> createFtsTable(Database db) async {
-    await db.execute('''
+    try {
+      await db.execute('''
       CREATE VIRTUAL TABLE IF NOT EXISTS block_content_fts
       USING fts5(content, block_id UNINDEXED)
     ''');
+    } catch (e) {
+      await db.execute('''
+      CREATE VIRTUAL TABLE IF NOT EXISTS block_content_fts
+      USING fts4(content, block_id)
+    ''');
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -49,10 +56,9 @@ class BlockContentDatabase {
     String blockId,
     String content,
   ) async {
-    await db.rawDelete(
-      'DELETE FROM block_content_fts WHERE block_id = ?',
-      [blockId],
-    );
+    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
+      blockId,
+    ]);
     await db.rawInsert(
       'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
       [content, blockId],
@@ -60,10 +66,9 @@ class BlockContentDatabase {
   }
 
   Future<void> _deleteFts(DatabaseExecutor db, String blockId) async {
-    await db.rawDelete(
-      'DELETE FROM block_content_fts WHERE block_id = ?',
-      [blockId],
-    );
+    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
+      blockId,
+    ]);
   }
 
   // ---------------------------------------------------------------------------
@@ -178,10 +183,7 @@ class BlockContentDatabase {
     }).toList();
   }
 
-  Future<void> deleteBlockContent(
-    String blockId, {
-    Transaction? txn,
-  }) async {
+  Future<void> deleteBlockContent(String blockId, {Transaction? txn}) async {
     final db = txn ?? await database;
     await db.delete(
       'block_content',
@@ -212,12 +214,13 @@ class BlockContentDatabase {
     if (trimmed.isEmpty) return [];
 
     // Build a safe prefix-match FTS5 query: each word becomes word*
-    final words = trimmed
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .map((w) => '${w.replaceAll(RegExp(r'[^\w\u00C0-\u024F]'), '')}*')
-        .where((w) => w.length > 1)
-        .toList();
+    final words =
+        trimmed
+            .split(RegExp(r'\s+'))
+            .where((w) => w.isNotEmpty)
+            .map((w) => '${w.replaceAll(RegExp(r'[^\w\u00C0-\u024F]'), '')}*')
+            .where((w) => w.length > 1)
+            .toList();
 
     if (words.isEmpty) return [];
     final ftsQuery = words.join(' ');
@@ -229,7 +232,8 @@ class BlockContentDatabase {
       //   - note block  (parent_id IS NULL) → b.id
       //   - child block                     → b.parent_id
       // We join block_content again on that note id to fetch the note title.
-      final rows = await db.rawQuery('''
+      final rows = await db.rawQuery(
+        '''
         SELECT
           fts.block_id                          AS block_id,
           fts.content                           AS content,
@@ -252,7 +256,9 @@ class BlockContentDatabase {
         WHERE block_content_fts MATCH ?
         ORDER BY weighted_rank ASC
         LIMIT 50
-      ''', [ftsQuery]);
+        ''',
+        [ftsQuery],
+      );
 
       return rows.map((row) {
         return SearchResult(
@@ -265,7 +271,44 @@ class BlockContentDatabase {
       }).toList();
     } catch (_) {
       // Malformed query or other FTS error — return empty rather than crash.
-      return [];
+      print("FTS5 not supported");
+      final rows = await db.rawQuery(
+        '''
+      SELECT
+        block_content_fts.block_id              AS block_id,
+        block_content_fts.content               AS content,
+        b.type                                  AS type,
+        COALESCE(b.parent_id, b.id)             AS note_id,
+        note_bc.content                         AS note_title,
+        matchinfo(block_content_fts, 'pcnalx')  AS match_info,
+        CASE b.type
+          WHEN 'note'     THEN 5.0
+          WHEN 'heading1' THEN 4.0
+          WHEN 'heading2' THEN 3.0
+          WHEN 'heading3' THEN 2.5
+          WHEN 'listItem' THEN 1.5
+          ELSE                 1.0
+        END                                     AS type_weight
+      FROM block_content_fts
+      JOIN block b ON b.id = block_content_fts.block_id
+      LEFT JOIN block_content note_bc
+            ON note_bc.block_id = COALESCE(b.parent_id, b.id)
+      WHERE block_content_fts MATCH ?
+      ORDER BY type_weight DESC
+      LIMIT 50;
+        ''',
+        [ftsQuery],
+      );
+
+      return rows.map((row) {
+        return SearchResult(
+          blockId: row['block_id'] as String,
+          blockType: row['type'] as String,
+          content: row['content'] as String,
+          noteId: row['note_id'] as String,
+          noteTitle: row['note_title'] as String? ?? '',
+        );
+      }).toList();
     }
   }
 
@@ -314,11 +357,13 @@ class BlockContentDatabase {
       if (r.noteTitle.isEmpty) continue;
       if (!seen.contains(r.noteId)) {
         seen.add(r.noteId);
-        suggestions.add(NoteLinkSuggestion(
-          noteId: r.noteId,
-          noteTitle: r.noteTitle,
-          snippet: r.blockType != 'note' ? r.content : null,
-        ));
+        suggestions.add(
+          NoteLinkSuggestion(
+            noteId: r.noteId,
+            noteTitle: r.noteTitle,
+            snippet: r.blockType != 'note' ? r.content : null,
+          ),
+        );
       }
       if (suggestions.length >= 10) break;
     }
