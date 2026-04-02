@@ -308,6 +308,16 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // DISPOSE
+  // ---------------------------------------------------------------------------
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Widget _buildSearchResults(BuildContext context) {
     if (_isSearching) {
       return const Center(child: CircularProgressIndicator());
