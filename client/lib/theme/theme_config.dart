@@ -1,17 +1,41 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const _primary = Color(0xFF4285F4); // Google Blue
-  static const _secondary = Color(0xFF34A853); // Google Green
-  static const _error = Color(0xFFEA4335); // Google Red
+  // static const _primary = Color(0xFF4285F4); // Google Blue
+  static const _primary = Color(0xFF1E3A2F);
+  static const _accent = Color(0xFFC8893A);
+  // static const _secondary = Color(0xFF34A853); // Google Green
+  static const _surface = Color(0xFFF5F0E8);
+  static const _error = Color(0xFFB00020);
+  static const _white = Color(0xFFFFFFFF);
+  static const _surfaceVariant = Color(0xFFEDE8DE);
+  static const _onSurfaceVariant = Color(0xFF3D5A4F);
 
   static ThemeData get lightTheme {
+    /*
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: _primary,
+      seedColor: _accent,
+      brightness: Brightness.light,
+      // primary: _primary,
+      surface: _surface,
+      onSurface: _primary,
+      // secondary: _secondary,
+      // error: _error,
+    );
+    */
+
+    final colorScheme = ColorScheme(
       brightness: Brightness.light,
       primary: _primary,
-      secondary: _secondary,
+      onPrimary: _surface,
+      secondary: _accent,
+      onSecondary: _white,
       error: _error,
+      onError: _white,
+      surface: _surface,
+      onSurface: _primary,
+      surfaceContainerHighest: _surfaceVariant,
+      onSurfaceVariant: _onSurfaceVariant,
     );
 
     return ThemeData(
@@ -67,7 +91,7 @@ class AppTheme {
       seedColor: _primary,
       brightness: Brightness.dark,
       primary: _primary,
-      secondary: _secondary,
+      // secondary: _secondary,
       error: _error,
     );
 
