@@ -145,14 +145,12 @@ class EditorBlock {
 
         if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
           final selection = controller.selection;
-          // print("arrow up; cursor at ${selection.baseOffset}");
           onArrowChange(this, -1, selection.baseOffset);
           return KeyEventResult.handled;
         }
 
         if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
           final selection = controller.selection;
-          // print("arrow down; cursor at ${selection.baseOffset}");
           onArrowChange(this, 1, selection.baseOffset);
           return KeyEventResult.handled;
         }
@@ -212,7 +210,6 @@ class EditorBlock {
       text: node.blockContent.content ?? '',
       selection: TextSelection.collapsed(offset: previousLength),
     );
-    print("merge editor block");
   }
 
   // ---------------------------------------------------------------------------

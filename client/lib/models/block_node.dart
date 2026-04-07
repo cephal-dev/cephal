@@ -165,6 +165,5 @@ class BlockNode {
 
   void merge(BlockNode blockNode) {
     blockContent.merge(blockNode.blockContent);
-    print("merged block node");
   }
 }

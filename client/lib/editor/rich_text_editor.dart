@@ -286,7 +286,6 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     setState(() {
       editorBlocks[index - 1].merge(editorBlock);
-      print("merging");
       widget.node.children!.removeAt(index);
       editorBlocks.removeAt(index);
       focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
@@ -341,7 +340,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     } else {
       _focusClosestNonProtectedBelow(index);
     }
-    
+
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }
 
