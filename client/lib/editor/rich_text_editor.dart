@@ -341,27 +341,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     } else {
       _focusClosestNonProtectedBelow(index);
     }
-/*
-    setState(() {
-      focusedBlockIndex = (index + direction).clamp(0, editorBlocks.length - 1);
-      editorBlocks[focusedBlockIndex]
-          .controller
-          .selection = TextSelection.collapsed(
-        offset: cursorPosition.clamp(
-          0,
-          editorBlocks[focusedBlockIndex].controller.text.length,
-        ),
-      );
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        FocusScope.of(
-          context,
-        ).requestFocus(editorBlocks[focusedBlockIndex].focusNode);
-      }
-    });
-*/
+    
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }
 
