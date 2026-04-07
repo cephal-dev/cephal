@@ -6,5 +6,5 @@ Widget buildDocument(EditorBlock editorBlock, BuildContext context) {
 
   return PDFView(
     filePath: editorBlock.node.blockContent.content,
-  ); 
+  );
 }

@@ -50,6 +50,7 @@ class EditorBlock {
     required void Function(EditorBlock) onBackSpaceOrDelete,
     required void Function(EditorBlock) onMerge,
     required VoidCallback onStyleChanged,
+    required void Function(EditorBlock) onBecameBookmark,
     this.onLinkSearchStarted,
     this.onLinkSearchEnded,
     this.onLinkTapped,
@@ -84,6 +85,7 @@ class EditorBlock {
           node.type = BlockType.webbookmark;
           node.updatedAt = DateTime.now();
           onStyleChanged();
+          onBecameBookmark(this);
         }
       } else {
         if (node.type == BlockType.webbookmark) {
