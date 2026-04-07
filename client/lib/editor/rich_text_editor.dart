@@ -304,18 +304,23 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   void _deleteBlock(EditorBlock editorBlock) {
     final index = editorBlocks.indexOf(editorBlock);
-    if (index == -1 || editorBlocks.length == 1) return;
-    if (_isPrecededByProtectedBlock(index)) {
-      _focusClosestNonProtectedAbove(index);
+    if (index == -1 || editorBlocks.length == 1) {
       return;
     }
 
-    setState(() {
-      widget.node.children!.removeAt(index);
-      editorBlocks.removeAt(index);
-      focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
-    });
-
+    if (index == editorBlocks.length - 1) {
+      if (_isPrecededByProtectedBlock(index)) {
+        _focusClosestNonProtectedAbove(index);
+        return;
+      }
+    } else {
+      setState(() {
+        widget.node.children!.removeAt(index);
+        editorBlocks.removeAt(index);
+        focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
+      });
+      _focusClosestNonProtectedAbove(index);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         FocusScope.of(
