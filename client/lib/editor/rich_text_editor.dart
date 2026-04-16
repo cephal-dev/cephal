@@ -236,7 +236,9 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   bool _isProtectedBlock(BlockType type) =>
-      type == BlockType.webbookmark || type == BlockType.image;
+      type == BlockType.webbookmark ||
+      type == BlockType.image ||
+      type == BlockType.document;
 
   void _focusClosestNonProtectedAbove(int index) {
     for (int i = index - 1; i >= 0; i--) {

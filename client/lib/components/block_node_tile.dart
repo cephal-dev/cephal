@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:any_link_preview/any_link_preview.dart';
+import 'package:client/components/pdf_viewer_page.dart';
 import 'package:client/models/block.dart';
 import 'package:client/models/block_node.dart';
 import 'package:flutter/material.dart';
@@ -22,8 +25,6 @@ class BlockNodeTile extends StatelessWidget {
     required this.onDroppedToRoot,
   });
 
-  // Returns true if [needle] is anywhere in the subtree rooted at [root].
-  // Used to prevent creating folder cycles when dropping.
   bool _isDescendant(BlockNode root, BlockNode needle) {
     for (final child in root.children ?? []) {
       if (child.id == needle.id) return true;
@@ -41,6 +42,10 @@ class BlockNodeTile extends StatelessWidget {
         return _buildNote(context);
       case BlockType.webbookmark:
         return _buildBookmark();
+      case BlockType.image:
+        return _buildImage(context);
+      case BlockType.document:
+        return _buildDocument(context);
       default:
         return const SizedBox.shrink();
     }
@@ -97,7 +102,6 @@ class BlockNodeTile extends StatelessWidget {
     return DragTarget<BlockNode>(
       onWillAcceptWithDetails: (details) {
         final dropped = details.data;
-        // Reject self-drop and moves that would create a cycle.
         return dropped.id != node.id && !_isDescendant(dropped, node);
       },
       onAcceptWithDetails: (details) =>
@@ -137,6 +141,107 @@ class BlockNodeTile extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Image
+  // ---------------------------------------------------------------------------
+
+  Widget _buildImage(BuildContext context) {
+    final path = node.blockContent.content ?? '';
+    final fileName = path.split('/').last;
+
+    final tile = Card(
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.all(4),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (path.isNotEmpty)
+            Image.file(
+              File(path),
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Center(
+                child: Icon(Icons.broken_image, size: 40),
+              ),
+            )
+          else
+            const Center(child: Icon(Icons.image, size: 40)),
+          // Bottom label
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              color: Colors.black45,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Text(
+                fileName,
+                style: const TextStyle(color: Colors.white, fontSize: 11),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
+            ),
+          ),
+          // Delete button
+          Positioned(
+            top: 4,
+            right: 4,
+            child: Material(
+              color: Colors.black38,
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => onDelete(node),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.close, color: Colors.white, size: 16),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Draggable<BlockNode>(
+      data: node,
+      feedback: _DragFeedback(title: fileName, icon: Icons.image),
+      childWhenDragging: Opacity(opacity: 0.3, child: tile),
+      child: tile,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Document (PDF)
+  // ---------------------------------------------------------------------------
+
+  Widget _buildDocument(BuildContext context) {
+    final path = node.blockContent.content ?? '';
+    final fileName = path.split('/').last;
+
+    final tile = ListTile(
+      leading: Icon(Icons.picture_as_pdf, color: Colors.red.shade700, size: 28),
+      title: Text(fileName, overflow: TextOverflow.ellipsis, maxLines: 1),
+      subtitle: Text(
+        'PDF · Appuyer pour ouvrir',
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+      trailing: IconButton(
+        icon: const Icon(Icons.delete),
+        onPressed: () => onDelete(node),
+      ),
+      onTap: () => PdfViewerPage.open(context, path, fileName),
+    );
+
+    return Draggable<BlockNode>(
+      data: node,
+      feedback: _DragFeedback(title: fileName, icon: Icons.picture_as_pdf),
+      childWhenDragging: Opacity(opacity: 0.3, child: tile),
+      child: tile,
     );
   }
 

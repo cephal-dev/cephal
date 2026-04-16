@@ -65,11 +65,11 @@ class BlockNode {
     );
   }
 
-  factory BlockNode.NoteFromScratch(int order) {
+  factory BlockNode.NoteFromScratch(int order, {String? parentId}) {
     String id = IdFactory.generate();
     return BlockNode(
       id: id,
-      parentId: null,
+      parentId: parentId,
       type: BlockType.note,
       order: order.toDouble(),
       blockContent: BlockContent(

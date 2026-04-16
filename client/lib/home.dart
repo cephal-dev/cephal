@@ -1,5 +1,6 @@
 import 'package:client/components/block_list_view.dart';
 import 'package:client/components/drop_zone.dart';
+import 'package:client/components/expendablefab.dart';
 import 'package:client/components/home_app_bar.dart';
 import 'package:client/models/block.dart';
 import 'package:client/models/search_result.dart';
@@ -9,6 +10,7 @@ import 'package:client/services/factories/block_content_factory.dart';
 import 'package:client/services/factories/block_factory.dart';
 import 'package:client/services/home_state_manager.dart';
 import 'package:client/services/navigation_service.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -79,6 +81,31 @@ class _HomePageState extends State<HomePage> {
   }
 
   // ---------------------------------------------------------------------------
+  // Media pickers
+  // ---------------------------------------------------------------------------
+
+  Future<void> _pickImage() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.image);
+    if (result == null || result.files.single.path == null) return;
+    await _navigationService.addMediaBlock(
+      result.files.single.path!,
+      BlockType.image,
+    );
+  }
+
+  Future<void> _pickPdf() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+    );
+    if (result == null || result.files.single.path == null) return;
+    await _navigationService.addMediaBlock(
+      result.files.single.path!,
+      BlockType.document,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // Build
   // ---------------------------------------------------------------------------
 
@@ -106,31 +133,53 @@ class _HomePageState extends State<HomePage> {
                           nodes: stateManager.nodes,
                           isGridView: stateManager.isGridView,
                           onDelete: stateManager.deleteNode,
-                          onTap: (context, order, {node}) => 
-                              _navigationService.navigateToEditor(context, order, node: node),
+                          onTap: (context, order, {node}) =>
+                              _navigationService.navigateToEditor(
+                                context,
+                                order,
+                                node: node,
+                              ),
                           onDroppedOntoFolder: stateManager.onDroppedOntoFolder,
                           onDroppedToRoot: stateManager.onDroppedToRoot,
-                          onFolderTap: (folder) => _navigationService.navigateToFolder(folder),
+                          onFolderTap:
+                              (folder) =>
+                                  _navigationService.navigateToFolder(folder),
                         ),
                       ),
                     ],
                   ),
-            floatingActionButton:
-                stateManager.searchQuery.isEmpty
-                    ? FloatingActionButton(
+            floatingActionButton: stateManager.searchQuery.isEmpty
+                ? ExpandableFab(
+                    distance: 100,
+                    children: [
+                      ActionButton(
+                        icon: const Icon(Icons.note_add_outlined),
                         onPressed: () => _navigationService.navigateToEditor(
-                            context, stateManager.nodes.length),
-                        tooltip: 'Add Note',
-                        child: const Icon(Icons.add),
-                      )
-                    : null,
+                          context,
+                          stateManager.nodes.length,
+                        ),
+                      ),
+                      ActionButton(
+                        icon: const Icon(Icons.image_outlined),
+                        onPressed: _pickImage,
+                      ),
+                      ActionButton(
+                        icon: const Icon(Icons.picture_as_pdf_outlined),
+                        onPressed: _pickPdf,
+                      ),
+                    ],
+                  )
+                : null,
           );
         },
       ),
     );
   }
 
-  Widget _buildSearchResults(BuildContext context, HomeStateManager stateManager) {
+  Widget _buildSearchResults(
+    BuildContext context,
+    HomeStateManager stateManager,
+  ) {
     if (stateManager.isSearching) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -150,7 +199,8 @@ class _HomePageState extends State<HomePage> {
         final result = stateManager.searchResults[index];
         return _SearchResultTile(
           result: result,
-          onTap: () => _navigationService.navigateToNoteFromSearch(context, result),
+          onTap: () =>
+              _navigationService.navigateToNoteFromSearch(context, result),
         );
       },
     );
@@ -181,15 +231,14 @@ class _SearchResultTile extends StatelessWidget {
     return ListTile(
       leading: Icon(icon, size: 20),
       title: Text(result.content, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle:
-          isNoteTitle
-              ? null
-              : Text(
-                result.noteTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+      subtitle: isNoteTitle
+          ? null
+          : Text(
+              result.noteTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
       onTap: onTap,
     );
   }

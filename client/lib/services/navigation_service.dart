@@ -1,9 +1,12 @@
+import 'package:client/editor/editor.dart';
+import 'package:client/models/block.dart';
 import 'package:client/models/block_node.dart';
 import 'package:client/models/search_result.dart';
-import 'package:client/editor/editor.dart';
-import 'package:client/services/home_state_manager.dart';
 import 'package:client/services/database/block_content_database.dart';
 import 'package:client/services/database/block_database.dart';
+import 'package:client/services/factories/block_content_factory.dart';
+import 'package:client/services/factories/block_factory.dart';
+import 'package:client/services/home_state_manager.dart';
 import 'package:flutter/material.dart';
 
 class NavigationService {
@@ -19,7 +22,10 @@ class NavigationService {
     BlockNode editorNode;
 
     if (node == null) {
-      editorNode = BlockNode.NoteFromScratch(order + 1);
+      editorNode = BlockNode.NoteFromScratch(
+        order + 1,
+        parentId: stateManager.currentFolderId,
+      );
     } else {
       // Load children from the DB before opening the editor.
       final childBlocks = await BlockDatabase.instance.getBlocksByNoteId(
@@ -42,14 +48,31 @@ class NavigationService {
       MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
     );
 
-    // Reload after returning from editor
+    await stateManager.refreshCurrentView();
+  }
+
+  /// Creates a standalone [image] or [document] block at the current level
+  /// (root or inside the current folder) and saves it directly to the DB.
+  /// No editor is opened — media blocks are first-class home items.
+  Future<void> addMediaBlock(String filePath, BlockType fileType) async {
+    final block = BlockFactory.create(
+      type: fileType,
+      parent: stateManager.currentFolderId,
+      order: stateManager.nodes.length.toDouble() + 1,
+    );
+    final content = BlockContentFactory.create(
+      blockId: block.id,
+      content: filePath,
+    );
+    await BlockDatabase.instance.insertBlock(block);
+    await BlockContentDatabase.instance.insertBlockContent(content, block);
     await stateManager.refreshCurrentView();
   }
 
   Future<void> navigateToFolder(BlockNode folder) async {
     await stateManager.loadFolderContents(
       folder.id,
-      folder.blockContent.content ?? 'Untitled'
+      folder.blockContent.content ?? 'Untitled',
     );
   }
 

@@ -243,7 +243,7 @@ class BlockDatabase {
     final db = await database;
     final result = await db.rawQuery('''
       SELECT * FROM block
-      WHERE type IN ('note', 'folder', 'webbookmark')
+      WHERE type IN ('note', 'folder', 'webbookmark', 'image', 'document')
       ORDER BY "order" ASC
     ''');
     return result.map((row) {
