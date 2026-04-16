@@ -217,11 +217,11 @@ class BlockDatabase {
     final result = await db.rawQuery('''
       WITH RECURSIVE folder_tree AS (
         SELECT * FROM block
-        WHERE parent_id = ? AND type IN ('note', 'folder', 'webbookmark')
+        WHERE parent_id = ? AND type IN ('note', 'folder', 'webbookmark', 'image', 'document')
         UNION ALL
         SELECT b.* FROM block b
         INNER JOIN folder_tree ft ON b.parent_id = ft.id
-        WHERE b.type IN ('note', 'folder', 'webbookmark')
+        WHERE b.type IN ('note', 'folder', 'webbookmark', 'image', 'document')
       )
       SELECT * FROM folder_tree ORDER BY "order" ASC
     ''', [folderId]);
