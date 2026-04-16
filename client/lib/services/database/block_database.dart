@@ -128,31 +128,38 @@ class BlockDatabase {
     await db.delete('block', where: 'id = ?', whereArgs: [blockId]);
   }
 
-  /// Deletes [blockId] and all its direct children in a single transaction.
-  /// block_content rows are removed via ON DELETE CASCADE (foreign_keys = ON).
+  /// Deletes [blockId] and ALL its descendants (any depth) in a single
+  /// transaction. block_content rows are removed via ON DELETE CASCADE.
+  /// FTS entries are cleaned manually for every descendant since the FTS
+  /// virtual table is not covered by the CASCADE.
   Future<void> deleteBlockWithChildren(String blockId) async {
     final db = await database;
     await db.transaction((txn) async {
-      // Clean up FTS for all children before CASCADE removes their block_content.
-      final children = await txn.query(
-        'block',
-        columns: ['id'],
-        where: 'parent_id = ?',
-        whereArgs: [blockId],
-      );
-      for (final child in children) {
+      // Collect ALL descendant IDs (including blockId itself) via recursive CTE.
+      final rows = await txn.rawQuery('''
+        WITH RECURSIVE subtree AS (
+          SELECT id FROM block WHERE id = ?
+          UNION ALL
+          SELECT b.id FROM block b
+          INNER JOIN subtree s ON b.parent_id = s.id
+        )
+        SELECT id FROM subtree
+      ''', [blockId]);
+
+      final allIds = rows.map((r) => r['id'] as String).toList();
+
+      // Clean FTS for every node in the subtree.
+      for (final id in allIds) {
         await txn.rawDelete(
           'DELETE FROM block_content_fts WHERE block_id = ?',
-          [child['id']],
+          [id],
         );
       }
-      await txn.rawDelete(
-        'DELETE FROM block_content_fts WHERE block_id = ?',
-        [blockId],
-      );
 
-      await txn.delete('block', where: 'parent_id = ?', whereArgs: [blockId]);
-      await txn.delete('block', where: 'id = ?', whereArgs: [blockId]);
+      // Delete all block rows (block_content cascades automatically).
+      for (final id in allIds) {
+        await txn.delete('block', where: 'id = ?', whereArgs: [id]);
+      }
     });
   }
 
@@ -199,6 +206,33 @@ class BlockDatabase {
         updatedAt: DateTime.fromMillisecondsSinceEpoch(
           row['updated_at'] as int,
         ),
+      );
+    }).toList();
+  }
+
+  /// Loads all blocks (note, folder, webbookmark) that are descendants of
+  /// [folderId], so that [BlockNode.buildRootNodes] can assemble the subtree.
+  Future<List<Block>> listFolderHomeBlocks(String folderId) async {
+    final db = await database;
+    final result = await db.rawQuery('''
+      WITH RECURSIVE folder_tree AS (
+        SELECT * FROM block
+        WHERE parent_id = ? AND type IN ('note', 'folder', 'webbookmark')
+        UNION ALL
+        SELECT b.* FROM block b
+        INNER JOIN folder_tree ft ON b.parent_id = ft.id
+        WHERE b.type IN ('note', 'folder', 'webbookmark')
+      )
+      SELECT * FROM folder_tree ORDER BY "order" ASC
+    ''', [folderId]);
+    return result.map((row) {
+      return Block(
+        id: row['id'] as String,
+        parentId: row['parent_id'] as String?,
+        type: BlockType.values.byName(row['type'] as String),
+        order: row['order'] as double,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
       );
     }).toList();
   }
