@@ -121,7 +121,7 @@ class BlockNodeTile extends StatelessWidget {
                   )
                 : null,
           ),
-          child: ExpansionTile(
+          child: ListTile(
             leading: Icon(
               isHovered ? Icons.folder_open : Icons.folder,
               color: isHovered
@@ -133,21 +133,7 @@ class BlockNodeTile extends StatelessWidget {
               icon: const Icon(Icons.delete),
               onPressed: () => onDelete(node),
             ),
-            children: (node.children ?? [])
-                .map(
-                  (child) => Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: BlockNodeTile(
-                      node: child,
-                      onTap: onTap,
-                      order: order,
-                      onDelete: onDelete,
-                      onDroppedOntoFolder: onDroppedOntoFolder,
-                      onDroppedToRoot: onDroppedToRoot,
-                    ),
-                  ),
-                )
-                .toList(),
+            onTap: () => onTap(context, order, node: node),
           ),
         );
       },
