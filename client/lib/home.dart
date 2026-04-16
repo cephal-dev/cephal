@@ -1,16 +1,16 @@
-import 'package:client/components/block_node_tile.dart';
-import 'package:client/editor/editor.dart';
+import 'package:client/components/block_list_view.dart';
+import 'package:client/components/drop_zone.dart';
+import 'package:client/components/home_app_bar.dart';
 import 'package:client/models/block.dart';
-import 'package:client/models/block_node.dart';
 import 'package:client/models/search_result.dart';
 import 'package:client/services/database/block_content_database.dart';
 import 'package:client/services/database/block_database.dart';
 import 'package:client/services/factories/block_content_factory.dart';
 import 'package:client/services/factories/block_factory.dart';
+import 'package:client/services/home_state_manager.dart';
+import 'package:client/services/navigation_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
-import 'package:client/theme/theme_provider.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -18,130 +18,15 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  List<BlockNode> _nodes = [];
-
-  // Search state
-  String _searchQuery = '';
-  List<SearchResult> _searchResults = [];
-  bool _isSearching = false;
-
-  // View mode state
-  bool _isGridView = false;
+  late HomeStateManager _stateManager;
+  late NavigationService _navigationService;
 
   @override
   void initState() {
     super.initState();
-    _loadBlocks();
-  }
-
-  Future<void> _loadBlocks() async {
-    final blocks = await BlockDatabase.instance.listHomeBlocks();
-    final blockContents = await BlockContentDatabase.instance
-        .selectListBlockContent(blocks);
-    final nodes = BlockNode.buildRootNodes(blocks, blockContents);
-    setState(() => _nodes = nodes);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Navigation
-  // ---------------------------------------------------------------------------
-
-  Future<void> _navigateToEditor(
-    BuildContext context,
-    int order, {
-    BlockNode? node,
-  }) async {
-    BlockNode editorNode;
-
-    if (node == null) {
-      editorNode = BlockNode.NoteFromScratch(order + 1);
-    } else {
-      // Load children from the DB before opening the editor.
-      final childBlocks = await BlockDatabase.instance.getBlocksByNoteId(
-        node.id,
-      );
-      final childContents = await BlockContentDatabase.instance
-          .selectListBlockContent(childBlocks);
-      final contentMap = {for (final c in childContents) c.blockId: c};
-
-      node.children =
-          childBlocks
-              .map((b) => BlockNode.fromBlockAndContent(b, contentMap[b.id]!))
-              .toList();
-
-      editorNode = node;
-    }
-
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
-    );
-
-    // Always reload so the home tree reflects all changes (edits, new notes,
-    // notes that moved between folders while the editor was open, etc.).
-    await _loadBlocks();
-  }
-
-  Future<void> _deleteNode(BlockNode node) async {
-    await BlockDatabase.instance.deleteBlockWithChildren(node.id);
-    await _loadBlocks();
-  }
-
-  Future<void> _onDroppedOntoFolder(BlockNode dropped, BlockNode target) async {
-    if (dropped.id == target.id) return;
-    await BlockDatabase.instance.updateBlockParent(dropped.id, target.id);
-    await _loadBlocks();
-  }
-
-  Future<void> _onDroppedToRoot(BlockNode dropped) async {
-    await BlockDatabase.instance.updateBlockParent(dropped.id, null);
-    await _loadBlocks();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Search
-  // ---------------------------------------------------------------------------
-
-  final TextEditingController _searchController = TextEditingController();
-
-  Future<void> _onSearchChanged(String query) async {
-    setState(() {
-      _searchQuery = query;
-      _isSearching = query.isNotEmpty;
-    });
-
-    if (query.isEmpty) {
-      setState(() {
-        _searchResults = [];
-        _isSearching = false;
-      });
-      return;
-    }
-
-    final results = await BlockContentDatabase.instance.searchBlocks(query);
-
-    if (mounted) {
-      setState(() {
-        _searchResults = results;
-        _isSearching = false;
-      });
-    }
-  }
-
-  void _navigateToNoteFromSearch(BuildContext context, SearchResult result) {
-    // Notes may be nested inside folders, so search the whole tree.
-    final note = _findNodeById(result.noteId, _nodes);
-    if (note == null) return;
-    _navigateToEditor(context, 0, node: note);
-  }
-
-  BlockNode? _findNodeById(String id, List<BlockNode> nodes) {
-    for (final n in nodes) {
-      if (n.id == id) return n;
-      final found = _findNodeById(id, n.children ?? []);
-      if (found != null) return found;
-    }
-    return null;
+    _stateManager = HomeStateManager();
+    _navigationService = NavigationService(_stateManager);
+    _stateManager.loadBlocks();
   }
 
   // ---------------------------------------------------------------------------
@@ -169,7 +54,10 @@ class _HomePageState extends State<HomePage> {
               child: const Text('Create'),
               onPressed: () async {
                 if (controller.text.isNotEmpty) {
-                  final folder = BlockFactory.create(type: BlockType.folder);
+                  final folder = BlockFactory.create(
+                    type: BlockType.folder,
+                    parent: _stateManager.currentFolderId,
+                  );
                   final folderContent = BlockContentFactory.create(
                     content: controller.text,
                     blockId: folder.id,
@@ -180,7 +68,7 @@ class _HomePageState extends State<HomePage> {
                     folder,
                   );
                   Navigator.of(context).pop();
-                  await _loadBlocks();
+                  await _stateManager.refreshCurrentView();
                 }
               },
             ),
@@ -196,185 +84,82 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notes'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.create_new_folder),
-            onPressed: () => _showCreateFolderDialog(context),
-            tooltip: 'Create Folder',
-          ),
-          Consumer<ThemeProvider>(
-            builder: (context, themeProvider, child) {
-              return IconButton(
-                icon: Icon(
-                  themeProvider.isDarkMode
-                      ? Icons.brightness_7
-                      : Icons.brightness_4,
-                ),
-                onPressed: () => themeProvider.toggleTheme(),
-                tooltip: 'Toggle Theme',
-              );
-            },
-          ),
-          IconButton(
-            icon: Icon(
-              _isGridView ? Icons.view_list : Icons.grid_view,
+    return ChangeNotifierProvider<HomeStateManager>(
+      create: (_) => _stateManager,
+      child: Consumer<HomeStateManager>(
+        builder: (context, stateManager, child) {
+          return Scaffold(
+            appBar: HomeAppBar(
+              stateManager: stateManager,
+              onCreateFolder: () => _showCreateFolderDialog(context),
             ),
-            onPressed: () => setState(() => _isGridView = !_isGridView),
-            tooltip: 'Toggle View',
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(72.0),
-          child: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: SearchBar(
-              controller: _searchController,
-              hintText: 'Search notes...',
-              leading: const Icon(Icons.search),
-              onChanged: _onSearchChanged,
-              trailing: [
-                IconButton(
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() {
-                      _searchQuery = "";
-                      _isSearching = false;
-                    });
-                  },
-                  icon: Icon(Icons.clear),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      body:
-          _searchQuery.isNotEmpty
-              ? _buildSearchResults(context)
-              : Column(
-                children: [
-                  // Drop zone to move any nested item back to the root level.
-                  DragTarget<BlockNode>(
-                    onWillAcceptWithDetails:
-                        (details) =>
-                            !_nodes.any((n) => n.id == details.data.id),
-                    onAcceptWithDetails:
-                        (details) => _onDroppedToRoot(details.data),
-                    builder: (context, candidateData, _) {
-                      final isHovered = candidateData.isNotEmpty;
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        height: isHovered ? 48 : 6,
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        decoration: BoxDecoration(
-                          color:
-                              isHovered
-                                  ? Theme.of(
-                                    context,
-                                  ).colorScheme.secondaryContainer
-                                  : Colors.transparent,
-                          borderRadius: BorderRadius.circular(6),
+            body: stateManager.searchQuery.isNotEmpty
+                ? _buildSearchResults(context, stateManager)
+                : Column(
+                    children: [
+                      DropZone(
+                        nodes: stateManager.nodes,
+                        onDroppedToRoot: stateManager.onDroppedToRoot,
+                      ),
+                      Expanded(
+                        child: BlockListView(
+                          nodes: stateManager.nodes,
+                          isGridView: stateManager.isGridView,
+                          onDelete: stateManager.deleteNode,
+                          onTap: (context, order, {node}) => 
+                              _navigationService.navigateToEditor(context, order, node: node),
+                          onDroppedOntoFolder: stateManager.onDroppedOntoFolder,
+                          onDroppedToRoot: stateManager.onDroppedToRoot,
+                          onFolderTap: (folder) => _navigationService.navigateToFolder(folder),
                         ),
-                        alignment: Alignment.center,
-                        child:
-                            isHovered
-                                ? Text(
-                                  'Move to root level',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                )
-                                : null,
-                      );
-                    },
+                      ),
+                    ],
                   ),
-                  Expanded(
-                    child: _isGridView
-                        ? GridView.builder(
-                            padding: const EdgeInsets.all(8.0),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              childAspectRatio: 1.5,
-                              crossAxisSpacing: 8.0,
-                              mainAxisSpacing: 8.0,
-                            ),
-                            itemCount: _nodes.length,
-                            itemBuilder: (context, index) {
-                              final node = _nodes[index];
-                              return BlockNodeTile(
-                                node: node,
-                                onTap: _navigateToEditor,
-                                order: index,
-                                onDelete: _deleteNode,
-                                onDroppedOntoFolder: _onDroppedOntoFolder,
-                                onDroppedToRoot: _onDroppedToRoot,
-                              );
-                            },
-                          )
-                        : ListView.builder(
-                            itemCount: _nodes.length,
-                            itemBuilder: (context, index) {
-                              final node = _nodes[index];
-                              return BlockNodeTile(
-                                node: node,
-                                onTap: _navigateToEditor,
-                                order: index,
-                                onDelete: _deleteNode,
-                                onDroppedOntoFolder: _onDroppedOntoFolder,
-                                onDroppedToRoot: _onDroppedToRoot,
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-      floatingActionButton:
-          _searchQuery.isEmpty
-              ? FloatingActionButton(
-                onPressed: () => _navigateToEditor(context, _nodes.length),
-                tooltip: 'Add Note',
-                child: const Icon(Icons.add),
-              )
-              : null,
+            floatingActionButton:
+                stateManager.searchQuery.isEmpty
+                    ? FloatingActionButton(
+                        onPressed: () => _navigationService.navigateToEditor(
+                            context, stateManager.nodes.length),
+                        tooltip: 'Add Note',
+                        child: const Icon(Icons.add),
+                      )
+                    : null,
+          );
+        },
+      ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // DISPOSE
-  // ---------------------------------------------------------------------------
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  Widget _buildSearchResults(BuildContext context) {
-    if (_isSearching) {
+  Widget _buildSearchResults(BuildContext context, HomeStateManager stateManager) {
+    if (stateManager.isSearching) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_searchResults.isEmpty) {
+    if (stateManager.searchResults.isEmpty) {
       return Center(
         child: Text(
-          'No results for "$_searchQuery"',
+          'No results for "${stateManager.searchQuery}"',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       );
     }
 
     return ListView.builder(
-      itemCount: _searchResults.length,
+      itemCount: stateManager.searchResults.length,
       itemBuilder: (context, index) {
-        final result = _searchResults[index];
+        final result = stateManager.searchResults[index];
         return _SearchResultTile(
           result: result,
-          onTap: () => _navigateToNoteFromSearch(context, result),
+          onTap: () => _navigationService.navigateToNoteFromSearch(context, result),
         );
       },
     );
+  }
+
+  @override
+  void dispose() {
+    _stateManager.dispose();
+    super.dispose();
   }
 }
 
