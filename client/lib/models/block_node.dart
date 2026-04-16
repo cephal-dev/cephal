@@ -114,8 +114,9 @@ class BlockNode {
 
   static List<BlockNode> buildRootNodes(
     List<Block> blocks,
-    List<BlockContent> contents,
-  ) {
+    List<BlockContent> contents, {
+    String? rootParentId,
+  }) {
     // Create a map of blockId -> BlockContent
     final contentMap = {
       for (final content in contents) content.blockId: content,
@@ -140,8 +141,8 @@ class BlockNode {
     for (final block in blocks) {
       final node = nodeMap[block.id]!;
 
-      if (block.parentId == null) {
-        // Root node
+      if (block.parentId == rootParentId) {
+        // Root node (null for home, folderId when inside a folder)
         roots.add(node);
       } else {
         final parent = nodeMap[block.parentId];
