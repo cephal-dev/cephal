@@ -1,0 +1,44 @@
+import 'package:client/models/block_node.dart';
+import 'package:flutter/material.dart';
+
+class DropZone extends StatelessWidget {
+  final List<BlockNode> nodes;
+  final Future<void> Function(BlockNode) onDroppedToRoot;
+
+  const DropZone({
+    super.key,
+    required this.nodes,
+    required this.onDroppedToRoot,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DragTarget<BlockNode>(
+      onWillAcceptWithDetails: (details) {
+        return !nodes.any((n) => n.id == details.data.id);
+      },
+      onAcceptWithDetails: (details) => onDroppedToRoot(details.data),
+      builder: (context, candidateData, _) {
+        final isHovered = candidateData.isNotEmpty;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          height: isHovered ? 48 : 6,
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: isHovered
+                ? Theme.of(context).colorScheme.secondaryContainer
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          alignment: Alignment.center,
+          child: isHovered
+              ? Text(
+                'Move to root level',
+                style: Theme.of(context).textTheme.bodySmall,
+              )
+              : null,
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,61 @@
+import 'package:client/models/block_node.dart';
+import 'package:client/models/search_result.dart';
+import 'package:client/editor/editor.dart';
+import 'package:client/services/home_state_manager.dart';
+import 'package:client/services/database/block_content_database.dart';
+import 'package:client/services/database/block_database.dart';
+import 'package:flutter/material.dart';
+
+class NavigationService {
+  final HomeStateManager stateManager;
+
+  NavigationService(this.stateManager);
+
+  Future<void> navigateToEditor(
+    BuildContext context,
+    int order, {
+    BlockNode? node,
+  }) async {
+    BlockNode editorNode;
+
+    if (node == null) {
+      editorNode = BlockNode.NoteFromScratch(order + 1);
+    } else {
+      // Load children from the DB before opening the editor.
+      final childBlocks = await BlockDatabase.instance.getBlocksByNoteId(
+        node.id,
+      );
+      final childContents = await BlockContentDatabase.instance
+          .selectListBlockContent(childBlocks);
+      final contentMap = {for (final c in childContents) c.blockId: c};
+
+      node.children =
+          childBlocks
+              .map((b) => BlockNode.fromBlockAndContent(b, contentMap[b.id]!))
+              .toList();
+
+      editorNode = node;
+    }
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
+    );
+
+    // Reload after returning from editor
+    await stateManager.refreshCurrentView();
+  }
+
+  Future<void> navigateToFolder(BlockNode folder) async {
+    await stateManager.loadFolderContents(
+      folder.id,
+      folder.blockContent.content ?? 'Untitled'
+    );
+  }
+
+  void navigateToNoteFromSearch(BuildContext context, SearchResult result) {
+    final note = stateManager.findNodeById(result.noteId, stateManager.nodes);
+    if (note == null) return;
+    navigateToEditor(context, 0, node: note);
+  }
+}

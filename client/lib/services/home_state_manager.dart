@@ -1,0 +1,134 @@
+import 'package:client/models/block_node.dart';
+import 'package:client/models/search_result.dart';
+import 'package:client/services/database/block_content_database.dart';
+import 'package:client/services/database/block_database.dart';
+import 'package:flutter/material.dart';
+
+class _FolderEntry {
+  final String id;
+  final String name;
+  const _FolderEntry(this.id, this.name);
+}
+
+class HomeStateManager with ChangeNotifier {
+  List<BlockNode> _nodes = [];
+  final List<_FolderEntry> _folderStack = [];
+  String _searchQuery = '';
+  List<SearchResult> _searchResults = [];
+  bool _isSearching = false;
+  bool _isGridView = true;
+
+  List<BlockNode> get nodes => _nodes;
+  List<String> get currentPath => _folderStack.map((e) => e.name).toList();
+  String? get currentFolderId => _folderStack.isNotEmpty ? _folderStack.last.id : null;
+  String get searchQuery => _searchQuery;
+  List<SearchResult> get searchResults => _searchResults;
+  bool get isSearching => _isSearching;
+  bool get isGridView => _isGridView;
+
+  Future<void> loadBlocks() async {
+    _folderStack.clear();
+    final blocks = await BlockDatabase.instance.listHomeBlocks();
+    final blockContents = await BlockContentDatabase.instance
+        .selectListBlockContent(blocks);
+    _nodes = BlockNode.buildRootNodes(blocks, blockContents);
+    notifyListeners();
+  }
+
+  Future<void> loadFolderContents(String folderId, String folderName) async {
+    _folderStack.add(_FolderEntry(folderId, folderName));
+    await _refreshFolder(folderId);
+  }
+
+  Future<void> _refreshFolder(String folderId) async {
+    final blocks = await BlockDatabase.instance.listFolderHomeBlocks(folderId);
+    final blockContents = await BlockContentDatabase.instance
+        .selectListBlockContent(blocks);
+    _nodes = BlockNode.buildRootNodes(
+      blocks,
+      blockContents,
+      rootParentId: folderId,
+    );
+    notifyListeners();
+  }
+
+  Future<void> refreshCurrentView() async {
+    if (_folderStack.isEmpty) {
+      final blocks = await BlockDatabase.instance.listHomeBlocks();
+      final blockContents = await BlockContentDatabase.instance
+          .selectListBlockContent(blocks);
+      _nodes = BlockNode.buildRootNodes(blocks, blockContents);
+      notifyListeners();
+    } else {
+      await _refreshFolder(_folderStack.last.id);
+    }
+  }
+
+  Future<void> deleteNode(BlockNode node) async {
+    await BlockDatabase.instance.deleteBlockWithChildren(node.id);
+    await refreshCurrentView();
+  }
+
+  Future<void> onDroppedOntoFolder(BlockNode dropped, BlockNode target) async {
+    if (dropped.id == target.id) return;
+    await BlockDatabase.instance.updateBlockParent(dropped.id, target.id);
+    await refreshCurrentView();
+  }
+
+  Future<void> onDroppedToRoot(BlockNode dropped) async {
+    await BlockDatabase.instance.updateBlockParent(dropped.id, null);
+    await refreshCurrentView();
+  }
+
+  Future<void> onSearchChanged(String query) async {
+    _searchQuery = query;
+    _isSearching = query.isNotEmpty;
+    notifyListeners();
+
+    if (query.isEmpty) {
+      _searchResults = [];
+      _isSearching = false;
+      notifyListeners();
+      return;
+    }
+
+    final results = await BlockContentDatabase.instance.searchBlocks(query);
+    _searchResults = results.map((r) => SearchResult(
+      blockId: r.blockId,
+      blockType: r.blockType,
+      content: r.content,
+      noteId: r.noteId,
+      noteTitle: r.noteTitle,
+    )).toList();
+    _isSearching = false;
+    notifyListeners();
+  }
+
+  void clearSearch() {
+    _searchQuery = "";
+    _isSearching = false;
+    _searchResults = [];
+    notifyListeners();
+  }
+
+  void toggleViewMode() {
+    _isGridView = !_isGridView;
+    notifyListeners();
+  }
+
+  void navigateBack() {
+    if (_folderStack.isNotEmpty) {
+      _folderStack.removeLast();
+      refreshCurrentView();
+    }
+  }
+
+  BlockNode? findNodeById(String id, List<BlockNode> nodes) {
+    for (final n in nodes) {
+      if (n.id == id) return n;
+      final found = findNodeById(id, n.children ?? []);
+      if (found != null) return found;
+    }
+    return null;
+  }
+}
