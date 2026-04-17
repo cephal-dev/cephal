@@ -21,7 +21,7 @@ class BlockDatabase {
     final path = join(await getDatabasesPath(), 'pkm_database.db');
     return await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onCreate: onCreate,
       onUpgrade: _onUpgrade,
       onOpen: (db) async {
@@ -58,6 +58,20 @@ class BlockDatabase {
     if (oldVersion < 3) {
       await LinkDatabase.onCreate(db, newVersion);
     }
+    if (oldVersion < 4) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_block_parent_id ON block(parent_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_block_type ON block(type)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_block_content_block_id ON block_content(block_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_links_source ON links(source_block_id)',
+      );
+    }
   }
 
   /// Called on first install
@@ -73,8 +87,22 @@ class BlockDatabase {
       );
     ''');
 
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_block_parent_id ON block(parent_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_block_type ON block(type)',
+    );
+
     await BlockContentDatabase.onCreate(db, version);
     await LinkDatabase.onCreate(db, version);
+
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_block_content_block_id ON block_content(block_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_links_source ON links(source_block_id)',
+    );
   }
 
   Future<void> insertBlock(Block block, {Transaction? txn}) async {
