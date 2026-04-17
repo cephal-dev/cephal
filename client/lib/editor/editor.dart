@@ -76,13 +76,22 @@ class _EditorState extends State<Editor> {
     // Sync the links table for every child block outside the transaction
     // (link_database uses its own DB handle).
     final currentChildren = widget.node.children ?? [];
+
+    // Collect all unique link titles across all blocks, resolve in one query.
+    final allTitles = <String>{
+      for (final child in currentChildren)
+        ..._extractLinkTitles(child.blockContent.content ?? ''),
+    };
+    final titleToId = await LinkDatabase.instance.getNoteIdsByTitles(
+      allTitles.toList(),
+    );
+
     for (final child in currentChildren) {
       final titles = _extractLinkTitles(child.blockContent.content ?? '');
-      final targetIds = <String>[];
-      for (final title in titles) {
-        final id = await LinkDatabase.instance.getNoteIdByTitle(title);
-        if (id != null) targetIds.add(id);
-      }
+      final targetIds = titles
+          .map((t) => titleToId[t])
+          .whereType<String>()
+          .toList();
       await LinkDatabase.instance.syncLinksForBlock(child.id, targetIds);
     }
   }

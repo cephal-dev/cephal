@@ -1,7 +1,7 @@
 import 'package:client/components/block_list_view.dart';
 import 'package:client/components/drop_zone.dart';
 import 'package:client/components/expendablefab.dart';
-import 'package:client/components/home_app_bar.dart';
+import 'package:client/theme/theme_provider.dart';
 import 'package:client/models/block.dart';
 import 'package:client/models/search_result.dart';
 import 'package:client/services/database/block_content_database.dart';
@@ -22,14 +22,18 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late HomeStateManager _stateManager;
   late NavigationService _navigationService;
+  late final TextEditingController _searchController;
 
   @override
   void initState() {
     super.initState();
     _stateManager = HomeStateManager();
     _navigationService = NavigationService(_stateManager);
+    _searchController = TextEditingController();
     _stateManager.loadBlocks();
   }
+
+
 
   // ---------------------------------------------------------------------------
   // Folder creation
@@ -116,35 +120,82 @@ class _HomePageState extends State<HomePage> {
       child: Consumer<HomeStateManager>(
         builder: (context, stateManager, child) {
           return Scaffold(
-            appBar: HomeAppBar(
-              stateManager: stateManager,
-              onCreateFolder: () => _showCreateFolderDialog(context),
+            appBar: AppBar(
+              title: Text(
+                stateManager.currentPath.isEmpty
+                    ? 'Notes'
+                    : 'Notes > ${stateManager.currentPath.join(' > ')}',
+              ),
+              leading: stateManager.currentPath.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: stateManager.navigateBack,
+                      tooltip: 'Back',
+                    )
+                  : null,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.create_new_folder),
+                  onPressed: () => _showCreateFolderDialog(context),
+                  tooltip: 'Create Folder',
+                ),
+                Consumer<ThemeProvider>(
+                  builder: (ctx, ThemeProvider themeProvider, _) => IconButton(
+                    icon: Icon(
+                      themeProvider.isDarkMode
+                          ? Icons.brightness_7
+                          : Icons.brightness_4,
+                    ),
+                    onPressed: themeProvider.toggleTheme,
+                    tooltip: 'Toggle Theme',
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(
+                    stateManager.isGridView
+                        ? Icons.view_list
+                        : Icons.grid_view,
+                  ),
+                  onPressed: stateManager.toggleViewMode,
+                  tooltip: 'Toggle View',
+                ),
+              ],
             ),
-            body: stateManager.searchQuery.isNotEmpty
-                ? _buildSearchResults(context, stateManager)
-                : Column(
+            body: Column(
                     children: [
-                      DropZone(
-                        nodes: stateManager.nodes,
-                        onDroppedToRoot: stateManager.onDroppedToRoot,
-                      ),
+                      _buildSearchBar(context, stateManager),
                       Expanded(
-                        child: BlockListView(
-                          nodes: stateManager.nodes,
-                          isGridView: stateManager.isGridView,
-                          onDelete: stateManager.deleteNode,
-                          onTap: (context, order, {node}) =>
-                              _navigationService.navigateToEditor(
-                                context,
-                                order,
-                                node: node,
+                        child: stateManager.searchQuery.isNotEmpty
+                            ? _buildSearchResults(context, stateManager)
+                            : Column(
+                                children: [
+                                  DropZone(
+                                    nodes: stateManager.nodes,
+                                    onDroppedToRoot: stateManager.onDroppedToRoot,
+                                  ),
+                                  Expanded(
+                                    child: BlockListView(
+                                      nodes: stateManager.nodes,
+                                      isGridView: stateManager.isGridView,
+                                      onDelete: stateManager.deleteNode,
+                                      onTap: (context, order, {node}) =>
+                                          _navigationService.navigateToEditor(
+                                            context,
+                                            order,
+                                            node: node,
+                                          ),
+                                      onDroppedOntoFolder:
+                                          stateManager.onDroppedOntoFolder,
+                                      onDroppedToRoot:
+                                          stateManager.onDroppedToRoot,
+                                      onFolderTap: (folder) =>
+                                          _navigationService.navigateToFolder(
+                                            folder,
+                                          ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                          onDroppedOntoFolder: stateManager.onDroppedOntoFolder,
-                          onDroppedToRoot: stateManager.onDroppedToRoot,
-                          onFolderTap:
-                              (folder) =>
-                                  _navigationService.navigateToFolder(folder),
-                        ),
                       ),
                     ],
                   ),
@@ -172,6 +223,41 @@ class _HomePageState extends State<HomePage> {
                 : null,
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildSearchBar(BuildContext context, HomeStateManager stateManager) {
+    // Sync controller if the query was cleared externally.
+    if (stateManager.searchQuery.isEmpty && _searchController.text.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _searchController.clear(),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: TextField(
+        controller: _searchController,
+        onChanged: stateManager.onSearchChanged,
+        decoration: InputDecoration(
+          hintText: 'Search notes...',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: stateManager.searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    stateManager.clearSearch();
+                    _searchController.clear();
+                  },
+                )
+              : null,
+          isDense: true,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(28),
+            borderSide: BorderSide.none,
+          ),
+          filled: true,
+        ),
       ),
     );
   }
@@ -208,6 +294,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     _stateManager.dispose();
     super.dispose();
   }

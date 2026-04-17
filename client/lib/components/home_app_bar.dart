@@ -3,7 +3,7 @@ import 'package:client/theme/theme_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class HomeAppBar extends StatefulWidget implements PreferredSizeWidget {
+class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final HomeStateManager stateManager;
   final VoidCallback onCreateFolder;
 
@@ -14,42 +14,10 @@ class HomeAppBar extends StatefulWidget implements PreferredSizeWidget {
   });
 
   @override
-  State<HomeAppBar> createState() => _HomeAppBarState();
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 72.0);
-}
-
-class _HomeAppBarState extends State<HomeAppBar> {
-  late final TextEditingController _searchController;
-
-  @override
-  void initState() {
-    super.initState();
-    _searchController = TextEditingController(
-      text: widget.stateManager.searchQuery,
-    );
-  }
-
-  @override
-  void didUpdateWidget(HomeAppBar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Sync the controller if the query was cleared externally (e.g. clear button).
-    if (widget.stateManager.searchQuery != _searchController.text) {
-      _searchController.text = widget.stateManager.searchQuery;
-    }
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
-    final stateManager = widget.stateManager;
-
     return AppBar(
       title: Text(
         stateManager.currentPath.isEmpty
@@ -66,7 +34,7 @@ class _HomeAppBarState extends State<HomeAppBar> {
       actions: [
         IconButton(
           icon: const Icon(Icons.create_new_folder),
-          onPressed: widget.onCreateFolder,
+          onPressed: onCreateFolder,
           tooltip: 'Create Folder',
         ),
         Consumer<ThemeProvider>(
@@ -77,7 +45,7 @@ class _HomeAppBarState extends State<HomeAppBar> {
                     ? Icons.brightness_7
                     : Icons.brightness_4,
               ),
-              onPressed: () => themeProvider.toggleTheme(),
+              onPressed: themeProvider.toggleTheme,
               tooltip: 'Toggle Theme',
             );
           },
@@ -90,28 +58,6 @@ class _HomeAppBarState extends State<HomeAppBar> {
           tooltip: 'Toggle View',
         ),
       ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(72.0),
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: SearchBar(
-            controller: _searchController,
-            hintText: 'Search notes...',
-            leading: const Icon(Icons.search),
-            onChanged: stateManager.onSearchChanged,
-            trailing: [
-              if (stateManager.searchQuery.isNotEmpty)
-                IconButton(
-                  onPressed: () {
-                    stateManager.clearSearch();
-                    _searchController.clear();
-                  },
-                  icon: const Icon(Icons.clear),
-                ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
