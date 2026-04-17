@@ -67,7 +67,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   EditorBlock _makeEditorBlock(BlockNode node) {
-    return EditorBlock(
+    final block = EditorBlock(
       node,
       onEnter: _addBlockAfter,
       onBackSpaceOrDelete: _deleteBlock,
@@ -79,6 +79,13 @@ class RichTextEditorState extends State<RichTextEditor> {
       onLinkTapped: _onLinkTapped,
       onArrowChange: _onArrowChanged,
     );
+    block.focusNode.addListener(() {
+      if (block.focusNode.hasFocus) {
+        final index = editorBlocks.indexOf(block);
+        if (index != -1) setState(() => focusedBlockIndex = index);
+      }
+    });
+    return block;
   }
 
   // ---------------------------------------------------------------------------
@@ -380,12 +387,6 @@ class RichTextEditorState extends State<RichTextEditor> {
       onReorder: _onReorder,
       itemBuilder: (context, index) {
         final editorBlock = editorBlocks[index];
-
-        editorBlock.focusNode.addListener(() {
-          if (editorBlock.focusNode.hasFocus) {
-            setState(() => focusedBlockIndex = index);
-          }
-        });
 
         return Padding(
           key: ValueKey(editorBlock.node.id),
