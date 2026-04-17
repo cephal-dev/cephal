@@ -64,4 +64,18 @@ class LinkDatabase {
     if (rows.isEmpty) return null;
     return rows.first['id'] as String;
   }
+
+  /// Resolves multiple note titles in a single query.
+  /// Returns a map of title → note block ID for all titles that matched.
+  Future<Map<String, String>> getNoteIdsByTitles(List<String> titles) async {
+    if (titles.isEmpty) return {};
+    final db = await database;
+    final placeholders = List.filled(titles.length, '?').join(',');
+    final rows = await db.rawQuery('''
+      SELECT b.id, bc.content AS title FROM block b
+      JOIN block_content bc ON bc.block_id = b.id
+      WHERE b.type = 'note' AND bc.content IN ($placeholders)
+    ''', titles);
+    return {for (final row in rows) row['title'] as String: row['id'] as String};
+  }
 }
