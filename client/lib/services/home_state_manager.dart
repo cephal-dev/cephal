@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/models/block_node.dart';
 import 'package:client/models/search_result.dart';
 import 'package:client/services/database/block_content_database.dart';
@@ -17,6 +19,7 @@ class HomeStateManager with ChangeNotifier {
   List<SearchResult> _searchResults = [];
   bool _isSearching = false;
   bool _isGridView = true;
+  Timer? _searchDebounce;
 
   List<BlockNode> get nodes => _nodes;
   List<String> get currentPath => _folderStack.map((e) => e.name).toList();
@@ -80,10 +83,9 @@ class HomeStateManager with ChangeNotifier {
     await refreshCurrentView();
   }
 
-  Future<void> onSearchChanged(String query) async {
+  void onSearchChanged(String query) {
     _searchQuery = query;
-    _isSearching = query.isNotEmpty;
-    notifyListeners();
+    _searchDebounce?.cancel();
 
     if (query.isEmpty) {
       _searchResults = [];
@@ -92,23 +94,35 @@ class HomeStateManager with ChangeNotifier {
       return;
     }
 
-    final results = await BlockContentDatabase.instance.searchBlocks(query);
-    _searchResults = results.map((r) => SearchResult(
-      blockId: r.blockId,
-      blockType: r.blockType,
-      content: r.content,
-      noteId: r.noteId,
-      noteTitle: r.noteTitle,
-    )).toList();
-    _isSearching = false;
+    _isSearching = true;
     notifyListeners();
+
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () async {
+      final results = await BlockContentDatabase.instance.searchBlocks(query);
+      _searchResults = results.map((r) => SearchResult(
+        blockId: r.blockId,
+        blockType: r.blockType,
+        content: r.content,
+        noteId: r.noteId,
+        noteTitle: r.noteTitle,
+      )).toList();
+      _isSearching = false;
+      notifyListeners();
+    });
   }
 
   void clearSearch() {
+    _searchDebounce?.cancel();
     _searchQuery = "";
     _isSearching = false;
     _searchResults = [];
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
   }
 
   void toggleViewMode() {
