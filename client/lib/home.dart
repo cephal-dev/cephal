@@ -1,9 +1,15 @@
+import 'dart:io';
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:share_handler/share_handler.dart';
+
 import 'package:client/components/block_list_view.dart';
 import 'package:client/components/drop_zone.dart';
 import 'package:client/components/expendablefab.dart';
 import 'package:client/theme/theme_provider.dart';
-import 'dart:async';
-
 import 'package:client/models/block.dart';
 import 'package:client/models/search_result.dart';
 import 'package:client/services/database/block_content_database.dart';
@@ -12,10 +18,6 @@ import 'package:client/services/factories/block_content_factory.dart';
 import 'package:client/services/factories/block_factory.dart';
 import 'package:client/services/home_state_manager.dart';
 import 'package:client/services/navigation_service.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:share_handler/share_handler.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -42,6 +44,9 @@ class _HomePageState extends State<HomePage> {
 
   // Platform messages are asynchronous, so we initialize in an async method.
   Future<void> _initShareHandler() async {
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      return;
+    }
     final handler = ShareHandlerPlatform.instance;
 
     // Handle media shared while app was closed
