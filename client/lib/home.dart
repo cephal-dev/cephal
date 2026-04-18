@@ -2,6 +2,8 @@ import 'package:client/components/block_list_view.dart';
 import 'package:client/components/drop_zone.dart';
 import 'package:client/components/expendablefab.dart';
 import 'package:client/theme/theme_provider.dart';
+import 'dart:async';
+
 import 'package:client/models/block.dart';
 import 'package:client/models/search_result.dart';
 import 'package:client/services/database/block_content_database.dart';
@@ -13,6 +15,7 @@ import 'package:client/services/navigation_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_handler/share_handler.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -31,9 +34,45 @@ class _HomePageState extends State<HomePage> {
     _navigationService = NavigationService(_stateManager);
     _searchController = TextEditingController();
     _stateManager.loadBlocks();
+    _initShareHandler();
   }
 
+  SharedMedia? sharedMedia;
+  StreamSubscription? _subscription;
 
+  // Platform messages are asynchronous, so we initialize in an async method.
+  Future<void> _initShareHandler() async {
+    final handler = ShareHandlerPlatform.instance;
+
+    // Handle media shared while app was closed
+    sharedMedia = await handler.getInitialSharedMedia();
+    if (sharedMedia != null) {
+      _handleSharedMedia(sharedMedia!);
+    }
+
+    _subscription = handler.sharedMediaStream.listen((SharedMedia media) {
+      _handleSharedMedia(media);
+    });
+    if (!mounted) return;
+
+    setState(() {
+      // _platformVersion = platformVersion;
+    });
+  }
+
+  void _handleSharedMedia(SharedMedia media) {
+    // Shared text
+    if (media.content != null) {
+      print('Shared text: ${media.content}');
+    }
+
+    // Shared files (images, videos, etc.)
+    if (media.attachments != null) {
+      for (final attachment in media.attachments!) {
+        print('Shared file: ${attachment?.path}');
+      }
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // Folder creation
@@ -126,13 +165,14 @@ class _HomePageState extends State<HomePage> {
                     ? 'Notes'
                     : 'Notes > ${stateManager.currentPath.join(' > ')}',
               ),
-              leading: stateManager.currentPath.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: stateManager.navigateBack,
-                      tooltip: 'Back',
-                    )
-                  : null,
+              leading:
+                  stateManager.currentPath.isNotEmpty
+                      ? IconButton(
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: stateManager.navigateBack,
+                        tooltip: 'Back',
+                      )
+                      : null,
               actions: [
                 IconButton(
                   icon: const Icon(Icons.create_new_folder),
@@ -140,21 +180,20 @@ class _HomePageState extends State<HomePage> {
                   tooltip: 'Create Folder',
                 ),
                 Consumer<ThemeProvider>(
-                  builder: (ctx, ThemeProvider themeProvider, _) => IconButton(
-                    icon: Icon(
-                      themeProvider.isDarkMode
-                          ? Icons.brightness_7
-                          : Icons.brightness_4,
-                    ),
-                    onPressed: themeProvider.toggleTheme,
-                    tooltip: 'Toggle Theme',
-                  ),
+                  builder:
+                      (ctx, ThemeProvider themeProvider, _) => IconButton(
+                        icon: Icon(
+                          themeProvider.isDarkMode
+                              ? Icons.brightness_7
+                              : Icons.brightness_4,
+                        ),
+                        onPressed: themeProvider.toggleTheme,
+                        tooltip: 'Toggle Theme',
+                      ),
                 ),
                 IconButton(
                   icon: Icon(
-                    stateManager.isGridView
-                        ? Icons.view_list
-                        : Icons.grid_view,
+                    stateManager.isGridView ? Icons.view_list : Icons.grid_view,
                   ),
                   onPressed: stateManager.toggleViewMode,
                   tooltip: 'Toggle View',
@@ -162,65 +201,67 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
             body: Column(
-                    children: [
-                      _buildSearchBar(context, stateManager),
-                      Expanded(
-                        child: stateManager.searchQuery.isNotEmpty
-                            ? _buildSearchResults(context, stateManager)
-                            : Column(
-                                children: [
-                                  DropZone(
-                                    nodes: stateManager.nodes,
-                                    onDroppedToRoot: stateManager.onDroppedToRoot,
-                                  ),
-                                  Expanded(
-                                    child: BlockListView(
-                                      nodes: stateManager.nodes,
-                                      isGridView: stateManager.isGridView,
-                                      onDelete: stateManager.deleteNode,
-                                      onTap: (context, order, {node}) =>
+              children: [
+                _buildSearchBar(context, stateManager),
+                Expanded(
+                  child:
+                      stateManager.searchQuery.isNotEmpty
+                          ? _buildSearchResults(context, stateManager)
+                          : Column(
+                            children: [
+                              DropZone(
+                                nodes: stateManager.nodes,
+                                onDroppedToRoot: stateManager.onDroppedToRoot,
+                              ),
+                              Expanded(
+                                child: BlockListView(
+                                  nodes: stateManager.nodes,
+                                  isGridView: stateManager.isGridView,
+                                  onDelete: stateManager.deleteNode,
+                                  onTap:
+                                      (context, order, {node}) =>
                                           _navigationService.navigateToEditor(
                                             context,
                                             order,
                                             node: node,
                                           ),
-                                      onDroppedOntoFolder:
-                                          stateManager.onDroppedOntoFolder,
-                                      onDroppedToRoot:
-                                          stateManager.onDroppedToRoot,
-                                      onFolderTap: (folder) =>
-                                          _navigationService.navigateToFolder(
-                                            folder,
-                                          ),
-                                    ),
-                                  ),
-                                ],
+                                  onDroppedOntoFolder:
+                                      stateManager.onDroppedOntoFolder,
+                                  onDroppedToRoot: stateManager.onDroppedToRoot,
+                                  onFolderTap:
+                                      (folder) => _navigationService
+                                          .navigateToFolder(folder),
+                                ),
                               ),
-                      ),
-                    ],
-                  ),
-            floatingActionButton: stateManager.searchQuery.isEmpty
-                ? ExpandableFab(
-                    distance: 100,
-                    children: [
-                      ActionButton(
-                        icon: const Icon(Icons.note_add_outlined),
-                        onPressed: () => _navigationService.navigateToEditor(
-                          context,
-                          stateManager.nodes.length,
+                            ],
+                          ),
+                ),
+              ],
+            ),
+            floatingActionButton:
+                stateManager.searchQuery.isEmpty
+                    ? ExpandableFab(
+                      distance: 100,
+                      children: [
+                        ActionButton(
+                          icon: const Icon(Icons.note_add_outlined),
+                          onPressed:
+                              () => _navigationService.navigateToEditor(
+                                context,
+                                stateManager.nodes.length,
+                              ),
                         ),
-                      ),
-                      ActionButton(
-                        icon: const Icon(Icons.image_outlined),
-                        onPressed: _pickImage,
-                      ),
-                      ActionButton(
-                        icon: const Icon(Icons.picture_as_pdf_outlined),
-                        onPressed: _pickPdf,
-                      ),
-                    ],
-                  )
-                : null,
+                        ActionButton(
+                          icon: const Icon(Icons.image_outlined),
+                          onPressed: _pickImage,
+                        ),
+                        ActionButton(
+                          icon: const Icon(Icons.picture_as_pdf_outlined),
+                          onPressed: _pickPdf,
+                        ),
+                      ],
+                    )
+                    : null,
           );
         },
       ),
@@ -242,15 +283,16 @@ class _HomePageState extends State<HomePage> {
         decoration: InputDecoration(
           hintText: 'Search notes...',
           prefixIcon: const Icon(Icons.search),
-          suffixIcon: stateManager.searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    stateManager.clearSearch();
-                    _searchController.clear();
-                  },
-                )
-              : null,
+          suffixIcon:
+              stateManager.searchQuery.isNotEmpty
+                  ? IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      stateManager.clearSearch();
+                      _searchController.clear();
+                    },
+                  )
+                  : null,
           isDense: true,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
@@ -285,17 +327,22 @@ class _HomePageState extends State<HomePage> {
         final result = stateManager.searchResults[index];
         return _SearchResultTile(
           result: result,
-          onTap: () =>
-              _navigationService.navigateToNoteFromSearch(context, result),
+          onTap:
+              () =>
+                  _navigationService.navigateToNoteFromSearch(context, result),
         );
       },
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // DISPOSE
+  // ---------------------------------------------------------------------------
+
   @override
   void dispose() {
     _searchController.dispose();
-    _stateManager.dispose();
+    _subscription?.cancel();
     super.dispose();
   }
 }
@@ -318,14 +365,15 @@ class _SearchResultTile extends StatelessWidget {
     return ListTile(
       leading: Icon(icon, size: 20),
       title: Text(result.content, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: isNoteTitle
-          ? null
-          : Text(
-              result.noteTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+      subtitle:
+          isNoteTitle
+              ? null
+              : Text(
+                result.noteTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
       onTap: onTap,
     );
   }
