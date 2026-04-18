@@ -28,6 +28,9 @@ class _HomePageState extends State<HomePage> {
   List<SearchResult> _searchResults = [];
   bool _isSearching = false;
 
+  // View mode state
+  bool _isGridView = false;
+
   @override
   void initState() {
     super.initState();
@@ -256,6 +259,13 @@ class _HomePageState extends State<HomePage> {
               );
             },
           ),
+          IconButton(
+            icon: Icon(
+              _isGridView ? Icons.view_list : Icons.grid_view,
+            ),
+            onPressed: () => setState(() => _isGridView = !_isGridView),
+            tooltip: 'Toggle View',
+          ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(72.0),
@@ -321,20 +331,43 @@ class _HomePageState extends State<HomePage> {
                     },
                   ),
                   Expanded(
-                    child: ListView.builder(
-                      itemCount: _nodes.length,
-                      itemBuilder: (context, index) {
-                        final node = _nodes[index];
-                        return BlockNodeTile(
-                          node: node,
-                          onTap: _navigateToEditor,
-                          order: index,
-                          onDelete: _deleteNode,
-                          onDroppedOntoFolder: _onDroppedOntoFolder,
-                          onDroppedToRoot: _onDroppedToRoot,
-                        );
-                      },
-                    ),
+                    child: _isGridView
+                        ? GridView.builder(
+                            padding: const EdgeInsets.all(8.0),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              childAspectRatio: 1.5,
+                              crossAxisSpacing: 8.0,
+                              mainAxisSpacing: 8.0,
+                            ),
+                            itemCount: _nodes.length,
+                            itemBuilder: (context, index) {
+                              final node = _nodes[index];
+                              return BlockNodeTile(
+                                node: node,
+                                onTap: _navigateToEditor,
+                                order: index,
+                                onDelete: _deleteNode,
+                                onDroppedOntoFolder: _onDroppedOntoFolder,
+                                onDroppedToRoot: _onDroppedToRoot,
+                              );
+                            },
+                          )
+                        : ListView.builder(
+                            itemCount: _nodes.length,
+                            itemBuilder: (context, index) {
+                              final node = _nodes[index];
+                              return BlockNodeTile(
+                                node: node,
+                                onTap: _navigateToEditor,
+                                order: index,
+                                onDelete: _deleteNode,
+                                onDroppedOntoFolder: _onDroppedOntoFolder,
+                                onDroppedToRoot: _onDroppedToRoot,
+                              );
+                            },
+                          ),
                   ),
                 ],
               ),

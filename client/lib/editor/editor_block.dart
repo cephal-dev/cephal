@@ -50,6 +50,7 @@ class EditorBlock {
     required void Function(EditorBlock) onBackSpaceOrDelete,
     required void Function(EditorBlock) onMerge,
     required VoidCallback onStyleChanged,
+    required void Function(EditorBlock) onBecameBookmark,
     this.onLinkSearchStarted,
     this.onLinkSearchEnded,
     this.onLinkTapped,
@@ -84,6 +85,7 @@ class EditorBlock {
           node.type = BlockType.webbookmark;
           node.updatedAt = DateTime.now();
           onStyleChanged();
+          onBecameBookmark(this);
         }
       } else {
         if (node.type == BlockType.webbookmark) {
@@ -143,14 +145,12 @@ class EditorBlock {
 
         if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
           final selection = controller.selection;
-          // print("arrow up; cursor at ${selection.baseOffset}");
           onArrowChange(this, -1, selection.baseOffset);
           return KeyEventResult.handled;
         }
 
         if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
           final selection = controller.selection;
-          // print("arrow down; cursor at ${selection.baseOffset}");
           onArrowChange(this, 1, selection.baseOffset);
           return KeyEventResult.handled;
         }
@@ -210,7 +210,6 @@ class EditorBlock {
       text: node.blockContent.content ?? '',
       selection: TextSelection.collapsed(offset: previousLength),
     );
-    print("merge editor block");
   }
 
   // ---------------------------------------------------------------------------

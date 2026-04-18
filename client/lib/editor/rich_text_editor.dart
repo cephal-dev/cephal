@@ -73,6 +73,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       onBackSpaceOrDelete: _deleteBlock,
       onMerge: _mergeWithPreviousBlock,
       onStyleChanged: _onStyleChanged,
+      onBecameBookmark: _onBecameBookmark,
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
       onLinkTapped: _onLinkTapped,
@@ -147,6 +148,20 @@ class RichTextEditorState extends State<RichTextEditor> {
   // Editor operations
   // ---------------------------------------------------------------------------
 
+  void _onBecameBookmark(EditorBlock editorBlock) {
+    final index = editorBlocks.indexOf(editorBlock);
+    if (index == -1) return;
+    // Only append if this is the last block or the next block is not already an empty paragraph
+    final isLast = index == editorBlocks.length - 1;
+    final nextIsEmptyParagraph =
+        !isLast &&
+        editorBlocks[index + 1].node.type == BlockType.paragraph &&
+        (editorBlocks[index + 1].node.blockContent.content ?? '').isEmpty;
+    if (!isLast && nextIsEmptyParagraph) return;
+
+    _addBlockAfter(editorBlock, '');
+  }
+
   void _onStyleChanged() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
@@ -214,13 +229,63 @@ class RichTextEditorState extends State<RichTextEditor> {
     });
   }
 
+  bool _isPrecededByProtectedBlock(int index) {
+    if (index <= 0) return false;
+    final prevType = editorBlocks[index - 1].node.type;
+    return prevType == BlockType.webbookmark || prevType == BlockType.image;
+  }
+
+  bool _isProtectedBlock(BlockType type) =>
+      type == BlockType.webbookmark || type == BlockType.image;
+
+  void _focusClosestNonProtectedAbove(int index) {
+    for (int i = index - 1; i >= 0; i--) {
+      if (!_isProtectedBlock(editorBlocks[i].node.type)) {
+        final target = editorBlocks[i];
+        setState(() => focusedBlockIndex = i);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            FocusScope.of(context).requestFocus(target.focusNode);
+            target.controller.selection = TextSelection.collapsed(
+              offset: target.controller.text.length,
+            );
+          }
+        });
+        return;
+      }
+    }
+  }
+
+  void _focusClosestNonProtectedBelow(int index) {
+    for (int i = index + 1; i >= 0; i++) {
+      if (!_isProtectedBlock(editorBlocks[i].node.type)) {
+        final target = editorBlocks[i];
+        setState(() {
+          focusedBlockIndex = i;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            FocusScope.of(context).requestFocus(target.focusNode);
+            target.controller.selection = TextSelection.collapsed(
+              offset: target.controller.text.length,
+            );
+          }
+        });
+        return;
+      }
+    }
+  }
+
   void _mergeWithPreviousBlock(EditorBlock editorBlock) {
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) return;
+    if (_isPrecededByProtectedBlock(index)) {
+      _focusClosestNonProtectedAbove(index);
+      return;
+    }
 
     setState(() {
       editorBlocks[index - 1].merge(editorBlock);
-      print("merging");
       widget.node.children!.removeAt(index);
       editorBlocks.removeAt(index);
       focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
@@ -239,14 +304,23 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   void _deleteBlock(EditorBlock editorBlock) {
     final index = editorBlocks.indexOf(editorBlock);
-    if (index == -1 || editorBlocks.length == 1) return;
+    if (index == -1 || editorBlocks.length == 1) {
+      return;
+    }
 
-    setState(() {
-      widget.node.children!.removeAt(index);
-      editorBlocks.removeAt(index);
-      focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
-    });
-
+    if (index == editorBlocks.length - 1) {
+      if (_isPrecededByProtectedBlock(index)) {
+        _focusClosestNonProtectedAbove(index);
+        return;
+      }
+    } else {
+      setState(() {
+        widget.node.children!.removeAt(index);
+        editorBlocks.removeAt(index);
+        focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
+      });
+      _focusClosestNonProtectedAbove(index);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         FocusScope.of(
@@ -266,25 +340,11 @@ class RichTextEditorState extends State<RichTextEditor> {
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) return;
 
-    setState(() {
-      focusedBlockIndex = (index + direction).clamp(0, editorBlocks.length - 1);
-      editorBlocks[focusedBlockIndex]
-          .controller
-          .selection = TextSelection.collapsed(
-        offset: cursorPosition.clamp(
-          0,
-          editorBlocks[focusedBlockIndex].controller.text.length,
-        ),
-      );
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        FocusScope.of(
-          context,
-        ).requestFocus(editorBlocks[focusedBlockIndex].focusNode);
-      }
-    });
+    if (direction == -1) {
+      _focusClosestNonProtectedAbove(index);
+    } else {
+      _focusClosestNonProtectedBelow(index);
+    }
 
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }

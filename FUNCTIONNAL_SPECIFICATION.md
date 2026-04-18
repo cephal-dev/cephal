@@ -13,22 +13,25 @@
 
 ## 2. Data Model (Conceptual)
 
+### Block types
+
+- note
+- folder
+- paragraph
+- list item
+- heading 1/2/3
+- web bookmark
+- image
+- document
+
 ### Blocks
-- Every paragraph / list item / heading is a block
+- Every note / folder / paragraph / list item / heading is a block
 - Each block has:
   - Stable unique ID
   - Text content
   - Parent note/page
   - Position/order
   - Metadata (created, updated)
-
-### Notes / Pages
-- A note is a container of blocks
-- Notes can be created from blocks
-- Notes have:
-  - Title (optional)
-  - Blocks
-  - Metadata
 
 ---
 
