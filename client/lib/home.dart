@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/block_node_tile.dart';
 import 'package:client/editor/editor.dart';
 import 'package:client/models/block.dart';
@@ -9,6 +11,7 @@ import 'package:client/services/factories/block_content_factory.dart';
 import 'package:client/services/factories/block_factory.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_handler/share_handler.dart';
 
 import 'package:client/theme/theme_provider.dart';
 
@@ -29,6 +32,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadBlocks();
+    _initShareHandler();
   }
 
   Future<void> _loadBlocks() async {
@@ -37,6 +41,43 @@ class _HomePageState extends State<HomePage> {
         .selectListBlockContent(blocks);
     final nodes = BlockNode.buildRootNodes(blocks, blockContents);
     setState(() => _nodes = nodes);
+  }
+
+  SharedMedia? sharedMedia;
+  StreamSubscription? _subscription;
+
+  // Platform messages are asynchronous, so we initialize in an async method.
+  Future<void> _initShareHandler() async {
+    final handler = ShareHandlerPlatform.instance;
+
+    // Handle media shared while app was closed
+    sharedMedia = await handler.getInitialSharedMedia();
+    if (sharedMedia != null) {
+      _handleSharedMedia(sharedMedia!);
+    }
+
+    _subscription = handler.sharedMediaStream.listen((SharedMedia media) {
+      _handleSharedMedia(media);
+    });
+    if (!mounted) return;
+
+    setState(() {
+      // _platformVersion = platformVersion;
+    });
+  }
+
+  void _handleSharedMedia(SharedMedia media) {
+    // Shared text
+    if (media.content != null) {
+      print('Shared text: ${media.content}');
+    }
+
+    // Shared files (images, videos, etc.)
+    if (media.attachments != null) {
+      for (final attachment in media.attachments!) {
+        print('Shared file: ${attachment?.path}');
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -315,6 +356,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _searchController.dispose();
+    _subscription?.cancel();
     super.dispose();
   }
 
