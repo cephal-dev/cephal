@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:client/models/block.dart';
 import 'package:client/services/factories/block_factory.dart';
@@ -51,7 +52,7 @@ class _FolderCreationDialogState extends State<FolderCreationDialog> {
     try {
       final folder = BlockFactory.create(
         type: BlockType.folder,
-        parent: widget.parentFolderId ?? '',
+        parent: widget.parentFolderId, // Keep null for root level
       );
       final folderContent = BlockContentFactory.create(
         content: _controller.text,
@@ -66,6 +67,9 @@ class _FolderCreationDialogState extends State<FolderCreationDialog> {
 
       Navigator.of(context).pop();
       await widget.onFolderCreated();
+      
+      // Debug: Print the created folder info
+      debugPrint('Created folder: ${folder.id}, parent: ${folder.parentId}, name: ${_controller.text}');
     } catch (e) {
       // Show error to user
       if (!mounted) return;

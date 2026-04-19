@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:client/models/block_node.dart';
 import 'package:client/models/search_result.dart';
 import 'package:client/services/database/block_content_database.dart';
@@ -56,11 +57,15 @@ class HomeStateManager with ChangeNotifier {
   }
 
   Future<void> refreshCurrentView() async {
+    debugPrint('Refreshing current view - folder stack empty: ${_folderStack.isEmpty}');
+    
     if (_folderStack.isEmpty) {
       final blocks = await BlockDatabase.instance.listHomeBlocks();
+      debugPrint('Loaded ${blocks.length} blocks from home');
       final blockContents = await BlockContentDatabase.instance
           .selectListBlockContent(blocks);
       _nodes = BlockNode.buildRootNodes(blocks, blockContents);
+      debugPrint('Built ${_nodes.length} root nodes');
       notifyListeners();
     } else {
       await _refreshFolder(_folderStack.last.id);
