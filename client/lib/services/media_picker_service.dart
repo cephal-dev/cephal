@@ -1,0 +1,45 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:client/models/block.dart';
+
+/// Service for handling media picking operations.
+class MediaPickerService {
+  /// Picks an image file from the device.
+  /// Returns the path to the selected image, or null if cancelled.
+  Future<String?> pickImage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.image);
+      return result?.files.single.path;
+    } catch (e) {
+      // Handle errors (permissions, etc.)
+      return null;
+    }
+  }
+
+  /// Picks a PDF file from the device.
+  /// Returns the path to the selected PDF, or null if cancelled.
+  Future<String?> pickPdf() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+      return result?.files.single.path;
+    } catch (e) {
+      // Handle errors (permissions, etc.)
+      return null;
+    }
+  }
+
+  /// Picks a media file of the specified type.
+  /// Returns the path to the selected file, or null if cancelled.
+  Future<String?> pickMedia(BlockType type) async {
+    switch (type) {
+      case BlockType.image:
+        return pickImage();
+      case BlockType.document:
+        return pickPdf();
+      default:
+        throw UnsupportedError('Media type $type is not supported');
+    }
+  }
+}
