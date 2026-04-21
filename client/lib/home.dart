@@ -1,13 +1,14 @@
 import 'dart:async';
 
+import 'package:client/components/fab.dart';
+import 'package:client/components/search_bar.dart';
+import 'package:client/components/search_results.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:client/components/block_list_view.dart';
 import 'package:client/components/drop_zone.dart';
-import 'package:client/components/expendablefab.dart';
 import 'package:client/components/folder_creation_dialog.dart';
-import 'package:client/components/search_result_tile.dart';
 import 'package:client/theme/theme_provider.dart';
 import 'package:client/models/block.dart';
 import 'package:client/services/home_state_manager.dart';
@@ -21,36 +22,21 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late HomeStateManager _stateManager;
-  late NavigationService _navigationService;
-  late MediaPickerService _mediaPickerService;
+  late HomeStateManager stateManager;
+  late NavigationService navigationService;
+  late MediaPickerService mediaPickerService;
   late ShareHandlerService _shareHandlerService;
+  late ShareHandlerService shareHandlerService;
   late final TextEditingController _searchController;
 
   @override
   void initState() {
     super.initState();
-    _stateManager = HomeStateManager();
-    _navigationService = NavigationService(_stateManager);
-    _mediaPickerService = MediaPickerService();
-    _shareHandlerService = ShareHandlerService();
-    _searchController = TextEditingController();
-    
-    _stateManager.loadBlocks();
-    _initShareHandler();
-  }
-
-  // Platform messages are asynchronous, so we initialize in an async method.
-  Future<void> _initShareHandler() async {
-    await _shareHandlerService.init();
-    
-    // Listen for shared media changes
-    _shareHandlerService.sharedMediaNotifier.addListener(() {
-      final media = _shareHandlerService.sharedMediaNotifier.value;
-      if (media != null) {
-        _shareHandlerService.handleSharedMedia(media);
-      }
+    shareHandlerService = context.read<ShareHandlerService>();
+    shareHandlerService.initAndListen((media) {
+      shareHandlerService.handleSharedMedia(media);
     });
+    _searchController = TextEditingController();
   }
 
   // ---------------------------------------------------------------------------
@@ -62,27 +48,11 @@ class _HomePageState extends State<HomePage> {
       context: context,
       builder: (BuildContext context) {
         return FolderCreationDialog(
-          parentFolderId: _stateManager.currentFolderId,
-          onFolderCreated: _stateManager.refreshCurrentView,
+          parentFolderId: stateManager.currentFolderId,
+          onFolderCreated: stateManager.refreshCurrentView,
         );
       },
     );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Media pickers
-  // ---------------------------------------------------------------------------
-
-  Future<void> _pickImage() async {
-    final path = await _mediaPickerService.pickImage();
-    if (path == null) return;
-    await _navigationService.addMediaBlock(path, BlockType.image);
-  }
-
-  Future<void> _pickPdf() async {
-    final path = await _mediaPickerService.pickPdf();
-    if (path == null) return;
-    await _navigationService.addMediaBlock(path, BlockType.document);
   }
 
   // ---------------------------------------------------------------------------
@@ -91,8 +61,12 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    stateManager = context.watch<HomeStateManager>();
+    navigationService = context.read<NavigationService>();
+    mediaPickerService = context.read<MediaPickerService>();
+
     return ChangeNotifierProvider<HomeStateManager>(
-      create: (_) => _stateManager,
+      create: (_) => stateManager,
       child: Consumer<HomeStateManager>(
         builder: (context, stateManager, child) {
           return Scaffold(
@@ -139,11 +113,22 @@ class _HomePageState extends State<HomePage> {
             ),
             body: Column(
               children: [
-                _buildSearchBar(context, stateManager),
+                CephalSearchBar(
+                  query: stateManager.searchQuery,
+                  onChanged: stateManager.onSearchChanged,
+                  onClear: stateManager.clearSearch,
+                ),
                 Expanded(
                   child:
                       stateManager.searchQuery.isNotEmpty
-                          ? _buildSearchResults(context, stateManager)
+                          ? CephalSearchResults(
+                            isSearching: stateManager.isSearching,
+                            query: stateManager.searchQuery,
+                            results: stateManager.searchResults,
+                            onTap:
+                                (result) => navigationService
+                                    .navigateToNoteFromSearch(context, result),
+                          )
                           : Column(
                             children: [
                               DropZone(
@@ -157,7 +142,7 @@ class _HomePageState extends State<HomePage> {
                                   onDelete: stateManager.deleteNode,
                                   onTap:
                                       (context, order, {node}) =>
-                                          _navigationService.navigateToEditor(
+                                          navigationService.navigateToEditor(
                                             context,
                                             order,
                                             node: node,
@@ -166,7 +151,7 @@ class _HomePageState extends State<HomePage> {
                                       stateManager.onDroppedOntoFolder,
                                   onDroppedToRoot: stateManager.onDroppedToRoot,
                                   onFolderTap:
-                                      (folder) => _navigationService
+                                      (folder) => navigationService
                                           .navigateToFolder(folder),
                                 ),
                               ),
@@ -175,98 +160,29 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
             ),
-            floatingActionButton:
-                stateManager.searchQuery.isEmpty
-                    ? ExpandableFab(
-                      distance: 100,
-                      children: [
-                        ActionButton(
-                          icon: const Icon(Icons.note_add_outlined),
-                          onPressed:
-                              () => _navigationService.navigateToEditor(
-                                context,
-                                stateManager.nodes.length,
-                              ),
-                        ),
-                        ActionButton(
-                          icon: const Icon(Icons.image_outlined),
-                          onPressed: _pickImage,
-                        ),
-                        ActionButton(
-                          icon: const Icon(Icons.picture_as_pdf_outlined),
-                          onPressed: _pickPdf,
-                        ),
-                      ],
-                    )
-                    : null,
+            floatingActionButton: CephalFab(
+              isVisible: stateManager.searchQuery.isEmpty,
+              onAddNote:
+                  () => navigationService.navigateToEditor(
+                    context,
+                    stateManager.nodes.length,
+                  ),
+              onPickImage: () async {
+                final path = await mediaPickerService.pickImage();
+                if (path != null) {
+                  await navigationService.addMediaBlock(path, BlockType.image);
+                }
+              },
+              onPickPdf: () async {
+                final path = await mediaPickerService.pickPdf();
+                if (path != null) {
+                  await navigationService.addMediaBlock(path, BlockType.document);
+                }
+              },
+            ),
           );
         },
       ),
-    );
-  }
-
-  Widget _buildSearchBar(BuildContext context, HomeStateManager stateManager) {
-    // Sync controller if the query was cleared externally.
-    if (stateManager.searchQuery.isEmpty && _searchController.text.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _searchController.clear(),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: TextField(
-        controller: _searchController,
-        onChanged: stateManager.onSearchChanged,
-        decoration: InputDecoration(
-          hintText: 'Search notes...',
-          prefixIcon: const Icon(Icons.search),
-          suffixIcon:
-              stateManager.searchQuery.isNotEmpty
-                  ? IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      stateManager.clearSearch();
-                      _searchController.clear();
-                    },
-                  )
-                  : null,
-          isDense: true,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(28),
-            borderSide: BorderSide.none,
-          ),
-          filled: true,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSearchResults(
-    BuildContext context,
-    HomeStateManager stateManager,
-  ) {
-    if (stateManager.isSearching) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (stateManager.searchResults.isEmpty) {
-      return Center(
-        child: Text(
-          'No results for "${stateManager.searchQuery}"',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-      );
-    }
-
-    return ListView.builder(
-      itemCount: stateManager.searchResults.length,
-      itemBuilder: (context, index) {
-        final result = stateManager.searchResults[index];
-        return SearchResultTile(
-          result: result,
-          onTap: () => _navigationService.navigateToNoteFromSearch(context, result),
-        );
-      },
     );
   }
 

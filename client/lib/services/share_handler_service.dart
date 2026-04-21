@@ -27,6 +27,17 @@ class ShareHandlerService {
     });
   }
 
+  Future<void> initAndListen(void Function(SharedMedia media) onMedia) async {
+    await init();
+
+    sharedMediaNotifier.addListener(() {
+      final media = sharedMediaNotifier.value;
+      if (media != null) {
+        onMedia(media);
+      }
+    });
+  }
+
   /// Handles shared media by processing text and file attachments.
   void handleSharedMedia(SharedMedia media) {
     // Shared text

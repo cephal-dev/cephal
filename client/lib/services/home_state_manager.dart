@@ -30,6 +30,10 @@ class HomeStateManager with ChangeNotifier {
   bool get isSearching => _isSearching;
   bool get isGridView => _isGridView;
 
+  HomeStateManager() {
+    loadBlocks();
+  }
+
   Future<void> loadBlocks() async {
     _folderStack.clear();
     final blocks = await BlockDatabase.instance.listHomeBlocks();

@@ -26,7 +26,7 @@ class BlockListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final columnCount = (screenWidth / 180).floor().clamp(2, 8);
+    final columnCount = (screenWidth / 180).floor().clamp(2, 6);
 
     return isGridView
         ? GridView.builder(
