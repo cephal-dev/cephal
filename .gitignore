@@ -1,3 +1,4 @@
 language_models
 .venv
 __pycache__
+.python-version
