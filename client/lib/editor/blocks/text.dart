@@ -39,7 +39,6 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
       editorBlock.lformatter,
       editorBlock.formatter,
     ],
-    cursorColor: Colors.black,
     maxLines: null,
     decoration: InputDecoration(
       border: InputBorder.none,
