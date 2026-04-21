@@ -134,7 +134,7 @@ class AppTheme {
       ),
 
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: colorScheme.primary,
+        cursorColor: _white,
         selectionColor: colorScheme.primary.withValues(alpha: 0.3),
         selectionHandleColor: colorScheme.primary,
       ),
