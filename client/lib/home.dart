@@ -1,4 +1,5 @@
 import 'package:client/components/fab.dart';
+import 'package:client/components/home_app_bar.dart';
 import 'package:client/components/search_bar.dart';
 import 'package:client/components/search_results.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,6 @@ import 'package:provider/provider.dart';
 import 'package:client/components/block_list_view.dart';
 import 'package:client/components/drop_zone.dart';
 import 'package:client/components/folder_creation_dialog.dart';
-import 'package:client/theme/theme_provider.dart';
 import 'package:client/models/block.dart';
 import 'package:client/services/home_state_manager.dart';
 import 'package:client/services/media_picker_service.dart';
@@ -68,46 +68,9 @@ class _HomePageState extends State<HomePage> {
       child: Consumer<HomeStateManager>(
         builder: (context, stateManager, child) {
           return Scaffold(
-            appBar: AppBar(
-              title: Text(
-                stateManager.currentPath.isEmpty
-                    ? 'Notes'
-                    : 'Notes > ${stateManager.currentPath.join(' > ')}',
-              ),
-              leading:
-                  stateManager.currentPath.isNotEmpty
-                      ? IconButton(
-                        icon: const Icon(Icons.arrow_back),
-                        onPressed: stateManager.navigateBack,
-                        tooltip: 'Back',
-                      )
-                      : null,
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.create_new_folder),
-                  onPressed: () => _showCreateFolderDialog(context),
-                  tooltip: 'Create Folder',
-                ),
-                Consumer<ThemeProvider>(
-                  builder:
-                      (ctx, ThemeProvider themeProvider, _) => IconButton(
-                        icon: Icon(
-                          themeProvider.isDarkMode
-                              ? Icons.brightness_7
-                              : Icons.brightness_4,
-                        ),
-                        onPressed: themeProvider.toggleTheme,
-                        tooltip: 'Toggle Theme',
-                      ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    stateManager.isGridView ? Icons.view_list : Icons.grid_view,
-                  ),
-                  onPressed: stateManager.toggleViewMode,
-                  tooltip: 'Toggle View',
-                ),
-              ],
+            appBar: CephalAppBar(
+              stateManager: stateManager,
+              onCreateFolder: () => _showCreateFolderDialog(context),
             ),
             body: Column(
               children: [
@@ -174,7 +137,10 @@ class _HomePageState extends State<HomePage> {
               onPickPdf: () async {
                 final path = await mediaPickerService.pickPdf();
                 if (path != null) {
-                  await navigationService.addMediaBlock(path, BlockType.document);
+                  await navigationService.addMediaBlock(
+                    path,
+                    BlockType.document,
+                  );
                 }
               },
             ),

@@ -3,11 +3,11 @@ import 'package:client/theme/theme_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
+class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
   final HomeStateManager stateManager;
   final VoidCallback onCreateFolder;
 
-  const HomeAppBar({
+  const CephalAppBar({
     super.key,
     required this.stateManager,
     required this.onCreateFolder,
@@ -24,13 +24,14 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             ? 'Notes'
             : 'Notes > ${stateManager.currentPath.join(' > ')}',
       ),
-      leading: stateManager.currentPath.isNotEmpty
-          ? IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: stateManager.navigateBack,
-              tooltip: 'Back',
-            )
-          : null,
+      leading:
+          stateManager.currentPath.isNotEmpty
+              ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: stateManager.navigateBack,
+                tooltip: 'Back',
+              )
+              : null,
       actions: [
         IconButton(
           icon: const Icon(Icons.create_new_folder),
