@@ -7,7 +7,7 @@ class MediaPickerService {
   /// Returns the path to the selected image, or null if cancelled.
   Future<String?> pickImage() async {
     try {
-      final result = await FilePicker.pickFiles(type: FileType.image);
+      final result = await FilePicker.platform.pickFiles(type: FileType.image);
       return result?.files.single.path;
     } catch (e) {
       // Handle errors (permissions, etc.)
@@ -19,7 +19,7 @@ class MediaPickerService {
   /// Returns the path to the selected PDF, or null if cancelled.
   Future<String?> pickPdf() async {
     try {
-      final result = await FilePicker.pickFiles(
+      final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
       );
