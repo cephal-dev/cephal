@@ -2,3 +2,4 @@ language_models
 .venv
 __pycache__
 .python-version
+ia/*-onnx/

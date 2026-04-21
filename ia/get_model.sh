@@ -1,0 +1,2 @@
+optimum-cli export onnx --model sentence-transformers/multi-qa-MiniLM-L6-cos-v1 ./multi-qa-MiniLM-L6-cos-v1-onnx
+optimum-cli export onnx --model sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 ./paraphrase-multilingual-MiniLM-L12-v2-onnx
