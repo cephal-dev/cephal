@@ -1,3 +1,4 @@
+import 'package:client/components/breadcrumb.dart';
 import 'package:client/services/home_state_manager.dart';
 import 'package:client/theme/theme_provider.dart';
 import 'package:flutter/material.dart';
@@ -19,11 +20,27 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: Text(
-        stateManager.currentPath.isEmpty
-            ? 'Notes'
-            : 'Notes > ${stateManager.currentPath.join(' > ')}',
-      ),
+      title:
+          stateManager.currentPath.isEmpty
+              ? const Text('Notes')
+              : Breadcrumb(
+                items: ['Notes', ...stateManager.currentPath],
+                onTap: (index) {
+                  // index 0 = Notes (root)
+                  if (index == 0) {
+                    while (stateManager.currentPath.isNotEmpty) {
+                      stateManager.navigateBack();
+                    }
+                  } else {
+                    final stepsToGoBack =
+                        stateManager.currentPath.length - index;
+
+                    for (int i = 0; i < stepsToGoBack; i++) {
+                      stateManager.navigateBack();
+                    }
+                  }
+                },
+              ),
       leading:
           stateManager.currentPath.isNotEmpty
               ? IconButton(
