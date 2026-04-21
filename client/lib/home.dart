@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:client/components/fab.dart';
 import 'package:client/components/search_bar.dart';
 import 'package:client/components/search_results.dart';
