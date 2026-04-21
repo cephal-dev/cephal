@@ -23,9 +23,7 @@ class _HomePageState extends State<HomePage> {
   late HomeStateManager stateManager;
   late NavigationService navigationService;
   late MediaPickerService mediaPickerService;
-  late ShareHandlerService _shareHandlerService;
   late ShareHandlerService shareHandlerService;
-  late final TextEditingController _searchController;
 
   @override
   void initState() {
@@ -34,7 +32,6 @@ class _HomePageState extends State<HomePage> {
     shareHandlerService.initAndListen((media) {
       shareHandlerService.handleSharedMedia(media);
     });
-    _searchController = TextEditingController();
   }
 
   // ---------------------------------------------------------------------------
@@ -156,8 +153,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
-    _searchController.dispose();
-    _shareHandlerService.dispose();
+    shareHandlerService.dispose();
     super.dispose();
   }
 }
