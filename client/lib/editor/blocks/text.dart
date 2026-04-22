@@ -1,5 +1,5 @@
-import 'package:client/editor/editor_block.dart';
-import 'package:client/models/block.dart';
+import 'package:Cephal/editor/editor_block.dart';
+import 'package:Cephal/models/block.dart';
 import 'package:flutter/material.dart';
 
 String? _textFieldHintText(EditorBlock editorBlock) {

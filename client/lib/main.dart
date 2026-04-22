@@ -1,16 +1,17 @@
 import 'dart:io';
 
-import 'package:client/services/home_state_manager.dart';
-import 'package:client/services/media_picker_service.dart';
-import 'package:client/services/navigation_service.dart';
-import 'package:client/services/share_handler_service.dart';
+import 'package:Cephal/home.dart';
+import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/media_picker_service.dart';
+import 'package:Cephal/services/navigation_service.dart';
+import 'package:Cephal/services/share_handler_service.dart';
+import 'package:Cephal/theme/theme_config.dart';
+import 'package:Cephal/theme/theme_provider.dart';
+
 import 'package:flutter/material.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:provider/provider.dart';
 
-import 'package:client/home.dart';
-import 'package:client/theme/theme_config.dart';
-import 'package:client/theme/theme_provider.dart';
 
 void main() {
   if (Platform.isAndroid || Platform.isIOS) {

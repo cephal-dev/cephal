@@ -1,8 +1,9 @@
-import 'package:client/models/block.dart';
-import 'package:client/models/block_content.dart';
-import 'package:client/models/note_link_suggestion.dart';
-import 'package:client/models/search_result.dart';
-import 'package:client/services/database/block_database.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_content.dart';
+import 'package:Cephal/models/note_link_suggestion.dart';
+import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/services/database/block_database.dart';
+
 import 'package:sqflite/sqflite.dart';
 
 class BlockContentDatabase {

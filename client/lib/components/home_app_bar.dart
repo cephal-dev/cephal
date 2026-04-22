@@ -1,6 +1,6 @@
-import 'package:client/components/breadcrumb.dart';
-import 'package:client/services/home_state_manager.dart';
-import 'package:client/theme/theme_provider.dart';
+import 'package:Cephal/components/breadcrumb.dart';
+import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/theme/theme_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

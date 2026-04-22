@@ -1,9 +1,9 @@
-import 'package:client/editor/blocks/bookmark.dart';
-import 'package:client/editor/blocks/document.dart';
-import 'package:client/editor/blocks/image.dart';
-import 'package:client/editor/blocks/text.dart';
-import 'package:client/editor/editor_block.dart';
-import 'package:client/models/block.dart';
+import 'package:Cephal/editor/blocks/bookmark.dart';
+import 'package:Cephal/editor/blocks/document.dart';
+import 'package:Cephal/editor/blocks/image.dart';
+import 'package:Cephal/editor/blocks/text.dart';
+import 'package:Cephal/editor/editor_block.dart';
+import 'package:Cephal/models/block.dart';
 import 'package:flutter/material.dart';
 
 Widget buildBlock(EditorBlock editorBlock, BuildContext context) {

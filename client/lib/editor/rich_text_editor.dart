@@ -1,12 +1,12 @@
-import 'package:client/editor/blocks/block.dart';
-import 'package:client/editor/editor_block.dart';
-import 'package:client/editor/formatters/header.dart';
-import 'package:client/editor/widgets/link_search_overlay.dart';
-import 'package:client/models/block.dart';
-import 'package:client/models/block_node.dart';
-import 'package:client/services/database/link_database.dart';
-import 'package:client/services/factories/block_content_factory.dart';
-import 'package:client/services/factories/id_factory.dart';
+import 'package:Cephal/editor/blocks/block.dart';
+import 'package:Cephal/editor/editor_block.dart';
+import 'package:Cephal/editor/formatters/header.dart';
+import 'package:Cephal/editor/widgets/link_search_overlay.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/factories/block_content_factory.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:flutter/material.dart';
 
 class RichTextEditor extends StatefulWidget {

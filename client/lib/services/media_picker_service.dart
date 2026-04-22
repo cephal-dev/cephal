@@ -1,5 +1,5 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:client/models/block.dart';
+import 'package:Cephal/models/block.dart';
 
 /// Service for handling media picking operations.
 class MediaPickerService {

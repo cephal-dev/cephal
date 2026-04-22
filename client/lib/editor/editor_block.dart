@@ -1,10 +1,10 @@
 // Block used in the editor for multiple paragraphs
-import 'package:client/editor/controllers/custom_text_controller.dart';
-import 'package:client/editor/formatters/enterkey.dart';
-import 'package:client/editor/formatters/header.dart';
-import 'package:client/editor/formatters/list.dart';
-import 'package:client/models/block.dart';
-import 'package:client/models/block_node.dart';
+import 'package:Cephal/editor/controllers/custom_text_controller.dart';
+import 'package:Cephal/editor/formatters/enterkey.dart';
+import 'package:Cephal/editor/formatters/header.dart';
+import 'package:Cephal/editor/formatters/list.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 

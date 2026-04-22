@@ -1,5 +1,5 @@
-import 'package:client/services/database/block_database.dart';
-import 'package:client/services/factories/id_factory.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:sqflite/sqflite.dart';
 
 class LinkDatabase {

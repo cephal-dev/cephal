@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:any_link_preview/any_link_preview.dart';
-import 'package:client/components/pdf_viewer_page.dart';
-import 'package:client/models/block.dart';
-import 'package:client/models/block_node.dart';
+import 'package:Cephal/components/pdf_viewer_page.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:flutter/material.dart';
 
 class BlockNodeTile extends StatelessWidget {

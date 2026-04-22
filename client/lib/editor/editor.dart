@@ -1,8 +1,8 @@
-import 'package:client/editor/rich_text_editor.dart';
-import 'package:client/models/block_node.dart';
-import 'package:client/services/database/block_content_database.dart';
-import 'package:client/services/database/block_database.dart';
-import 'package:client/services/database/link_database.dart';
+import 'package:Cephal/editor/rich_text_editor.dart';
+import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/link_database.dart';
 import 'package:flutter/material.dart';
 
 class Editor extends StatefulWidget {

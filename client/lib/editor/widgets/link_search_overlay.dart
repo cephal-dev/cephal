@@ -1,5 +1,5 @@
-import 'package:client/models/note_link_suggestion.dart';
-import 'package:client/services/database/block_content_database.dart';
+import 'package:Cephal/models/note_link_suggestion.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:flutter/material.dart';
 
 /// Autocomplete overlay shown when the user types [[ in a block.

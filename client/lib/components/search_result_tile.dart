@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:client/models/search_result.dart';
+import 'package:Cephal/models/search_result.dart';
 
 /// A widget that displays a single search result item.
 class SearchResultTile extends StatelessWidget {

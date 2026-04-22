@@ -1,4 +1,4 @@
-import 'package:client/components/breadcrumb_item.dart';
+import 'package:Cephal/components/breadcrumb_item.dart';
 import 'package:flutter/material.dart';
 
 class Breadcrumb extends StatelessWidget {

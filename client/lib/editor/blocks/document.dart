@@ -1,5 +1,5 @@
-import 'package:client/components/pdf_viewer_page.dart';
-import 'package:client/editor/editor_block.dart';
+import 'package:Cephal/components/pdf_viewer_page.dart';
+import 'package:Cephal/editor/editor_block.dart';
 import 'package:flutter/material.dart';
 
 Widget buildDocument(EditorBlock editorBlock, BuildContext context) {
