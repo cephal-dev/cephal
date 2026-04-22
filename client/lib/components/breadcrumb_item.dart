@@ -20,9 +20,7 @@ class BreadcrumbItemState extends State<BreadcrumbItem> {
 
     final color =
         widget.isLast ? theme.colorScheme.surfaceContainerHighest : theme.colorScheme.secondary;
-
-    //final color = widget.isLast ? Colors.white : Colors.blueAccent;
-
+        
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
