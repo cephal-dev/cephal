@@ -13,8 +13,6 @@ class Breadcrumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     print(this.items);
 
     return SingleChildScrollView(

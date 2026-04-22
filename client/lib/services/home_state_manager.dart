@@ -22,6 +22,7 @@ class HomeStateManager with ChangeNotifier {
   bool _isGridView = true;
   Timer? _searchDebounce;
 
+  // GETTERS
   List<BlockNode> get nodes => _nodes;
   List<String> get currentPath => _folderStack.map((e) => e.name).toList();
   String? get currentFolderId => _folderStack.isNotEmpty ? _folderStack.last.id : null;
