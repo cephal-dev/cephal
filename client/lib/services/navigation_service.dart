@@ -81,4 +81,17 @@ class NavigationService {
     if (note == null) return;
     navigateToEditor(context, 0, node: note);
   }
+
+  void navigateToBlockFromSearch(BuildContext context, SearchResult result) {
+    final node = stateManager.findNodeById(result.blockId, stateManager.nodes);
+    switch (result.blockType) {
+      case "folder":
+        navigateToFolder(node!);
+      case "note":
+        navigateToEditor(context, 0, node: node);
+      default:
+        final parentNode = stateManager.findNodeById(result.noteId, stateManager.nodes);
+        navigateToEditor(context, 0, node: parentNode);
+    }
+  }
 }

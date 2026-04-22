@@ -85,7 +85,7 @@ class _HomePageState extends State<HomePage> {
                             results: stateManager.searchResults,
                             onTap:
                                 (result) => navigationService
-                                    .navigateToNoteFromSearch(context, result),
+                                      .navigateToBlockFromSearch(context, result),
                           )
                           : Column(
                             children: [

@@ -265,7 +265,7 @@ class BlockDatabase {
     }).toList();
   }
 
-  /// Loads all home-level blocks (note, folder, webbookmark) at any nesting
+  /// Loads all home-level blocks (note, folder, webbookmark, image, documents) at any nesting
   /// depth so that [BlockNode.buildRootNodes] can assemble the full tree.
   Future<List<Block>> listHomeBlocks() async {
     final db = await database;
