@@ -49,6 +49,14 @@ class HomeStateManager with ChangeNotifier {
     await _refreshFolder(folderId);
   }
 
+  Future<void> loadFolderWithChain(List<BlockNode> chain) async {
+    _folderStack.clear();
+    for (final node in chain) {
+      _folderStack.add(_FolderEntry(node.id, node.blockContent.content ?? 'Untitled'));
+    }
+    await _refreshFolder(chain.last.id);
+  }
+
   Future<void> _refreshFolder(String folderId) async {
     final blocks = await BlockDatabase.instance.listFolderHomeBlocks(folderId);
     final blockContents = await BlockContentDatabase.instance
