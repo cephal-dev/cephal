@@ -45,7 +45,25 @@ class NavigationService {
 
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
+      PageRouteBuilder(
+        pageBuilder: (_, __, ___) => Editor(node: editorNode),
+        transitionDuration: const Duration(milliseconds: 350),
+        reverseTransitionDuration: const Duration(milliseconds: 300),
+        transitionsBuilder: (_, animation, __, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(1.0, 0),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          );
+        },
+      ),
     );
 
     await stateManager.refreshCurrentView();

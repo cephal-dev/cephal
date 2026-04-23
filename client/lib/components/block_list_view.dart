@@ -42,6 +42,7 @@ class BlockListView extends StatelessWidget {
               final node = nodes[index];
               return BlockNodeTile(
                 node: node,
+                isGridView: true,
                 onTap: node.type == BlockType.folder && onFolderTap != null
                     ? (context, order, {node}) => onFolderTap!(node!)
                     : onTap,
@@ -58,6 +59,7 @@ class BlockListView extends StatelessWidget {
               final node = nodes[index];
               return BlockNodeTile(
                 node: node,
+                isGridView: false,
                 onTap: node.type == BlockType.folder && onFolderTap != null
                     ? (context, order, {node}) => onFolderTap!(node!)
                     : onTap,
