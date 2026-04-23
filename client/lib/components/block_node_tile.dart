@@ -4,7 +4,9 @@ import 'package:any_link_preview/any_link_preview.dart';
 import 'package:client/components/pdf_viewer_page.dart';
 import 'package:client/models/block.dart';
 import 'package:client/models/block_node.dart';
+import 'package:client/services/home_state_manager.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 class BlockNodeTile extends StatelessWidget {
   final BlockNode node;
@@ -74,6 +76,9 @@ class BlockNodeTile extends StatelessWidget {
         title: node.blockContent.content ?? '',
         icon: Icons.article_outlined,
       ),
+      onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
+      onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
+      onDraggableCanceled: (_, __) => context.read<HomeStateManager>().setDragging(false),
       childWhenDragging: Opacity(opacity: 0.3, child: tile),
       child: tile,
     );
@@ -90,15 +95,19 @@ class BlockNodeTile extends StatelessWidget {
         title: node.blockContent.content ?? '',
         icon: Icons.folder,
       ),
+      onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
+      onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
+      onDraggableCanceled: (_, __) => context.read<HomeStateManager>().setDragging(false),
       childWhenDragging: Opacity(
         opacity: 0.3,
-        child: _folderDropTarget(context),
+        child: _folderDropTarget(context, isDragging: false),
       ),
-      child: _folderDropTarget(context),
+      child: _folderDropTarget(context, isDragging: context.watch<HomeStateManager>().isDragging),
     );
   }
 
-  Widget _folderDropTarget(BuildContext context) {
+  Widget _folderDropTarget(BuildContext context, {required bool isDragging}) {
+    final theme = Theme.of(context);
     return DragTarget<BlockNode>(
       onWillAcceptWithDetails: (details) {
         final dropped = details.data;
@@ -113,24 +122,28 @@ class BlockNodeTile extends StatelessWidget {
           margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: BoxDecoration(
             color: isHovered
-                ? Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer.withValues(alpha: 0.5)
-                : Colors.transparent,
+                ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
+                : isDragging
+                    ? theme.colorScheme.primaryContainer.withValues(alpha: 0.15)
+                    : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: isHovered
-                ? Border.all(
-                    color: Theme.of(context).colorScheme.primary,
-                    width: 1.5,
-                  )
-                : null,
+                ? Border.all(color: theme.colorScheme.primary, width: 1.5)
+                : isDragging
+                    ? Border.all(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                        width: 1,
+                      )
+                    : null,
           ),
           child: ListTile(
             leading: Icon(
               isHovered ? Icons.folder_open : Icons.folder,
               color: isHovered
-                  ? Theme.of(context).colorScheme.primary
-                  : null,
+                  ? theme.colorScheme.primary
+                  : isDragging
+                      ? theme.colorScheme.primary.withValues(alpha: 0.6)
+                      : null,
             ),
             title: Text(node.blockContent.content ?? ''),
             trailing: IconButton(
@@ -208,6 +221,9 @@ class BlockNodeTile extends StatelessWidget {
     return Draggable<BlockNode>(
       data: node,
       feedback: _DragFeedback(title: fileName, icon: Icons.image),
+      onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
+      onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
+      onDraggableCanceled: (_, __) => context.read<HomeStateManager>().setDragging(false),
       childWhenDragging: Opacity(opacity: 0.3, child: tile),
       child: tile,
     );
@@ -240,6 +256,9 @@ class BlockNodeTile extends StatelessWidget {
     return Draggable<BlockNode>(
       data: node,
       feedback: _DragFeedback(title: fileName, icon: Icons.picture_as_pdf),
+      onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
+      onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
+      onDraggableCanceled: (_, __) => context.read<HomeStateManager>().setDragging(false),
       childWhenDragging: Opacity(opacity: 0.3, child: tile),
       child: tile,
     );

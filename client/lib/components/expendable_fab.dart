@@ -86,7 +86,8 @@ class _CephalExpandableFabState extends State<CephalExpandableFab>
             onTap: _toggle,
             child: Padding(
               padding: const EdgeInsets.all(8),
-              child: Icon(Icons.close, color: Theme.of(context).primaryColor),
+              //child: Icon(Icons.close, color: Theme.of(context).primaryColor),
+              child: Icon(Icons.close),
             ),
           ),
         ),
