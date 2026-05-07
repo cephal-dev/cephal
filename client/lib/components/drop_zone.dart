@@ -1,4 +1,5 @@
 import 'package:Cephal/models/block_node.dart';
+
 import 'package:flutter/material.dart';
 
 class DropZone extends StatelessWidget {
@@ -25,18 +26,20 @@ class DropZone extends StatelessWidget {
           height: isHovered ? 48 : 6,
           margin: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: isHovered
-                ? Theme.of(context).colorScheme.secondaryContainer
-                : Colors.transparent,
+            color:
+                isHovered
+                    ? Theme.of(context).colorScheme.secondaryContainer
+                    : Colors.transparent,
             borderRadius: BorderRadius.circular(6),
           ),
           alignment: Alignment.center,
-          child: isHovered
-              ? Text(
-                'Move to root level',
-                style: Theme.of(context).textTheme.bodySmall,
-              )
-              : null,
+          child:
+              isHovered
+                  ? Text(
+                    'Move to root level',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                  : null,
         );
       },
     );

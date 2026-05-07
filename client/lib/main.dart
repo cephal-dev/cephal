@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:provider/provider.dart';
 
-
 void main() {
   if (Platform.isAndroid || Platform.isIOS) {
     // Use normal sqflite

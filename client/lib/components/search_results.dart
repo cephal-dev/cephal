@@ -1,6 +1,7 @@
 import 'package:Cephal/models/search_result.dart';
-import 'package:flutter/material.dart';
 import 'package:Cephal/components/search_result_tile.dart';
+
+import 'package:flutter/material.dart';
 
 class CephalSearchResults extends StatelessWidget {
   final bool isSearching;
@@ -35,10 +36,7 @@ class CephalSearchResults extends StatelessWidget {
       itemCount: results.length,
       itemBuilder: (context, index) {
         final result = results[index];
-        return SearchResultTile(
-          result: result,
-          onTap: () => onTap(result),
-        );
+        return SearchResultTile(result: result, onTap: () => onTap(result));
       },
     );
   }

@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 class AppTheme {
   static const _primary = Color(0xFF1E3A2F);
-  static const _secondary = Color(0xFFC8893A);
-  static const _surface = Color(0xFFF5F0E8);
-  static const _error = Color(0xFFB00020);
+  // static const _secondary = Color(0xFFC8893A);
+  // static const _surface = Color(0xFFF5F0E8);
+  // static const _error = Color(0xFFB00020);
   static const _white = Color(0xFFFFFFFF);
-  static const _surfaceVariant = Color(0xFFEDE8DE);
-  static const _onSurfaceVariant = Color(0xFF3D5A4F);
+  // static const _surfaceVariant = Color(0xFFEDE8DE);
+  // static const _onSurfaceVariant = Color(0xFF3D5A4F);
 
   static ThemeData get lightTheme {
     /*

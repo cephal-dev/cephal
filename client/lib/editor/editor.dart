@@ -3,6 +3,7 @@ import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+
 import 'package:flutter/material.dart';
 
 class Editor extends StatefulWidget {
@@ -25,8 +26,7 @@ class _EditorState extends State<Editor> {
   @override
   void initState() {
     super.initState();
-    _initialChildIds =
-        (widget.node.children ?? []).map((n) => n.id).toSet();
+    _initialChildIds = (widget.node.children ?? []).map((n) => n.id).toSet();
   }
 
   /// Persists the note and all its children in a single transaction.
@@ -88,19 +88,16 @@ class _EditorState extends State<Editor> {
 
     for (final child in currentChildren) {
       final titles = _extractLinkTitles(child.blockContent.content ?? '');
-      final targetIds = titles
-          .map((t) => titleToId[t])
-          .whereType<String>()
-          .toList();
+      final targetIds =
+          titles.map((t) => titleToId[t]).whereType<String>().toList();
       await LinkDatabase.instance.syncLinksForBlock(child.id, targetIds);
     }
   }
 
   static List<String> _extractLinkTitles(String text) {
-    return RegExp(r'\[\[([^\]\n]+)\]\]')
-        .allMatches(text)
-        .map((m) => m.group(1)!)
-        .toList();
+    return RegExp(
+      r'\[\[([^\]\n]+)\]\]',
+    ).allMatches(text).map((m) => m.group(1)!).toList();
   }
 
   /// Saves the current note and opens [noteId] in a new Editor page.
@@ -110,17 +107,19 @@ class _EditorState extends State<Editor> {
     final block = await BlockDatabase.instance.getBlockById(noteId);
     if (block == null || !mounted) return;
 
-    final noteContent =
-        await BlockContentDatabase.instance.selectBlockContent(noteId);
+    final noteContent = await BlockContentDatabase.instance.selectBlockContent(
+      noteId,
+    );
     final noteNode = BlockNode.fromBlockAndContent(block, noteContent);
 
     final childBlocks = await BlockDatabase.instance.getBlocksByNoteId(noteId);
     final childContents = await BlockContentDatabase.instance
         .selectListBlockContent(childBlocks);
     final contentMap = {for (final c in childContents) c.blockId: c};
-    noteNode.children = childBlocks
-        .map((b) => BlockNode.fromBlockAndContent(b, contentMap[b.id]!))
-        .toList();
+    noteNode.children =
+        childBlocks
+            .map((b) => BlockNode.fromBlockAndContent(b, contentMap[b.id]!))
+            .toList();
 
     if (mounted) {
       await Navigator.push(
@@ -148,7 +147,7 @@ class _EditorState extends State<Editor> {
         }
       },
       child: Scaffold(
-        appBar: AppBar()
+        appBar: AppBar(),
         /*
 
           title: Row(
@@ -172,7 +171,7 @@ class _EditorState extends State<Editor> {
             ],
           ),
         ),
-        */,
+        */
         body: Column(
           children: [
             //const Divider(height: 1),

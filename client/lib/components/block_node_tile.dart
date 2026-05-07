@@ -1,12 +1,12 @@
-import 'dart:io';
-
 import 'package:Cephal/services/home_state_manager.dart';
-import 'package:any_link_preview/any_link_preview.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+
+import 'package:any_link_preview/any_link_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'dart:io';
 
 class BlockNodeTile extends StatelessWidget {
   final BlockNode node;
@@ -71,15 +71,16 @@ class BlockNodeTile extends StatelessWidget {
                       children: [
                         Text(
                           title.isEmpty ? 'Untitled' : title,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w500),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
                           subtitle,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context).colorScheme.outline,
                           ),
                           maxLines: 1,
@@ -118,7 +119,8 @@ class BlockNodeTile extends StatelessWidget {
       feedback: _DragFeedback(title: title, icon: icon),
       onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
       onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled: (_, __) => context.read<HomeStateManager>().setDragging(false),
+      onDraggableCanceled:
+          (_, __) => context.read<HomeStateManager>().setDragging(false),
       childWhenDragging: Opacity(opacity: 0.3, child: tile),
       child: tile,
     );
@@ -133,16 +135,23 @@ class BlockNodeTile extends StatelessWidget {
       ),
       onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
       onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled: (_, __) => context.read<HomeStateManager>().setDragging(false),
+      onDraggableCanceled:
+          (_, __) => context.read<HomeStateManager>().setDragging(false),
       childWhenDragging: Opacity(
         opacity: 0.3,
         child: _gridFolderDropTarget(context, isDragging: false),
       ),
-      child: _gridFolderDropTarget(context, isDragging: context.watch<HomeStateManager>().isDragging),
+      child: _gridFolderDropTarget(
+        context,
+        isDragging: context.watch<HomeStateManager>().isDragging,
+      ),
     );
   }
 
-  Widget _gridFolderDropTarget(BuildContext context, {required bool isDragging}) {
+  Widget _gridFolderDropTarget(
+    BuildContext context, {
+    required bool isDragging,
+  }) {
     final theme = Theme.of(context);
     return DragTarget<BlockNode>(
       onWillAcceptWithDetails: (details) {
@@ -156,19 +165,21 @@ class BlockNodeTile extends StatelessWidget {
           duration: const Duration(milliseconds: 150),
           margin: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: isHovered
-                ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
-                : isDragging
+            color:
+                isHovered
+                    ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
+                    : isDragging
                     ? theme.colorScheme.primaryContainer.withValues(alpha: 0.15)
                     : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
-            border: isHovered
-                ? Border.all(color: theme.colorScheme.primary, width: 1.5)
-                : isDragging
+            border:
+                isHovered
+                    ? Border.all(color: theme.colorScheme.primary, width: 1.5)
+                    : isDragging
                     ? Border.all(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                        width: 1,
-                      )
+                      color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                      width: 1,
+                    )
                     : null,
           ),
           child: Card(
@@ -296,7 +307,8 @@ class BlockNodeTile extends StatelessWidget {
       ),
       onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
       onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled: (_, __) => context.read<HomeStateManager>().setDragging(false),
+      onDraggableCanceled:
+          (_, __) => context.read<HomeStateManager>().setDragging(false),
       childWhenDragging: Opacity(opacity: 0.3, child: tile),
       child: tile,
     );
@@ -319,12 +331,16 @@ class BlockNodeTile extends StatelessWidget {
       ),
       onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
       onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled: (_, __) => context.read<HomeStateManager>().setDragging(false),
+      onDraggableCanceled:
+          (_, __) => context.read<HomeStateManager>().setDragging(false),
       childWhenDragging: Opacity(
         opacity: 0.3,
         child: _folderDropTarget(context, isDragging: false),
       ),
-      child: _folderDropTarget(context, isDragging: context.watch<HomeStateManager>().isDragging),
+      child: _folderDropTarget(
+        context,
+        isDragging: context.watch<HomeStateManager>().isDragging,
+      ),
     );
   }
 
@@ -335,35 +351,37 @@ class BlockNodeTile extends StatelessWidget {
         final dropped = details.data;
         return dropped.id != node.id && !_isDescendant(dropped, node);
       },
-      onAcceptWithDetails: (details) =>
-          onDroppedOntoFolder(details.data, node),
+      onAcceptWithDetails: (details) => onDroppedOntoFolder(details.data, node),
       builder: (context, candidateData, _) {
         final isHovered = candidateData.isNotEmpty;
         return AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: BoxDecoration(
-            color: isHovered
-                ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
-                : isDragging
+            color:
+                isHovered
+                    ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
+                    : isDragging
                     ? theme.colorScheme.primaryContainer.withValues(alpha: 0.15)
                     : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
-            border: isHovered
-                ? Border.all(color: theme.colorScheme.primary, width: 1.5)
-                : isDragging
+            border:
+                isHovered
+                    ? Border.all(color: theme.colorScheme.primary, width: 1.5)
+                    : isDragging
                     ? Border.all(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                        width: 1,
-                      )
+                      color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                      width: 1,
+                    )
                     : null,
           ),
           child: ListTile(
             leading: Icon(
               isHovered ? Icons.folder_open : Icons.folder,
-              color: isHovered
-                  ? theme.colorScheme.primary
-                  : isDragging
+              color:
+                  isHovered
+                      ? theme.colorScheme.primary
+                      : isDragging
                       ? theme.colorScheme.primary.withValues(alpha: 0.6)
                       : null,
             ),
@@ -397,9 +415,9 @@ class BlockNodeTile extends StatelessWidget {
             Image.file(
               File(path),
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const Center(
-                child: Icon(Icons.broken_image, size: 40),
-              ),
+              errorBuilder:
+                  (_, __, ___) =>
+                      const Center(child: Icon(Icons.broken_image, size: 40)),
             )
           else
             const Center(child: Icon(Icons.image, size: 40)),
@@ -416,7 +434,11 @@ class BlockNodeTile extends StatelessWidget {
                 children: [
                   Text(
                     fileName,
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                   ),
@@ -443,7 +465,11 @@ class BlockNodeTile extends StatelessWidget {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(4),
                   onTap: () => onDelete(node),
-                  child: const Icon(Icons.delete, color: Colors.white, size: 16),
+                  child: const Icon(
+                    Icons.delete,
+                    color: Colors.white,
+                    size: 16,
+                  ),
                 ),
               ),
             ),
@@ -457,7 +483,8 @@ class BlockNodeTile extends StatelessWidget {
       feedback: _DragFeedback(title: fileName, icon: Icons.image),
       onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
       onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled: (_, __) => context.read<HomeStateManager>().setDragging(false),
+      onDraggableCanceled:
+          (_, __) => context.read<HomeStateManager>().setDragging(false),
       childWhenDragging: Opacity(opacity: 0.3, child: tile),
       child: tile,
     );
@@ -501,7 +528,8 @@ class BlockNodeTile extends StatelessWidget {
       feedback: _DragFeedback(title: fileName, icon: Icons.picture_as_pdf),
       onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
       onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled: (_, __) => context.read<HomeStateManager>().setDragging(false),
+      onDraggableCanceled:
+          (_, __) => context.read<HomeStateManager>().setDragging(false),
       childWhenDragging: Opacity(opacity: 0.3, child: tile),
       child: tile,
     );

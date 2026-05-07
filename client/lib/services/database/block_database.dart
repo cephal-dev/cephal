@@ -1,6 +1,7 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -149,10 +150,9 @@ class BlockDatabase {
   Future<void> deleteBlock(String blockId, {Transaction? txn}) async {
     final db = txn ?? await database;
     // Clean up FTS before the cascade removes block_content.
-    await db.rawDelete(
-      'DELETE FROM block_content_fts WHERE block_id = ?',
-      [blockId],
-    );
+    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
+      blockId,
+    ]);
     await db.delete('block', where: 'id = ?', whereArgs: [blockId]);
   }
 
@@ -164,7 +164,8 @@ class BlockDatabase {
     final db = await database;
     await db.transaction((txn) async {
       // Collect ALL descendant IDs (including blockId itself) via recursive CTE.
-      final rows = await txn.rawQuery('''
+      final rows = await txn.rawQuery(
+        '''
         WITH RECURSIVE subtree AS (
           SELECT id FROM block WHERE id = ?
           UNION ALL
@@ -172,7 +173,9 @@ class BlockDatabase {
           INNER JOIN subtree s ON b.parent_id = s.id
         )
         SELECT id FROM subtree
-      ''', [blockId]);
+      ''',
+        [blockId],
+      );
 
       final allIds = rows.map((r) => r['id'] as String).toList();
 
@@ -242,7 +245,8 @@ class BlockDatabase {
   /// [folderId], so that [BlockNode.buildRootNodes] can assemble the subtree.
   Future<List<Block>> listFolderHomeBlocks(String folderId) async {
     final db = await database;
-    final result = await db.rawQuery('''
+    final result = await db.rawQuery(
+      '''
       WITH RECURSIVE folder_tree AS (
         SELECT * FROM block
         WHERE parent_id = ? AND type IN ('note', 'folder', 'webbookmark', 'image', 'document')
@@ -252,15 +256,21 @@ class BlockDatabase {
         WHERE b.type IN ('note', 'folder', 'webbookmark', 'image', 'document')
       )
       SELECT * FROM folder_tree ORDER BY "order" ASC
-    ''', [folderId]);
+    ''',
+      [folderId],
+    );
     return result.map((row) {
       return Block(
         id: row['id'] as String,
         parentId: row['parent_id'] as String?,
         type: BlockType.values.byName(row['type'] as String),
         order: row['order'] as double,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          row['created_at'] as int,
+        ),
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(
+          row['updated_at'] as int,
+        ),
       );
     }).toList();
   }
@@ -308,21 +318,19 @@ class BlockDatabase {
 
   /// Moves [blockId] under [newParentId] (null = root) and places it at the
   /// end of the destination's children by assigning a new order value.
-  Future<void> updateBlockParent(
-    String blockId,
-    String? newParentId,
-  ) async {
+  Future<void> updateBlockParent(String blockId, String? newParentId) async {
     final db = await database;
 
     // Compute order so the block lands at the end of the destination.
-    final orderResult = newParentId != null
-        ? await db.rawQuery(
-            'SELECT MAX("order") AS m FROM block WHERE parent_id = ?',
-            [newParentId],
-          )
-        : await db.rawQuery(
-            'SELECT MAX("order") AS m FROM block WHERE parent_id IS NULL',
-          );
+    final orderResult =
+        newParentId != null
+            ? await db.rawQuery(
+              'SELECT MAX("order") AS m FROM block WHERE parent_id = ?',
+              [newParentId],
+            )
+            : await db.rawQuery(
+              'SELECT MAX("order") AS m FROM block WHERE parent_id IS NULL',
+            );
     final maxOrder = (orderResult.first['m'] as double?) ?? 0.0;
 
     await db.update(

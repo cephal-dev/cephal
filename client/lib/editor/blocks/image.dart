@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:flutter/material.dart';
+
+import 'dart:io';
 
 Widget buildImage(EditorBlock editorBlock, BuildContext context) {
   final path = editorBlock.node.blockContent.content;
@@ -20,16 +20,17 @@ Widget buildImage(EditorBlock editorBlock, BuildContext context) {
       child: Image.file(
         File(path),
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => const Padding(
-          padding: EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(Icons.broken_image, size: 32),
-              SizedBox(width: 8),
-              Text('Image introuvable'),
-            ],
-          ),
-        ),
+        errorBuilder:
+            (_, __, ___) => const Padding(
+              padding: EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Icon(Icons.broken_image, size: 32),
+                  SizedBox(width: 8),
+                  Text('Image introuvable'),
+                ],
+              ),
+            ),
       ),
     ),
   );

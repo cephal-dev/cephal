@@ -1,5 +1,6 @@
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
+
 import 'package:sqflite/sqflite.dart';
 
 class LinkDatabase {
@@ -55,12 +56,15 @@ class LinkDatabase {
   /// Returns the note block ID whose title exactly matches [title], or null.
   Future<String?> getNoteIdByTitle(String title) async {
     final db = await database;
-    final rows = await db.rawQuery('''
+    final rows = await db.rawQuery(
+      '''
       SELECT b.id FROM block b
       JOIN block_content bc ON bc.block_id = b.id
       WHERE b.type = 'note' AND bc.content = ?
       LIMIT 1
-    ''', [title]);
+    ''',
+      [title],
+    );
     if (rows.isEmpty) return null;
     return rows.first['id'] as String;
   }
@@ -76,6 +80,8 @@ class LinkDatabase {
       JOIN block_content bc ON bc.block_id = b.id
       WHERE b.type = 'note' AND bc.content IN ($placeholders)
     ''', titles);
-    return {for (final row in rows) row['title'] as String: row['id'] as String};
+    return {
+      for (final row in rows) row['title'] as String: row['id'] as String,
+    };
   }
 }

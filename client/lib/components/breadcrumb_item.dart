@@ -1,5 +1,6 @@
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/home_state_manager.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -26,9 +27,10 @@ class BreadcrumbItemState extends State<BreadcrumbItem> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final textColor = widget.isLast
-        ? theme.colorScheme.surfaceContainerHighest
-        : theme.colorScheme.secondary;
+    final textColor =
+        widget.isLast
+            ? theme.colorScheme.surfaceContainerHighest
+            : theme.colorScheme.secondary;
 
     // Last item: no interactions, plain text
     if (widget.isLast) {
@@ -57,14 +59,19 @@ class BreadcrumbItemState extends State<BreadcrumbItem> {
             duration: const Duration(milliseconds: 150),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: _hover
-                  ? theme.colorScheme.primary.withValues(alpha: 0.08)
-                  : Colors.transparent,
+              color:
+                  _hover
+                      ? theme.colorScheme.primary.withValues(alpha: 0.08)
+                      : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
               widget.label,
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: textColor),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: textColor,
+              ),
             ),
           ),
         ),
@@ -91,7 +98,9 @@ class BreadcrumbItemState extends State<BreadcrumbItem> {
         } else if (isDragging) {
           bgColor = theme.colorScheme.primaryContainer.withValues(alpha: 0.45);
           border = null;
-          resolvedTextColor = theme.colorScheme.secondary.withValues(alpha: 0.8);
+          resolvedTextColor = theme.colorScheme.secondary.withValues(
+            alpha: 0.8,
+          );
         } else if (_hover) {
           bgColor = theme.colorScheme.secondary.withValues(alpha: 0.08);
           border = null;

@@ -1,11 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 class _FolderEntry {
   final String id;
@@ -27,7 +28,8 @@ class HomeStateManager with ChangeNotifier {
   List<BlockNode> get nodes => _nodes;
   List<String> get currentPath => _folderStack.map((e) => e.name).toList();
   List<String> get currentPathIds => _folderStack.map((e) => e.id).toList();
-  String? get currentFolderId => _folderStack.isNotEmpty ? _folderStack.last.id : null;
+  String? get currentFolderId =>
+      _folderStack.isNotEmpty ? _folderStack.last.id : null;
   String get searchQuery => _searchQuery;
   List<SearchResult> get searchResults => _searchResults;
   bool get isSearching => _isSearching;
@@ -61,7 +63,9 @@ class HomeStateManager with ChangeNotifier {
   Future<void> loadFolderWithChain(List<BlockNode> chain) async {
     _folderStack.clear();
     for (final node in chain) {
-      _folderStack.add(_FolderEntry(node.id, node.blockContent.content ?? 'Untitled'));
+      _folderStack.add(
+        _FolderEntry(node.id, node.blockContent.content ?? 'Untitled'),
+      );
     }
     await _refreshFolder(chain.last.id);
   }
@@ -79,8 +83,10 @@ class HomeStateManager with ChangeNotifier {
   }
 
   Future<void> refreshCurrentView() async {
-    debugPrint('Refreshing current view - folder stack empty: ${_folderStack.isEmpty}');
-    
+    debugPrint(
+      'Refreshing current view - folder stack empty: ${_folderStack.isEmpty}',
+    );
+
     if (_folderStack.isEmpty) {
       final blocks = await BlockDatabase.instance.listHomeBlocks();
       debugPrint('Loaded ${blocks.length} blocks from home');
@@ -131,13 +137,18 @@ class HomeStateManager with ChangeNotifier {
 
     _searchDebounce = Timer(const Duration(milliseconds: 300), () async {
       final results = await BlockContentDatabase.instance.searchBlocks(query);
-      _searchResults = results.map((r) => SearchResult(
-        blockId: r.blockId,
-        blockType: r.blockType,
-        content: r.content,
-        noteId: r.noteId,
-        noteTitle: r.noteTitle,
-      )).toList();
+      _searchResults =
+          results
+              .map(
+                (r) => SearchResult(
+                  blockId: r.blockId,
+                  blockType: r.blockType,
+                  content: r.content,
+                  noteId: r.noteId,
+                  noteTitle: r.noteTitle,
+                ),
+              )
+              .toList();
       _isSearching = false;
       notifyListeners();
     });
