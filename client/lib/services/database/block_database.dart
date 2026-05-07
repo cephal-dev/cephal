@@ -1,6 +1,6 @@
-import 'package:client/models/block.dart';
-import 'package:client/services/database/block_content_database.dart';
-import 'package:client/services/database/link_database.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/database/link_database.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 

@@ -1,18 +1,18 @@
-import 'package:client/components/fab.dart';
-import 'package:client/components/home_app_bar.dart';
-import 'package:client/components/search_bar.dart';
-import 'package:client/components/search_results.dart';
+import 'package:Cephal/components/block_list_view.dart';
+import 'package:Cephal/components/drop_zone.dart';
+import 'package:Cephal/components/fab.dart';
+import 'package:Cephal/components/folder_creation_dialog.dart';
+import 'package:Cephal/components/home_app_bar.dart';
+import 'package:Cephal/components/search_bar.dart';
+import 'package:Cephal/components/search_results.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/media_picker_service.dart';
+import 'package:Cephal/services/navigation_service.dart';
+import 'package:Cephal/services/share_handler_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
-import 'package:client/components/block_list_view.dart';
-import 'package:client/components/drop_zone.dart';
-import 'package:client/components/folder_creation_dialog.dart';
-import 'package:client/models/block.dart';
-import 'package:client/services/home_state_manager.dart';
-import 'package:client/services/media_picker_service.dart';
-import 'package:client/services/navigation_service.dart';
-import 'package:client/services/share_handler_service.dart';
 
 class HomePage extends StatefulWidget {
   @override

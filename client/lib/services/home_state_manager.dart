@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:client/models/block_node.dart';
-import 'package:client/models/search_result.dart';
-import 'package:client/services/database/block_content_database.dart';
-import 'package:client/services/database/block_database.dart';
+import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/database/block_database.dart';
 import 'package:flutter/material.dart';
 
 class _FolderEntry {

@@ -1,6 +1,6 @@
-import 'package:client/components/block_node_tile.dart';
-import 'package:client/models/block.dart';
-import 'package:client/models/block_node.dart';
+import 'package:Cephal/components/block_node_tile.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:flutter/material.dart';
 
 class BlockListView extends StatelessWidget {

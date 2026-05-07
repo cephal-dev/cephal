@@ -1,6 +1,6 @@
-import 'package:client/models/block.dart';
-import 'package:client/models/block_content.dart';
-import 'package:client/services/factories/id_factory.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_content.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 
 class BlockNode {
   final String id;

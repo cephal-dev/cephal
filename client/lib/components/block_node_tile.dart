@@ -1,10 +1,10 @@
 import 'dart:io';
 
+import 'package:Cephal/services/home_state_manager.dart';
 import 'package:any_link_preview/any_link_preview.dart';
-import 'package:client/components/pdf_viewer_page.dart';
-import 'package:client/models/block.dart';
-import 'package:client/models/block_node.dart';
-import 'package:client/services/home_state_manager.dart';
+import 'package:Cephal/components/pdf_viewer_page.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

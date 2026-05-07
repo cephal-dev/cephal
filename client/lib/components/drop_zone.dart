@@ -1,4 +1,4 @@
-import 'package:client/models/block_node.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:flutter/material.dart';
 
 class DropZone extends StatelessWidget {

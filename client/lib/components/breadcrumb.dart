@@ -1,5 +1,5 @@
-import 'package:client/components/breadcrumb_item.dart';
-import 'package:client/models/block_node.dart';
+import 'package:Cephal/components/breadcrumb_item.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:flutter/material.dart';
 
 class Breadcrumb extends StatelessWidget {

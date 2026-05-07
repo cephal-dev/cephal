@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
-import 'package:client/models/block.dart';
-import 'package:client/models/block_content.dart';
-import 'package:client/services/database/block_database.dart';
-import 'package:client/services/database/block_content_database.dart';
-import 'package:client/services/factories/block_content_factory.dart';
-import 'package:client/services/factories/block_factory.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_content.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/factories/block_content_factory.dart';
+import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:flutter/material.dart';
 
 /// Repository for block-related database operations.

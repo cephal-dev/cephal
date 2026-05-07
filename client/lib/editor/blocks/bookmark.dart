@@ -1,6 +1,6 @@
 import 'package:any_link_preview/any_link_preview.dart';
-import 'package:client/editor/blocks/text.dart';
-import 'package:client/editor/editor_block.dart';
+import 'package:Cephal/editor/blocks/text.dart';
+import 'package:Cephal/editor/editor_block.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
