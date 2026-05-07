@@ -1,4 +1,5 @@
 import 'package:Cephal/editor/formatters/header.dart';
+
 import 'package:flutter/material.dart';
 
 class CustomTextController extends TextEditingController {
@@ -50,12 +51,16 @@ class CustomTextController extends TextEditingController {
 
     for (final match in matches) {
       if (match.start > lastEnd) {
-        spans.add(TextSpan(
-          text: text.substring(lastEnd, match.start),
-          style: style,
-        ));
+        spans.add(
+          TextSpan(text: text.substring(lastEnd, match.start), style: style),
+        );
       }
-      spans.add(TextSpan(text: text.substring(match.start, match.end), style: linkStyle));
+      spans.add(
+        TextSpan(
+          text: text.substring(match.start, match.end),
+          style: linkStyle,
+        ),
+      );
       lastEnd = match.end;
     }
 

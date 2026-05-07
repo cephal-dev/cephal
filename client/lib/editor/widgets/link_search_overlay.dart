@@ -1,5 +1,6 @@
 import 'package:Cephal/models/note_link_suggestion.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
+
 import 'package:flutter/material.dart';
 
 /// Autocomplete overlay shown when the user types [[ in a block.
@@ -54,41 +55,43 @@ class _LinkSearchOverlayState extends State<LinkSearchOverlay> {
         borderRadius: BorderRadius.circular(8),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 320, maxHeight: 260),
-          child: _suggestions.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text(
-                    'No notes found',
-                    style: TextStyle(fontSize: 13, color: Colors.grey),
+          child:
+              _suggestions.isEmpty
+                  ? const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text(
+                      'No notes found',
+                      style: TextStyle(fontSize: 13, color: Colors.grey),
+                    ),
+                  )
+                  : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _suggestions.length,
+                    itemBuilder: (context, index) {
+                      final s = _suggestions[index];
+                      return ListTile(
+                        leading: const Icon(Icons.article_outlined, size: 18),
+                        title: Text(
+                          s.noteTitle,
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                        subtitle:
+                            s.snippet != null && s.snippet!.isNotEmpty
+                                ? Text(
+                                  s.snippet!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey[600],
+                                  ),
+                                )
+                                : null,
+                        dense: true,
+                        onTap: () => widget.onSelect(s.noteTitle),
+                      );
+                    },
                   ),
-                )
-              : ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: _suggestions.length,
-                  itemBuilder: (context, index) {
-                    final s = _suggestions[index];
-                    return ListTile(
-                      leading: const Icon(Icons.article_outlined, size: 18),
-                      title: Text(
-                        s.noteTitle,
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                      subtitle: s.snippet != null && s.snippet!.isNotEmpty
-                          ? Text(
-                              s.snippet!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[600],
-                              ),
-                            )
-                          : null,
-                      dense: true,
-                      onTap: () => widget.onSelect(s.noteTitle),
-                    );
-                  },
-                ),
         ),
       ),
     );

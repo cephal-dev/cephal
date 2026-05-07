@@ -1,11 +1,12 @@
-import 'package:flutter/foundation.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 /// Repository for block-related database operations.
 /// Provides a clean abstraction layer over direct database access.
@@ -40,10 +41,7 @@ class BlockRepository {
     String? parentId,
     String? content,
   }) async {
-    final block = BlockFactory.create(
-      type: type,
-      parent: parentId,
-    );
+    final block = BlockFactory.create(type: type, parent: parentId);
 
     if (content != null) {
       final blockContent = BlockContentFactory.create(
@@ -86,12 +84,13 @@ class BlockRepository {
   }) async {
     try {
       // Get the existing block content first
-      final existingContent = await BlockContentDatabase.instance.selectBlockContent(blockId);
-      
+      final existingContent = await BlockContentDatabase.instance
+          .selectBlockContent(blockId);
+
       // Get the block
       final block = await BlockDatabase.instance.getBlockById(blockId);
       if (block == null) return;
-      
+
       // Update with new content
       final updatedContent = BlockContent(
         id: existingContent.id,
@@ -100,7 +99,10 @@ class BlockRepository {
         createdAt: existingContent.createdAt,
         updatedAt: DateTime.now(),
       );
-      await BlockContentDatabase.instance.updateBlockContent(updatedContent, block);
+      await BlockContentDatabase.instance.updateBlockContent(
+        updatedContent,
+        block,
+      );
     } catch (e) {
       // Handle case where content doesn't exist
       debugPrint('Failed to update block content: $e');

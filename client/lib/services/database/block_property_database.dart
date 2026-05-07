@@ -1,6 +1,7 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_property.dart';
 import 'package:Cephal/services/database/block_database.dart';
+
 import 'package:sqflite/sqflite.dart';
 
 class BlockPropertyDatabase {

@@ -1,5 +1,4 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,11 +7,7 @@ class PdfViewerPage extends StatefulWidget {
   final String filePath;
   final String title;
 
-  const PdfViewerPage({
-    super.key,
-    required this.filePath,
-    required this.title,
-  });
+  const PdfViewerPage({super.key, required this.filePath, required this.title});
 
   /// Opens the PDF in-app on mobile, falls back to the system viewer on Linux.
   static Future<void> open(
@@ -53,14 +48,18 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
           IconButton(
             icon: const Icon(Icons.zoom_in),
             tooltip: 'Zoom +',
-            onPressed: () => _controller.zoomLevel =
-                (_controller.zoomLevel + 0.25).clamp(0.5, 5.0),
+            onPressed:
+                () =>
+                    _controller.zoomLevel = (_controller.zoomLevel + 0.25)
+                        .clamp(0.5, 5.0),
           ),
           IconButton(
             icon: const Icon(Icons.zoom_out),
             tooltip: 'Zoom -',
-            onPressed: () => _controller.zoomLevel =
-                (_controller.zoomLevel - 0.25).clamp(0.5, 5.0),
+            onPressed:
+                () =>
+                    _controller.zoomLevel = (_controller.zoomLevel - 0.25)
+                        .clamp(0.5, 5.0),
           ),
         ],
       ),

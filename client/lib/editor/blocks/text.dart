@@ -1,5 +1,6 @@
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/models/block.dart';
+
 import 'package:flutter/material.dart';
 
 String? _textFieldHintText(EditorBlock editorBlock) {
@@ -47,7 +48,9 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
       hintText: hintText,
     ),
     style: _resolveTextStyle(editorBlock, context),
-    strutStyle: StrutStyle.fromTextStyle(_resolveTextStyle(editorBlock, context)),
+    strutStyle: StrutStyle.fromTextStyle(
+      _resolveTextStyle(editorBlock, context),
+    ),
     onTap: () {
       // After a tap the controller selection is already updated.
       final offset = editorBlock.controller.selection.baseOffset;

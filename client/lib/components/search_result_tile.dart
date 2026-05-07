@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:Cephal/models/search_result.dart';
+
+import 'package:flutter/material.dart';
 
 /// A widget that displays a single search result item.
 class SearchResultTile extends StatelessWidget {
@@ -19,19 +20,16 @@ class SearchResultTile extends StatelessWidget {
 
     return ListTile(
       leading: Icon(icon, size: 20),
-      title: Text(
-        result.content,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: isNoteTitle
-          ? null
-          : Text(
-              result.noteTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+      title: Text(result.content, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle:
+          isNoteTitle
+              ? null
+              : Text(
+                result.noteTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
       onTap: onTap,
     );
   }

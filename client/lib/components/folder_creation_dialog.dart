@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
+
+import 'package:flutter/material.dart';
 
 /// A dialog for creating new folders.
 class FolderCreationDialog extends StatefulWidget {
@@ -37,10 +38,7 @@ class _FolderCreationDialogState extends State<FolderCreationDialog> {
           child: const Text('Cancel'),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        TextButton(
-          child: const Text('Create'),
-          onPressed: _createFolder,
-        ),
+        TextButton(child: const Text('Create'), onPressed: _createFolder),
       ],
     );
   }
@@ -66,9 +64,11 @@ class _FolderCreationDialogState extends State<FolderCreationDialog> {
 
       Navigator.of(context).pop();
       await widget.onFolderCreated();
-      
+
       // Debug: Print the created folder info
-      debugPrint('Created folder: ${folder.id}, parent: ${folder.parentId}, name: ${_controller.text}');
+      debugPrint(
+        'Created folder: ${folder.id}, parent: ${folder.parentId}, name: ${_controller.text}',
+      );
     } catch (e) {
       // Show error to user
       if (!mounted) return;

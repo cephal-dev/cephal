@@ -1,5 +1,5 @@
-import '../../models/block.dart';
-import 'id_factory.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 
 class BlockFactory {
   /// Create a new block with defaults
@@ -18,5 +18,4 @@ class BlockFactory {
       updatedAt: now,
     );
   }
-
 }

@@ -20,7 +20,8 @@ class Block {
   double order;
   final DateTime createdAt;
   DateTime updatedAt;
-  Map<String, dynamic>? metadata; // For image blocks: {url: '', alt: '', width: '', height: ''}
+  Map<String, dynamic>?
+  metadata; // For image blocks: {url: '', alt: '', width: '', height: ''}
 
   Block({
     required this.id,
@@ -37,5 +38,4 @@ class Block {
 
   /// Get image URL for image blocks
   String? get imageUrl => isImage ? (metadata?['url'] as String?) : null;
-
 }

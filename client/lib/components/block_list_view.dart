@@ -1,6 +1,7 @@
 import 'package:Cephal/components/block_node_tile.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+
 import 'package:flutter/material.dart';
 
 class BlockListView extends StatelessWidget {
@@ -8,7 +9,8 @@ class BlockListView extends StatelessWidget {
   final bool isGridView;
   final Future<void> Function(BlockNode) onDelete;
   final Future<void> Function(BuildContext, int, {BlockNode? node}) onTap;
-  final Future<void> Function(BlockNode dropped, BlockNode target) onDroppedOntoFolder;
+  final Future<void> Function(BlockNode dropped, BlockNode target)
+  onDroppedOntoFolder;
   final Future<void> Function(BlockNode dropped) onDroppedToRoot;
   final Future<void> Function(BlockNode folder)? onFolderTap;
 
@@ -30,45 +32,47 @@ class BlockListView extends StatelessWidget {
 
     return isGridView
         ? GridView.builder(
-            padding: const EdgeInsets.all(8.0),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columnCount,
-              childAspectRatio: 1.5,
-              crossAxisSpacing: 8.0,
-              mainAxisSpacing: 8.0,
-            ),
-            itemCount: nodes.length,
-            itemBuilder: (context, index) {
-              final node = nodes[index];
-              return BlockNodeTile(
-                node: node,
-                isGridView: true,
-                onTap: node.type == BlockType.folder && onFolderTap != null
-                    ? (context, order, {node}) => onFolderTap!(node!)
-                    : onTap,
-                order: index,
-                onDelete: onDelete,
-                onDroppedOntoFolder: onDroppedOntoFolder,
-                onDroppedToRoot: onDroppedToRoot,
-              );
-            },
-          )
+          padding: const EdgeInsets.all(8.0),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columnCount,
+            childAspectRatio: 1.5,
+            crossAxisSpacing: 8.0,
+            mainAxisSpacing: 8.0,
+          ),
+          itemCount: nodes.length,
+          itemBuilder: (context, index) {
+            final node = nodes[index];
+            return BlockNodeTile(
+              node: node,
+              isGridView: true,
+              onTap:
+                  node.type == BlockType.folder && onFolderTap != null
+                      ? (context, order, {node}) => onFolderTap!(node!)
+                      : onTap,
+              order: index,
+              onDelete: onDelete,
+              onDroppedOntoFolder: onDroppedOntoFolder,
+              onDroppedToRoot: onDroppedToRoot,
+            );
+          },
+        )
         : ListView.builder(
-            itemCount: nodes.length,
-            itemBuilder: (context, index) {
-              final node = nodes[index];
-              return BlockNodeTile(
-                node: node,
-                isGridView: false,
-                onTap: node.type == BlockType.folder && onFolderTap != null
-                    ? (context, order, {node}) => onFolderTap!(node!)
-                    : onTap,
-                order: index,
-                onDelete: onDelete,
-                onDroppedOntoFolder: onDroppedOntoFolder,
-                onDroppedToRoot: onDroppedToRoot,
-              );
-            },
-          );
+          itemCount: nodes.length,
+          itemBuilder: (context, index) {
+            final node = nodes[index];
+            return BlockNodeTile(
+              node: node,
+              isGridView: false,
+              onTap:
+                  node.type == BlockType.folder && onFolderTap != null
+                      ? (context, order, {node}) => onFolderTap!(node!)
+                      : onTap,
+              order: index,
+              onDelete: onDelete,
+              onDroppedOntoFolder: onDroppedOntoFolder,
+              onDroppedToRoot: onDroppedToRoot,
+            );
+          },
+        );
   }
 }

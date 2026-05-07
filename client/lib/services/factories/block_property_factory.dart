@@ -15,7 +15,7 @@ class BlockPropertyFactory {
       key: key,
       value: value,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
     );
   }
 }

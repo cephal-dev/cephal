@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class HeaderState extends ChangeNotifier {
-  /// The heading number, 0 being a simple paragraph 
+  /// The heading number, 0 being a simple paragraph
   int header = 0;
 
   int get isHeader => header;
@@ -13,7 +13,7 @@ class HeaderState extends ChangeNotifier {
   }
 }
 
-// 
+//
 class HFormatter extends TextInputFormatter {
   /// The state of the heading status
   final HeaderState headerState;
