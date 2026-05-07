@@ -1,14 +1,17 @@
 import 'package:Cephal/components/breadcrumb_item.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:flutter/material.dart';
 
 class Breadcrumb extends StatelessWidget {
   final List<String> items;
   final void Function(int index) onTap;
+  final Future<void> Function(int index, BlockNode node)? onDrop;
 
   const Breadcrumb({
     super.key,
     required this.items,
     required this.onTap,
+    this.onDrop,
   });
 
   @override
@@ -31,6 +34,9 @@ class Breadcrumb extends StatelessWidget {
             label: items[index],
             isLast: isLast,
             onTap: isLast ? null : () => onTap(index),
+            onDrop: isLast || onDrop == null
+                ? null
+                : (node) => onDrop!(index, node),
           );
         }),
       ),

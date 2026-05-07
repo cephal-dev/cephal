@@ -20,16 +20,25 @@ class HomeStateManager with ChangeNotifier {
   List<SearchResult> _searchResults = [];
   bool _isSearching = false;
   bool _isGridView = true;
+  bool _isDragging = false;
   Timer? _searchDebounce;
 
   // GETTERS
   List<BlockNode> get nodes => _nodes;
   List<String> get currentPath => _folderStack.map((e) => e.name).toList();
+  List<String> get currentPathIds => _folderStack.map((e) => e.id).toList();
   String? get currentFolderId => _folderStack.isNotEmpty ? _folderStack.last.id : null;
   String get searchQuery => _searchQuery;
   List<SearchResult> get searchResults => _searchResults;
   bool get isSearching => _isSearching;
   bool get isGridView => _isGridView;
+  bool get isDragging => _isDragging;
+
+  void setDragging(bool value) {
+    if (_isDragging == value) return;
+    _isDragging = value;
+    notifyListeners();
+  }
 
   HomeStateManager() {
     loadBlocks();
@@ -47,6 +56,14 @@ class HomeStateManager with ChangeNotifier {
   Future<void> loadFolderContents(String folderId, String folderName) async {
     _folderStack.add(_FolderEntry(folderId, folderName));
     await _refreshFolder(folderId);
+  }
+
+  Future<void> loadFolderWithChain(List<BlockNode> chain) async {
+    _folderStack.clear();
+    for (final node in chain) {
+      _folderStack.add(_FolderEntry(node.id, node.blockContent.content ?? 'Untitled'));
+    }
+    await _refreshFolder(chain.last.id);
   }
 
   Future<void> _refreshFolder(String folderId) async {
@@ -90,6 +107,11 @@ class HomeStateManager with ChangeNotifier {
 
   Future<void> onDroppedToRoot(BlockNode dropped) async {
     await BlockDatabase.instance.updateBlockParent(dropped.id, null);
+    await refreshCurrentView();
+  }
+
+  Future<void> moveNodeToParent(BlockNode node, String? parentId) async {
+    await BlockDatabase.instance.updateBlockParent(node.id, parentId);
     await refreshCurrentView();
   }
 

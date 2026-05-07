@@ -94,23 +94,41 @@ class _HomePageState extends State<HomePage> {
                                 onDroppedToRoot: stateManager.onDroppedToRoot,
                               ),
                               Expanded(
-                                child: BlockListView(
-                                  nodes: stateManager.nodes,
-                                  isGridView: stateManager.isGridView,
-                                  onDelete: stateManager.deleteNode,
-                                  onTap:
-                                      (context, order, {node}) =>
-                                          navigationService.navigateToEditor(
-                                            context,
-                                            order,
-                                            node: node,
-                                          ),
-                                  onDroppedOntoFolder:
-                                      stateManager.onDroppedOntoFolder,
-                                  onDroppedToRoot: stateManager.onDroppedToRoot,
-                                  onFolderTap:
-                                      (folder) => navigationService
-                                          .navigateToFolder(folder),
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 280),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                        opacity: animation,
+                                        child: SlideTransition(
+                                          position: Tween<Offset>(
+                                            begin: const Offset(0.04, 0),
+                                            end: Offset.zero,
+                                          ).animate(animation),
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: BlockListView(
+                                    key: ValueKey(stateManager.currentFolderId),
+                                    nodes: stateManager.nodes,
+                                    isGridView: stateManager.isGridView,
+                                    onDelete: stateManager.deleteNode,
+                                    onTap:
+                                        (context, order, {node}) =>
+                                            navigationService.navigateToEditor(
+                                              context,
+                                              order,
+                                              node: node,
+                                            ),
+                                    onDroppedOntoFolder:
+                                        stateManager.onDroppedOntoFolder,
+                                    onDroppedToRoot:
+                                        stateManager.onDroppedToRoot,
+                                    onFolderTap:
+                                        (folder) => navigationService
+                                            .navigateToFolder(folder),
+                                  ),
                                 ),
                               ),
                             ],

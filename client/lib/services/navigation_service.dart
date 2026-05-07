@@ -46,7 +46,25 @@ class NavigationService {
 
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
+      PageRouteBuilder(
+        pageBuilder: (_, __, ___) => Editor(node: editorNode),
+        transitionDuration: const Duration(milliseconds: 350),
+        reverseTransitionDuration: const Duration(milliseconds: 300),
+        transitionsBuilder: (_, animation, __, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(1.0, 0),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          );
+        },
+      ),
     );
 
     await stateManager.refreshCurrentView();
@@ -84,15 +102,31 @@ class NavigationService {
   }
 
   void navigateToBlockFromSearch(BuildContext context, SearchResult result) {
-    final node = stateManager.findNodeById(result.blockId, stateManager.nodes);
     switch (result.blockType) {
       case "folder":
-        navigateToFolder(node!);
+        _navigateToFolderFromSearch(result.blockId);
       case "note":
+        final node = stateManager.findNodeById(result.blockId, stateManager.nodes);
         navigateToEditor(context, 0, node: node);
       default:
         final parentNode = stateManager.findNodeById(result.noteId, stateManager.nodes);
         navigateToEditor(context, 0, node: parentNode);
     }
+  }
+
+  Future<void> _navigateToFolderFromSearch(String folderId) async {
+    final folder = stateManager.findNodeById(folderId, stateManager.nodes);
+    if (folder == null) return;
+
+    final chain = <BlockNode>[folder];
+    String? parentId = folder.parentId;
+    while (parentId != null) {
+      final ancestor = stateManager.findNodeById(parentId, stateManager.nodes);
+      if (ancestor == null) break;
+      chain.insert(0, ancestor);
+      parentId = ancestor.parentId;
+    }
+
+    await stateManager.loadFolderWithChain(chain);
   }
 }
