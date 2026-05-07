@@ -318,19 +318,28 @@ class RichTextEditorState extends State<RichTextEditor> {
       return;
     }
 
+    // if the block is not yet a paragraph, turn
+    // it into one before deleting it
     if (editorBlock.node.type != BlockType.paragraph) {
-      print("here");
       setState(() {
         editorBlock.node.type = BlockType.paragraph;
       });
       return;
     }
 
-    // Checking if this is not the last block
     if (index == editorBlocks.length - 1) {
+      // In case the focused block is the last one
       if (_isPrecededByProtectedBlock(index)) {
+        // Do not delete the last non protected block
         _focusClosestNonProtectedAbove(index);
         return;
+      } else {
+        setState(() {
+          widget.node.children!.remove(index);
+          editorBlocks.removeAt(index);
+          focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
+        });
+        _focusClosestNonProtectedAbove(index);
       }
     } else {
       setState(() {
