@@ -312,11 +312,21 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _deleteBlock(EditorBlock editorBlock) {
+    // Getting the index of the block
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) {
       return;
     }
 
+    if (editorBlock.node.type != BlockType.paragraph) {
+      print("here");
+      setState(() {
+        editorBlock.node.type = BlockType.paragraph;
+      });
+      return;
+    }
+
+    // Checking if this is not the last block
     if (index == editorBlocks.length - 1) {
       if (_isPrecededByProtectedBlock(index)) {
         _focusClosestNonProtectedAbove(index);
