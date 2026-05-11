@@ -32,10 +32,4 @@ class Block {
     required this.updatedAt,
     this.metadata,
   });
-
-  /// Check if this block is an image block
-  bool get isImage => type == BlockType.image;
-
-  /// Get image URL for image blocks
-  String? get imageUrl => isImage ? (metadata?['url'] as String?) : null;
 }
