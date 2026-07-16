@@ -143,7 +143,7 @@ class BlockContentDatabase {
     return BlockContent(
       id: result[0]['id'] as String,
       blockId: result[0]['block_id'] as String,
-      content: result[0]['content'] as String,
+      content: result[0]['content'] as String?,
       createdAt: DateTime.fromMillisecondsSinceEpoch(
         result[0]['created_at'] as int,
       ),
@@ -173,7 +173,7 @@ class BlockContentDatabase {
       return BlockContent(
         id: row['id'] as String,
         blockId: row['block_id'] as String,
-        content: row['content'] as String,
+        content: row['content'] as String?,
         createdAt: DateTime.fromMillisecondsSinceEpoch(
           row['created_at'] as int,
         ),
