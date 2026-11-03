@@ -1,0 +1,77 @@
+import 'dart:io';
+
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/ocr_service.dart';
+
+import 'package:flutter/foundation.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
+
+/// Makes the content of images and PDFs searchable (FR-9.3, FR-9.4): extracts
+/// their text and stores it in the full-text index of the media block.
+///
+/// Extraction is best effort and runs in the background: a failure (no
+/// Tesseract on desktop, scanned PDF without text, corrupt file) just leaves
+/// the file unindexed.
+class MediaIndexer {
+  MediaIndexer._();
+
+  /// Upper bound of indexed text per file.
+  static const maxChars = 500000;
+
+  /// Extracts and indexes the text of the media block [blockId]. [reference]
+  /// is the block content (an attachment reference or a legacy path).
+  /// Returns the indexed text, or null if there was none.
+  static Future<String?> index(
+    String blockId,
+    BlockType type,
+    String reference,
+  ) async {
+    try {
+      final path = AttachmentStore.instance.resolve(reference);
+      final text = switch (type) {
+        BlockType.document => await pdfText(path),
+        BlockType.image => await _ocr(path),
+        _ => null,
+      };
+      final clean = normalize(text ?? '');
+      if (clean.isEmpty) return null;
+
+      await BlockContentDatabase.instance.indexExtractedText(blockId, clean);
+      return clean;
+    } catch (e) {
+      debugPrint('Indexing $reference failed: $e');
+      return null;
+    }
+  }
+
+  /// All the text of the PDF at [path], extracted in a background isolate.
+  static Future<String> pdfText(String path) =>
+      compute(_extractPdfText, path);
+
+  /// Collapses whitespace and bounds the length.
+  @visibleForTesting
+  static String normalize(String text) {
+    final clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return clean.length <= maxChars ? clean : clean.substring(0, maxChars);
+  }
+
+  static Future<String> _ocr(String path) async {
+    final service = OcrService();
+    try {
+      return (await service.recognizeFromFile(path)).text;
+    } finally {
+      await service.dispose();
+    }
+  }
+}
+
+String _extractPdfText(String path) {
+  final document = PdfDocument(inputBytes: File(path).readAsBytesSync());
+  try {
+    return PdfTextExtractor(document).extractText();
+  } finally {
+    document.dispose();
+  }
+}

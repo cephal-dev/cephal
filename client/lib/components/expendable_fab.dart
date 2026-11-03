@@ -15,10 +15,10 @@ class CephalExpandableFab extends StatefulWidget {
   final List<Widget> children;
 
   @override
-  State<CephalExpandableFab> createState() => _CephalExpandableFabState();
+  State<CephalExpandableFab> createState() => CephalExpandableFabState();
 }
 
-class _CephalExpandableFabState extends State<CephalExpandableFab>
+class CephalExpandableFabState extends State<CephalExpandableFab>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _expandAnimation;
@@ -44,6 +44,21 @@ class _CephalExpandableFabState extends State<CephalExpandableFab>
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  /// The expandable FAB that contains [context], if any.
+  static CephalExpandableFabState? of(BuildContext context) =>
+      context.findAncestorStateOfType<CephalExpandableFabState>();
+
+  bool get isOpen => _open;
+
+  /// Collapses the FAB (no-op when it is already closed).
+  void close() {
+    if (!_open) return;
+    setState(() {
+      _open = false;
+      _controller.reverse();
+    });
   }
 
   void _toggle() {
@@ -180,10 +195,16 @@ class _ExpandingActionButton extends StatelessWidget {
 
 @immutable
 class ActionButton extends StatelessWidget {
-  const ActionButton({super.key, this.onPressed, required this.icon});
+  const ActionButton({
+    super.key,
+    this.onPressed,
+    required this.icon,
+    this.tooltip,
+  });
 
   final VoidCallback? onPressed;
   final Widget icon;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -194,8 +215,17 @@ class ActionButton extends StatelessWidget {
       color: theme.colorScheme.secondary,
       elevation: 4,
       child: IconButton(
-        onPressed: onPressed,
+        // Choosing an action folds the FAB back, so it is closed when the user
+        // returns from the note or the picker it opened.
+        onPressed:
+            onPressed == null
+                ? null
+                : () {
+                  onPressed!();
+                  CephalExpandableFabState.of(context)?.close();
+                },
         icon: icon,
+        tooltip: tooltip,
         color: theme.colorScheme.onSecondary,
       ),
     );

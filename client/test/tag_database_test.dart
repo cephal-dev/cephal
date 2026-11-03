@@ -63,7 +63,7 @@ void main() {
     db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
-        version: 6,
+        version: 7,
         onCreate: BlockDatabase.onCreate,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       ),

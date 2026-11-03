@@ -3,6 +3,7 @@ import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/note_link_suggestion.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -66,6 +67,39 @@ class BlockContentDatabase {
     );
   }
 
+  /// What is searchable for a block. A media block's content is a file
+  /// reference, which is useless to search: index the text extracted from the
+  /// file (OCR, PDF text) instead.
+  Future<String> _ftsContent(
+    DatabaseExecutor db,
+    Block block,
+    String? content,
+  ) async {
+    if (block.type != BlockType.image && block.type != BlockType.document) {
+      return content ?? '';
+    }
+    return await BlockPropertyDatabase.getValue(
+          db,
+          block.id,
+          BlockPropertyDatabase.keyExtractedText,
+        ) ??
+        '';
+  }
+
+  /// Stores the text extracted from a media file and makes it searchable.
+  Future<void> indexExtractedText(String blockId, String text) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await BlockPropertyDatabase.setValue(
+        txn,
+        blockId,
+        BlockPropertyDatabase.keyExtractedText,
+        text,
+      );
+      await _upsertFts(txn, blockId, text);
+    });
+  }
+
   Future<void> _deleteFts(DatabaseExecutor db, String blockId) async {
     await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
       blockId,
@@ -89,7 +123,11 @@ class BlockContentDatabase {
       'created_at': blockContent.createdAt.millisecondsSinceEpoch,
       'updated_at': blockContent.updatedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-    await _upsertFts(db, block.id, blockContent.content ?? '');
+    await _upsertFts(
+      db,
+      block.id,
+      await _ftsContent(db, block, blockContent.content),
+    );
   }
 
   Future<void> updateBlockContent(
@@ -108,7 +146,11 @@ class BlockContentDatabase {
       where: 'id = ?',
       whereArgs: [blockContent.id],
     );
-    await _upsertFts(db, block.id, blockContent.content ?? '');
+    await _upsertFts(
+      db,
+      block.id,
+      await _ftsContent(db, block, blockContent.content),
+    );
   }
 
   Future<void> upsertBlockContent(
@@ -210,7 +252,51 @@ class BlockContentDatabase {
   ///   listItem    × 1.5
   ///   paragraph   × 1.0  (baseline)
   ///   others      × 1.0
-  Future<List<SearchResult>> searchBlocks(String query) async {
+  Future<List<SearchResult>> searchBlocks(String query) async =>
+      _withMediaTitles(await _searchBlocksRaw(query));
+
+  /// For an image or a PDF the indexed text is its OCR / extracted content,
+  /// which is no use as a result line, and its note title is the file
+  /// reference. Show the file name instead: the text only makes it findable.
+  Future<List<SearchResult>> _withMediaTitles(List<SearchResult> results) async {
+    bool isMedia(SearchResult r) =>
+        r.blockType == BlockType.image.name ||
+        r.blockType == BlockType.document.name;
+
+    final media = results.where(isMedia).toList();
+    if (media.isEmpty) return results;
+
+    final db = await database;
+    final ids = media.map((r) => r.blockId).toList();
+    final rows = await db.rawQuery(
+      'SELECT block_id, content FROM block_content '
+      'WHERE block_id IN (${List.filled(ids.length, '?').join(',')})',
+      ids,
+    );
+    final nameById = {
+      for (final row in rows)
+        row['block_id'] as String:
+            ((row['content'] as String?) ?? '').split('/').last,
+    };
+
+    return [
+      for (final r in results)
+        if (!isMedia(r))
+          r
+        else
+          SearchResult(
+            blockId: r.blockId,
+            blockType: r.blockType,
+            content: nameById[r.blockId] ?? '',
+            noteId: r.noteId,
+            // At the root the "note" is the media block itself, whose title
+            // would be its file reference.
+            noteTitle: r.noteId == r.blockId ? '' : r.noteTitle,
+          ),
+    ];
+  }
+
+  Future<List<SearchResult>> _searchBlocksRaw(String query) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return [];
 
@@ -354,6 +440,11 @@ class BlockContentDatabase {
     final seen = <String>{};
     final suggestions = <NoteLinkSuggestion>[];
     for (final r in ftsResults) {
+      // Only notes can be linked: a file found by its text is not a note.
+      if (r.blockType == BlockType.image.name ||
+          r.blockType == BlockType.document.name) {
+        continue;
+      }
       if (excludeNoteId != null && r.noteId == excludeNoteId) continue;
       if (r.noteTitle.isEmpty) continue;
       if (!seen.contains(r.noteId)) {

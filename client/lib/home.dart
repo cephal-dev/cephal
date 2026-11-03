@@ -9,10 +9,16 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
+import 'package:Cephal/services/quick_note_shortcut.dart';
+import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
+
+import 'package:share_handler/share_handler.dart';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:quick_actions/quick_actions.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -29,9 +35,58 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     shareHandlerService = context.read<ShareHandlerService>();
-    shareHandlerService.initAndListen((media) {
-      shareHandlerService.handleSharedMedia(media);
+    shareHandlerService.initAndListen(_onShared);
+    _initQuickActions();
+
+    // Ctrl/Cmd+N works from anywhere on desktop, whatever has the focus.
+    if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+      _quickNoteShortcut = QuickNoteShortcut(_quickNote)..attach();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Quick capture (FR-4.8)
+  // ---------------------------------------------------------------------------
+
+  static const _newNoteShortcut = 'new_note';
+
+  QuickNoteShortcut? _quickNoteShortcut;
+
+  /// Long-press on the app icon offers "New note", which opens an empty note
+  /// in the Inbox (Android and iOS).
+  void _initQuickActions() {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+
+    const quickActions = QuickActions();
+    quickActions.initialize((type) {
+      if (type != _newNoteShortcut) return;
+      // On a cold start this fires before the first frame is built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _quickNote();
+      });
     });
+    quickActions.setShortcutItems(const [
+      ShortcutItem(type: _newNoteShortcut, localizedTitle: 'New note'),
+    ]);
+  }
+
+  Future<void> _quickNote() => navigationService.quickNote(context);
+
+  /// Saves content shared from another app into the Inbox (FR-9.2).
+  Future<void> _onShared(SharedMedia media) async {
+    final result = await CaptureService().handleShared(media);
+    await stateManager.refreshCurrentView();
+    if (!mounted) return;
+
+    final message =
+        result.saved == 0
+            ? 'Nothing to save from this share'
+            : 'Saved ${result.saved} ${result.saved == 1 ? 'item' : 'items'} '
+                'to ${CaptureService.inboxName}'
+                '${result.skipped > 0 ? ' (${result.skipped} unsupported skipped)' : ''}';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ---------------------------------------------------------------------------
@@ -85,7 +140,7 @@ class _HomePageState extends State<HomePage> {
                             results: stateManager.searchResults,
                             onTap:
                                 (result) => navigationService
-                                      .navigateToBlockFromSearch(context, result),
+                                    .navigateToBlockFromSearch(context, result),
                           )
                           : Column(
                             children: [
@@ -98,8 +153,8 @@ class _HomePageState extends State<HomePage> {
                                   duration: const Duration(milliseconds: 280),
                                   switchInCurve: Curves.easeOutCubic,
                                   switchOutCurve: Curves.easeInCubic,
-                                  transitionBuilder: (child, animation) =>
-                                      FadeTransition(
+                                  transitionBuilder:
+                                      (child, animation) => FadeTransition(
                                         opacity: animation,
                                         child: SlideTransition(
                                           position: Tween<Offset>(
@@ -143,6 +198,7 @@ class _HomePageState extends State<HomePage> {
                     context,
                     stateManager.nodes.length,
                   ),
+              onQuickNote: _quickNote,
               onPickImage: () async {
                 final path = await mediaPickerService.pickImage();
                 if (path != null) {
@@ -171,6 +227,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _quickNoteShortcut?.detach();
     shareHandlerService.dispose();
     super.dispose();
   }

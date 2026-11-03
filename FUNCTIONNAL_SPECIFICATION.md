@@ -166,7 +166,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.7** The user can sort the home list (manual, title, created, modified). [ ]
 
-**FR-4.8** A **quick-capture inbox**: one action creates a note in an "Inbox" and puts the cursor in it, from anywhere. Content received via the system share sheet also lands in the Inbox. [ ]
+**FR-4.8** A **quick-capture inbox**: one action creates a note in an "Inbox" and puts the cursor in it, from anywhere. Content received via the system share sheet also lands in the Inbox. [x] *(button, app-icon shortcut and Ctrl/Cmd+N on the home screen)*
 
 **FR-4.9** The home list stays responsive with thousands of root-level items (virtualised rendering). [ ]
 
@@ -239,7 +239,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 | FR-7.3 | Results show the note title and a snippet of the matching block; tapping opens the note | [x] |
 | FR-7.4 | Fuzzy matching tolerates typos | [ ] |
 | FR-7.5 | Filters: tag, date range, block/note type, source | [ ] |
-| FR-7.6 | Search covers text extracted from PDFs and images (see §9) | [ ] |
+| FR-7.6 | Search covers text extracted from PDFs and images (see §9) | [x] |
 | FR-7.7 | The index can be rebuilt from the blocks (maintenance action) | [ ] |
 
 ### 7.2 Semantic search (v1, local)
@@ -276,11 +276,11 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-9.1** Images and PDFs can be added from the file picker. [x]
 
-**FR-9.2** The app registers as a **share target** on Android and iOS. Shared text becomes a note (or a bookmark if it is a URL); shared images and PDFs become media blocks in the Inbox. [~] *(listener wired; content is only logged)*
+**FR-9.2** The app registers as a **share target** on Android and iOS. Shared text becomes a note (or a bookmark if it is a URL); shared images and PDFs become media blocks in the Inbox. [~] *(done on Android; iOS needs a Share Extension)*
 
-**FR-9.3** **OCR runs on-device**: ML Kit on mobile, Tesseract on desktop. The recognised text is stored with the image block and searchable. [~] *(service exists, not called)*
+**FR-9.3** **OCR runs on-device**: ML Kit on mobile, Tesseract on desktop. The recognised text is stored with the image block and searchable. [~] *(wired and indexed; not yet tested on a device)*
 
-**FR-9.4** Text is extracted from PDFs and indexed for search. [ ] *(work exists on branch `41-extract-text-from-pdf-automatically`)*
+**FR-9.4** Text is extracted from PDFs and indexed for search. [x]
 
 **FR-9.5** PDFs open in an in-app viewer. [x]
 

@@ -2,12 +2,13 @@ import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
-import 'package:Cephal/services/factories/block_content_factory.dart';
-import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/utils/one_at_a_time.dart';
 
 import 'package:flutter/material.dart';
 
@@ -20,13 +21,18 @@ class NavigationService {
     BuildContext context,
     int order, {
     BlockNode? node,
+    String? parentId,
   }) async {
     BlockNode editorNode;
+
+    // Only notes have an editor. Saving a media block from it would overwrite
+    // its file reference with an empty content.
+    if (node != null && node.type != BlockType.note) return;
 
     if (node == null) {
       editorNode = BlockNode.NoteFromScratch(
         order + 1,
-        parentId: stateManager.currentFolderId,
+        parentId: parentId ?? stateManager.currentFolderId,
       );
     } else {
       // Load children from the DB before opening the editor.
@@ -75,21 +81,29 @@ class NavigationService {
   /// (root or inside the current folder) and saves it directly to the DB.
   /// No editor is opened — media blocks are first-class home items.
   Future<void> addMediaBlock(String filePath, BlockType fileType) async {
-    // The block references an app-owned copy, not the original file.
-    final reference = await AttachmentStore.instance.import(filePath);
-    final block = BlockFactory.create(
-      type: fileType,
-      parent: stateManager.currentFolderId,
-      order: stateManager.nodes.length.toDouble() + 1,
+    // Copies the file into the app and indexes its text in the background.
+    await CaptureService().addMedia(
+      filePath,
+      fileType,
+      parentId: stateManager.currentFolderId,
     );
-    final content = BlockContentFactory.create(
-      blockId: block.id,
-      content: reference,
-    );
-    await BlockDatabase.instance.insertBlock(block);
-    await BlockContentDatabase.instance.insertBlockContent(content, block);
     await stateManager.refreshCurrentView();
   }
+
+  /// Quick capture (FR-4.8): opens an empty note in the Inbox, whatever folder
+  /// is showing, ready to type in.
+  ///
+  /// Ignored while a quick note is still open (or being opened), so pressing
+  /// Ctrl+N twice, or inside the note it opened, does not stack another one.
+  Future<void> quickNote(BuildContext context) => _quickNote.run(() async {
+    final capture = CaptureService();
+    final inbox = await capture.ensureInbox();
+    final order = await capture.nextOrder(inbox);
+    if (!context.mounted) return;
+    await navigateToEditor(context, order.floor(), parentId: inbox);
+  });
+
+  final _quickNote = OneAtATime();
 
   /// Opens the note [noteId] wherever it lives (any folder).
   Future<void> openNoteById(BuildContext context, String noteId) async {
@@ -124,12 +138,41 @@ class NavigationService {
       case "folder":
         _navigateToFolderFromSearch(result.blockId);
       case "note":
-        final node = stateManager.findNodeById(result.blockId, stateManager.nodes);
+        final node = stateManager.findNodeById(
+          result.blockId,
+          stateManager.nodes,
+        );
         navigateToEditor(context, 0, node: node);
+      case "document":
+        _openDocumentFromSearch(context, result.blockId);
+      case "image":
+        // The image lives in a folder: show that folder (nothing to do at root).
+        if (result.noteId != result.blockId) {
+          _navigateToFolderFromSearch(result.noteId);
+        }
       default:
-        final parentNode = stateManager.findNodeById(result.noteId, stateManager.nodes);
+        final parentNode = stateManager.findNodeById(
+          result.noteId,
+          stateManager.nodes,
+        );
         navigateToEditor(context, 0, node: parentNode);
     }
+  }
+
+  Future<void> _openDocumentFromSearch(
+    BuildContext context,
+    String blockId,
+  ) async {
+    final content = await BlockContentDatabase.instance.selectBlockContent(
+      blockId,
+    );
+    final reference = content.content;
+    if (reference == null || reference.isEmpty || !context.mounted) return;
+    await PdfViewerPage.open(
+      context,
+      AttachmentStore.instance.resolve(reference),
+      reference.split('/').last,
+    );
   }
 
   Future<void> _navigateToFolderFromSearch(String folderId) async {

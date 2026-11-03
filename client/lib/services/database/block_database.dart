@@ -1,9 +1,11 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -13,6 +15,11 @@ class BlockDatabase {
   static final BlockDatabase instance = BlockDatabase._privateConstructor();
 
   static Database? _database;
+
+  /// Lets tests run the singleton services against an in-memory database.
+  @visibleForTesting
+  static void useDatabaseForTesting(Database? database) =>
+      _database = database;
 
   Future<Database> get database async {
     if (_database != null) return _database!;
@@ -24,7 +31,7 @@ class BlockDatabase {
     final path = join(await getDatabasesPath(), 'pkm_database.db');
     return await openDatabase(
       path,
-      version: 6,
+      version: 7,
       onConfigure: _onConfigure,
       onCreate: onCreate,
       onUpgrade: _onUpgrade,
@@ -93,6 +100,10 @@ class BlockDatabase {
       // Note titles must be unique (FR-2.6).
       await NoteTitles.dedupeExisting(db);
     }
+    if (oldVersion < 7) {
+      // The block_property table was declared but never created.
+      await BlockPropertyDatabase.onCreate(db, newVersion);
+    }
     if (oldVersion < 6) {
       // Tags (FR-6.x): index the tags already typed in existing blocks.
       await TagDatabase.onCreate(db, newVersion);
@@ -123,6 +134,7 @@ class BlockDatabase {
     await BlockContentDatabase.onCreate(db, version);
     await LinkDatabase.onCreate(db, version);
     await TagDatabase.onCreate(db, version);
+    await BlockPropertyDatabase.onCreate(db, version);
 
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_block_content_block_id ON block_content(block_id)',

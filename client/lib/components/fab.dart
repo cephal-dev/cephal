@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 class CephalFab extends StatelessWidget {
   final bool isVisible;
   final VoidCallback onAddNote;
+  final VoidCallback onQuickNote;
   final VoidCallback onPickImage;
   final VoidCallback onPickPdf;
 
@@ -12,6 +13,7 @@ class CephalFab extends StatelessWidget {
     super.key,
     required this.isVisible,
     required this.onAddNote,
+    required this.onQuickNote,
     required this.onPickImage,
     required this.onPickPdf,
   });
@@ -26,14 +28,22 @@ class CephalFab extends StatelessWidget {
         ActionButton(
           icon: const Icon(Icons.note_add_outlined),
           onPressed: onAddNote,
+          tooltip: 'New note',
+        ),
+        ActionButton(
+          icon: const Icon(Icons.bolt),
+          onPressed: onQuickNote,
+          tooltip: 'Quick note (Inbox)',
         ),
         ActionButton(
           icon: const Icon(Icons.image_outlined),
           onPressed: onPickImage,
+          tooltip: 'Add image',
         ),
         ActionButton(
           icon: const Icon(Icons.picture_as_pdf_outlined),
           onPressed: onPickPdf,
+          tooltip: 'Add PDF',
         ),
       ],
     );

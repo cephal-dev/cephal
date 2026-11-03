@@ -73,13 +73,14 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `tree_node.dart` — generic tree node with child unloading; `node.dart` and `workspace.dart` are empty placeholders
 
 - **`client/lib/services/`** — Data and app services
-  - `database/` — `BlockDatabase` (owns the DB, version 6, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase` — singletons via `instance`
+  - `database/` — `BlockDatabase` (owns the DB, version 7, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase` — singletons via `instance`
   - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory`
   - `home_state_manager.dart` — home screen state (current folder and chain, drag state, delete, move)
   - `navigation_service.dart` — note/folder/PDF navigation
   - `media_picker_service.dart` — image and PDF picking
-  - `share_handler_service.dart` — receives shared content; processing is still a TODO (only logs)
-  - `ocr_service.dart` — on-device OCR (ML Kit mobile, Tesseract desktop); not called anywhere yet
+  - `share_handler_service.dart` — receives content shared by other apps (including content received while the app was closed)
+  - `capture_service.dart` — Inbox folder, notes/bookmarks/media created from shared or captured content
+  - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
 - **`client/lib/repositories/block_repository.dart`** — database abstraction used by the home screen
 
@@ -117,7 +118,9 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `url_launcher` — open links in the browser
 - `file_picker` — image and PDF picking
 - `syncfusion_flutter_pdfviewer` — in-app PDF viewer
-- `share_handler` — receive shared content from the OS
+- `share_handler` — receive shared content from the OS (Android; iOS needs a Share Extension)
+- `quick_actions` — app-icon shortcut "New note" (quick capture)
+- `syncfusion_flutter_pdf` — PDF text extraction
 - `google_mlkit_text_recognition` — OCR on Android/iOS
 
 ### State Management
@@ -126,14 +129,14 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - Database singletons are reached through `BlockRepository` and services
 - Editor state is local `StatefulWidget` state inside `RichTextEditor`
 
-### Database Schema (SQLite, version 6)
+### Database Schema (SQLite, version 7)
 
 - `block` (id, parent_id, type, order, created_at, updated_at)
 - `block_content` (id, block_id, content, timestamps)
 - `block_content_fts` — FTS5 virtual table over block content, queried with bm25 weighted by block type
 - `links` — resolved `[[Note]]` links between blocks and notes
 - `block_tags` (block_id, tag) — index of the `#tags` in each child block; rebuilt on save, the block text is the source of truth
-- `block_property` (id, block_id, key, value, timestamps) — nothing reads or writes it yet
+- `block_property` (id, block_id, key, value, timestamps) — internal use: `system = inbox` marks the Inbox folder, `extracted_text` holds OCR / PDF text. No user-facing UI yet
 
 Migrations are additive.
 

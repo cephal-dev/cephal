@@ -1,6 +1,7 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_property.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -15,7 +16,7 @@ class BlockPropertyDatabase {
   static Future<void> onCreate(Database db, int version) async {
     // Blocks table
     await db.execute('''
-      CREATE TABLE block_property (
+      CREATE TABLE IF NOT EXISTS block_property (
         id TEXT PRIMARY KEY,
         block_id TEXT NOT NULL,
         key TEXT NOT NULL,
@@ -25,6 +26,66 @@ class BlockPropertyDatabase {
         FOREIGN KEY(block_id) REFERENCES block(id) ON DELETE CASCADE
       )
     ''');
+  }
+
+  /// Property keys used by the app.
+  static const keySystem = 'system'; // e.g. 'inbox' on the Inbox folder
+  static const keyExtractedText = 'extracted_text'; // OCR / PDF text
+
+  /// Sets [key] on [blockId], replacing any previous value.
+  static Future<void> setValue(
+    DatabaseExecutor db,
+    String blockId,
+    String key,
+    String value,
+  ) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final updated = await db.update(
+      'block_property',
+      {'value': value, 'updated_at': now},
+      where: 'block_id = ? AND key = ?',
+      whereArgs: [blockId, key],
+    );
+    if (updated > 0) return;
+    await db.insert('block_property', {
+      'id': IdFactory.generate(),
+      'block_id': blockId,
+      'key': key,
+      'value': value,
+      'created_at': now,
+      'updated_at': now,
+    });
+  }
+
+  static Future<String?> getValue(
+    DatabaseExecutor db,
+    String blockId,
+    String key,
+  ) async {
+    final rows = await db.query(
+      'block_property',
+      columns: ['value'],
+      where: 'block_id = ? AND key = ?',
+      whereArgs: [blockId, key],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+
+  /// The id of a block that has [key] = [value], or null.
+  static Future<String?> findBlockWith(
+    DatabaseExecutor db,
+    String key,
+    String value,
+  ) async {
+    final rows = await db.query(
+      'block_property',
+      columns: ['block_id'],
+      where: 'key = ? AND value = ?',
+      whereArgs: [key, value],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['block_id'] as String;
   }
 
   Future<void> insertBlockProperty(

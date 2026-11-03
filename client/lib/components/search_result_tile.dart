@@ -22,7 +22,7 @@ class SearchResultTile extends StatelessWidget {
       leading: Icon(icon, size: 20),
       title: Text(result.content, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle:
-          isNoteTitle
+          isNoteTitle || result.noteTitle.isEmpty
               ? null
               : Text(
                 result.noteTitle,
@@ -51,6 +51,10 @@ class SearchResultTile extends StatelessWidget {
         return Icons.code;
       case 'folder':
         return Icons.folder;
+      case 'document':
+        return Icons.picture_as_pdf_outlined;
+      case 'image':
+        return Icons.image_outlined;
       default:
         return Icons.notes;
     }
