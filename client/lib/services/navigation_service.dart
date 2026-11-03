@@ -8,6 +8,7 @@ import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/utils/one_at_a_time.dart';
 
 import 'package:flutter/material.dart';
 
@@ -91,13 +92,18 @@ class NavigationService {
 
   /// Quick capture (FR-4.8): opens an empty note in the Inbox, whatever folder
   /// is showing, ready to type in.
-  Future<void> quickNote(BuildContext context) async {
+  ///
+  /// Ignored while a quick note is still open (or being opened), so pressing
+  /// Ctrl+N twice, or inside the note it opened, does not stack another one.
+  Future<void> quickNote(BuildContext context) => _quickNote.run(() async {
     final capture = CaptureService();
     final inbox = await capture.ensureInbox();
     final order = await capture.nextOrder(inbox);
     if (!context.mounted) return;
     await navigateToEditor(context, order.floor(), parentId: inbox);
-  }
+  });
+
+  final _quickNote = OneAtATime();
 
   /// Opens the note [noteId] wherever it lives (any folder).
   Future<void> openNoteById(BuildContext context, String noteId) async {
