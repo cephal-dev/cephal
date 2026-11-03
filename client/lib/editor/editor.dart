@@ -5,6 +5,7 @@ import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/note_rename_events.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
@@ -101,6 +102,12 @@ class _EditorState extends State<Editor> {
       for (final id in deletedIds) {
         await BlockDatabase.instance.deleteBlock(id, txn: txn);
       }
+
+      // 4. Index the tags of every block (FR-6.2).
+      await TagDatabase.syncTags(txn, {
+        for (final child in currentChildren)
+          child.id: BlockParser.extractTags(child.blockContent.content ?? ''),
+      });
 
       if (renamedFrom != null) {
         await LinkDatabase.rewriteLinkText(txn, renamedFrom, newTitle);

@@ -32,7 +32,9 @@ Future<void> _block(
     'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
     [content ?? '', id],
   );
-  await TagDatabase.syncTags(db, {id: BlockParser.extractTags(content ?? '')});
+  if (type != 'note') {
+    await TagDatabase.syncTags(db, {id: BlockParser.extractTags(content ?? '')});
+  }
 }
 
 Future<String?> _content(String blockId) async {
@@ -67,7 +69,8 @@ void main() {
       ),
     );
     await _block('n1', 'note', 'Alpha');
-    await _block('n2', 'note', 'Beta #topic');
+    await _block('n2', 'note', 'Beta');
+    await _block('h2', 'heading1', 'Beta #topic', parentId: 'n2', order: 0);
     await _block('a1', 'paragraph', 'about #topic/sub and #idea',
         parentId: 'n1', order: 1);
     await _block('a2', 'paragraph', 'more #idea', parentId: 'n1', order: 2);
@@ -97,7 +100,7 @@ void main() {
       expect(usages.keys.toSet(), {'topic', 'topic/sub', 'idea'});
       expect(usages['idea']!.blockCount, 2);
       expect(usages['idea']!.noteCount, 1);
-      // a1 (topic/sub), b1 and the title of n2 carry topic or a child.
+      // a1 (topic/sub), b1 and the title h2 carry topic or a child.
       expect(usages['topic']!.blockCount, 3);
       expect(usages['topic']!.noteCount, 2);
       expect(usages['topic/sub']!.blockCount, 1);
@@ -114,15 +117,15 @@ void main() {
     test('includes nested tags and groups by note', () async {
       final blocks = await TagDatabase.blocksForTag(db, 'topic');
 
-      expect(blocks.map((b) => b.blockId), containsAll(['a1', 'b1', 'n2']));
+      expect(blocks.map((b) => b.blockId), containsAll(['a1', 'b1', 'h2']));
       expect(blocks.map((b) => b.noteId).toSet(), {'n1', 'n2'});
       expect(blocks.firstWhere((b) => b.blockId == 'a1').noteTitle, 'Alpha');
     });
 
-    test('a tag on the note title belongs to that note', () async {
+    test('a tag in the title block belongs to that note', () async {
       final blocks = await TagDatabase.blocksForTag(db, 'topic');
 
-      expect(blocks.firstWhere((b) => b.blockId == 'n2').noteId, 'n2');
+      expect(blocks.firstWhere((b) => b.blockId == 'h2').noteId, 'n2');
     });
 
     test('does not match a longer tag that only shares a prefix', () async {
@@ -142,7 +145,7 @@ void main() {
         (text) => BlockParser.renameTag(text, 'topic', 'theme'),
       );
 
-      expect(changed, 3);
+      expect(changed, 3); // a1, b1, h2
       expect(await _content('a1'), 'about #theme/sub and #idea');
       expect(await _content('b1'), 'only #theme here');
       expect(await _tagsOf('a1'), ['idea', 'theme/sub']);
@@ -151,6 +154,24 @@ void main() {
       );
       expect(fts.single['content'], 'only #theme here');
       expect(await _content('a2'), 'more #idea');
+    });
+
+    test('also rewrites the title stored in the note block', () async {
+      await db.update(
+        'block_content',
+        {'content': 'Beta #topic'},
+        where: 'block_id = ?',
+        whereArgs: ['n2'],
+      );
+
+      await TagDatabase.rewriteTag(
+        db,
+        'topic',
+        (text) => BlockParser.renameTag(text, 'topic', 'theme'),
+      );
+
+      expect(await _content('n2'), 'Beta #theme');
+      expect(await _tagsOf('n2'), isEmpty);
     });
 
     test('deleting keeps the words as plain text', () async {
@@ -171,6 +192,7 @@ void main() {
     await TagDatabase.backfill(db);
 
     expect(await _tagsOf('a1'), ['idea', 'topic/sub']);
-    expect(await _tagsOf('n2'), ['topic']);
+    expect(await _tagsOf('h2'), ['topic']);
+    expect(await _tagsOf('n2'), isEmpty);
   });
 }

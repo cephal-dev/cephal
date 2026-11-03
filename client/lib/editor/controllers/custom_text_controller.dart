@@ -25,37 +25,49 @@ class CustomTextController extends TextEditingController {
     required bool withComposing,
   }) {
     final text = this.text;
-    final matches = BlockParser.parseLinks(text);
+    final links = BlockParser.parseLinks(text);
+    final tags = BlockParser.parseTags(text);
 
-    if (matches.isEmpty) {
+    if (links.isEmpty && tags.isEmpty) {
       return TextSpan(text: text, style: style);
     }
 
     // Recognizers are NOT used here — editable TextFields assert that
     // TapGestureRecognizer is only valid on readOnly fields.
     // Link taps are handled via TextField.onTap in RichTextEditor.
+    final scheme = Theme.of(context).colorScheme;
     final linkStyle = (style ?? const TextStyle()).copyWith(
-      color: Theme.of(context).colorScheme.primary,
+      color: scheme.primary,
       decoration: TextDecoration.underline,
-      decorationColor: Theme.of(context).colorScheme.primary,
+      decorationColor: scheme.primary,
     );
+    final tagStyle = (style ?? const TextStyle()).copyWith(
+      color: scheme.tertiary,
+    );
+
+    // Tags inside links are already excluded by the parser, so the two kinds
+    // of span never overlap.
+    final styled = <(ParsedToken, TextStyle)>[
+      for (final t in links) (t, linkStyle),
+      for (final t in tags) (t, tagStyle),
+    ]..sort((a, b) => a.$1.start.compareTo(b.$1.start));
 
     final spans = <InlineSpan>[];
     int lastEnd = 0;
 
-    for (final match in matches) {
-      if (match.start > lastEnd) {
+    for (final (token, tokenStyle) in styled) {
+      if (token.start > lastEnd) {
         spans.add(
-          TextSpan(text: text.substring(lastEnd, match.start), style: style),
+          TextSpan(text: text.substring(lastEnd, token.start), style: style),
         );
       }
       spans.add(
         TextSpan(
-          text: text.substring(match.start, match.end),
-          style: linkStyle,
+          text: text.substring(token.start, token.end),
+          style: tokenStyle,
         ),
       );
-      lastEnd = match.end;
+      lastEnd = token.end;
     }
 
     if (lastEnd < text.length) {

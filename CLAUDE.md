@@ -73,7 +73,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `tree_node.dart` — generic tree node with child unloading; `node.dart` and `workspace.dart` are empty placeholders
 
 - **`client/lib/services/`** — Data and app services
-  - `database/` — `BlockDatabase` (owns the DB, version 4), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links` table), `BlockPropertyDatabase` — singletons via `instance`
+  - `database/` — `BlockDatabase` (owns the DB, version 6, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase` — singletons via `instance`
   - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory`
   - `home_state_manager.dart` — home screen state (current folder and chain, drag state, delete, move)
   - `navigation_service.dart` — note/folder/PDF navigation
@@ -126,12 +126,13 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - Database singletons are reached through `BlockRepository` and services
 - Editor state is local `StatefulWidget` state inside `RichTextEditor`
 
-### Database Schema (SQLite, version 4)
+### Database Schema (SQLite, version 6)
 
 - `block` (id, parent_id, type, order, created_at, updated_at)
 - `block_content` (id, block_id, content, timestamps)
 - `block_content_fts` — FTS5 virtual table over block content, queried with bm25 weighted by block type
 - `links` — resolved `[[Note]]` links between blocks and notes
+- `block_tags` (block_id, tag) — index of the `#tags` in each child block; rebuilt on save, the block text is the source of truth
 - `block_property` (id, block_id, key, value, timestamps) — nothing reads or writes it yet
 
 Migrations are additive.

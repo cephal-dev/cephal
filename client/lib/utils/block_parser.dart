@@ -71,6 +71,32 @@ class BlockParser {
     ];
   }
 
+  static final _openTagPattern = RegExp(
+    r'(?<![\w/])#([\p{L}\p{N}_-]*(?:/[\p{L}\p{N}_-]*)*)$',
+    unicode: true,
+  );
+
+  /// The tag being typed just before [cursor] (`#par` while typing `#partial`),
+  /// or null. [ParsedToken.start] is the offset of the `#` and
+  /// [ParsedToken.value] the text after it. Nothing is returned inside an
+  /// unclosed `[[link`, where `[[` autocomplete takes over.
+  static ParsedToken? openTagBefore(String text, int cursor) {
+    if (cursor < 1 || cursor > text.length) return null;
+    final before = text.substring(0, cursor);
+    if (before.lastIndexOf('[[') > before.lastIndexOf(']]')) return null;
+    final match = _openTagPattern.firstMatch(before);
+    if (match == null) return null;
+    return ParsedToken(match.start, cursor, match.group(1)!);
+  }
+
+  static final _validTag = RegExp(
+    r'^[\p{L}\p{N}_-]+(?:/[\p{L}\p{N}_-]+)*$',
+    unicode: true,
+  );
+
+  /// Whether [tag] (without `#`) is something the parser would recognise.
+  static bool isValidTag(String tag) => _validTag.hasMatch(tag);
+
   /// Whether [tag] is [parent] or nested under it (`topic/sub` under `topic`).
   static bool isSameOrChildTag(String tag, String parent) =>
       tag == parent || tag.startsWith('$parent/');

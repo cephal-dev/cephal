@@ -5,6 +5,7 @@ import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/formatters/list.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/utils/block_parser.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -27,6 +28,9 @@ class EditorBlock {
   /// Whether the cursor is currently inside an open [[ ... trigger.
   bool _inLinkSearch = false;
 
+  /// Whether the cursor is currently right after an open `#tag`.
+  bool _inTagSearch = false;
+
   // ---------------------------------------------------------------------------
   // Callbacks
   // ---------------------------------------------------------------------------
@@ -41,6 +45,14 @@ class EditorBlock {
 
   /// Called when the user taps a [[Note Title]] rendered link.
   final Future<void> Function(String noteTitle)? onLinkTapped;
+
+  /// Called when the cursor is right after `#partial`; [hashOffset] is the
+  /// index of the `#` in the text.
+  final void Function(EditorBlock self, String partialTag, int hashOffset)?
+  onTagSearchStarted;
+
+  /// Called when the `#` trigger is no longer active for this block.
+  final void Function(EditorBlock self)? onTagSearchEnded;
 
   /// Whether this block is the note title (first block of the note).
   final bool Function()? isTitle;
@@ -61,6 +73,8 @@ class EditorBlock {
     this.onLinkSearchEnded,
     this.onLinkTapped,
     this.onContentChanged,
+    this.onTagSearchStarted,
+    this.onTagSearchEnded,
     this.isTitle,
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
@@ -122,6 +136,22 @@ class EditorBlock {
         onLinkSearchEnded?.call(this);
       }
       _inLinkSearch = foundLink;
+
+      // Detect the `#` tag autocomplete trigger.
+      var openTag =
+          foundLink ? null : BlockParser.openTagBefore(text, cursorPos);
+      // A lone `#`, `##`... at the start of a block is a heading being typed.
+      if (openTag != null &&
+          openTag.value.isEmpty &&
+          RegExp(r'^#*$').hasMatch(text.substring(0, openTag.start))) {
+        openTag = null;
+      }
+      if (openTag != null) {
+        onTagSearchStarted?.call(this, openTag.value, openTag.start);
+      } else if (_inTagSearch) {
+        onTagSearchEnded?.call(this);
+      }
+      _inTagSearch = openTag != null;
     });
 
     focusNode = FocusNode(
@@ -243,6 +273,23 @@ class EditorBlock {
       ),
     );
     _inLinkSearch = false;
+  }
+
+  /// Replaces `#<partial>` (starting at [hashOffset]) up to the cursor with
+  /// `#tag ` and moves the cursor after the trailing space.
+  void insertTag(String tag, int hashOffset) {
+    final text = controller.text;
+    final cursor = controller.selection.baseOffset;
+    final before = text.substring(0, hashOffset);
+    final after = cursor < text.length ? text.substring(cursor) : '';
+    final inserted = '#$tag ';
+    controller.value = TextEditingValue(
+      text: before + inserted + after,
+      selection: TextSelection.collapsed(
+        offset: before.length + inserted.length,
+      ),
+    );
+    _inTagSearch = false;
   }
 
   // ---------------------------------------------------------------------------

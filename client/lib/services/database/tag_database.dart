@@ -28,10 +28,13 @@ class TagDatabase {
     );
   }
 
-  /// Migration: indexes the tags already present in existing blocks.
+  /// Migration: indexes the tags already present in existing blocks. The note
+  /// block itself is skipped: its title is also the first child block.
   static Future<void> backfill(DatabaseExecutor db) async {
     final rows = await db.rawQuery('''
-      SELECT block_id, content FROM block_content WHERE content LIKE '%#%'
+      SELECT bc.block_id AS block_id, bc.content AS content
+      FROM block_content bc JOIN block b ON b.id = bc.block_id
+      WHERE b.type != 'note' AND bc.content LIKE '%#%'
     ''');
     await syncTags(db, {
       for (final row in rows)
@@ -100,11 +103,12 @@ class TagDatabase {
     final rows = await db.rawQuery(
       '''
       SELECT bc.id AS content_id, bc.block_id AS block_id,
-             bc.content AS content
-      FROM block_tags t
-      JOIN block_content bc ON bc.block_id = t.block_id
-      WHERE t.tag = ? OR t.tag LIKE ? ESCAPE '\\'
-      GROUP BY bc.id
+             bc.content AS content, b.type AS type
+      FROM block_content bc JOIN block b ON b.id = bc.block_id
+      WHERE bc.block_id IN (
+              SELECT block_id FROM block_tags
+              WHERE tag = ? OR tag LIKE ? ESCAPE '\\')
+         OR (b.type = 'note' AND bc.content LIKE '%#%')
     ''',
       [tag, '${_escapeLike(tag)}/%'],
     );
@@ -136,7 +140,10 @@ class TagDatabase {
         'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
         [after, blockId],
       );
-      await syncTags(db, {blockId: BlockParser.extractTags(after)});
+      // The note block mirrors its title (first child); it is not indexed.
+      if (row['type'] != 'note') {
+        await syncTags(db, {blockId: BlockParser.extractTags(after)});
+      }
       changed++;
     }
     return changed;
@@ -199,7 +206,6 @@ class TagDatabase {
       blocksForTag(await database, tag);
 
   /// Blocks carrying [tag] or a nested tag (FR-6.3, FR-6.4), grouped by note.
-  /// A tag on a note's own block (e.g. the title) is attributed to that note.
   static Future<List<TaggedBlock>> blocksForTag(
     DatabaseExecutor db,
     String tag,
@@ -207,14 +213,12 @@ class TagDatabase {
     final wanted = tag.toLowerCase();
     final rows = await db.rawQuery(
       '''
-      SELECT DISTINCT b.id AS block_id,
-             CASE WHEN b.type = 'note' THEN b.id ELSE b.parent_id END AS note_id,
+      SELECT DISTINCT b.id AS block_id, b.parent_id AS note_id,
              bc.content AS content, nc.content AS note_title, b."order" AS ord
       FROM block_tags t
       JOIN block b ON b.id = t.block_id
       JOIN block_content bc ON bc.block_id = b.id
-      JOIN block nb ON nb.id =
-           (CASE WHEN b.type = 'note' THEN b.id ELSE b.parent_id END)
+      JOIN block nb ON nb.id = b.parent_id
       JOIN block_content nc ON nc.block_id = nb.id
       WHERE (t.tag = ? OR t.tag LIKE ? ESCAPE '\\') AND nb.type = 'note'
       ORDER BY nc.content COLLATE NOCASE ASC, b."order" ASC

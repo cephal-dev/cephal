@@ -1,3 +1,4 @@
+import 'package:Cephal/editor/widgets/tag_search_overlay.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
 import 'package:Cephal/editor/editor_block.dart';
@@ -48,6 +49,12 @@ class RichTextEditorState extends State<RichTextEditor> {
   int _activeLinkBracketOffset = -1;
   String _linkSearchQuery = '';
 
+  // `#` tag autocomplete overlay state
+  OverlayEntry? _tagOverlayEntry;
+  EditorBlock? _activeTagBlock;
+  int _activeTagOffset = -1;
+  String _tagQuery = '';
+
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------
@@ -68,6 +75,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   @override
   void dispose() {
     _closeLinkOverlay();
+    _closeTagOverlay();
     super.dispose();
   }
 
@@ -81,6 +89,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       onStyleChanged: _onStyleChanged,
       onBecameBookmark: _onBecameBookmark,
       onContentChanged: widget.onContentChanged,
+      onTagSearchStarted: _onTagSearchStarted,
+      onTagSearchEnded: _onTagSearchEnded,
       isTitle: () => editorBlocks.isNotEmpty && identical(editorBlocks.first, block),
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
@@ -147,6 +157,52 @@ class RichTextEditorState extends State<RichTextEditor> {
             _closeLinkOverlay();
           },
           onDismiss: _closeLinkOverlay,
+        ),
+      ),
+    );
+  }
+
+  void _onTagSearchStarted(EditorBlock block, String partial, int hashOffset) {
+    _activeTagBlock = block;
+    _activeTagOffset = hashOffset;
+    _tagQuery = partial;
+
+    if (_tagOverlayEntry == null) {
+      _tagOverlayEntry = OverlayEntry(builder: (_) => _buildTagOverlay());
+      Overlay.of(context).insert(_tagOverlayEntry!);
+    } else {
+      _tagOverlayEntry!.markNeedsBuild();
+    }
+  }
+
+  void _onTagSearchEnded(EditorBlock block) {
+    if (_activeTagBlock == block) _closeTagOverlay();
+  }
+
+  void _closeTagOverlay() {
+    _tagOverlayEntry?.remove();
+    _tagOverlayEntry = null;
+    _activeTagBlock = null;
+    _activeTagOffset = -1;
+  }
+
+  Widget _buildTagOverlay() {
+    final block = _activeTagBlock;
+    if (block == null) return const SizedBox.shrink();
+
+    return CompositedTransformFollower(
+      link: block.layerLink,
+      showWhenUnlinked: false,
+      targetAnchor: Alignment.bottomLeft,
+      followerAnchor: Alignment.topLeft,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: TagSearchOverlay(
+          query: _tagQuery,
+          onSelect: (tag) {
+            block.insertTag(tag, _activeTagOffset);
+            _closeTagOverlay();
+          },
         ),
       ),
     );
