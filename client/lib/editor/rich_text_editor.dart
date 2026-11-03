@@ -179,6 +179,14 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (_activeTagBlock == block) _closeTagOverlay();
   }
 
+  /// Closes every autocomplete overlay. Called whenever the focus is about to
+  /// move to another block (Enter, arrows, merge, delete): the overlay belongs
+  /// to the block that was being typed in.
+  void _closeOverlays() {
+    _closeLinkOverlay();
+    _closeTagOverlay();
+  }
+
   void _closeTagOverlay() {
     _tagOverlayEntry?.remove();
     _tagOverlayEntry = null;
@@ -266,6 +274,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _addBlockAfter(EditorBlock editorBlock, String textAfterCursor) {
+    _closeOverlays();
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1) return;
 
@@ -371,6 +380,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _mergeWithPreviousBlock(EditorBlock editorBlock) {
+    _closeOverlays();
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) return;
     if (_isPrecededByProtectedBlock(index)) {
@@ -397,6 +407,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _deleteBlock(EditorBlock editorBlock) {
+    _closeOverlays();
     // Getting the index of the block
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) {
@@ -450,6 +461,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     int direction,
     int cursorPosition,
   ) {
+    _closeOverlays();
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) return;
 
