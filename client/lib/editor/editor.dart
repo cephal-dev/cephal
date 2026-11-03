@@ -3,6 +3,7 @@ import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/utils/block_parser.dart';
 
 import 'package:flutter/material.dart';
 
@@ -80,24 +81,18 @@ class _EditorState extends State<Editor> {
     // Collect all unique link titles across all blocks, resolve in one query.
     final allTitles = <String>{
       for (final child in currentChildren)
-        ..._extractLinkTitles(child.blockContent.content ?? ''),
+        ...BlockParser.extractLinkTitles(child.blockContent.content ?? ''),
     };
     final titleToId = await LinkDatabase.instance.getNoteIdsByTitles(
       allTitles.toList(),
     );
 
     for (final child in currentChildren) {
-      final titles = _extractLinkTitles(child.blockContent.content ?? '');
+      final titles = BlockParser.extractLinkTitles(child.blockContent.content ?? '');
       final targetIds =
           titles.map((t) => titleToId[t]).whereType<String>().toList();
       await LinkDatabase.instance.syncLinksForBlock(child.id, targetIds);
     }
-  }
-
-  static List<String> _extractLinkTitles(String text) {
-    return RegExp(
-      r'\[\[([^\]\n]+)\]\]',
-    ).allMatches(text).map((m) => m.group(1)!).toList();
   }
 
   /// Saves the current note and opens [noteId] in a new Editor page.

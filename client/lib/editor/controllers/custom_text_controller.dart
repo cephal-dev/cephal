@@ -1,4 +1,5 @@
 import 'package:Cephal/editor/formatters/header.dart';
+import 'package:Cephal/utils/block_parser.dart';
 
 import 'package:flutter/material.dart';
 
@@ -12,16 +13,9 @@ class CustomTextController extends TextEditingController {
     });
   }
 
-  static final _linkPattern = RegExp(r'\[\[([^\]\n]+)\]\]');
-
   /// Returns the note title if [offset] falls inside a [[...]] span, else null.
   String? linkTitleAtOffset(int offset) {
-    for (final match in _linkPattern.allMatches(text)) {
-      if (offset > match.start && offset <= match.end) {
-        return match.group(1);
-      }
-    }
-    return null;
+    return BlockParser.linkTitleAtOffset(text, offset)?.trim();
   }
 
   @override
@@ -31,7 +25,7 @@ class CustomTextController extends TextEditingController {
     required bool withComposing,
   }) {
     final text = this.text;
-    final matches = _linkPattern.allMatches(text).toList();
+    final matches = BlockParser.parseLinks(text);
 
     if (matches.isEmpty) {
       return TextSpan(text: text, style: style);
