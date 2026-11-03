@@ -24,12 +24,26 @@ class BlockDatabase {
     return await openDatabase(
       path,
       version: 5,
+      onConfigure: _onConfigure,
       onCreate: onCreate,
       onUpgrade: _onUpgrade,
       onOpen: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
     );
+  }
+
+  /// Write-ahead logging makes a commit cost well under a millisecond instead
+  /// of a full `fsync` (about 20 ms on a typical disk), which matters because
+  /// most actions write several rows. `synchronous = NORMAL` can lose the last
+  /// transactions on power loss but never corrupts the database.
+  static Future<void> _onConfigure(Database db) async {
+    try {
+      await db.rawQuery('PRAGMA journal_mode = WAL');
+      await db.execute('PRAGMA synchronous = NORMAL');
+    } catch (_) {
+      // Keep the default journal mode if the platform refuses the pragma.
+    }
   }
 
   /// Migrations
