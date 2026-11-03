@@ -42,6 +42,9 @@ class EditorBlock {
   /// Called when the user taps a [[Note Title]] rendered link.
   final Future<void> Function(String noteTitle)? onLinkTapped;
 
+  /// Whether this block is the note title (first block of the note).
+  final bool Function()? isTitle;
+
   /// Called whenever the text of this block changes (used for autosave).
   final VoidCallback? onContentChanged;
 
@@ -58,6 +61,7 @@ class EditorBlock {
     this.onLinkSearchEnded,
     this.onLinkTapped,
     this.onContentChanged,
+    this.isTitle,
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
     this.onBackSpaceOrDelete = onBackSpaceOrDelete;
@@ -186,7 +190,10 @@ class EditorBlock {
         onEnter(this, after);
       },
     );
-    hformatter = HFormatter(headerState);
+    hformatter = HFormatter(
+      headerState,
+      keepLevelWhenEmpty: () => isTitle?.call() ?? false,
+    );
     lformatter = ListFormatter(listState);
 
     headerState.addListener(() {

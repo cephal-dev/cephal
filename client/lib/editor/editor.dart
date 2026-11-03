@@ -1,9 +1,11 @@
+import 'package:Cephal/components/backlinks_panel.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/services/note_rename_events.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
 import 'dart:async';
@@ -32,6 +34,14 @@ class _EditorState extends State<Editor> {
 
   Timer? _autosaveTimer;
 
+  /// Title as last saved; a change from a non-empty value is a rename (FR-5.5).
+  late String _savedTitle;
+
+  StreamSubscription<NoteRenamed>? _renameSubscription;
+
+  /// Bumped to rebuild the backlinks panel when coming back from another note.
+  int _backlinksVersion = 0;
+
   /// Serialises saves so autosave and navigation never write concurrently.
   Future<void> _saveQueue = Future.value();
 
@@ -39,6 +49,10 @@ class _EditorState extends State<Editor> {
   void initState() {
     super.initState();
     _initialChildIds = (widget.node.children ?? []).map((n) => n.id).toSet();
+    _savedTitle = widget.node.blockContent.content?.trim() ?? '';
+    _renameSubscription = NoteRenameEvents.stream.listen(
+      (e) => _editorKey.currentState?.renameLinkInBlocks(e.oldTitle, e.newTitle),
+    );
   }
 
   /// Persists the note and all its children in a single transaction.
@@ -49,6 +63,15 @@ class _EditorState extends State<Editor> {
         children.isNotEmpty ? children.first.blockContent.content : null;
 
     final db = await BlockDatabase.instance.database;
+
+    // A title change is a rename (FR-5.5): links are rewritten in the same
+    // transaction as the note itself, so a crash cannot leave them stale.
+    final newTitle = _title;
+    final oldTitle = _savedTitle;
+    final renamedFrom =
+        oldTitle.isNotEmpty && newTitle.isNotEmpty && oldTitle != newTitle
+            ? oldTitle
+            : null;
 
     await db.transaction((txn) async {
       // 1. Upsert root note block + its content (the title).
@@ -79,11 +102,19 @@ class _EditorState extends State<Editor> {
         await BlockDatabase.instance.deleteBlock(id, txn: txn);
       }
 
+      if (renamedFrom != null) {
+        await LinkDatabase.rewriteLinkText(txn, renamedFrom, newTitle);
+      }
+
       // Refresh so a second save in the same session is also correct.
       _initialChildIds
         ..clear()
         ..addAll(currentIds);
     });
+
+    // An emptied title is not a rename target: keep the last real title so
+    // retyping one still rewrites the links to the old name.
+    if (newTitle.isNotEmpty) _savedTitle = newTitle;
 
     // Sync the links table for every child block outside the transaction
     // (link_database uses its own DB handle).
@@ -98,11 +129,17 @@ class _EditorState extends State<Editor> {
       allTitles.toList(),
     );
 
-    for (final child in currentChildren) {
-      final titles = BlockParser.extractLinkTitles(child.blockContent.content ?? '');
-      final targetIds =
-          titles.map((t) => titleToId[t]).whereType<String>().toList();
-      await LinkDatabase.instance.syncLinksForBlock(child.id, targetIds);
+    await LinkDatabase.instance.syncLinksForBlocks({
+      for (final child in currentChildren)
+        child.id:
+            BlockParser.extractLinkTitles(child.blockContent.content ?? '')
+                .map((t) => titleToId[t])
+                .whereType<String>()
+                .toList(),
+    });
+
+    if (renamedFrom != null) {
+      NoteRenameEvents.emit(NoteRenamed(renamedFrom, newTitle));
     }
   }
 
@@ -125,7 +162,8 @@ class _EditorState extends State<Editor> {
   Future<void> _autosave() async {
     if (!mounted) return;
     final title = _title;
-    if (title.isNotEmpty) {
+    // Only a changed title can newly collide with another note.
+    if (title.isNotEmpty && title != _savedTitle) {
       final db = await BlockDatabase.instance.database;
       final conflict = await NoteTitles.findNoteByTitle(
         db,
@@ -228,6 +266,7 @@ class _EditorState extends State<Editor> {
         context,
         MaterialPageRoute(builder: (_) => Editor(node: noteNode)),
       );
+      if (mounted) setState(() => _backlinksVersion++);
     }
   }
 
@@ -236,6 +275,7 @@ class _EditorState extends State<Editor> {
   @override
   void dispose() {
     _autosaveTimer?.cancel();
+    _renameSubscription?.cancel();
     super.dispose();
   }
 
@@ -292,6 +332,11 @@ class _EditorState extends State<Editor> {
                   autofocus: widget.node.blockContent.content == null,
                 ),
               ),
+            ),
+            BacklinksPanel(
+              key: ValueKey('backlinks-${widget.node.id}-$_backlinksVersion'),
+              noteId: widget.node.id,
+              onOpenNote: _onNavigateToNote,
             ),
           ],
         ),

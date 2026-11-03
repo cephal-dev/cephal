@@ -1,0 +1,145 @@
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/link_database.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+late Database db;
+
+Future<void> _block(
+  String id,
+  String type,
+  String? content, {
+  String? parentId,
+  double order = 1,
+}) async {
+  await db.insert('block', {
+    'id': id,
+    'parent_id': parentId,
+    'type': type,
+    'order': order,
+    'created_at': 1,
+    'updated_at': 1,
+  });
+  await db.insert('block_content', {
+    'id': 'c-$id',
+    'block_id': id,
+    'content': content,
+    'created_at': 1,
+    'updated_at': 1,
+  });
+  await db.rawInsert(
+    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+    [content ?? '', id],
+  );
+}
+
+Future<void> _link(String sourceBlockId, String targetNoteId) =>
+    db.insert('links', {
+      'id': 'l-$sourceBlockId-$targetNoteId',
+      'source_block_id': sourceBlockId,
+      'target_note_id': targetNoteId,
+      'created_at': 1,
+    });
+
+Future<String?> _content(String blockId) async {
+  final rows = await db.query(
+    'block_content',
+    where: 'block_id = ?',
+    whereArgs: [blockId],
+  );
+  return rows.single['content'] as String?;
+}
+
+void main() {
+  sqfliteFfiInit();
+
+  setUp(() async {
+    db = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(
+        version: 5,
+        onCreate: BlockDatabase.onCreate,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      ),
+    );
+    await _block('target', 'note', 'Target');
+    await _block('other', 'note', 'Other');
+    await _block('src', 'note', 'Source');
+    await _block('b1', 'paragraph', 'see [[Target]] and [[Other]]',
+        parentId: 'src', order: 2);
+    await _block('b2', 'paragraph', 'also [[target]]',
+        parentId: 'src', order: 1);
+    await _block('b3', 'paragraph', 'unrelated [[Other]]',
+        parentId: 'src', order: 3);
+    await _link('b1', 'target');
+    await _link('b1', 'other');
+    await _link('b2', 'target');
+    await _link('b3', 'other');
+  });
+
+  tearDown(() => db.close());
+
+  group('rewriteLinkText', () {
+    test('rewrites only links to the renamed note, case-insensitively', () async {
+      final changed = await LinkDatabase.rewriteLinkText(
+        db,
+        'Target',
+        'Goal',
+      );
+
+      expect(changed..sort(), ['b1', 'b2']);
+      expect(await _content('b1'), 'see [[Goal]] and [[Other]]');
+      expect(await _content('b2'), 'also [[Goal]]');
+      expect(await _content('b3'), 'unrelated [[Other]]');
+    });
+
+    test('keeps the full-text index in sync', () async {
+      await LinkDatabase.rewriteLinkText(db, 'Target', 'Goal');
+
+      final fts = await db.rawQuery(
+        "SELECT content FROM block_content_fts WHERE block_id = 'b2'",
+      );
+      expect(fts.single['content'], 'also [[Goal]]');
+    });
+
+    test('rewrites links that were never indexed in the links table', () async {
+      await _block('b4', 'paragraph', 'old [[Target]]', parentId: 'src');
+
+      final changed = await LinkDatabase.rewriteLinkText(db, 'Target', 'Goal');
+
+      expect(changed, contains('b4'));
+      expect(await _content('b4'), 'old [[Goal]]');
+    });
+
+    test('returns nothing when no block links to the note', () async {
+      expect(
+        await LinkDatabase.rewriteLinkText(db, 'Source', 'New'),
+        isEmpty,
+      );
+    });
+  });
+
+  group('backlinksFor', () {
+    test('lists linking blocks with their note title, in block order', () async {
+      final backlinks = await LinkDatabase.backlinksFor(db, 'target');
+
+      expect(backlinks.map((b) => b.sourceBlockId), ['b2', 'b1']);
+      expect(backlinks.first.sourceNoteId, 'src');
+      expect(backlinks.first.sourceNoteTitle, 'Source');
+      expect(backlinks.first.content, 'also [[target]]');
+    });
+
+    test('excludes links coming from inside the note itself', () async {
+      await _block('self', 'paragraph', 'me [[Target]]', parentId: 'target');
+      await _link('self', 'target');
+
+      final backlinks = await LinkDatabase.backlinksFor(db, 'target');
+
+      expect(backlinks.map((b) => b.sourceBlockId), ['b2', 'b1']);
+    });
+
+    test('is empty for a note nobody links to', () async {
+      expect(await LinkDatabase.backlinksFor(db, 'src'), isEmpty);
+    });
+  });
+}

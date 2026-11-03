@@ -184,7 +184,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-5.4** Links are indexed on save, so that backlinks can be queried. [x]
 
-**FR-5.5** Because titles are unique (FR-2.6), a link is identified by its title text. **Renaming a note rewrites every `[[Old Title]]` to `[[New Title]]` in all notes that link to it**, atomically with the rename. [ ]
+**FR-5.5** Because titles are unique (FR-2.6), a link is identified by its title text. **Renaming a note rewrites every `[[Old Title]]` to `[[New Title]]` in all notes that link to it**, atomically with the rename. [x]
 
 **FR-5.6** Backspace next to a link deletes it as a unit rather than character by character. [ ]
 
@@ -192,7 +192,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 ### 5.2 Backlinks
 
-**FR-5.8** Each note shows a **backlinks panel**: every note and block that links to it, with the surrounding block text as context; tapping navigates to the source. [ ]
+**FR-5.8** Each note shows a **backlinks panel**: every note and block that links to it, with the surrounding block text as context; tapping navigates to the source. [x]
 
 **FR-5.9** **Linked mentions:** occurrences of the note's title as plain, unlinked text in other notes are listed, with a one-action "link it" conversion. [ ]
 
@@ -302,7 +302,7 @@ All operations keep block IDs and links valid.
 
 **FR-10.4** **Move block between notes** by drag-and-drop or a "move to…" action. [ ]
 
-**FR-10.5** **Rename note** (see FR-5.5). [ ]
+**FR-10.5** **Rename note** (see FR-5.5). [x]
 
 **FR-10.6** Each refactoring is undoable. [ ]
 
