@@ -180,6 +180,12 @@ class RichTextEditorState extends State<RichTextEditor> {
     editorBlocks[0].focusNode.requestFocus();
   }
 
+  /// Replaces the text of the first block (the note title).
+  void setFirstBlockText(String text) {
+    if (editorBlocks.isEmpty) return;
+    editorBlocks[0].controller.text = text;
+  }
+
   void _addBlockAfter(EditorBlock editorBlock, String textAfterCursor) {
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1) return;

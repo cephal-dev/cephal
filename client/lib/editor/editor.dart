@@ -3,6 +3,7 @@ import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
 import 'package:flutter/material.dart';
@@ -95,8 +96,69 @@ class _EditorState extends State<Editor> {
     }
   }
 
+  /// The note title as it will be saved: the first block's text, trimmed.
+  String get _title {
+    final children = widget.node.children ?? [];
+    return (children.isNotEmpty ? children.first.blockContent.content : null)
+            ?.trim() ??
+        '';
+  }
+
+  /// Note titles are unique (FR-2.6). If another note already has this title,
+  /// asks the user to change it or accept a suggested free title.
+  /// Returns false when the user chose to keep editing.
+  Future<bool> _ensureUniqueTitle() async {
+    final title = _title;
+    if (title.isEmpty) return true;
+
+    final db = await BlockDatabase.instance.database;
+    final conflict = await NoteTitles.findNoteByTitle(
+      db,
+      title,
+      excludeId: widget.node.id,
+    );
+    if (conflict == null) return true;
+
+    final suggestion = await NoteTitles.uniqueTitle(
+      db,
+      title,
+      excludeId: widget.node.id,
+    );
+    if (!mounted) return false;
+
+    final useSuggestion = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Title already used'),
+            content: Text(
+              'A note titled "$title" already exists. '
+              'Note titles must be unique.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Edit title'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text('Rename to "$suggestion"'),
+              ),
+            ],
+          ),
+    );
+
+    if (useSuggestion == true) {
+      _editorKey.currentState?.setFirstBlockText(suggestion);
+      return true;
+    }
+    _editorKey.currentState?.focusFirstBlock();
+    return false;
+  }
+
   /// Saves the current note and opens [noteId] in a new Editor page.
   Future<void> _onNavigateToNote(String noteId) async {
+    if (!await _ensureUniqueTitle()) return;
     await _persistNote();
 
     final block = await BlockDatabase.instance.getBlockById(noteId);
@@ -137,7 +199,9 @@ class _EditorState extends State<Editor> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (!didPop) {
+          if (!await _ensureUniqueTitle()) return;
           await _persistNote();
+          if (!context.mounted) return;
           Navigator.pop(context, widget.node);
         }
       },
