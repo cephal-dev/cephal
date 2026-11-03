@@ -20,13 +20,14 @@ class NavigationService {
     BuildContext context,
     int order, {
     BlockNode? node,
+    String? parentId,
   }) async {
     BlockNode editorNode;
 
     if (node == null) {
       editorNode = BlockNode.NoteFromScratch(
         order + 1,
-        parentId: stateManager.currentFolderId,
+        parentId: parentId ?? stateManager.currentFolderId,
       );
     } else {
       // Load children from the DB before opening the editor.
@@ -84,6 +85,16 @@ class NavigationService {
     await stateManager.refreshCurrentView();
   }
 
+  /// Quick capture (FR-4.8): opens an empty note in the Inbox, whatever folder
+  /// is showing, ready to type in.
+  Future<void> quickNote(BuildContext context) async {
+    final capture = CaptureService();
+    final inbox = await capture.ensureInbox();
+    final order = await capture.nextOrder(inbox);
+    if (!context.mounted) return;
+    await navigateToEditor(context, order.floor(), parentId: inbox);
+  }
+
   /// Opens the note [noteId] wherever it lives (any folder).
   Future<void> openNoteById(BuildContext context, String noteId) async {
     final block = await BlockDatabase.instance.getBlockById(noteId);
@@ -117,7 +128,10 @@ class NavigationService {
       case "folder":
         _navigateToFolderFromSearch(result.blockId);
       case "note":
-        final node = stateManager.findNodeById(result.blockId, stateManager.nodes);
+        final node = stateManager.findNodeById(
+          result.blockId,
+          stateManager.nodes,
+        );
         navigateToEditor(context, 0, node: node);
       case "document":
         _openDocumentFromSearch(context, result.blockId);
@@ -127,7 +141,10 @@ class NavigationService {
           _navigateToFolderFromSearch(result.noteId);
         }
       default:
-        final parentNode = stateManager.findNodeById(result.noteId, stateManager.nodes);
+        final parentNode = stateManager.findNodeById(
+          result.noteId,
+          stateManager.nodes,
+        );
         navigateToEditor(context, 0, node: parentNode);
     }
   }

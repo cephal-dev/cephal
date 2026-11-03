@@ -123,6 +123,25 @@ void main() {
     });
   });
 
+  group('nextOrder', () {
+    test('places a new block after the last child, starting at 1', () async {
+      final inbox = await capture.ensureInbox();
+
+      expect(await capture.nextOrder(inbox), 1);
+
+      await capture.createNote('First', parentId: inbox);
+      await capture.createNote('Second', parentId: inbox);
+
+      expect(await capture.nextOrder(inbox), 3);
+    });
+
+    test('works for the root', () async {
+      await capture.ensureInbox();
+
+      expect(await capture.nextOrder(null), 2);
+    });
+  });
+
   group('createNote', () {
     test('builds a titled note with paragraphs inside the inbox', () async {
       final id = await capture.createNote('Idea\nfirst line\nsecond #tag');

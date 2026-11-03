@@ -180,10 +180,16 @@ class _ExpandingActionButton extends StatelessWidget {
 
 @immutable
 class ActionButton extends StatelessWidget {
-  const ActionButton({super.key, this.onPressed, required this.icon});
+  const ActionButton({
+    super.key,
+    this.onPressed,
+    required this.icon,
+    this.tooltip,
+  });
 
   final VoidCallback? onPressed;
   final Widget icon;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -196,6 +202,7 @@ class ActionButton extends StatelessWidget {
       child: IconButton(
         onPressed: onPressed,
         icon: icon,
+        tooltip: tooltip,
         color: theme.colorScheme.onSecondary,
       ),
     );

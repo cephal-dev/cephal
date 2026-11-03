@@ -166,7 +166,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.7** The user can sort the home list (manual, title, created, modified). [ ]
 
-**FR-4.8** A **quick-capture inbox**: one action creates a note in an "Inbox" and puts the cursor in it, from anywhere. Content received via the system share sheet also lands in the Inbox. [~] *(Inbox exists and receives shared content; no one-action capture button yet)*
+**FR-4.8** A **quick-capture inbox**: one action creates a note in an "Inbox" and puts the cursor in it, from anywhere. Content received via the system share sheet also lands in the Inbox. [x] *(button, app-icon shortcut and Ctrl/Cmd+N on the home screen)*
 
 **FR-4.9** The home list stays responsive with thousands of root-level items (virtualised rendering). [ ]
 

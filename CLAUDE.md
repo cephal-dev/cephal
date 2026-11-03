@@ -119,6 +119,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `file_picker` — image and PDF picking
 - `syncfusion_flutter_pdfviewer` — in-app PDF viewer
 - `share_handler` — receive shared content from the OS (Android; iOS needs a Share Extension)
+- `quick_actions` — app-icon shortcut "New note" (quick capture)
 - `syncfusion_flutter_pdf` — PDF text extraction
 - `google_mlkit_text_recognition` — OCR on Android/iOS
 

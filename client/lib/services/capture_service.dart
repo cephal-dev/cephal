@@ -259,6 +259,10 @@ class CaptureService {
   // Internals
   // ---------------------------------------------------------------------------
 
+  /// The order that places a new block after the last child of [parentId].
+  Future<double> nextOrder(String? parentId) async =>
+      _nextOrder(await BlockDatabase.instance.database, parentId);
+
   Future<double> _nextOrder(DatabaseExecutor db, String? parentId) async {
     final rows =
         parentId == null

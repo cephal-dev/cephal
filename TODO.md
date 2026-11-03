@@ -75,7 +75,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-4.5 FAB: new note, image, PDF
 - [x] FR-4.6 Light / dark theme
 - [ ] FR-4.7 Sort options (manual, title, created, modified)
-- [~] FR-4.8 Inbox folder created on demand (found by a property, so it can be renamed); shared content lands there. **Missing:** a one-action quick-capture button that opens a new note in the Inbox
+- [x] FR-4.8 Quick capture: "Quick note" action in the + button, app-icon shortcut "New note" (Android and iOS, `quick_actions`) and Ctrl/Cmd+N on the home screen all open an empty note in the Inbox, whatever folder is showing. The shortcut is **not tested on a device**; Ctrl+N does not work while a note is open (FR-3.19)
 - [ ] FR-4.9 Virtualised home list for thousands of items
 
 ## 4. Linking (spec 5)
