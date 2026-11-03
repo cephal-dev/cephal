@@ -1,5 +1,6 @@
 import 'package:Cephal/components/backlinks_panel.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
+import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -59,6 +60,9 @@ class _EditorState extends State<Editor> {
   /// Persists the note and all its children in a single transaction.
   /// Blocks that were deleted during this session are removed from the DB.
   Future<void> _persistNote() async {
+    // Never rewrite a non-note block: its content is not a title.
+    if (widget.node.type != BlockType.note) return;
+
     final children = widget.node.children ?? [];
     widget.node.blockContent.content =
         children.isNotEmpty ? children.first.blockContent.content : null;

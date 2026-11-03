@@ -24,6 +24,10 @@ class NavigationService {
   }) async {
     BlockNode editorNode;
 
+    // Only notes have an editor. Saving a media block from it would overwrite
+    // its file reference with an empty content.
+    if (node != null && node.type != BlockType.note) return;
+
     if (node == null) {
       editorNode = BlockNode.NoteFromScratch(
         order + 1,

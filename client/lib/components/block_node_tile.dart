@@ -47,6 +47,10 @@ class BlockNodeTile extends StatelessWidget {
     required IconData icon,
     required String title,
     required String subtitle,
+
+    /// What a tap does. Defaults to opening the note editor, which is only
+    /// right for notes: media must pass their own action.
+    VoidCallback? onTapOverride,
   }) {
     final tile = Card(
       clipBehavior: Clip.antiAlias,
@@ -56,7 +60,7 @@ class BlockNodeTile extends StatelessWidget {
         children: [
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => onTap(context, order, node: node),
+            onTap: onTapOverride ?? () => onTap(context, order, node: node),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -505,6 +509,12 @@ class BlockNodeTile extends StatelessWidget {
         icon: Icons.picture_as_pdf,
         title: fileName,
         subtitle: _formatDate(node.updatedAt),
+        onTapOverride:
+            () => PdfViewerPage.open(
+              context,
+              AttachmentStore.instance.resolve(path),
+              fileName,
+            ),
       );
     }
 
