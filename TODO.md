@@ -1,6 +1,6 @@
 # Cephal — TODO
 
-Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (4d87220).
+Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (c9c741f, after PR #53).
 
 Legend: `[x]` done · `[~]` partial (details inline) · `[ ]` not started
 
@@ -14,13 +14,14 @@ Everything is in scope for v1 unless marked **Later**.
 2. ~~Backlinks panel and rename propagation~~ (done, branch `feat/backlinks-rename`)
 3. ~~Tags~~ (done except home-list filter, FR-6.5 and FR-6.7, branch `feat/tags`)
 4. ~~Process shared content, wire OCR and PDF text extraction~~ (done except iOS share extension, branch `feat/capture`)
-5. Markdown / JSON export, import, backup
-6. Block references and transclusion
-7. Refactoring tools
-8. Semantic search
-9. Graph views
-10. CRDT design, then P2P sync
-11. i18n, accessibility, performance hardening
+5. Home-list tag filter (finishes FR-6.5)
+6. Markdown / JSON export, import, backup
+7. Block references and transclusion
+8. Refactoring tools
+9. Semantic search
+10. Graph views
+11. CRDT design, then P2P sync
+12. i18n, accessibility, performance hardening
 
 ---
 
@@ -31,7 +32,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-2.4 Cycle detection when moving folders
 - [x] FR-2.5 Cascade delete (confirmation not verified)
 - [x] FR-2.8 Creation / modification dates stored
-- [x] FR-11.6 Additive DB migrations (version 4)
+- [x] FR-11.6 Additive DB migrations (currently version 7; migrations are not reversible, so back up before testing on real data)
 - [x] FR-2.6 Unique note titles (case-insensitive, trimmed): checked on save with an edit / "Title (2)" dialog; DB v5 migration renames existing duplicates. Rename UI and link rewriting are FR-5.5
 - [ ] FR-2.8 UI to show creation / modification dates
 - [~] FR-2.9 Custom properties: data layer is now live (`block_property` table created by DB v7, `BlockPropertyDatabase.setValue/getValue/findBlockWith`) and used internally (Inbox marker, extracted text); **no user-facing property panel yet**, not searchable
@@ -40,7 +41,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [~] FR-2.12 Attachment deleted when its last block is deleted from the home screen; **not yet** when a media block is deleted inside a note (media cannot be inserted in notes yet, FR-3.15)
 - [ ] Block types without UI: `quote`, `code` exist in the enum but cannot be created or rendered (see section 2)
 - [~] `BlockRepository`: parent/child queries are still a TODO (`block_repository.dart:71`)
-- [ ] Remove or implement empty files: `models/workspace.dart`, `models/node.dart`, `components/draggable_block_tile.dart`, `lib/utils/`
+- [ ] Remove or implement empty files: `models/workspace.dart`, `models/node.dart`, `components/draggable_block_tile.dart`
 
 ## 2. Editing (spec 3)
 
@@ -64,6 +65,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [ ] FR-3.15 Insert image / PDF from inside a note
 - [ ] FR-3.16 Slash menu (`/`)
 - [~] FR-3.19 Desktop keyboard shortcuts: Ctrl/Cmd+N (quick note) done; search, move block and indent still missing
+- [ ] Do not save a note nobody typed in: an abandoned quick note (and an abandoned "new note") is saved empty, which clutters the Inbox
 - [ ] Decide whether a formatting toolbar returns: the editor `AppBar` is now empty and the old toolbar is gone
 
 ## 3. Organisation and navigation (spec 4)
@@ -72,7 +74,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-4.2 Expandable nested folders
 - [x] FR-4.3 Drag into folder, onto breadcrumb, back to root
 - [x] FR-4.4 Breadcrumbs as navigation and drop targets
-- [x] FR-4.5 FAB: new note, image, PDF
+- [x] FR-4.5 FAB: new note, quick note (Inbox), image, PDF; it folds back after any action
 - [x] FR-4.6 Light / dark theme
 - [ ] FR-4.7 Sort options (manual, title, created, modified)
 - [x] FR-4.8 Quick capture: "Quick note" action in the + button, app-icon shortcut "New note" (Android and iOS, `quick_actions`) and Ctrl/Cmd+N on the home screen all open an empty note in the Inbox, whatever folder is showing. Ctrl/Cmd+N listens to the hardware keyboard, so it works wherever the focus is, including inside a note and after coming back from one. The app-icon shortcut is **not tested on a device**
@@ -195,11 +197,12 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: `client/test/widget_test.dart` now covers `BlockNode`, `BlockContent`, `HFormatter` and `ListFormatter` (12 tests)
+- [x] Tests: 97 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code
 - [x] `plan.md`, `client/CODE_IMPROVEMENTS_SUMMARY.md` and the empty `client/TODO.md` removed (merged here and into the spec)
 - [x] Unused dependencies `english_words` and `image_picker` removed
-- [ ] More tests: database layers (sqflite FFI), `BlockRepository`, `LinkDatabase`, search ranking, widgets
+- [ ] More tests: `BlockRepository`, search ranking, the editor and home screens (widget tests need the database singleton, see `BlockDatabase.useDatabaseForTesting`), navigation
 - [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev` and `local-p2p-sync` once their work is merged or abandoned
+- [ ] Delete the merged branches that are still on `origin`: `chore/housekeeping`, `feat/foundations`, `feat/backlinks-rename`, `feat/tags`, `feat/capture` (and `feat/capture` locally)
