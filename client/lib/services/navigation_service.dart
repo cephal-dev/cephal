@@ -91,6 +91,21 @@ class NavigationService {
     await stateManager.refreshCurrentView();
   }
 
+  /// Opens the note [noteId] wherever it lives (any folder).
+  Future<void> openNoteById(BuildContext context, String noteId) async {
+    final block = await BlockDatabase.instance.getBlockById(noteId);
+    if (block == null || !context.mounted) return;
+    final content = await BlockContentDatabase.instance.selectBlockContent(
+      noteId,
+    );
+    if (!context.mounted) return;
+    await navigateToEditor(
+      context,
+      0,
+      node: BlockNode.fromBlockAndContent(block, content),
+    );
+  }
+
   Future<void> navigateToFolder(BlockNode folder) async {
     await stateManager.loadFolderContents(
       folder.id,

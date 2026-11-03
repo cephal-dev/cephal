@@ -12,7 +12,7 @@ Everything is in scope for v1 unless marked **Later**.
 
 1. ~~Foundations: unique note titles, `BlockParser`, attachment copy, debounced autosave~~ (done, branch `feat/foundations`)
 2. ~~Backlinks panel and rename propagation~~ (done, branch `feat/backlinks-rename`)
-3. Tags
+3. ~~Tags~~ (done except home-list filter, FR-6.5 and FR-6.7, branch `feat/tags`)
 4. Process shared content, wire OCR and PDF text extraction
 5. Markdown / JSON export, import, backup
 6. Block references and transclusion
@@ -99,13 +99,12 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 5. Tags and properties (spec 6)
 
-- [ ] FR-6.1 `#` autocomplete and distinct rendering
-- [ ] FR-6.2 Tags stored on the block, **aggregated onto the note**
-- [ ] DB: `tags`, `block_tags` (and a note-level aggregate view), version bump, `TagDatabase`
-- [ ] FR-6.3 Nested tags (`#topic/subtopic`); parent filter includes children
-- [ ] FR-6.4 Tag pages
-- [ ] FR-6.5 Home screen filter by tag(s)
-- [ ] FR-6.6 Rename / delete a tag everywhere
+- [x] FR-6.1 `#` autocomplete (existing tags, most used first) and distinct colour; a lone `#` at the start of a block stays a heading marker
+- [x] FR-6.2 Tags stored on the block (`block_tags`, DB v6, rebuilt on every save and backfilled at migration), aggregated onto the note in queries
+- [x] FR-6.3 Nested tags (`#topic/subtopic`); a parent tag counts and lists its children
+- [x] FR-6.4 Tags page (tree with counts) and a page per tag listing blocks grouped by note
+- [~] FR-6.5 Filter by tag: available from the Tags page (tag -> notes); **not yet a filter on the home list itself**, and no multi-tag filter
+- [x] FR-6.6 Rename / delete a tag everywhere (text, full-text index, tag index; nested tags follow; delete keeps the words as plain text)
 - [ ] FR-6.7 Note type as a property; templates
 
 ## 6. Search (spec 7)
@@ -203,5 +202,4 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] `plan.md`, `client/CODE_IMPROVEMENTS_SUMMARY.md` and the empty `client/TODO.md` removed (merged here and into the spec)
 - [x] Unused dependencies `english_words` and `image_picker` removed
 - [ ] More tests: database layers (sqflite FFI), `BlockRepository`, `LinkDatabase`, search ranking, widgets
-- [ ] Fix the deprecated `onReorder` in `rich_text_editor.dart:406` (use `onReorderItem`)
 - [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev` and `local-p2p-sync` once their work is merged or abandoned

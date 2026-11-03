@@ -212,17 +212,17 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 ## 6. Tags and properties
 
-**FR-6.1** Typing `#` in a block opens a tag autocomplete; completing a tag renders it in a distinct colour. [ ]
+**FR-6.1** Typing `#` in a block opens a tag autocomplete; completing a tag renders it in a distinct colour. [x]
 
-**FR-6.2** Tags are **attached to the block** that contains them and are **aggregated onto the note** that contains that block. Both levels are searchable. [ ]
+**FR-6.2** Tags are **attached to the block** that contains them and are **aggregated onto the note** that contains that block. Both levels are searchable. [x]
 
-**FR-6.3** Nested tags use `/` (`#topic/subtopic`); filtering by a parent tag includes its children. [ ]
+**FR-6.3** Nested tags use `/` (`#topic/subtopic`); filtering by a parent tag includes its children. [x]
 
-**FR-6.4** Each tag has a page listing the notes and blocks that carry it. [ ]
+**FR-6.4** Each tag has a page listing the notes and blocks that carry it. [x]
 
-**FR-6.5** The home screen can be filtered by one or more tags. [ ]
+**FR-6.5** The home screen can be filtered by one or more tags. [~] *(available from the Tags page; not yet on the home list, no multi-tag filter)*
 
-**FR-6.6** Renaming a tag rewrites it everywhere; deleting a tag removes it from all blocks after confirmation. [ ]
+**FR-6.6** Renaming a tag rewrites it everywhere; deleting a tag removes it from all blocks after confirmation. [x]
 
 **FR-6.7** Note types (fleeting, literature, permanent, project) are an ordinary property, not a rigid schema. Templates can pre-fill a new note's blocks and properties. [ ]
 

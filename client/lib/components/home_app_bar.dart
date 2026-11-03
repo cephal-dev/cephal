@@ -1,5 +1,7 @@
 import 'package:Cephal/components/breadcrumb.dart';
+import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/theme/theme_provider.dart';
 
 import 'package:flutter/material.dart';
@@ -60,6 +62,12 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
               )
               : null,
       actions: [
+        IconButton(
+          icon: const Icon(Icons.sell_outlined),
+          onPressed:
+              () => TagsPage.open(context, context.read<NavigationService>()),
+          tooltip: 'Tags',
+        ),
         IconButton(
           icon: const Icon(Icons.create_new_folder),
           onPressed: onCreateFolder,

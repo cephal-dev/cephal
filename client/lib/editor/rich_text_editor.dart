@@ -1,3 +1,4 @@
+import 'package:Cephal/editor/widgets/tag_search_overlay.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
 import 'package:Cephal/editor/editor_block.dart';
@@ -48,6 +49,12 @@ class RichTextEditorState extends State<RichTextEditor> {
   int _activeLinkBracketOffset = -1;
   String _linkSearchQuery = '';
 
+  // `#` tag autocomplete overlay state
+  OverlayEntry? _tagOverlayEntry;
+  EditorBlock? _activeTagBlock;
+  int _activeTagOffset = -1;
+  String _tagQuery = '';
+
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------
@@ -68,6 +75,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   @override
   void dispose() {
     _closeLinkOverlay();
+    _closeTagOverlay();
     super.dispose();
   }
 
@@ -81,6 +89,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       onStyleChanged: _onStyleChanged,
       onBecameBookmark: _onBecameBookmark,
       onContentChanged: widget.onContentChanged,
+      onTagSearchStarted: _onTagSearchStarted,
+      onTagSearchEnded: _onTagSearchEnded,
       isTitle: () => editorBlocks.isNotEmpty && identical(editorBlocks.first, block),
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
@@ -152,6 +162,60 @@ class RichTextEditorState extends State<RichTextEditor> {
     );
   }
 
+  void _onTagSearchStarted(EditorBlock block, String partial, int hashOffset) {
+    _activeTagBlock = block;
+    _activeTagOffset = hashOffset;
+    _tagQuery = partial;
+
+    if (_tagOverlayEntry == null) {
+      _tagOverlayEntry = OverlayEntry(builder: (_) => _buildTagOverlay());
+      Overlay.of(context).insert(_tagOverlayEntry!);
+    } else {
+      _tagOverlayEntry!.markNeedsBuild();
+    }
+  }
+
+  void _onTagSearchEnded(EditorBlock block) {
+    if (_activeTagBlock == block) _closeTagOverlay();
+  }
+
+  /// Closes every autocomplete overlay. Called whenever the focus is about to
+  /// move to another block (Enter, arrows, merge, delete): the overlay belongs
+  /// to the block that was being typed in.
+  void _closeOverlays() {
+    _closeLinkOverlay();
+    _closeTagOverlay();
+  }
+
+  void _closeTagOverlay() {
+    _tagOverlayEntry?.remove();
+    _tagOverlayEntry = null;
+    _activeTagBlock = null;
+    _activeTagOffset = -1;
+  }
+
+  Widget _buildTagOverlay() {
+    final block = _activeTagBlock;
+    if (block == null) return const SizedBox.shrink();
+
+    return CompositedTransformFollower(
+      link: block.layerLink,
+      showWhenUnlinked: false,
+      targetAnchor: Alignment.bottomLeft,
+      followerAnchor: Alignment.topLeft,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: TagSearchOverlay(
+          query: _tagQuery,
+          onSelect: (tag) {
+            block.insertTag(tag, _activeTagOffset);
+            _closeTagOverlay();
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _onLinkTapped(String noteTitle) async {
     final noteId = await LinkDatabase.instance.getNoteIdByTitle(noteTitle);
     if (noteId != null) {
@@ -210,6 +274,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _addBlockAfter(EditorBlock editorBlock, String textAfterCursor) {
+    _closeOverlays();
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1) return;
 
@@ -315,6 +380,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _mergeWithPreviousBlock(EditorBlock editorBlock) {
+    _closeOverlays();
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) return;
     if (_isPrecededByProtectedBlock(index)) {
@@ -341,6 +407,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _deleteBlock(EditorBlock editorBlock) {
+    _closeOverlays();
     // Getting the index of the block
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) {
@@ -394,6 +461,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     int direction,
     int cursorPosition,
   ) {
+    _closeOverlays();
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) return;
 
@@ -410,9 +478,9 @@ class RichTextEditorState extends State<RichTextEditor> {
   // Rendering helpers
   // ---------------------------------------------------------------------------
 
+  /// [newIndex] is already adjusted for the removal of the dragged item
+  /// (`onReorderItem` semantics), so it can be used as is.
   void _onReorder(int oldIndex, int newIndex) {
-    if (newIndex > oldIndex) newIndex -= 1;
-
     setState(() {
       final editorBlock = editorBlocks.removeAt(oldIndex);
       editorBlocks.insert(newIndex, editorBlock);
@@ -432,7 +500,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   Widget build(BuildContext context) {
     return ReorderableListView.builder(
       itemCount: editorBlocks.length,
-      onReorder: _onReorder,
+      onReorderItem: _onReorder,
       itemBuilder: (context, index) {
         final editorBlock = editorBlocks[index];
 
