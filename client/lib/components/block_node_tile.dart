@@ -1,3 +1,4 @@
+import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/models/block.dart';
@@ -413,7 +414,7 @@ class BlockNodeTile extends StatelessWidget {
         children: [
           if (path.isNotEmpty)
             Image.file(
-              File(path),
+              File(AttachmentStore.instance.resolve(path)),
               fit: BoxFit.cover,
               errorBuilder:
                   (_, __, ___) =>
@@ -520,7 +521,12 @@ class BlockNodeTile extends StatelessWidget {
         icon: const Icon(Icons.delete),
         onPressed: () => onDelete(node),
       ),
-      onTap: () => PdfViewerPage.open(context, path, fileName),
+      onTap:
+          () => PdfViewerPage.open(
+            context,
+            AttachmentStore.instance.resolve(path),
+            fileName,
+          ),
     );
 
     return Draggable<BlockNode>(

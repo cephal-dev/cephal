@@ -2,6 +2,7 @@ import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
@@ -74,6 +75,8 @@ class NavigationService {
   /// (root or inside the current folder) and saves it directly to the DB.
   /// No editor is opened — media blocks are first-class home items.
   Future<void> addMediaBlock(String filePath, BlockType fileType) async {
+    // The block references an app-owned copy, not the original file.
+    final reference = await AttachmentStore.instance.import(filePath);
     final block = BlockFactory.create(
       type: fileType,
       parent: stateManager.currentFolderId,
@@ -81,7 +84,7 @@ class NavigationService {
     );
     final content = BlockContentFactory.create(
       blockId: block.id,
-      content: filePath,
+      content: reference,
     );
     await BlockDatabase.instance.insertBlock(block);
     await BlockContentDatabase.instance.insertBlockContent(content, block);

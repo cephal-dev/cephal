@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 
@@ -101,7 +102,12 @@ class HomeStateManager with ChangeNotifier {
   }
 
   Future<void> deleteNode(BlockNode node) async {
+    final db = await BlockDatabase.instance.database;
+    final references = await AttachmentStore.referencesInSubtree(db, node.id);
     await BlockDatabase.instance.deleteBlockWithChildren(node.id);
+    for (final reference in references) {
+      await AttachmentStore.instance.deleteIfUnreferenced(db, reference);
+    }
     await refreshCurrentView();
   }
 
