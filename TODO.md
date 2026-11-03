@@ -11,7 +11,7 @@ Everything is in scope for v1 unless marked **Later**.
 ## 0. Suggested order
 
 1. ~~Foundations: unique note titles, `BlockParser`, attachment copy, debounced autosave~~ (done, branch `feat/foundations`)
-2. Backlinks panel and rename propagation
+2. ~~Backlinks panel and rename propagation~~ (done, branch `feat/backlinks-rename`)
 3. Tags
 4. Process shared content, wire OCR and PDF text extraction
 5. Markdown / JSON export, import, backup
@@ -84,10 +84,10 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-5.2 Insert and render `[[Title]]`
 - [x] FR-5.3 Tap a link to navigate (saves first)
 - [x] FR-5.4 Links indexed on save (`links` table, `LinkDatabase`)
-- [ ] FR-5.5 **Rename note rewrites all `[[Old]]` to `[[New]]`**, atomically (depends on FR-2.6)
+- [x] FR-5.5 Renaming a note (editing its title) rewrites `[[Old]]` to `[[New]]` in all linking blocks, in the same transaction as the save; open editors update their in-memory blocks through `NoteRenameEvents`. Case changes count as a rename
 - [ ] FR-5.6 Backspace deletes a link as a unit (the `LinkFormatter` file no longer exists)
 - [ ] FR-5.7 Unresolved links shown distinctly; activating offers to create the note
-- [ ] FR-5.8 **Backlinks panel** at the bottom of a note (source note, context block, tap to navigate)
+- [x] FR-5.8 Backlinks panel at the bottom of a note (grouped by source note, block text as context, tap to navigate; hidden when empty)
 - [ ] FR-5.9 Linked mentions (unlinked occurrences of the title) with "link it" action
 - [ ] FR-5.10 `((` block search and insert `((block-id))`
 - [ ] FR-5.11 Render a reference inline with a transclusion indicator
@@ -150,7 +150,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [ ] FR-10.2 Split note at the cursor
 - [ ] FR-10.3 Merge notes, redirecting links
 - [ ] FR-10.4 Move block between notes (drag-and-drop and "move to...")
-- [ ] FR-10.5 Rename note (see FR-5.5)
+- [x] FR-10.5 Rename note (see FR-5.5)
 - [ ] FR-10.6 Undo for each refactoring
 
 ## 10. Storage, export, ownership (spec 11)

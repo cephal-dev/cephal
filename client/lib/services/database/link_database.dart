@@ -1,6 +1,8 @@
+import 'package:Cephal/models/backlink.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
+import 'package:Cephal/utils/block_parser.dart';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -50,6 +52,59 @@ class LinkDatabase {
     }
   }
 
+  /// Rewrites `[[oldTitle]]` to `[[newTitle]]` in every block that links to
+  /// [noteId] (FR-5.5), keeping the full-text index in sync. Pass the
+  /// transaction that saves the renamed note so both succeed or fail together.
+  /// Returns the ids of the blocks that were changed.
+  static Future<List<String>> rewriteLinkText(
+    DatabaseExecutor db,
+    String noteId,
+    String oldTitle,
+    String newTitle,
+  ) async {
+    final rows = await db.rawQuery(
+      '''
+      SELECT DISTINCT bc.id AS content_id, bc.block_id AS block_id,
+                      bc.content AS content
+      FROM links l
+      JOIN block_content bc ON bc.block_id = l.source_block_id
+      WHERE l.target_note_id = ? AND bc.content IS NOT NULL
+    ''',
+      [noteId],
+    );
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final changed = <String>[];
+    for (final row in rows) {
+      final blockId = row['block_id'] as String;
+      final before = row['content'] as String;
+      final after = BlockParser.renameLink(before, oldTitle, newTitle);
+      if (after == before) continue;
+
+      await db.update(
+        'block_content',
+        {'content': after, 'updated_at': now},
+        where: 'id = ?',
+        whereArgs: [row['content_id']],
+      );
+      await db.update(
+        'block',
+        {'updated_at': now},
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+      await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
+        blockId,
+      ]);
+      await db.rawInsert(
+        'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+        [after, blockId],
+      );
+      changed.add(blockId);
+    }
+    return changed;
+  }
+
   // ---------------------------------------------------------------------------
   // Reads
   // ---------------------------------------------------------------------------
@@ -80,5 +135,41 @@ class LinkDatabase {
         if (idByTitle.containsKey(NoteTitles.normalize(title)))
           title: idByTitle[NoteTitles.normalize(title)]!,
     };
+  }
+
+  /// Blocks in other notes that link to [noteId] (FR-5.8), grouped by source
+  /// note title then block order. Links inside the note itself are excluded.
+  Future<List<Backlink>> getBacklinks(String noteId) async {
+    final db = await database;
+    return backlinksFor(db, noteId);
+  }
+
+  static Future<List<Backlink>> backlinksFor(
+    DatabaseExecutor db,
+    String noteId,
+  ) async {
+    final rows = await db.rawQuery(
+      '''
+      SELECT sb.id AS block_id, sb.parent_id AS note_id,
+             bc.content AS content, nc.content AS note_title
+      FROM links l
+      JOIN block sb ON sb.id = l.source_block_id
+      JOIN block nb ON nb.id = sb.parent_id AND nb.type = 'note'
+      JOIN block_content bc ON bc.block_id = sb.id
+      JOIN block_content nc ON nc.block_id = nb.id
+      WHERE l.target_note_id = ? AND sb.parent_id != ?
+      ORDER BY nc.content COLLATE NOCASE ASC, sb."order" ASC
+    ''',
+      [noteId, noteId],
+    );
+    return [
+      for (final row in rows)
+        Backlink(
+          sourceNoteId: row['note_id'] as String,
+          sourceNoteTitle: (row['note_title'] as String?) ?? '',
+          sourceBlockId: row['block_id'] as String,
+          content: (row['content'] as String?) ?? '',
+        ),
+    ];
   }
 }

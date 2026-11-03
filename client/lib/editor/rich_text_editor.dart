@@ -1,3 +1,4 @@
+import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/formatters/header.dart';
@@ -183,6 +184,21 @@ class RichTextEditorState extends State<RichTextEditor> {
   void focusFirstBlock() {
     if (editorBlocks.isEmpty) return;
     editorBlocks[0].focusNode.requestFocus();
+  }
+
+  /// Rewrites `[[oldTitle]]` to `[[newTitle]]` in the blocks held in memory
+  /// (FR-5.5), keeping the cursor where it was.
+  void renameLinkInBlocks(String oldTitle, String newTitle) {
+    for (final block in editorBlocks) {
+      final value = block.controller.value;
+      final text = BlockParser.renameLink(value.text, oldTitle, newTitle);
+      if (text == value.text) continue;
+      final offset = value.selection.baseOffset.clamp(0, text.length);
+      block.controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: offset),
+      );
+    }
   }
 
   /// Replaces the text of the first block (the note title).
