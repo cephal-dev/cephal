@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Cephal** is a local-first, block-based personal knowledge management (PKM) app (similar to Notion/Obsidian). The Flutter client stores all data locally in SQLite. A Go backend skeleton exists in `server/` but is not yet integrated.
+**Cephal** is a local-first, block-based personal knowledge management (PKM) app (similar to Notion/Obsidian) for a single personal user. The Flutter client stores all data locally in SQLite. A Go backend skeleton exists in `server/` but is not integrated.
+
+Product requirements live in `FUNCTIONNAL_SPECIFICATION.md` (numbered FR-x.y). Implementation status and remaining work live in `TODO.md`. Keep both up to date when a feature lands.
 
 ## Commands
 
@@ -13,26 +15,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 cd client
 
-# Install dependencies
-flutter pub get
-
-# Run the app
-flutter run
-
-# Run on a specific device
-flutter run -d linux   # or windows, macos, chrome, etc.
-
-# Build
-flutter build linux    # or windows, macos, apk, ios
-
-# Analyze/lint
-flutter analyze
-
-# Upgrade dependencies
-flutter pub upgrade
+flutter pub get                 # install dependencies
+flutter run -d linux            # run (or android, ios, windows, macos)
+flutter build linux             # build (or windows, macos, apk, ios)
+flutter analyze                 # lint
+flutter test                    # unit tests
+dart run flutter_launcher_icons # regenerate icons (flutter_launcher_icons.yaml)
+dart run flutter_native_splash:create  # regenerate splash (flutter_native_splash.yaml)
 ```
 
-### Go Server (skeleton, not yet integrated)
+### Go Server (skeleton, not integrated)
 
 ```bash
 cd server
@@ -42,106 +34,117 @@ go build
 
 ### Tests
 
-No test files exist yet. The test framework (`flutter_test`) is declared but unused.
+`client/test/widget_test.dart` holds unit tests for `BlockNode`, `BlockContent`, `HFormatter` and `ListFormatter`. Database layers, repositories and widgets are not yet covered. CI (`.github/workflows/ci.yml`) runs `flutter analyze` and `flutter test` on pushes and pull requests.
 
 ## Architecture
 
 ### Core Concept: Block-First
 
-Everything is a `Block`. Notes, folders, headings, paragraphs, images, and bookmarks are all blocks distinguished by their `BlockType`. Blocks form a tree via `parentId` — a note's children are its paragraph/heading/list blocks.
+Everything is a `Block`. Notes, folders, headings, paragraphs, images, documents and bookmarks are all blocks distinguished by their `BlockType`. Blocks form a tree via `parentId` — a note's children are its paragraph/heading/list blocks; a folder's children are notes and folders.
 
 ### Data Flow
 
 ```
 SQLite (pkm_database.db)
   ↓
-Database singletons (BlockDatabase, BlockContentDatabase)
+Database singletons (BlockDatabase, BlockContentDatabase, LinkDatabase)
+  ↓
+BlockRepository
   ↓
 Domain models (Block, BlockContent, BlockNode)
+  ↓
+HomeStateManager / NavigationService  →  HomePage
   ↓
 Editor (RichTextEditor → EditorBlock widgets)
   ↓
 User types → CustomTextController updates BlockNode.blockContent
   ↓
-On back navigation → _persistNote() → upsert to SQLite
+On back navigation → _persistNote() → transactional upsert to SQLite
 ```
 
 ### Key Layers
 
-- **`client/lib/models/`** — Pure domain models, no Flutter deps
-  - `Block` + `BlockType` enum (note, folder, paragraph, heading1-3, listItem, quote, code, image, webbookmark)
-  - `BlockNode` — tree wrapper; `BlockNode.buildRootNodes()` converts flat DB list → tree; factory constructors `NoteFromScratch`, `paragraphFromScratch`
+- **`client/lib/models/`** — Domain models
+  - `Block` + `BlockType` enum (note, folder, paragraph, heading1-3, listItem, quote, code, image, webbookmark, document). `quote` and `code` have no editor UI yet
+  - `BlockNode` — tree wrapper; `BlockNode.buildRootNodes()` converts flat DB list → tree; factories `NoteFromScratch`, `paragraphFromScratch`, `heading1FromScratch`
   - `BlockContent` — text content of a block (separate table for FTS support)
-  - `BlockProperty` — key-value metadata (stub, unused)
-  - `workspace.dart` — empty placeholder for future workspace features
+  - `BlockProperty` — key-value metadata (model + DB exist, nothing reads/writes)
+  - `NoteLinkSuggestion`, `SearchResult` — result models for link autocomplete and search
+  - `tree_node.dart` — generic tree node with child unloading; `node.dart` and `workspace.dart` are empty placeholders
 
-- **`client/lib/services/`** — Data layer
-  - `database/` — `BlockDatabase`, `BlockContentDatabase`, `BlockPropertyDatabase` — SQLite singletons (lazy-init via `instance`)
-  - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory` — create domain objects with defaults
+- **`client/lib/services/`** — Data and app services
+  - `database/` — `BlockDatabase` (owns the DB, version 4), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links` table), `BlockPropertyDatabase` — singletons via `instance`
+  - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory`
+  - `home_state_manager.dart` — home screen state (current folder and chain, drag state, delete, move)
+  - `navigation_service.dart` — note/folder/PDF navigation
+  - `media_picker_service.dart` — image and PDF picking
+  - `share_handler_service.dart` — receives shared content; processing is still a TODO (only logs)
+  - `ocr_service.dart` — on-device OCR (ML Kit mobile, Tesseract desktop); not called anywhere yet
+
+- **`client/lib/repositories/block_repository.dart`** — database abstraction used by the home screen
 
 - **`client/lib/editor/`** — Rich text editor
-  - `editor.dart` — `Editor` page widget; manages title field, persists on back nav via `PopScope`; toolbar buttons (image, bullet, numbered list) are UI stubs with empty handlers
-  - `rich_text_editor.dart` — `RichTextEditor` container; owns `List<EditorBlock>`, handles Enter/Backspace, drag-and-drop reorder via `ReorderableListView`, renders blocks with appropriate styles (including `AnyLinkPreview` for bookmarks)
-  - `editor_block.dart` — UI wrapper for one block; holds `CustomTextController`, `FocusNode`, three formatters; URL detection auto-converts block to `webbookmark`
-  - `controllers/custom_text_controller.dart` — extends `TextEditingController`; integrates with `HeaderState` to notify listeners on header changes
-  - `formatters/header.dart` — `HFormatter` + `HeaderState`; detects `# `, `## `, `### ` prefixes
-  - `formatters/list.dart` — `ListFormatter` + `ListState`; detects `- ` prefix for list items
-  - `formatters/enterkey.dart` — `EnterKeyFormatter`; intercepts newline and calls callback to create new block
+  - `editor.dart` — `Editor` page; title field; persists on back navigation via `PopScope`; the AppBar is empty (the old formatting toolbar was removed)
+  - `rich_text_editor.dart` — `RichTextEditor`; owns the list of `EditorBlock`, handles Enter/Backspace, reorder via `ReorderableListView`, `[[` link overlay and link rendering
+  - `editor_block.dart` — UI wrapper for one block; `CustomTextController`, `FocusNode`, formatters; URL detection converts the block to `webbookmark`
+  - `blocks/` — per-type renderers: `text`, `bookmark` (`AnyLinkPreview`), `image`, `document` (PDF card), and the `block` dispatcher
+  - `widgets/link_search_overlay.dart` — `[[` autocomplete overlay
+  - `controllers/custom_text_controller.dart` — `TextEditingController` with header state and link styling
+  - `formatters/` — `header.dart` (`# `, `## `, `### `), `list.dart` (`- `), `enterkey.dart` (Enter creates a block)
 
 - **`client/lib/components/`** — Shared UI widgets
-  - `block_node_tile.dart` — smart home list tile: folder → `ExpansionTile`, note → draggable `ListTile`, webbookmark → `AnyLinkPreview`
-  - `block_tile.dart` — minimal tile for `Block` + `BlockContent` pairs
-  - `draggable_block_tile.dart` — empty stub
-  - `expendablefab.dart` — expandable FAB with animation (implemented but currently unused)
+  - `home_app_bar.dart`, `breadcrumb.dart`, `breadcrumb_item.dart` — app bar and folder breadcrumbs (drop targets)
+  - `block_list_view.dart`, `block_node_tile.dart` — home list; folder → `ExpansionTile`, note → draggable tile, bookmark → `AnyLinkPreview`
+  - `drop_zone.dart` — drop area for moving items to the root
+  - `search_bar.dart`, `search_results.dart`, `search_result_tile.dart` — full-text search UI
+  - `fab.dart` + `expendable_fab.dart` — expandable FAB (new note, image, PDF)
+  - `folder_creation_dialog.dart`, `pdf_viewer_page.dart`, `block_tile.dart`
+  - `draggable_block_tile.dart` — empty file
 
 - **`client/lib/theme/`** — `ThemeProvider` (`ChangeNotifier`) + Material 3 theme config (light/dark)
-- **`client/lib/home.dart`** — `HomePage`: root block list, note/folder creation, delete, theme toggle; search bar is UI-only (no implementation)
-- **`client/lib/main.dart`** — entry point; sqflite FFI setup for desktop, Provider wrapping
+- **`client/lib/home.dart`** — `HomePage`
+- **`client/lib/main.dart`** — entry point; sqflite FFI setup for desktop; providers
+
+- **`ia/`** — Python prototypes for local embeddings (ONNX models MiniLM and bge-micro). Not integrated in the app
+- **`server/`** — Go skeleton, not integrated
 
 ### Key Dependencies (pubspec.yaml)
 
 - `sqflite` + `sqflite_common_ffi` — SQLite on mobile + desktop
-- `provider` — state management (ThemeProvider only)
+- `provider` — state management
 - `uuid` — UUID v4 generation
-- `any_link_preview` — web bookmark preview rendering
-- `image_picker` — declared but not yet used
+- `any_link_preview` — web bookmark preview
+- `url_launcher` — open links in the browser
+- `file_picker` — image and PDF picking
+- `syncfusion_flutter_pdfviewer` — in-app PDF viewer
+- `share_handler` — receive shared content from the OS
+- `google_mlkit_text_recognition` — OCR on Android/iOS
 
 ### State Management
 
-- **Provider** (`ChangeNotifier`) used only for `ThemeProvider` (light/dark toggle)
-- Database singletons accessed directly from widgets — no global app state yet
+- **Provider** (`ChangeNotifier`): `ThemeProvider` and `HomeStateManager`; `NavigationService` and other services are provided alongside
+- Database singletons are reached through `BlockRepository` and services
 - Editor state is local `StatefulWidget` state inside `RichTextEditor`
 
-### Database Schema (SQLite)
+### Database Schema (SQLite, version 4)
 
-Three tables: `block` (id, parent_id, type, order, created_at, updated_at), `block_content` (id, block_id, content, timestamps), `block_property` (id, block_id, key, value, timestamps — data layer exists but nothing writes/reads yet). A virtual FTS5 table `blocks_content_fts` is created but not actively queried.
+- `block` (id, parent_id, type, order, created_at, updated_at)
+- `block_content` (id, block_id, content, timestamps)
+- `block_content_fts` — FTS5 virtual table over block content, queried with bm25 weighted by block type
+- `links` — resolved `[[Note]]` links between blocks and notes
+- `block_property` (id, block_id, key, value, timestamps) — nothing reads or writes it yet
 
-## Stubs / Not Yet Implemented
+Migrations are additive.
 
-- Toolbar buttons (image, bullet list, numbered list) — empty `onPressed`
-- Search bar on home screen — UI only
-- `BlockProperty` — model + DB layer exists but nothing reads/writes
-- FTS5 table — created but not queried
-- `workspace.dart` — empty placeholder
-- `draggable_block_tile.dart` — empty stub
-- `expendablefab.dart` — implemented but not used anywhere
+## Roadmap
 
-## Development Roadmap (plan.md)
-
-Current status: **Step 8 partially complete** (CRUD persistence working, drag-and-drop reorder, auto-formatting).
-
-**Next: Step 9** — Parsing & indexing layer:
-- `[[note links]]`, `#tags`, `((block references))` parsing
-- `LinkService`, `TagService`, `IndexService`
-- New DB tables: `links`, `tags`, `note_tags`, `block_tags`
-
-**Step 10** — Backlinks & block transclusion
-
-See `plan.md` for full details and `FUNCTIONNAL_SPECIFICATION.md` for product vision.
+See `TODO.md` for the full, requirement-by-requirement status. Suggested order: foundations (unique note titles, `BlockParser`, attachment copy, autosave), backlinks and rename propagation, tags, shared content / OCR / PDF text, export, block references, refactoring tools, semantic search, graph views, CRDT then P2P sync.
 
 ## Important Conventions
 
 - Block IDs are stable UUIDs generated once at creation — never regenerate them
 - `EditorBlock` is a UI view, not a domain object — domain state lives in `BlockNode`
-- Persistence happens on navigation back (`_persistNote`), not on every keystroke
+- Persistence happens on navigation back (`_persistNote`), not yet on every keystroke
 - The `order` field uses `double` to allow fractional ordering for drag-and-drop
+- Note titles are meant to be unique (FR-2.6); links are stored as `[[Title]]` text, so renaming a note must rewrite them (FR-5.5)
+- Spec and code are in English; the UI will be French and English

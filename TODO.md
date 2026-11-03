@@ -1,0 +1,207 @@
+# Cephal — TODO
+
+Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (4d87220).
+
+Legend: `[x]` done · `[~]` partial (details inline) · `[ ]` not started
+
+Everything is in scope for v1 unless marked **Later**.
+
+---
+
+## 0. Suggested order
+
+1. Foundations: unique note titles, `BlockParser`, attachment copy, debounced autosave (unblocks most of what follows)
+2. Backlinks panel and rename propagation
+3. Tags
+4. Process shared content, wire OCR and PDF text extraction
+5. Markdown / JSON export, import, backup
+6. Block references and transclusion
+7. Refactoring tools
+8. Semantic search
+9. Graph views
+10. CRDT design, then P2P sync
+11. i18n, accessibility, performance hardening
+
+---
+
+## 1. Data model (spec 2)
+
+- [x] FR-2.1/2.2 Block model: stable UUID, type, parent, fractional `order`, timestamps, separate content table
+- [x] FR-2.3 Single parent per block
+- [x] FR-2.4 Cycle detection when moving folders
+- [x] FR-2.5 Cascade delete (confirmation not verified)
+- [x] FR-2.8 Creation / modification dates stored
+- [x] FR-11.6 Additive DB migrations (version 4)
+- [ ] FR-2.6 **Unique note titles** (case-insensitive): enforce on create and rename, reject with a clear message; migrate existing duplicates
+- [ ] FR-2.8 UI to show creation / modification dates
+- [ ] FR-2.9 Custom properties: model, DB and factory exist (`BlockProperty`), nothing reads or writes them; add a property panel and make them searchable
+- [ ] FR-2.10 Source reference on media and notes (original URL / file name, import date)
+- [ ] FR-2.11 **Copy attachments into app storage** (blocks currently keep the original path)
+- [ ] FR-2.12 Delete the attachment when its last block is deleted
+- [ ] Block types without UI: `quote`, `code` exist in the enum but cannot be created or rendered (see section 2)
+- [~] `BlockRepository`: parent/child queries are still a TODO (`block_repository.dart:71`)
+- [ ] Remove or implement empty files: `models/workspace.dart`, `models/node.dart`, `components/draggable_block_tile.dart`, `lib/utils/`
+
+## 2. Editing (spec 3)
+
+- [x] FR-3.1 Enter splits a block
+- [x] FR-3.2 Backspace on empty block deletes it (protected blocks respected)
+- [x] FR-3.3 Reorder blocks by drag-and-drop inside a note
+- [x] FR-3.7 `# ` `## ` `### ` headings
+- [x] FR-3.8 `- ` list item
+- [x] FR-3.12 Bare URL becomes a web bookmark
+- [x] FR-3.17 Atomic note save
+- [x] Image, PDF (document) and bookmark blocks render
+- [~] FR-3.5 Switch block type (headings and paragraph work; extend to all types)
+- [~] FR-3.18 Save on back navigation only; **add debounced autosave on idle**
+- [ ] FR-3.4 Drag blocks between notes
+- [ ] FR-3.6 Undo / redo across blocks
+- [ ] FR-3.9 Numbered list (`1. `): new `BlockType` or metadata flag
+- [ ] FR-3.10 Quote (`> `): creation and rendering
+- [ ] FR-3.11 Code block (` ``` `): monospace, syntax highlighting
+- [ ] FR-3.13 Inline styles: bold, italic, inline code
+- [ ] FR-3.14 Math (LaTeX), inline and block
+- [ ] FR-3.15 Insert image / PDF from inside a note
+- [ ] FR-3.16 Slash menu (`/`)
+- [ ] FR-3.19 Desktop keyboard shortcuts (new note, search, move block, indent)
+- [ ] Decide whether a formatting toolbar returns: the editor `AppBar` is now empty and the old toolbar is gone
+
+## 3. Organisation and navigation (spec 4)
+
+- [x] FR-4.1 Home lists root folders and notes
+- [x] FR-4.2 Expandable nested folders
+- [x] FR-4.3 Drag into folder, onto breadcrumb, back to root
+- [x] FR-4.4 Breadcrumbs as navigation and drop targets
+- [x] FR-4.5 FAB: new note, image, PDF
+- [x] FR-4.6 Light / dark theme
+- [ ] FR-4.7 Sort options (manual, title, created, modified)
+- [ ] FR-4.8 **Quick-capture inbox** (one action to a new note in "Inbox"; share-sheet content lands there)
+- [ ] FR-4.9 Virtualised home list for thousands of items
+
+## 4. Linking (spec 5)
+
+- [x] FR-5.1 `[[` autocomplete overlay
+- [x] FR-5.2 Insert and render `[[Title]]`
+- [x] FR-5.3 Tap a link to navigate (saves first)
+- [x] FR-5.4 Links indexed on save (`links` table, `LinkDatabase`)
+- [ ] FR-5.5 **Rename note rewrites all `[[Old]]` to `[[New]]`**, atomically (depends on FR-2.6)
+- [ ] FR-5.6 Backspace deletes a link as a unit (the `LinkFormatter` file no longer exists)
+- [ ] FR-5.7 Unresolved links shown distinctly; activating offers to create the note
+- [ ] FR-5.8 **Backlinks panel** at the bottom of a note (source note, context block, tap to navigate)
+- [ ] FR-5.9 Linked mentions (unlinked occurrences of the title) with "link it" action
+- [ ] FR-5.10 `((` block search and insert `((block-id))`
+- [ ] FR-5.11 Render a reference inline with a transclusion indicator
+- [ ] FR-5.12 Edits to a transcluded block go to the original and show everywhere
+- [ ] FR-5.13 Reference count on a block, with jump to each reference
+- [ ] FR-5.14 Delete a referenced block: confirm, show the count, render broken references as "deleted block"
+- [ ] `block_references` table
+- [ ] `BlockParser` utility to centralise `[[...]]`, `#tag`, `((ref))` extraction (currently duplicated in the editor and `block_content_database.dart`)
+
+## 5. Tags and properties (spec 6)
+
+- [ ] FR-6.1 `#` autocomplete and distinct rendering
+- [ ] FR-6.2 Tags stored on the block, **aggregated onto the note**
+- [ ] DB: `tags`, `block_tags` (and a note-level aggregate view), version bump, `TagDatabase`
+- [ ] FR-6.3 Nested tags (`#topic/subtopic`); parent filter includes children
+- [ ] FR-6.4 Tag pages
+- [ ] FR-6.5 Home screen filter by tag(s)
+- [ ] FR-6.6 Rename / delete a tag everywhere
+- [ ] FR-6.7 Note type as a property; templates
+
+## 6. Search (spec 7)
+
+- [x] FR-7.1 Full-text search, prefix matching (FTS5)
+- [x] FR-7.2 Block-type weighted bm25 ranking
+- [x] FR-7.3 Results with title and snippet
+- [ ] FR-7.4 Fuzzy matching
+- [ ] FR-7.5 Filters: tag, date, type, source
+- [ ] FR-7.6 Index text from PDFs and images (see section 8)
+- [ ] FR-7.7 Index rebuild action
+- [ ] FR-7.8 Local embeddings per block (prototype in `ia/`: `embed.py`, `run_onnx.py`, MiniLM and bge-micro ONNX; `ner.py` is empty)
+- [ ] FR-7.9 Semantic results merged with keyword results, labelled as semantic
+- [ ] FR-7.10 "Related notes" panel
+- [ ] FR-7.11 Semantic suggestions while linking or searching (never auto-inserted)
+- [ ] FR-7.12 Explanation for every suggestion
+- [ ] FR-7.13 Settings switch that disables all semantic features and stops embedding
+- [ ] FR-7.14 Incremental background embedding that never blocks the UI
+- [ ] Decide model (MiniLM vs bge-micro), and whether models ship in the app or download on first use (about 160 MB of ONNX files currently in git; consider Git LFS)
+
+## 7. Views (spec 8)
+
+- [ ] FR-8.1 Local graph (current note and neighbours)
+- [ ] FR-8.2 Global graph with filters (tag, link type, time range)
+- [ ] FR-8.3 Graph as navigation (centre, open, show neighbours)
+- [ ] FR-8.4 Linked-notes, tag-based and search-driven list views
+- [ ] Choose a graph rendering library; plan sampling or clustering for large graphs
+
+## 8. Media and capture (spec 9)
+
+- [x] FR-9.1 Pick image and PDF with the file picker
+- [x] FR-9.5 In-app PDF viewer
+- [~] FR-9.2 **Share target**: listener is wired but `handleSharedMedia` only logs (`share_handler_service.dart:47,54`); implement text to note / bookmark, files to media blocks in the Inbox
+- [~] FR-9.3 **OCR**: `ocr_service.dart` is complete (ML Kit on mobile, Tesseract on desktop) but nothing calls it; run it on image insert and store the text for search
+- [ ] FR-9.4 PDF text extraction and indexing (unmerged work on branch `41-extract-text-from-pdf-automatically`)
+- [ ] FR-9.6 PDF annotation (**Later**)
+- [ ] FR-9.7 Audio notes and transcription (**Later**)
+
+## 9. Refactoring (spec 10)
+
+- [ ] FR-10.1 Promote block to note (leaves a `[[link]]`)
+- [ ] FR-10.2 Split note at the cursor
+- [ ] FR-10.3 Merge notes, redirecting links
+- [ ] FR-10.4 Move block between notes (drag-and-drop and "move to...")
+- [ ] FR-10.5 Rename note (see FR-5.5)
+- [ ] FR-10.6 Undo for each refactoring
+
+## 10. Storage, export, ownership (spec 11)
+
+- [x] FR-11.1 Local SQLite as source of truth
+- [ ] FR-11.2 Markdown export (note, folder, workspace; links, tags, images, block references in a documented form)
+- [ ] FR-11.3 Markdown import (files and folders to notes and folders)
+- [ ] FR-11.4 Full backup and restore (database and attachments as one archive)
+- [ ] FR-11.5 JSON export of the full block tree
+- [ ] FR-11.7 Document the export formats
+
+## 11. Synchronisation (spec 12)
+
+- [ ] **Design first:** CRDT data model (per-block text history, deletion tombstones, stable cross-device ordering); decide whether moves and reparenting are in scope (spec section 19)
+- [ ] FR-12.1 Local-network P2P sync, no server (unmerged work on branch `local-p2p-sync`, 2 commits)
+- [ ] FR-12.2 Explicit pairing (code or QR) and encrypted transport
+- [ ] FR-12.3 Incremental sync that never blocks local use
+- [ ] FR-12.4 Attachment sync
+- [ ] FR-12.5 CRDT conflict resolution
+- [ ] FR-12.6 Reconcile deletes with concurrent edits
+- [ ] FR-12.7 Sync status per device and error display
+- [ ] FR-12.8 Self-hosted sync server on the Go backend (**Later**; `server/` has one `notes.go` handler and is not integrated)
+
+## 12. Internationalisation and accessibility (spec 14)
+
+- [ ] FR-14.1 French and English UI via translation files (system language, manual override); extract all hard-coded strings
+- [ ] FR-14.3 Font scaling, WCAG AA contrast in both themes, accessible labels
+
+## 13. Performance (spec 15)
+
+- [ ] FR-15.1 Profile typing and navigation in large notes
+- [ ] FR-15.2 Measure search latency at 50 000 notes (target under 100 ms)
+- [ ] FR-15.3 Benchmark with 50 000+ notes (startup, home, search)
+- [ ] FR-15.4 Lazy block loading in long notes
+- [ ] FR-15.5 Throttle background work (embedding, OCR, extraction, sync)
+- [ ] FR-15.6 Startup to a usable home screen in under 2 seconds on a mid-range phone
+
+## 14. Extensibility (spec 16, Later)
+
+- [ ] FR-16.1 Custom commands and scripting
+- [ ] FR-16.2 User-defined views
+- [ ] FR-16.3 Public local API
+
+## 15. Quality and housekeeping
+
+- [x] Tests: `client/test/widget_test.dart` now covers `BlockNode`, `BlockContent`, `HFormatter` and `ListFormatter` (12 tests)
+- [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
+- [x] `README.md` and `client/README.md` written
+- [x] `CLAUDE.md` updated to match the current code
+- [x] `plan.md`, `client/CODE_IMPROVEMENTS_SUMMARY.md` and the empty `client/TODO.md` removed (merged here and into the spec)
+- [x] Unused dependencies `english_words` and `image_picker` removed
+- [ ] More tests: database layers (sqflite FFI), `BlockRepository`, `LinkDatabase`, search ranking, widgets
+- [ ] Fix the deprecated `onReorder` in `rich_text_editor.dart:406` (use `onReorderItem`)
+- [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev` and `local-p2p-sync` once their work is merged or abandoned
