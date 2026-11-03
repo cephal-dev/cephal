@@ -13,6 +13,9 @@ class RichTextEditor extends StatefulWidget {
   final BlockNode node;
   final Function(List<BlockNode>)? onNodesUpdated;
 
+  /// Called whenever the text of any block changes.
+  final VoidCallback? onContentChanged;
+
   /// Called when the user taps a [[Note Title]] link. Receives the target note ID.
   final Future<void> Function(String noteId)? onNavigateToNote;
   final bool autofocus;
@@ -21,6 +24,7 @@ class RichTextEditor extends StatefulWidget {
     super.key,
     required this.node,
     this.onNodesUpdated,
+    this.onContentChanged,
     this.onNavigateToNote,
     this.autofocus = false,
   });
@@ -74,6 +78,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       onMerge: _mergeWithPreviousBlock,
       onStyleChanged: _onStyleChanged,
       onBecameBookmark: _onBecameBookmark,
+      onContentChanged: widget.onContentChanged,
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
       onLinkTapped: _onLinkTapped,

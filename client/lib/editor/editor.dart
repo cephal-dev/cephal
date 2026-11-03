@@ -6,6 +6,8 @@ import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 class Editor extends StatefulWidget {
@@ -24,6 +26,14 @@ class _EditorState extends State<Editor> {
 
   final GlobalKey<RichTextEditorState> _editorKey =
       GlobalKey<RichTextEditorState>();
+
+  /// Idle delay after the last keystroke before the note is saved (FR-3.18).
+  static const _autosaveDelay = Duration(seconds: 2);
+
+  Timer? _autosaveTimer;
+
+  /// Serialises saves so autosave and navigation never write concurrently.
+  Future<void> _saveQueue = Future.value();
 
   @override
   void initState() {
@@ -96,6 +106,41 @@ class _EditorState extends State<Editor> {
     }
   }
 
+  Future<void> _save() {
+    _autosaveTimer?.cancel();
+    // A failed save must not block the ones after it.
+    final run = _saveQueue.catchError((_) {}).then((_) => _persistNote());
+    _saveQueue = run;
+    return run;
+  }
+
+  /// Restarts the idle timer; called on every text change.
+  void _scheduleAutosave() {
+    _autosaveTimer?.cancel();
+    _autosaveTimer = Timer(_autosaveDelay, _autosave);
+  }
+
+  /// Saves silently. A title that duplicates another note is not saved here:
+  /// the user is asked about it when leaving the note.
+  Future<void> _autosave() async {
+    if (!mounted) return;
+    final title = _title;
+    if (title.isNotEmpty) {
+      final db = await BlockDatabase.instance.database;
+      final conflict = await NoteTitles.findNoteByTitle(
+        db,
+        title,
+        excludeId: widget.node.id,
+      );
+      if (conflict != null) return;
+    }
+    try {
+      await _save();
+    } catch (e) {
+      debugPrint('Autosave failed: $e');
+    }
+  }
+
   /// The note title as it will be saved: the first block's text, trimmed.
   String get _title {
     final children = widget.node.children ?? [];
@@ -159,7 +204,7 @@ class _EditorState extends State<Editor> {
   /// Saves the current note and opens [noteId] in a new Editor page.
   Future<void> _onNavigateToNote(String noteId) async {
     if (!await _ensureUniqueTitle()) return;
-    await _persistNote();
+    await _save();
 
     final block = await BlockDatabase.instance.getBlockById(noteId);
     if (block == null || !mounted) return;
@@ -190,6 +235,7 @@ class _EditorState extends State<Editor> {
 
   @override
   void dispose() {
+    _autosaveTimer?.cancel();
     super.dispose();
   }
 
@@ -200,7 +246,7 @@ class _EditorState extends State<Editor> {
       onPopInvokedWithResult: (didPop, result) async {
         if (!didPop) {
           if (!await _ensureUniqueTitle()) return;
-          await _persistNote();
+          await _save();
           if (!context.mounted) return;
           Navigator.pop(context, widget.node);
         }
@@ -241,6 +287,7 @@ class _EditorState extends State<Editor> {
                   key: _editorKey,
                   node: widget.node,
                   onNodesUpdated: _onNodesUpdated,
+                  onContentChanged: _scheduleAutosave,
                   onNavigateToNote: _onNavigateToNote,
                   autofocus: widget.node.blockContent.content == null,
                 ),

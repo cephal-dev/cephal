@@ -42,6 +42,9 @@ class EditorBlock {
   /// Called when the user taps a [[Note Title]] rendered link.
   final Future<void> Function(String noteTitle)? onLinkTapped;
 
+  /// Called whenever the text of this block changes (used for autosave).
+  final VoidCallback? onContentChanged;
+
   late final void Function(EditorBlock) onBackSpaceOrDelete;
 
   EditorBlock(
@@ -54,6 +57,7 @@ class EditorBlock {
     this.onLinkSearchStarted,
     this.onLinkSearchEnded,
     this.onLinkTapped,
+    this.onContentChanged,
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
     this.onBackSpaceOrDelete = onBackSpaceOrDelete;
@@ -78,6 +82,7 @@ class EditorBlock {
       if (node.blockContent.content != text) {
         node.blockContent.content = text;
         node.blockContent.updatedAt = DateTime.now();
+        onContentChanged?.call();
       }
 
       if (isUrl(trimmed)) {
