@@ -18,7 +18,11 @@ class HFormatter extends TextInputFormatter {
   /// The state of the heading status
   final HeaderState headerState;
 
-  HFormatter(this.headerState);
+  /// When it returns true the block keeps its heading level after being
+  /// emptied (the note title must stay a heading while it is rewritten).
+  final bool Function()? keepLevelWhenEmpty;
+
+  HFormatter(this.headerState, {this.keepLevelWhenEmpty});
 
   @override
   TextEditingValue formatEditUpdate(
@@ -45,6 +49,7 @@ class HFormatter extends TextInputFormatter {
     }
 
     if (text.isEmpty) {
+      if (keepLevelWhenEmpty?.call() ?? false) return newValue;
       headerState.isHeader = 0;
       final newText = text;
       return TextEditingValue(text: newText);

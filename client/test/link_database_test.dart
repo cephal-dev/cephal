@@ -83,7 +83,6 @@ void main() {
     test('rewrites only links to the renamed note, case-insensitively', () async {
       final changed = await LinkDatabase.rewriteLinkText(
         db,
-        'target',
         'Target',
         'Goal',
       );
@@ -95,7 +94,7 @@ void main() {
     });
 
     test('keeps the full-text index in sync', () async {
-      await LinkDatabase.rewriteLinkText(db, 'target', 'Target', 'Goal');
+      await LinkDatabase.rewriteLinkText(db, 'Target', 'Goal');
 
       final fts = await db.rawQuery(
         "SELECT content FROM block_content_fts WHERE block_id = 'b2'",
@@ -103,9 +102,18 @@ void main() {
       expect(fts.single['content'], 'also [[Goal]]');
     });
 
+    test('rewrites links that were never indexed in the links table', () async {
+      await _block('b4', 'paragraph', 'old [[Target]]', parentId: 'src');
+
+      final changed = await LinkDatabase.rewriteLinkText(db, 'Target', 'Goal');
+
+      expect(changed, contains('b4'));
+      expect(await _content('b4'), 'old [[Goal]]');
+    });
+
     test('returns nothing when no block links to the note', () async {
       expect(
-        await LinkDatabase.rewriteLinkText(db, 'src', 'Source', 'New'),
+        await LinkDatabase.rewriteLinkText(db, 'Source', 'New'),
         isEmpty,
       );
     });

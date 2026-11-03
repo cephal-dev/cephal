@@ -72,7 +72,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   EditorBlock _makeEditorBlock(BlockNode node) {
-    final block = EditorBlock(
+    late final EditorBlock block;
+    block = EditorBlock(
       node,
       onEnter: _addBlockAfter,
       onBackSpaceOrDelete: _deleteBlock,
@@ -80,6 +81,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       onStyleChanged: _onStyleChanged,
       onBecameBookmark: _onBecameBookmark,
       onContentChanged: widget.onContentChanged,
+      isTitle: () => editorBlocks.isNotEmpty && identical(editorBlocks.first, block),
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
       onLinkTapped: _onLinkTapped,

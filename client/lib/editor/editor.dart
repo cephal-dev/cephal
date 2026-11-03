@@ -103,12 +103,7 @@ class _EditorState extends State<Editor> {
       }
 
       if (renamedFrom != null) {
-        await LinkDatabase.rewriteLinkText(
-          txn,
-          widget.node.id,
-          renamedFrom,
-          newTitle,
-        );
+        await LinkDatabase.rewriteLinkText(txn, renamedFrom, newTitle);
       }
 
       // Refresh so a second save in the same session is also correct.
@@ -117,7 +112,9 @@ class _EditorState extends State<Editor> {
         ..addAll(currentIds);
     });
 
-    _savedTitle = newTitle;
+    // An emptied title is not a rename target: keep the last real title so
+    // retyping one still rewrites the links to the old name.
+    if (newTitle.isNotEmpty) _savedTitle = newTitle;
 
     // Sync the links table for every child block outside the transaction
     // (link_database uses its own DB handle).
@@ -132,12 +129,14 @@ class _EditorState extends State<Editor> {
       allTitles.toList(),
     );
 
-    for (final child in currentChildren) {
-      final titles = BlockParser.extractLinkTitles(child.blockContent.content ?? '');
-      final targetIds =
-          titles.map((t) => titleToId[t]).whereType<String>().toList();
-      await LinkDatabase.instance.syncLinksForBlock(child.id, targetIds);
-    }
+    await LinkDatabase.instance.syncLinksForBlocks({
+      for (final child in currentChildren)
+        child.id:
+            BlockParser.extractLinkTitles(child.blockContent.content ?? '')
+                .map((t) => titleToId[t])
+                .whereType<String>()
+                .toList(),
+    });
 
     if (renamedFrom != null) {
       NoteRenameEvents.emit(NoteRenamed(renamedFrom, newTitle));
@@ -163,7 +162,8 @@ class _EditorState extends State<Editor> {
   Future<void> _autosave() async {
     if (!mounted) return;
     final title = _title;
-    if (title.isNotEmpty) {
+    // Only a changed title can newly collide with another note.
+    if (title.isNotEmpty && title != _savedTitle) {
       final db = await BlockDatabase.instance.database;
       final conflict = await NoteTitles.findNoteByTitle(
         db,

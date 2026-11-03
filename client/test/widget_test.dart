@@ -134,6 +134,16 @@ void main() {
       expect(state.header, 0);
     });
 
+    test('keeps the heading level when emptied if told to (note title)', () {
+      final state = HeaderState()..header = 1;
+      final formatter = HFormatter(state, keepLevelWhenEmpty: () => true);
+
+      final result = formatter.formatEditUpdate(_typed('a'), _typed(''));
+
+      expect(result.text, '');
+      expect(state.header, 1);
+    });
+
     test('leaves other text untouched', () {
       final state = HeaderState();
 

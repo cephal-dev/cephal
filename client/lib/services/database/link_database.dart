@@ -30,6 +30,32 @@ class LinkDatabase {
   // Writes
   // ---------------------------------------------------------------------------
 
+  /// Same as [syncLinksForBlock] for many blocks in a single transaction, so
+  /// saving a long note costs one commit instead of one per block.
+  Future<void> syncLinksForBlocks(
+    Map<String, List<String>> targetNoteIdsByBlock,
+  ) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final entry in targetNoteIdsByBlock.entries) {
+        await txn.delete(
+          'links',
+          where: 'source_block_id = ?',
+          whereArgs: [entry.key],
+        );
+        for (final targetId in entry.value) {
+          await txn.insert('links', {
+            'id': IdFactory.generate(),
+            'source_block_id': entry.key,
+            'target_note_id': targetId,
+            'created_at': now,
+          });
+        }
+      }
+    });
+  }
+
   /// Replaces all outgoing links from [sourceBlockId] with [targetNoteIds].
   /// Pass an empty list to clear all links from that block.
   Future<void> syncLinksForBlock(
@@ -52,26 +78,24 @@ class LinkDatabase {
     }
   }
 
-  /// Rewrites `[[oldTitle]]` to `[[newTitle]]` in every block that links to
-  /// [noteId] (FR-5.5), keeping the full-text index in sync. Pass the
+  /// Rewrites `[[oldTitle]]` to `[[newTitle]]` in every block (FR-5.5; titles
+  /// are unique, so a link to that title is a link to the renamed note),
+  /// keeping the full-text index in sync. Pass the
   /// transaction that saves the renamed note so both succeed or fail together.
   /// Returns the ids of the blocks that were changed.
   static Future<List<String>> rewriteLinkText(
     DatabaseExecutor db,
-    String noteId,
     String oldTitle,
     String newTitle,
   ) async {
-    final rows = await db.rawQuery(
-      '''
-      SELECT DISTINCT bc.id AS content_id, bc.block_id AS block_id,
-                      bc.content AS content
-      FROM links l
-      JOIN block_content bc ON bc.block_id = l.source_block_id
-      WHERE l.target_note_id = ? AND bc.content IS NOT NULL
-    ''',
-      [noteId],
-    );
+    // Scan every block that contains a link instead of trusting the `links`
+    // table: it only knows links saved since they were introduced.
+    final rows = await db.rawQuery('''
+      SELECT bc.id AS content_id, bc.block_id AS block_id,
+             bc.content AS content
+      FROM block_content bc
+      WHERE bc.content LIKE '%[[%'
+    ''');
 
     final now = DateTime.now().millisecondsSinceEpoch;
     final changed = <String>[];
