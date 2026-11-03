@@ -203,5 +203,4 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] `plan.md`, `client/CODE_IMPROVEMENTS_SUMMARY.md` and the empty `client/TODO.md` removed (merged here and into the spec)
 - [x] Unused dependencies `english_words` and `image_picker` removed
 - [ ] More tests: database layers (sqflite FFI), `BlockRepository`, `LinkDatabase`, search ranking, widgets
-- [ ] Fix the deprecated `onReorder` in `rich_text_editor.dart:406` (use `onReorderItem`)
 - [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev` and `local-p2p-sync` once their work is merged or abandoned

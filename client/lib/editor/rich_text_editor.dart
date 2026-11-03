@@ -410,9 +410,9 @@ class RichTextEditorState extends State<RichTextEditor> {
   // Rendering helpers
   // ---------------------------------------------------------------------------
 
+  /// [newIndex] is already adjusted for the removal of the dragged item
+  /// (`onReorderItem` semantics), so it can be used as is.
   void _onReorder(int oldIndex, int newIndex) {
-    if (newIndex > oldIndex) newIndex -= 1;
-
     setState(() {
       final editorBlock = editorBlocks.removeAt(oldIndex);
       editorBlocks.insert(newIndex, editorBlock);
@@ -432,7 +432,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   Widget build(BuildContext context) {
     return ReorderableListView.builder(
       itemCount: editorBlocks.length,
-      onReorder: _onReorder,
+      onReorderItem: _onReorder,
       itemBuilder: (context, index) {
         final editorBlock = editorBlocks[index];
 
