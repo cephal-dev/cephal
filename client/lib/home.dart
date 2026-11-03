@@ -9,7 +9,10 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
+import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
+
+import 'package:share_handler/share_handler.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -29,9 +32,24 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     shareHandlerService = context.read<ShareHandlerService>();
-    shareHandlerService.initAndListen((media) {
-      shareHandlerService.handleSharedMedia(media);
-    });
+    shareHandlerService.initAndListen(_onShared);
+  }
+
+  /// Saves content shared from another app into the Inbox (FR-9.2).
+  Future<void> _onShared(SharedMedia media) async {
+    final result = await CaptureService().handleShared(media);
+    await stateManager.refreshCurrentView();
+    if (!mounted) return;
+
+    final message =
+        result.saved == 0
+            ? 'Nothing to save from this share'
+            : 'Saved ${result.saved} ${result.saved == 1 ? 'item' : 'items'} '
+                'to ${CaptureService.inboxName}'
+                '${result.skipped > 0 ? ' (${result.skipped} unsupported skipped)' : ''}';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ---------------------------------------------------------------------------

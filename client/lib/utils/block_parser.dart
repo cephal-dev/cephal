@@ -94,6 +94,16 @@ class BlockParser {
     unicode: true,
   );
 
+  /// Whether [text] is a single http(s) URL with a host.
+  static bool isUrl(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty || trimmed.contains(RegExp(r'\s'))) return false;
+    final uri = Uri.tryParse(trimmed);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+  }
+
   /// Whether [tag] (without `#`) is something the parser would recognise.
   static bool isValidTag(String tag) => _validTag.hasMatch(tag);
 

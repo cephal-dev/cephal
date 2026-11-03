@@ -13,7 +13,7 @@ Everything is in scope for v1 unless marked **Later**.
 1. ~~Foundations: unique note titles, `BlockParser`, attachment copy, debounced autosave~~ (done, branch `feat/foundations`)
 2. ~~Backlinks panel and rename propagation~~ (done, branch `feat/backlinks-rename`)
 3. ~~Tags~~ (done except home-list filter, FR-6.5 and FR-6.7, branch `feat/tags`)
-4. Process shared content, wire OCR and PDF text extraction
+4. ~~Process shared content, wire OCR and PDF text extraction~~ (done except iOS share extension, branch `feat/capture`)
 5. Markdown / JSON export, import, backup
 6. Block references and transclusion
 7. Refactoring tools
@@ -34,7 +34,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-11.6 Additive DB migrations (version 4)
 - [x] FR-2.6 Unique note titles (case-insensitive, trimmed): checked on save with an edit / "Title (2)" dialog; DB v5 migration renames existing duplicates. Rename UI and link rewriting are FR-5.5
 - [ ] FR-2.8 UI to show creation / modification dates
-- [ ] FR-2.9 Custom properties: model, DB and factory exist (`BlockProperty`), nothing reads or writes them; add a property panel and make them searchable
+- [~] FR-2.9 Custom properties: data layer is now live (`block_property` table created by DB v7, `BlockPropertyDatabase.setValue/getValue/findBlockWith`) and used internally (Inbox marker, extracted text); **no user-facing property panel yet**, not searchable
 - [ ] FR-2.10 Source reference on media and notes (original URL / file name, import date)
 - [x] FR-2.11 Attachments copied into app storage (`AttachmentStore`), blocks store a relative `attachments/<id>/<name>` reference; legacy absolute paths are migrated at startup
 - [~] FR-2.12 Attachment deleted when its last block is deleted from the home screen; **not yet** when a media block is deleted inside a note (media cannot be inserted in notes yet, FR-3.15)
@@ -75,7 +75,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-4.5 FAB: new note, image, PDF
 - [x] FR-4.6 Light / dark theme
 - [ ] FR-4.7 Sort options (manual, title, created, modified)
-- [ ] FR-4.8 **Quick-capture inbox** (one action to a new note in "Inbox"; share-sheet content lands there)
+- [~] FR-4.8 Inbox folder created on demand (found by a property, so it can be renamed); shared content lands there. **Missing:** a one-action quick-capture button that opens a new note in the Inbox
 - [ ] FR-4.9 Virtualised home list for thousands of items
 
 ## 4. Linking (spec 5)
@@ -114,7 +114,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-7.3 Results with title and snippet
 - [ ] FR-7.4 Fuzzy matching
 - [ ] FR-7.5 Filters: tag, date, type, source
-- [ ] FR-7.6 Index text from PDFs and images (see section 8)
+- [x] FR-7.6 Search covers text extracted from PDFs and images (full-text index of the media block; the file reference itself is not searchable). Tapping a PDF result opens it, an image result opens its folder
 - [ ] FR-7.7 Index rebuild action
 - [ ] FR-7.8 Local embeddings per block (prototype in `ia/`: `embed.py`, `run_onnx.py`, MiniLM and bge-micro ONNX; `ner.py` is empty)
 - [ ] FR-7.9 Semantic results merged with keyword results, labelled as semantic
@@ -137,9 +137,9 @@ Everything is in scope for v1 unless marked **Later**.
 
 - [x] FR-9.1 Pick image and PDF with the file picker
 - [x] FR-9.5 In-app PDF viewer
-- [~] FR-9.2 **Share target**: listener is wired but `handleSharedMedia` only logs (`share_handler_service.dart:47,54`); implement text to note / bookmark, files to media blocks in the Inbox
-- [~] FR-9.3 **OCR**: `ocr_service.dart` is complete (ML Kit on mobile, Tesseract on desktop) but nothing calls it; run it on image insert and store the text for search
-- [ ] FR-9.4 PDF text extraction and indexing (unmerged work on branch `41-extract-text-from-pdf-automatically`)
+- [~] FR-9.2 Share target: `CaptureService.handleShared` saves a shared URL as a bookmark, other text as a note (first line = title), images and PDFs as media blocks, all in the Inbox, with a confirmation message; content shared while the app was closed is no longer lost. Android filters cover text, images, PDFs and multiple files. **iOS still needs a Share Extension target in Xcode** (native work, not done); not yet tested on a device
+- [~] FR-9.3 OCR runs in the background on every image added (picker or share) and the text is indexed (`MediaIndexer`); failure (e.g. Tesseract not installed on desktop) just leaves the image unindexed. **Not tested on a device**: only the surrounding pipeline is covered by tests
+- [x] FR-9.4 PDF text extraction (Syncfusion, in a background isolate) and indexing, covered by a test on a generated PDF. Scanned PDFs without a text layer are not OCRed
 - [ ] FR-9.6 PDF annotation (**Later**)
 - [ ] FR-9.7 Audio notes and transcription (**Later**)
 

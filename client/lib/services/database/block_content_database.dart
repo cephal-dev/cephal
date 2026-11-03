@@ -3,6 +3,7 @@ import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/note_link_suggestion.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -66,6 +67,39 @@ class BlockContentDatabase {
     );
   }
 
+  /// What is searchable for a block. A media block's content is a file
+  /// reference, which is useless to search: index the text extracted from the
+  /// file (OCR, PDF text) instead.
+  Future<String> _ftsContent(
+    DatabaseExecutor db,
+    Block block,
+    String? content,
+  ) async {
+    if (block.type != BlockType.image && block.type != BlockType.document) {
+      return content ?? '';
+    }
+    return await BlockPropertyDatabase.getValue(
+          db,
+          block.id,
+          BlockPropertyDatabase.keyExtractedText,
+        ) ??
+        '';
+  }
+
+  /// Stores the text extracted from a media file and makes it searchable.
+  Future<void> indexExtractedText(String blockId, String text) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await BlockPropertyDatabase.setValue(
+        txn,
+        blockId,
+        BlockPropertyDatabase.keyExtractedText,
+        text,
+      );
+      await _upsertFts(txn, blockId, text);
+    });
+  }
+
   Future<void> _deleteFts(DatabaseExecutor db, String blockId) async {
     await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
       blockId,
@@ -89,7 +123,11 @@ class BlockContentDatabase {
       'created_at': blockContent.createdAt.millisecondsSinceEpoch,
       'updated_at': blockContent.updatedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-    await _upsertFts(db, block.id, blockContent.content ?? '');
+    await _upsertFts(
+      db,
+      block.id,
+      await _ftsContent(db, block, blockContent.content),
+    );
   }
 
   Future<void> updateBlockContent(
@@ -108,7 +146,11 @@ class BlockContentDatabase {
       where: 'id = ?',
       whereArgs: [blockContent.id],
     );
-    await _upsertFts(db, block.id, blockContent.content ?? '');
+    await _upsertFts(
+      db,
+      block.id,
+      await _ftsContent(db, block, blockContent.content),
+    );
   }
 
   Future<void> upsertBlockContent(

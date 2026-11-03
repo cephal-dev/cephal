@@ -41,6 +41,7 @@ dependencies:
   any_link_preview: ^3.0.3
   url_launcher: ^6.3.2
   syncfusion_flutter_pdfviewer: ^33.1.49
+  syncfusion_flutter_pdf: ^33.1.49
   share_handler: ^0.0.25
   file_picker: ^11.0.2
   # receive_sharing_intent: ^1.8.1

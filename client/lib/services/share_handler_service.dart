@@ -37,23 +37,11 @@ class ShareHandlerService {
         onMedia(media);
       }
     });
-  }
 
-  /// Handles shared media by processing text and file attachments.
-  void handleSharedMedia(SharedMedia media) {
-    // Shared text
-    if (media.content != null) {
-      debugPrint('Shared text: ${media.content}');
-      // TODO: Process shared text
-    }
-
-    // Shared files (images, videos, etc.)
-    if (media.attachments != null) {
-      for (final attachment in media.attachments!) {
-        debugPrint('Shared file: ${attachment?.path}');
-        // TODO: Process shared files
-      }
-    }
+    // Content shared while the app was closed was stored by [init] before the
+    // listener existed: deliver it now, otherwise it would be lost.
+    final pending = sharedMediaNotifier.value;
+    if (pending != null) onMedia(pending);
   }
 
   /// Cleans up resources.
