@@ -1,6 +1,7 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/note_titles.dart';
 
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
@@ -22,7 +23,7 @@ class BlockDatabase {
     final path = join(await getDatabasesPath(), 'pkm_database.db');
     return await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: onCreate,
       onUpgrade: _onUpgrade,
       onOpen: (db) async {
@@ -72,6 +73,10 @@ class BlockDatabase {
       await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_links_source ON links(source_block_id)',
       );
+    }
+    if (oldVersion < 5) {
+      // Note titles must be unique (FR-2.6).
+      await NoteTitles.dedupeExisting(db);
     }
   }
 

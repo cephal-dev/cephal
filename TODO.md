@@ -10,7 +10,7 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 0. Suggested order
 
-1. Foundations: unique note titles, `BlockParser`, attachment copy, debounced autosave (unblocks most of what follows)
+1. ~~Foundations: unique note titles, `BlockParser`, attachment copy, debounced autosave~~ (done, branch `feat/foundations`)
 2. Backlinks panel and rename propagation
 3. Tags
 4. Process shared content, wire OCR and PDF text extraction
@@ -32,12 +32,12 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-2.5 Cascade delete (confirmation not verified)
 - [x] FR-2.8 Creation / modification dates stored
 - [x] FR-11.6 Additive DB migrations (version 4)
-- [ ] FR-2.6 **Unique note titles** (case-insensitive): enforce on create and rename, reject with a clear message; migrate existing duplicates
+- [x] FR-2.6 Unique note titles (case-insensitive, trimmed): checked on save with an edit / "Title (2)" dialog; DB v5 migration renames existing duplicates. Rename UI and link rewriting are FR-5.5
 - [ ] FR-2.8 UI to show creation / modification dates
 - [ ] FR-2.9 Custom properties: model, DB and factory exist (`BlockProperty`), nothing reads or writes them; add a property panel and make them searchable
 - [ ] FR-2.10 Source reference on media and notes (original URL / file name, import date)
-- [ ] FR-2.11 **Copy attachments into app storage** (blocks currently keep the original path)
-- [ ] FR-2.12 Delete the attachment when its last block is deleted
+- [x] FR-2.11 Attachments copied into app storage (`AttachmentStore`), blocks store a relative `attachments/<id>/<name>` reference; legacy absolute paths are migrated at startup
+- [~] FR-2.12 Attachment deleted when its last block is deleted from the home screen; **not yet** when a media block is deleted inside a note (media cannot be inserted in notes yet, FR-3.15)
 - [ ] Block types without UI: `quote`, `code` exist in the enum but cannot be created or rendered (see section 2)
 - [~] `BlockRepository`: parent/child queries are still a TODO (`block_repository.dart:71`)
 - [ ] Remove or implement empty files: `models/workspace.dart`, `models/node.dart`, `components/draggable_block_tile.dart`, `lib/utils/`
@@ -53,7 +53,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-3.17 Atomic note save
 - [x] Image, PDF (document) and bookmark blocks render
 - [~] FR-3.5 Switch block type (headings and paragraph work; extend to all types)
-- [~] FR-3.18 Save on back navigation only; **add debounced autosave on idle**
+- [x] FR-3.18 Save on back navigation and 2 s after the last keystroke (serialised save queue); a duplicate title is not autosaved
 - [ ] FR-3.4 Drag blocks between notes
 - [ ] FR-3.6 Undo / redo across blocks
 - [ ] FR-3.9 Numbered list (`1. `): new `BlockType` or metadata flag
@@ -95,7 +95,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [ ] FR-5.13 Reference count on a block, with jump to each reference
 - [ ] FR-5.14 Delete a referenced block: confirm, show the count, render broken references as "deleted block"
 - [ ] `block_references` table
-- [ ] `BlockParser` utility to centralise `[[...]]`, `#tag`, `((ref))` extraction (currently duplicated in the editor and `block_content_database.dart`)
+- [x] `BlockParser` (`lib/utils/block_parser.dart`) centralises `[[...]]`, `#tag`, `((ref))` parsing and link renaming; the editor and text controller use it
 
 ## 5. Tags and properties (spec 6)
 

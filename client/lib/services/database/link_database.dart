@@ -1,4 +1,5 @@
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 
 import 'package:sqflite/sqflite.dart';
@@ -53,35 +54,31 @@ class LinkDatabase {
   // Reads
   // ---------------------------------------------------------------------------
 
-  /// Returns the note block ID whose title exactly matches [title], or null.
+  /// Returns the note block ID whose title matches [title] (trimmed,
+  /// case-insensitive), or null.
   Future<String?> getNoteIdByTitle(String title) async {
     final db = await database;
-    final rows = await db.rawQuery(
-      '''
-      SELECT b.id FROM block b
-      JOIN block_content bc ON bc.block_id = b.id
-      WHERE b.type = 'note' AND bc.content = ?
-      LIMIT 1
-    ''',
-      [title],
-    );
-    if (rows.isEmpty) return null;
-    return rows.first['id'] as String;
+    return NoteTitles.findNoteByTitle(db, title);
   }
 
-  /// Resolves multiple note titles in a single query.
-  /// Returns a map of title → note block ID for all titles that matched.
+  /// Resolves multiple note titles (trimmed, case-insensitive) in one query.
+  /// Returns a map of the requested title → note block ID for every match.
   Future<Map<String, String>> getNoteIdsByTitles(List<String> titles) async {
     if (titles.isEmpty) return {};
     final db = await database;
-    final placeholders = List.filled(titles.length, '?').join(',');
     final rows = await db.rawQuery('''
-      SELECT b.id, bc.content AS title FROM block b
+      SELECT b.id AS id, bc.content AS title FROM block b
       JOIN block_content bc ON bc.block_id = b.id
-      WHERE b.type = 'note' AND bc.content IN ($placeholders)
-    ''', titles);
+      WHERE b.type = 'note' AND bc.content IS NOT NULL AND bc.content != ''
+    ''');
+    final idByTitle = {
+      for (final row in rows)
+        NoteTitles.normalize(row['title'] as String): row['id'] as String,
+    };
     return {
-      for (final row in rows) row['title'] as String: row['id'] as String,
+      for (final title in titles)
+        if (idByTitle.containsKey(NoteTitles.normalize(title)))
+          title: idByTitle[NoteTitles.normalize(title)]!,
     };
   }
 }

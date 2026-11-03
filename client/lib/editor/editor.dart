@@ -3,6 +3,10 @@ import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/utils/block_parser.dart';
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -22,6 +26,14 @@ class _EditorState extends State<Editor> {
 
   final GlobalKey<RichTextEditorState> _editorKey =
       GlobalKey<RichTextEditorState>();
+
+  /// Idle delay after the last keystroke before the note is saved (FR-3.18).
+  static const _autosaveDelay = Duration(seconds: 2);
+
+  Timer? _autosaveTimer;
+
+  /// Serialises saves so autosave and navigation never write concurrently.
+  Future<void> _saveQueue = Future.value();
 
   @override
   void initState() {
@@ -80,29 +92,119 @@ class _EditorState extends State<Editor> {
     // Collect all unique link titles across all blocks, resolve in one query.
     final allTitles = <String>{
       for (final child in currentChildren)
-        ..._extractLinkTitles(child.blockContent.content ?? ''),
+        ...BlockParser.extractLinkTitles(child.blockContent.content ?? ''),
     };
     final titleToId = await LinkDatabase.instance.getNoteIdsByTitles(
       allTitles.toList(),
     );
 
     for (final child in currentChildren) {
-      final titles = _extractLinkTitles(child.blockContent.content ?? '');
+      final titles = BlockParser.extractLinkTitles(child.blockContent.content ?? '');
       final targetIds =
           titles.map((t) => titleToId[t]).whereType<String>().toList();
       await LinkDatabase.instance.syncLinksForBlock(child.id, targetIds);
     }
   }
 
-  static List<String> _extractLinkTitles(String text) {
-    return RegExp(
-      r'\[\[([^\]\n]+)\]\]',
-    ).allMatches(text).map((m) => m.group(1)!).toList();
+  Future<void> _save() {
+    _autosaveTimer?.cancel();
+    // A failed save must not block the ones after it.
+    final run = _saveQueue.catchError((_) {}).then((_) => _persistNote());
+    _saveQueue = run;
+    return run;
+  }
+
+  /// Restarts the idle timer; called on every text change.
+  void _scheduleAutosave() {
+    _autosaveTimer?.cancel();
+    _autosaveTimer = Timer(_autosaveDelay, _autosave);
+  }
+
+  /// Saves silently. A title that duplicates another note is not saved here:
+  /// the user is asked about it when leaving the note.
+  Future<void> _autosave() async {
+    if (!mounted) return;
+    final title = _title;
+    if (title.isNotEmpty) {
+      final db = await BlockDatabase.instance.database;
+      final conflict = await NoteTitles.findNoteByTitle(
+        db,
+        title,
+        excludeId: widget.node.id,
+      );
+      if (conflict != null) return;
+    }
+    try {
+      await _save();
+    } catch (e) {
+      debugPrint('Autosave failed: $e');
+    }
+  }
+
+  /// The note title as it will be saved: the first block's text, trimmed.
+  String get _title {
+    final children = widget.node.children ?? [];
+    return (children.isNotEmpty ? children.first.blockContent.content : null)
+            ?.trim() ??
+        '';
+  }
+
+  /// Note titles are unique (FR-2.6). If another note already has this title,
+  /// asks the user to change it or accept a suggested free title.
+  /// Returns false when the user chose to keep editing.
+  Future<bool> _ensureUniqueTitle() async {
+    final title = _title;
+    if (title.isEmpty) return true;
+
+    final db = await BlockDatabase.instance.database;
+    final conflict = await NoteTitles.findNoteByTitle(
+      db,
+      title,
+      excludeId: widget.node.id,
+    );
+    if (conflict == null) return true;
+
+    final suggestion = await NoteTitles.uniqueTitle(
+      db,
+      title,
+      excludeId: widget.node.id,
+    );
+    if (!mounted) return false;
+
+    final useSuggestion = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Title already used'),
+            content: Text(
+              'A note titled "$title" already exists. '
+              'Note titles must be unique.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Edit title'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text('Rename to "$suggestion"'),
+              ),
+            ],
+          ),
+    );
+
+    if (useSuggestion == true) {
+      _editorKey.currentState?.setFirstBlockText(suggestion);
+      return true;
+    }
+    _editorKey.currentState?.focusFirstBlock();
+    return false;
   }
 
   /// Saves the current note and opens [noteId] in a new Editor page.
   Future<void> _onNavigateToNote(String noteId) async {
-    await _persistNote();
+    if (!await _ensureUniqueTitle()) return;
+    await _save();
 
     final block = await BlockDatabase.instance.getBlockById(noteId);
     if (block == null || !mounted) return;
@@ -133,6 +235,7 @@ class _EditorState extends State<Editor> {
 
   @override
   void dispose() {
+    _autosaveTimer?.cancel();
     super.dispose();
   }
 
@@ -142,7 +245,9 @@ class _EditorState extends State<Editor> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (!didPop) {
-          await _persistNote();
+          if (!await _ensureUniqueTitle()) return;
+          await _save();
+          if (!context.mounted) return;
           Navigator.pop(context, widget.node);
         }
       },
@@ -182,6 +287,7 @@ class _EditorState extends State<Editor> {
                   key: _editorKey,
                   node: widget.node,
                   onNodesUpdated: _onNodesUpdated,
+                  onContentChanged: _scheduleAutosave,
                   onNavigateToNote: _onNavigateToNote,
                   autofocus: widget.node.blockContent.content == null,
                 ),

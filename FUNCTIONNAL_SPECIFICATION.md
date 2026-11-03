@@ -86,7 +86,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 ### 2.3 Titles
 
-**FR-2.6** Note titles are **unique** (comparison is case-insensitive). Creating or renaming a note to an existing title is rejected with an explanation. [ ] *(uniqueness is not enforced today)*
+**FR-2.6** Note titles are **unique** (comparison is case-insensitive). Creating or renaming a note to an existing title is rejected with an explanation. [x]
 
 **FR-2.7** Folder names need not be unique.
 
@@ -100,9 +100,9 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 ### 2.5 Attachments
 
-**FR-2.11** Images and PDFs are **copied into the app's own storage** when added. The block references the copy, not the original path. [ ] *(blocks currently keep the original path)*
+**FR-2.11** Images and PDFs are **copied into the app's own storage** when added. The block references the copy, not the original path. [x]
 
-**FR-2.12** Deleting a block removes its attachment if no other block uses it. [ ]
+**FR-2.12** Deleting a block removes its attachment if no other block uses it. [~] *(done from the home screen; not yet for media blocks inside notes)*
 
 ---
 
@@ -142,7 +142,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-3.17** A note is saved atomically (the note and all its blocks, or nothing). [x]
 
-**FR-3.18** The note is saved on back navigation [x] and **also after a short idle delay while typing**, so that a crash or app kill loses at most a few seconds of work. [ ]
+**FR-3.18** The note is saved on back navigation [x] and **also after a short idle delay while typing**, so that a crash or app kill loses at most a few seconds of work. [x]
 
 ### 3.5 Keyboard
 

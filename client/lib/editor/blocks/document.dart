@@ -1,5 +1,6 @@
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/editor/editor_block.dart';
+import 'package:Cephal/services/attachment_store.dart';
 
 import 'package:flutter/material.dart';
 
@@ -18,7 +19,11 @@ Widget buildDocument(EditorBlock editorBlock, BuildContext context) {
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: InkWell(
-      onTap: () => PdfViewerPage.open(context, path, fileName),
+      onTap: () => PdfViewerPage.open(
+          context,
+          AttachmentStore.instance.resolve(path),
+          fileName,
+        ),
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

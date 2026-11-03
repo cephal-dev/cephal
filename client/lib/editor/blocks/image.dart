@@ -1,4 +1,5 @@
 import 'package:Cephal/editor/editor_block.dart';
+import 'package:Cephal/services/attachment_store.dart';
 import 'package:flutter/material.dart';
 
 import 'dart:io';
@@ -18,7 +19,7 @@ Widget buildImage(EditorBlock editorBlock, BuildContext context) {
     child: ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Image.file(
-        File(path),
+        File(AttachmentStore.instance.resolve(path)),
         fit: BoxFit.cover,
         errorBuilder:
             (_, __, ___) => const Padding(
