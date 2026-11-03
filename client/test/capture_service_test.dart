@@ -284,6 +284,55 @@ void main() {
       expect(results.map((r) => r.blockId), contains(id));
     });
 
+    test('a result shows the file name, not the extracted text', () async {
+      final pdf = await _pdfWithText('report.pdf', 'Quarterly zebra report');
+      final id = await capture.addMedia(pdf.path, BlockType.document, index: false);
+      await MediaIndexer.index(id, BlockType.document, (await _content(id))!);
+
+      final result =
+          (await BlockContentDatabase.instance.searchBlocks('zebra')).single;
+
+      expect(result.blockId, id);
+      expect(result.blockType, 'document');
+      expect(result.content, 'report.pdf');
+      expect(result.noteTitle, isEmpty); // at the root: no file reference shown
+    });
+
+    test('inside a folder the result names the folder', () async {
+      final inbox = await capture.ensureInbox();
+      final pdf = await _pdfWithText('inbox.pdf', 'Quarterly zebra report');
+      final id = await capture.addMedia(
+        pdf.path,
+        BlockType.document,
+        parentId: inbox,
+        index: false,
+      );
+      await MediaIndexer.index(id, BlockType.document, (await _content(id))!);
+
+      final result =
+          (await BlockContentDatabase.instance.searchBlocks('zebra')).single;
+
+      expect(result.content, 'inbox.pdf');
+      expect(result.noteTitle, 'Inbox');
+    });
+
+    test('files are never suggested as [[link]] targets', () async {
+      final inbox = await capture.ensureInbox();
+      final pdf = await _pdfWithText('inbox.pdf', 'Quarterly zebra report');
+      final id = await capture.addMedia(
+        pdf.path,
+        BlockType.document,
+        parentId: inbox,
+        index: false,
+      );
+      await MediaIndexer.index(id, BlockType.document, (await _content(id))!);
+
+      final suggestions = await BlockContentDatabase.instance
+          .searchNotesForLink('zebra');
+
+      expect(suggestions, isEmpty);
+    });
+
     test('a file without text is left unindexed, not an error', () async {
       final source = await _file('broken.pdf', [0, 1, 2]);
       final id = await capture.addMedia(source.path, BlockType.document, index: false);

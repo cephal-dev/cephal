@@ -252,7 +252,51 @@ class BlockContentDatabase {
   ///   listItem    × 1.5
   ///   paragraph   × 1.0  (baseline)
   ///   others      × 1.0
-  Future<List<SearchResult>> searchBlocks(String query) async {
+  Future<List<SearchResult>> searchBlocks(String query) async =>
+      _withMediaTitles(await _searchBlocksRaw(query));
+
+  /// For an image or a PDF the indexed text is its OCR / extracted content,
+  /// which is no use as a result line, and its note title is the file
+  /// reference. Show the file name instead: the text only makes it findable.
+  Future<List<SearchResult>> _withMediaTitles(List<SearchResult> results) async {
+    bool isMedia(SearchResult r) =>
+        r.blockType == BlockType.image.name ||
+        r.blockType == BlockType.document.name;
+
+    final media = results.where(isMedia).toList();
+    if (media.isEmpty) return results;
+
+    final db = await database;
+    final ids = media.map((r) => r.blockId).toList();
+    final rows = await db.rawQuery(
+      'SELECT block_id, content FROM block_content '
+      'WHERE block_id IN (${List.filled(ids.length, '?').join(',')})',
+      ids,
+    );
+    final nameById = {
+      for (final row in rows)
+        row['block_id'] as String:
+            ((row['content'] as String?) ?? '').split('/').last,
+    };
+
+    return [
+      for (final r in results)
+        if (!isMedia(r))
+          r
+        else
+          SearchResult(
+            blockId: r.blockId,
+            blockType: r.blockType,
+            content: nameById[r.blockId] ?? '',
+            noteId: r.noteId,
+            // At the root the "note" is the media block itself, whose title
+            // would be its file reference.
+            noteTitle: r.noteId == r.blockId ? '' : r.noteTitle,
+          ),
+    ];
+  }
+
+  Future<List<SearchResult>> _searchBlocksRaw(String query) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return [];
 
@@ -396,6 +440,11 @@ class BlockContentDatabase {
     final seen = <String>{};
     final suggestions = <NoteLinkSuggestion>[];
     for (final r in ftsResults) {
+      // Only notes can be linked: a file found by its text is not a note.
+      if (r.blockType == BlockType.image.name ||
+          r.blockType == BlockType.document.name) {
+        continue;
+      }
       if (excludeNoteId != null && r.noteId == excludeNoteId) continue;
       if (r.noteTitle.isEmpty) continue;
       if (!seen.contains(r.noteId)) {

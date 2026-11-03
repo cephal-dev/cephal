@@ -114,7 +114,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-7.3 Results with title and snippet
 - [ ] FR-7.4 Fuzzy matching
 - [ ] FR-7.5 Filters: tag, date, type, source
-- [x] FR-7.6 Search covers text extracted from PDFs and images (full-text index of the media block; the file reference itself is not searchable). Tapping a PDF result opens it, an image result opens its folder
+- [x] FR-7.6 Search covers text extracted from PDFs and images (full-text index of the media block; the file reference itself is not searchable). A result shows only the file name (with a PDF or image icon), never the extracted text; files are not offered as `[[link]]` targets. Tapping a PDF result opens it, an image result opens its folder
 - [ ] FR-7.7 Index rebuild action
 - [ ] FR-7.8 Local embeddings per block (prototype in `ia/`: `embed.py`, `run_onnx.py`, MiniLM and bge-micro ONNX; `ner.py` is empty)
 - [ ] FR-7.9 Semantic results merged with keyword results, labelled as semantic
