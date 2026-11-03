@@ -58,6 +58,32 @@ void main() {
     });
   });
 
+  group('tags edge cases and rewriting', () {
+    test('ignores a # inside a [[link]]', () {
+      expect(BlockParser.extractTags('[[Note #1]] and #real'), ['real']);
+    });
+
+    test('renameTag renames the tag and its children, case-insensitively', () {
+      expect(
+        BlockParser.renameTag('#Idea #idea/sub #ideal #other', 'idea', 'thought'),
+        '#thought #thought/sub #ideal #other',
+      );
+    });
+
+    test('removeTag keeps the words but drops the hash', () {
+      expect(
+        BlockParser.removeTag('I like #music/jazz and #music', 'music'),
+        'I like music/jazz and music',
+      );
+    });
+
+    test('isSameOrChildTag', () {
+      expect(BlockParser.isSameOrChildTag('a/b', 'a'), isTrue);
+      expect(BlockParser.isSameOrChildTag('a', 'a'), isTrue);
+      expect(BlockParser.isSameOrChildTag('ab', 'a'), isFalse);
+    });
+  });
+
   group('block references', () {
     test('extracts distinct ids', () {
       expect(

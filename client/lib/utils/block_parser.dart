@@ -61,7 +61,49 @@ class BlockParser {
   }
 
   /// Every `#tag` span in [text], in order. [ParsedToken.value] has no `#`.
-  static List<ParsedToken> parseTags(String text) => _tokens(_tagPattern, text);
+  /// A `#` inside a `[[link]]` (e.g. `[[Note #1]]`) is not a tag.
+  static List<ParsedToken> parseTags(String text) {
+    final links = parseLinks(text);
+    return [
+      for (final token in _tokens(_tagPattern, text))
+        if (!links.any((l) => token.start >= l.start && token.end <= l.end))
+          token,
+    ];
+  }
+
+  /// Whether [tag] is [parent] or nested under it (`topic/sub` under `topic`).
+  static bool isSameOrChildTag(String tag, String parent) =>
+      tag == parent || tag.startsWith('$parent/');
+
+  /// Renames [oldTag] to [newTag] in [text], also renaming nested tags
+  /// (`#old/x` becomes `#new/x`). Tags are compared case-insensitively.
+  static String renameTag(String text, String oldTag, String newTag) =>
+      _rewriteTags(text, oldTag, (rest) => '#$newTag$rest');
+
+  /// Turns `#tag` (and nested `#tag/x`) into plain text without the hash, so
+  /// a sentence keeps reading correctly after the tag is deleted.
+  static String removeTag(String text, String tag) =>
+      _rewriteTags(text, tag, (rest) => '$tag$rest');
+
+  static String _rewriteTags(
+    String text,
+    String tag,
+    String Function(String rest) replacement,
+  ) {
+    final wanted = tag.toLowerCase();
+    final buffer = StringBuffer();
+    var last = 0;
+    for (final token in parseTags(text)) {
+      final lower = token.value.toLowerCase();
+      if (!isSameOrChildTag(lower, wanted)) continue;
+      buffer
+        ..write(text.substring(last, token.start))
+        ..write(replacement(token.value.substring(wanted.length)));
+      last = token.end;
+    }
+    buffer.write(text.substring(last));
+    return buffer.toString();
+  }
 
   /// Distinct tags in [text], lower-cased, in order of first appearance.
   static List<String> extractTags(String text) {
