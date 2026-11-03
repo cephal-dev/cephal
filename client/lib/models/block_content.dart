@@ -12,4 +12,11 @@ class BlockContent {
     required this.createdAt,
     required this.updatedAt,
   });
+
+  void merge(BlockContent blockContent) {
+    if (blockContent.content != null && blockContent.content!.isNotEmpty) {
+      content = (content ?? "") + blockContent.content!;
+      updatedAt = DateTime.now();
+    }
+  }
 }

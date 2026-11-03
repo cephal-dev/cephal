@@ -1,5 +1,7 @@
-import 'package:client/models/block.dart';
-import 'package:client/services/database/block_content_database.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/database/link_database.dart';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -18,12 +20,63 @@ class BlockDatabase {
 
   Future<Database> _initDatabase() async {
     final path = join(await getDatabasesPath(), 'pkm_database.db');
-    return await openDatabase(path, version: 1, onCreate: onCreate);
+    return await openDatabase(
+      path,
+      version: 4,
+      onCreate: onCreate,
+      onUpgrade: _onUpgrade,
+      onOpen: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+    );
   }
 
-  /// Called by NoteDatabase onCreate
+  /// Migrations
+  static Future<void> _onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      // Drop the old incorrectly-defined FTS table (wrong content= reference
+      // and wrong rowid mapping). Recreate with the correct schema and
+      // re-index all existing block_content rows so old notes are searchable.
+      await db.execute('DROP TABLE IF EXISTS blocks_content_fts');
+      await db.execute('DROP TABLE IF EXISTS block_content_fts');
+      await BlockContentDatabase.createFtsTable(db);
+
+      final rows = await db.query(
+        'block_content',
+        columns: ['block_id', 'content'],
+      );
+      for (final row in rows) {
+        await db.rawInsert(
+          'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+          [row['content'] ?? '', row['block_id']],
+        );
+      }
+    }
+    if (oldVersion < 3) {
+      await LinkDatabase.onCreate(db, newVersion);
+    }
+    if (oldVersion < 4) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_block_parent_id ON block(parent_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_block_type ON block(type)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_block_content_block_id ON block_content(block_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_links_source ON links(source_block_id)',
+      );
+    }
+  }
+
+  /// Called on first install
   static Future<void> onCreate(Database db, int version) async {
-    // Blocks table
     await db.execute('''
       CREATE TABLE block (
         id TEXT PRIMARY KEY,
@@ -35,12 +88,22 @@ class BlockDatabase {
       );
     ''');
 
-    await BlockContentDatabase.onCreate(db, version);
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_block_parent_id ON block(parent_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_block_type ON block(type)',
+    );
 
-    // Optional FTS5 table for block content
-    // await db.execute('''
-    //   CREATE VIRTUAL TABLE blocks_fts USING fts5(content, content='blocks', content_rowid='id');
-    // ''');
+    await BlockContentDatabase.onCreate(db, version);
+    await LinkDatabase.onCreate(db, version);
+
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_block_content_block_id ON block_content(block_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_links_source ON links(source_block_id)',
+    );
   }
 
   Future<void> insertBlock(Block block, {Transaction? txn}) async {
@@ -53,13 +116,6 @@ class BlockDatabase {
       'created_at': block.createdAt.millisecondsSinceEpoch,
       'updated_at': block.updatedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-    /*
-    // Optionally update FTS
-    await db.insert('blocks_fts', {
-      'rowid': block.id,
-      'content': block.content,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
-*/
   }
 
   Future<void> updateBlock(Block block, {Transaction? txn}) async {
@@ -91,17 +147,58 @@ class BlockDatabase {
     }
   }
 
-  Future<void> deleteBlock(String blockId) async {
+  Future<void> deleteBlock(String blockId, {Transaction? txn}) async {
+    final db = txn ?? await database;
+    // Clean up FTS before the cascade removes block_content.
+    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
+      blockId,
+    ]);
+    await db.delete('block', where: 'id = ?', whereArgs: [blockId]);
+  }
+
+  /// Deletes [blockId] and ALL its descendants (any depth) in a single
+  /// transaction. block_content rows are removed via ON DELETE CASCADE.
+  /// FTS entries are cleaned manually for every descendant since the FTS
+  /// virtual table is not covered by the CASCADE.
+  Future<void> deleteBlockWithChildren(String blockId) async {
     final db = await database;
-    await db.delete('blocks', where: 'id = ?', whereArgs: [blockId]);
-    await db.delete('blocks_fts', where: 'rowid = ?', whereArgs: [blockId]);
+    await db.transaction((txn) async {
+      // Collect ALL descendant IDs (including blockId itself) via recursive CTE.
+      final rows = await txn.rawQuery(
+        '''
+        WITH RECURSIVE subtree AS (
+          SELECT id FROM block WHERE id = ?
+          UNION ALL
+          SELECT b.id FROM block b
+          INNER JOIN subtree s ON b.parent_id = s.id
+        )
+        SELECT id FROM subtree
+      ''',
+        [blockId],
+      );
+
+      final allIds = rows.map((r) => r['id'] as String).toList();
+
+      // Clean FTS for every node in the subtree.
+      for (final id in allIds) {
+        await txn.rawDelete(
+          'DELETE FROM block_content_fts WHERE block_id = ?',
+          [id],
+        );
+      }
+
+      // Delete all block rows (block_content cascades automatically).
+      for (final id in allIds) {
+        await txn.delete('block', where: 'id = ?', whereArgs: [id]);
+      }
+    });
   }
 
   Future<List<Block>> getBlocksByNoteId(String noteId) async {
     final db = await database;
     final result = await db.query(
       'block',
-      where: 'note_id = ?',
+      where: 'parent_id = ?',
       whereArgs: [noteId],
       orderBy: '"order" ASC',
     );
@@ -111,7 +208,7 @@ class BlockDatabase {
         id: row['id'] as String,
         parentId: row['parent_id'] as String,
         type: BlockType.values.firstWhere(
-          (e) => e.toString() == row['type'],
+          (e) => e.name == row['type'],
           orElse: () => BlockType.paragraph,
         ),
         order: row['order'] as double,
@@ -142,5 +239,109 @@ class BlockDatabase {
         ),
       );
     }).toList();
+  }
+
+  /// Loads all blocks (note, folder, webbookmark) that are descendants of
+  /// [folderId], so that [BlockNode.buildRootNodes] can assemble the subtree.
+  Future<List<Block>> listFolderHomeBlocks(String folderId) async {
+    final db = await database;
+    final result = await db.rawQuery(
+      '''
+      WITH RECURSIVE folder_tree AS (
+        SELECT * FROM block
+        WHERE parent_id = ? AND type IN ('note', 'folder', 'webbookmark', 'image', 'document')
+        UNION ALL
+        SELECT b.* FROM block b
+        INNER JOIN folder_tree ft ON b.parent_id = ft.id
+        WHERE b.type IN ('note', 'folder', 'webbookmark', 'image', 'document')
+      )
+      SELECT * FROM folder_tree ORDER BY "order" ASC
+    ''',
+      [folderId],
+    );
+    return result.map((row) {
+      return Block(
+        id: row['id'] as String,
+        parentId: row['parent_id'] as String?,
+        type: BlockType.values.byName(row['type'] as String),
+        order: row['order'] as double,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          row['created_at'] as int,
+        ),
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(
+          row['updated_at'] as int,
+        ),
+      );
+    }).toList();
+  }
+
+  /// Loads all home-level blocks (note, folder, webbookmark, image, documents) at any nesting
+  /// depth so that [BlockNode.buildRootNodes] can assemble the full tree.
+  Future<List<Block>> listHomeBlocks() async {
+    final db = await database;
+    final result = await db.rawQuery('''
+      SELECT * FROM block
+      WHERE type IN ('note', 'folder', 'webbookmark', 'image', 'document')
+      ORDER BY "order" ASC
+    ''');
+    return result.map((row) {
+      return Block(
+        id: row['id'] as String,
+        parentId: row['parent_id'] as String?,
+        type: BlockType.values.byName(row['type'] as String),
+        order: row['order'] as double,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          row['created_at'] as int,
+        ),
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(
+          row['updated_at'] as int,
+        ),
+      );
+    }).toList();
+  }
+
+  /// Fetches a single block by its ID, or null if not found.
+  Future<Block?> getBlockById(String id) async {
+    final db = await database;
+    final result = await db.query('block', where: 'id = ?', whereArgs: [id]);
+    if (result.isEmpty) return null;
+    final row = result.first;
+    return Block(
+      id: row['id'] as String,
+      parentId: row['parent_id'] as String?,
+      type: BlockType.values.byName(row['type'] as String),
+      order: row['order'] as double,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
+    );
+  }
+
+  /// Moves [blockId] under [newParentId] (null = root) and places it at the
+  /// end of the destination's children by assigning a new order value.
+  Future<void> updateBlockParent(String blockId, String? newParentId) async {
+    final db = await database;
+
+    // Compute order so the block lands at the end of the destination.
+    final orderResult =
+        newParentId != null
+            ? await db.rawQuery(
+              'SELECT MAX("order") AS m FROM block WHERE parent_id = ?',
+              [newParentId],
+            )
+            : await db.rawQuery(
+              'SELECT MAX("order") AS m FROM block WHERE parent_id IS NULL',
+            );
+    final maxOrder = (orderResult.first['m'] as double?) ?? 0.0;
+
+    await db.update(
+      'block',
+      {
+        'parent_id': newParentId,
+        'order': maxOrder + 1.0,
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [blockId],
+    );
   }
 }

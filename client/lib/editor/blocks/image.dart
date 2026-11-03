@@ -1,0 +1,37 @@
+import 'package:Cephal/editor/editor_block.dart';
+import 'package:flutter/material.dart';
+
+import 'dart:io';
+
+Widget buildImage(EditorBlock editorBlock, BuildContext context) {
+  final path = editorBlock.node.blockContent.content;
+
+  if (path == null || path.isEmpty) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 8),
+      child: Center(child: Icon(Icons.broken_image, size: 48)),
+    );
+  }
+
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.file(
+        File(path),
+        fit: BoxFit.cover,
+        errorBuilder:
+            (_, __, ___) => const Padding(
+              padding: EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Icon(Icons.broken_image, size: 32),
+                  SizedBox(width: 8),
+                  Text('Image introuvable'),
+                ],
+              ),
+            ),
+      ),
+    ),
+  );
+}

@@ -1,10 +1,9 @@
 import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 @immutable
-class ExpandableFab extends StatefulWidget {
-  const ExpandableFab({
+class CephalExpandableFab extends StatefulWidget {
+  const CephalExpandableFab({
     super.key,
     this.initialOpen,
     required this.distance,
@@ -16,10 +15,10 @@ class ExpandableFab extends StatefulWidget {
   final List<Widget> children;
 
   @override
-  State<ExpandableFab> createState() => _ExpandableFabState();
+  State<CephalExpandableFab> createState() => _CephalExpandableFabState();
 }
 
-class _ExpandableFabState extends State<ExpandableFab>
+class _CephalExpandableFabState extends State<CephalExpandableFab>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _expandAnimation;
@@ -86,7 +85,8 @@ class _ExpandableFabState extends State<ExpandableFab>
             onTap: _toggle,
             child: Padding(
               padding: const EdgeInsets.all(8),
-              child: Icon(Icons.close, color: Theme.of(context).primaryColor),
+              //child: Icon(Icons.close, color: Theme.of(context).primaryColor),
+              child: Icon(Icons.close),
             ),
           ),
         ),

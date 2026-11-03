@@ -8,8 +8,9 @@ enum BlockType {
   listItem,
   quote,
   code,
-  image,      // New image block type
+  image,
   webbookmark,
+  document,
 }
 
 class Block {
@@ -19,7 +20,8 @@ class Block {
   double order;
   final DateTime createdAt;
   DateTime updatedAt;
-  Map<String, dynamic>? metadata; // For image blocks: {url: '', alt: '', width: '', height: ''}
+  Map<String, dynamic>?
+  metadata; // For image blocks: {url: '', alt: '', width: '', height: ''}
 
   Block({
     required this.id,
@@ -30,11 +32,4 @@ class Block {
     required this.updatedAt,
     this.metadata,
   });
-
-  /// Check if this block is an image block
-  bool get isImage => type == BlockType.image;
-
-  /// Get image URL for image blocks
-  String? get imageUrl => isImage ? (metadata?['url'] as String?) : null;
-
 }

@@ -1,5 +1,5 @@
-import 'package:client/models/block_property.dart';
-import 'package:client/services/factories/id_factory.dart';
+import 'package:Cephal/models/block_property.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 
 class BlockPropertyFactory {
   static BlockProperty create({
@@ -15,7 +15,7 @@ class BlockPropertyFactory {
       key: key,
       value: value,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
     );
   }
 }

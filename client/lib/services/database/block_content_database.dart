@@ -1,6 +1,9 @@
-import 'package:client/models/block.dart';
-import 'package:client/models/block_content.dart';
-import 'package:client/services/database/block_database.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_content.dart';
+import 'package:Cephal/models/note_link_suggestion.dart';
+import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/services/database/block_database.dart';
+
 import 'package:sqflite/sqflite.dart';
 
 class BlockContentDatabase {
@@ -13,7 +16,6 @@ class BlockContentDatabase {
 
   /// Called by BlockDatabase onCreate
   static Future<void> onCreate(Database db, int version) async {
-    // Blocks table
     await db.execute('''
       CREATE TABLE block_content (
         id TEXT PRIMARY KEY,
@@ -25,11 +27,54 @@ class BlockContentDatabase {
       )
     ''');
 
-    // Optional FTS5 table for block content
-    await db.execute('''
-      CREATE VIRTUAL TABLE blocks_content_fts USING fts5(content, content='blocks', content_rowid='id');
-    ''');
+    await createFtsTable(db);
   }
+
+  /// Creates the FTS5 virtual table used for full-text search.
+  /// Kept separate so migrations can call it independently.
+  static Future<void> createFtsTable(Database db) async {
+    try {
+      await db.execute('''
+      CREATE VIRTUAL TABLE IF NOT EXISTS block_content_fts
+      USING fts5(content, block_id UNINDEXED)
+    ''');
+    } catch (e) {
+      await db.execute('''
+      CREATE VIRTUAL TABLE IF NOT EXISTS block_content_fts
+      USING fts4(content, block_id)
+    ''');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // FTS helpers
+  // ---------------------------------------------------------------------------
+
+  /// Replaces the FTS entry for [blockId] with [content].
+  /// Safe to call for both inserts and updates.
+  Future<void> _upsertFts(
+    DatabaseExecutor db,
+    String blockId,
+    String content,
+  ) async {
+    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
+      blockId,
+    ]);
+    await db.rawInsert(
+      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+      [content, blockId],
+    );
+  }
+
+  Future<void> _deleteFts(DatabaseExecutor db, String blockId) async {
+    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
+      blockId,
+    ]);
+  }
+
+  // ---------------------------------------------------------------------------
+  // CRUD
+  // ---------------------------------------------------------------------------
 
   Future<void> insertBlockContent(
     BlockContent blockContent,
@@ -44,6 +89,7 @@ class BlockContentDatabase {
       'created_at': blockContent.createdAt.millisecondsSinceEpoch,
       'updated_at': blockContent.updatedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await _upsertFts(db, block.id, blockContent.content ?? '');
   }
 
   Future<void> updateBlockContent(
@@ -62,6 +108,7 @@ class BlockContentDatabase {
       where: 'id = ?',
       whereArgs: [blockContent.id],
     );
+    await _upsertFts(db, block.id, blockContent.content ?? '');
   }
 
   Future<void> upsertBlockContent(
@@ -71,7 +118,7 @@ class BlockContentDatabase {
   }) async {
     final db = txn ?? await database;
     final exists = await db.query(
-      'block',
+      'block_content',
       where: 'id = ?',
       whereArgs: [blockContent.id],
     );
@@ -96,7 +143,7 @@ class BlockContentDatabase {
     return BlockContent(
       id: result[0]['id'] as String,
       blockId: result[0]['block_id'] as String,
-      content: result[0]['content'] as String,
+      content: result[0]['content'] as String?,
       createdAt: DateTime.fromMillisecondsSinceEpoch(
         result[0]['created_at'] as int,
       ),
@@ -113,26 +160,20 @@ class BlockContentDatabase {
     if (blocks.isEmpty) return [];
 
     final db = txn ?? await database;
-
-    // Extract all block IDs
     final blockIds = blocks.map((b) => b.id).toList();
-
-    // Create placeholders (?, ?, ?, ...)
     final placeholders = List.filled(blockIds.length, '?').join(',');
 
-    // Query once using WHERE IN
     final result = await db.query(
       'block_content',
       where: 'block_id IN ($placeholders)',
       whereArgs: blockIds,
     );
 
-    // Map results
     return result.map((row) {
       return BlockContent(
         id: row['id'] as String,
         blockId: row['block_id'] as String,
-        content: row['content'] as String,
+        content: row['content'] as String?,
         createdAt: DateTime.fromMillisecondsSinceEpoch(
           row['created_at'] as int,
         ),
@@ -143,21 +184,190 @@ class BlockContentDatabase {
     }).toList();
   }
 
-  Future<void> deleteBlockContent(
-    String blockContentId, {
-    Transaction? txn,
-  }) async {
+  Future<void> deleteBlockContent(String blockId, {Transaction? txn}) async {
     final db = txn ?? await database;
+    await db.delete(
+      'block_content',
+      where: 'block_id = ?',
+      whereArgs: [blockId],
+    );
+    await _deleteFts(db, blockId);
+  }
 
-    await db.delete(
-      'blocks_content',
-      where: 'id = ?',
-      whereArgs: [blockContentId],
-    );
-    await db.delete(
-      'blocks_content_fts',
-      where: 'rowid = ?',
-      whereArgs: [blockContentId],
-    );
+  // ---------------------------------------------------------------------------
+  // Full-text search with block-type weighting
+  // ---------------------------------------------------------------------------
+
+  /// Searches all block content using FTS5 and ranks results by relevance,
+  /// with a multiplier per block type so that matches in headings outrank
+  /// matches in plain paragraphs.
+  ///
+  /// Weighting (applied to bm25, which is negative — more negative = better):
+  ///   note title  × 5.0
+  ///   heading1    × 4.0
+  ///   heading2    × 3.0
+  ///   heading3    × 2.5
+  ///   listItem    × 1.5
+  ///   paragraph   × 1.0  (baseline)
+  ///   others      × 1.0
+  Future<List<SearchResult>> searchBlocks(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return [];
+
+    // Build a safe prefix-match FTS5 query: each word becomes word*
+    final words =
+        trimmed
+            .split(RegExp(r'\s+'))
+            .where((w) => w.isNotEmpty)
+            .map((w) => '${w.replaceAll(RegExp(r'[^\w\u00C0-\u024F]'), '')}*')
+            .where((w) => w.length > 1)
+            .toList();
+
+    if (words.isEmpty) return [];
+    final ftsQuery = words.join(' ');
+
+    final db = await database;
+
+    try {
+      // COALESCE(b.parent_id, b.id) gives the root note id for any block:
+      //   - note block  (parent_id IS NULL) → b.id
+      //   - child block                     → b.parent_id
+      // We join block_content again on that note id to fetch the note title.
+      final rows = await db.rawQuery(
+        '''
+        SELECT
+          fts.block_id                          AS block_id,
+          fts.content                           AS content,
+          b.type                                AS type,
+          COALESCE(b.parent_id, b.id)           AS note_id,
+          note_bc.content                       AS note_title,
+          bm25(block_content_fts) *
+            CASE b.type
+              WHEN 'note'      THEN 5.0
+              WHEN 'heading1'  THEN 4.0
+              WHEN 'heading2'  THEN 3.0
+              WHEN 'heading3'  THEN 2.5
+              WHEN 'listItem'  THEN 1.5
+              ELSE                  1.0
+            END                                 AS weighted_rank
+        FROM block_content_fts fts
+        JOIN block b ON b.id = fts.block_id
+        LEFT JOIN block_content note_bc
+               ON note_bc.block_id = COALESCE(b.parent_id, b.id)
+        WHERE block_content_fts MATCH ?
+        ORDER BY weighted_rank ASC
+        LIMIT 50
+        ''',
+        [ftsQuery],
+      );
+
+      return rows.map((row) {
+        return SearchResult(
+          blockId: row['block_id'] as String,
+          blockType: row['type'] as String,
+          content: row['content'] as String,
+          noteId: row['note_id'] as String,
+          noteTitle: row['note_title'] as String? ?? '',
+        );
+      }).toList();
+    } catch (_) {
+      // Malformed query or other FTS error — return empty rather than crash.
+      print("FTS5 not supported");
+      final rows = await db.rawQuery(
+        '''
+      SELECT
+        block_content_fts.block_id              AS block_id,
+        block_content_fts.content               AS content,
+        b.type                                  AS type,
+        COALESCE(b.parent_id, b.id)             AS note_id,
+        note_bc.content                         AS note_title,
+        matchinfo(block_content_fts, 'pcnalx')  AS match_info,
+        CASE b.type
+          WHEN 'note'     THEN 5.0
+          WHEN 'heading1' THEN 4.0
+          WHEN 'heading2' THEN 3.0
+          WHEN 'heading3' THEN 2.5
+          WHEN 'listItem' THEN 1.5
+          ELSE                 1.0
+        END                                     AS type_weight
+      FROM block_content_fts
+      JOIN block b ON b.id = block_content_fts.block_id
+      LEFT JOIN block_content note_bc
+            ON note_bc.block_id = COALESCE(b.parent_id, b.id)
+      WHERE block_content_fts MATCH ?
+      ORDER BY type_weight DESC
+      LIMIT 50;
+        ''',
+        [ftsQuery],
+      );
+
+      return rows.map((row) {
+        return SearchResult(
+          blockId: row['block_id'] as String,
+          blockType: row['type'] as String,
+          content: row['content'] as String,
+          noteId: row['note_id'] as String,
+          noteTitle: row['note_title'] as String? ?? '',
+        );
+      }).toList();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Note-link autocomplete
+  // ---------------------------------------------------------------------------
+
+  /// Returns note suggestions for the [[ autocomplete overlay.
+  ///
+  /// Empty [query] → most-recently-updated notes (up to 20).
+  /// Non-empty   → FTS search deduplicated by note, up to 10 results.
+  /// The current note [excludeNoteId] is omitted when provided.
+  Future<List<NoteLinkSuggestion>> searchNotesForLink(
+    String query, {
+    String? excludeNoteId,
+  }) async {
+    final db = await database;
+
+    if (query.trim().isEmpty) {
+      final rows = await db.rawQuery('''
+        SELECT b.id AS note_id, bc.content AS note_title
+        FROM block b
+        JOIN block_content bc ON bc.block_id = b.id
+        WHERE b.type = 'note'
+          AND bc.content IS NOT NULL AND bc.content != ''
+          ${excludeNoteId != null ? "AND b.id != '$excludeNoteId'" : ''}
+        ORDER BY b.updated_at DESC
+        LIMIT 20
+      ''');
+      return rows
+          .map(
+            (r) => NoteLinkSuggestion(
+              noteId: r['note_id'] as String,
+              noteTitle: r['note_title'] as String,
+            ),
+          )
+          .toList();
+    }
+
+    // Re-use FTS results and deduplicate by note in Dart.
+    final ftsResults = await searchBlocks(query);
+    final seen = <String>{};
+    final suggestions = <NoteLinkSuggestion>[];
+    for (final r in ftsResults) {
+      if (excludeNoteId != null && r.noteId == excludeNoteId) continue;
+      if (r.noteTitle.isEmpty) continue;
+      if (!seen.contains(r.noteId)) {
+        seen.add(r.noteId);
+        suggestions.add(
+          NoteLinkSuggestion(
+            noteId: r.noteId,
+            noteTitle: r.noteTitle,
+            snippet: r.blockType != 'note' ? r.content : null,
+          ),
+        );
+      }
+      if (suggestions.length >= 10) break;
+    }
+    return suggestions;
   }
 }

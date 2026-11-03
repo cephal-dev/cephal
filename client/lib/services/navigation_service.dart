@@ -1,0 +1,132 @@
+import 'package:Cephal/editor/editor.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/factories/block_content_factory.dart';
+import 'package:Cephal/services/factories/block_factory.dart';
+import 'package:Cephal/services/home_state_manager.dart';
+
+import 'package:flutter/material.dart';
+
+class NavigationService {
+  final HomeStateManager stateManager;
+
+  NavigationService(this.stateManager);
+
+  Future<void> navigateToEditor(
+    BuildContext context,
+    int order, {
+    BlockNode? node,
+  }) async {
+    BlockNode editorNode;
+
+    if (node == null) {
+      editorNode = BlockNode.NoteFromScratch(
+        order + 1,
+        parentId: stateManager.currentFolderId,
+      );
+    } else {
+      // Load children from the DB before opening the editor.
+      final childBlocks = await BlockDatabase.instance.getBlocksByNoteId(
+        node.id,
+      );
+      final childContents = await BlockContentDatabase.instance
+          .selectListBlockContent(childBlocks);
+      final contentMap = {for (final c in childContents) c.blockId: c};
+
+      node.children =
+          childBlocks
+              .map((b) => BlockNode.fromBlockAndContent(b, contentMap[b.id]!))
+              .toList();
+
+      editorNode = node;
+    }
+
+    await Navigator.push(
+      context,
+      PageRouteBuilder(
+        pageBuilder: (_, __, ___) => Editor(node: editorNode),
+        transitionDuration: const Duration(milliseconds: 350),
+        reverseTransitionDuration: const Duration(milliseconds: 300),
+        transitionsBuilder: (_, animation, __, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(1.0, 0),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          );
+        },
+      ),
+    );
+
+    await stateManager.refreshCurrentView();
+  }
+
+  /// Creates a standalone [image] or [document] block at the current level
+  /// (root or inside the current folder) and saves it directly to the DB.
+  /// No editor is opened — media blocks are first-class home items.
+  Future<void> addMediaBlock(String filePath, BlockType fileType) async {
+    final block = BlockFactory.create(
+      type: fileType,
+      parent: stateManager.currentFolderId,
+      order: stateManager.nodes.length.toDouble() + 1,
+    );
+    final content = BlockContentFactory.create(
+      blockId: block.id,
+      content: filePath,
+    );
+    await BlockDatabase.instance.insertBlock(block);
+    await BlockContentDatabase.instance.insertBlockContent(content, block);
+    await stateManager.refreshCurrentView();
+  }
+
+  Future<void> navigateToFolder(BlockNode folder) async {
+    await stateManager.loadFolderContents(
+      folder.id,
+      folder.blockContent.content ?? 'Untitled',
+    );
+  }
+
+  void navigateToNoteFromSearch(BuildContext context, SearchResult result) {
+    final note = stateManager.findNodeById(result.noteId, stateManager.nodes);
+    if (note == null) return;
+    navigateToEditor(context, 0, node: note);
+  }
+
+  void navigateToBlockFromSearch(BuildContext context, SearchResult result) {
+    switch (result.blockType) {
+      case "folder":
+        _navigateToFolderFromSearch(result.blockId);
+      case "note":
+        final node = stateManager.findNodeById(result.blockId, stateManager.nodes);
+        navigateToEditor(context, 0, node: node);
+      default:
+        final parentNode = stateManager.findNodeById(result.noteId, stateManager.nodes);
+        navigateToEditor(context, 0, node: parentNode);
+    }
+  }
+
+  Future<void> _navigateToFolderFromSearch(String folderId) async {
+    final folder = stateManager.findNodeById(folderId, stateManager.nodes);
+    if (folder == null) return;
+
+    final chain = <BlockNode>[folder];
+    String? parentId = folder.parentId;
+    while (parentId != null) {
+      final ancestor = stateManager.findNodeById(parentId, stateManager.nodes);
+      if (ancestor == null) break;
+      chain.insert(0, ancestor);
+      parentId = ancestor.parentId;
+    }
+
+    await stateManager.loadFolderWithChain(chain);
+  }
+}

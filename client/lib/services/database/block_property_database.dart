@@ -1,6 +1,7 @@
-import 'package:client/models/block.dart';
-import 'package:client/models/block_property.dart';
-import 'package:client/services/database/block_database.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_property.dart';
+import 'package:Cephal/services/database/block_database.dart';
+
 import 'package:sqflite/sqflite.dart';
 
 class BlockPropertyDatabase {
@@ -93,7 +94,7 @@ class BlockPropertyDatabase {
       return BlockProperty(
         id: row['id'] as String,
         blockId: row['block_id'] as String,
-        key: row['content'] as String,
+        key: row['key'] as String,
         value: row['value'] as String,
         createdAt: DateTime.fromMillisecondsSinceEpoch(
           row['created_at'] as int,
@@ -112,7 +113,7 @@ class BlockPropertyDatabase {
     final db = txn ?? await database;
 
     await db.delete(
-      'blocks_property',
+      'block_property',
       where: 'id = ?',
       whereArgs: [blockPropertyId],
     );

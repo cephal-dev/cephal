@@ -1,9 +1,10 @@
-import 'package:client/models/block.dart';
-import 'package:client/models/block_content.dart';
-import 'package:client/services/factories/id_factory.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_content.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 
 class BlockNode {
   final String id;
+  String? parentId;
   BlockType type;
   double order;
 
@@ -15,6 +16,7 @@ class BlockNode {
 
   BlockNode({
     required this.id,
+    required this.parentId,
     required this.type,
     required this.order,
     required this.blockContent,
@@ -27,6 +29,7 @@ class BlockNode {
     String id = IdFactory.generate();
     return BlockNode(
       id: id,
+      parentId: null,
       type: BlockType.paragraph,
       order: order.toDouble(),
       blockContent: BlockContent(
@@ -42,10 +45,31 @@ class BlockNode {
     );
   }
 
-  factory BlockNode.NoteFromScratch(int order) {
+  factory BlockNode.heading1FromScratch(int order) {
     String id = IdFactory.generate();
     return BlockNode(
       id: id,
+      parentId: null,
+      type: BlockType.heading1,
+      order: order.toDouble(),
+      blockContent: BlockContent(
+        id: IdFactory.generate(),
+        blockId: id,
+        content: null,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+      children: [],
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+  }
+
+  factory BlockNode.NoteFromScratch(int order, {String? parentId}) {
+    String id = IdFactory.generate();
+    return BlockNode(
+      id: id,
+      parentId: parentId,
       type: BlockType.note,
       order: order.toDouble(),
       blockContent: BlockContent(
@@ -55,7 +79,7 @@ class BlockNode {
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       ),
-      children: [BlockNode.paragraphFromScratch(0)],
+      children: [BlockNode.heading1FromScratch(0)],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
@@ -67,6 +91,7 @@ class BlockNode {
   ) {
     return BlockNode(
       id: block.id,
+      parentId: block.parentId,
       type: block.type,
       order: block.order,
       blockContent: blockContent,
@@ -89,8 +114,9 @@ class BlockNode {
 
   static List<BlockNode> buildRootNodes(
     List<Block> blocks,
-    List<BlockContent> contents,
-  ) {
+    List<BlockContent> contents, {
+    String? rootParentId,
+  }) {
     // Create a map of blockId -> BlockContent
     final contentMap = {
       for (final content in contents) content.blockId: content,
@@ -115,8 +141,8 @@ class BlockNode {
     for (final block in blocks) {
       final node = nodeMap[block.id]!;
 
-      if (block.parentId == null) {
-        // Root node
+      if (block.parentId == rootParentId) {
+        // Root node (null for home, folderId when inside a folder)
         roots.add(node);
       } else {
         final parent = nodeMap[block.parentId];
@@ -136,5 +162,9 @@ class BlockNode {
     roots.sort((a, b) => a.order.compareTo(b.order));
 
     return roots;
+  }
+
+  void merge(BlockNode blockNode) {
+    blockContent.merge(blockNode.blockContent);
   }
 }

@@ -1,17 +1,35 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const _primary = Color(0xFF4285F4); // Google Blue
-  static const _secondary = Color(0xFF34A853); // Google Green
-  static const _error = Color(0xFFEA4335); // Google Red
+  static const _primary = Color(0xFF1E3A2F);
+  // static const _secondary = Color(0xFFC8893A);
+  // static const _surface = Color(0xFFF5F0E8);
+  // static const _error = Color(0xFFB00020);
+  static const _white = Color(0xFFFFFFFF);
+  // static const _surfaceVariant = Color(0xFFEDE8DE);
+  // static const _onSurfaceVariant = Color(0xFF3D5A4F);
 
   static ThemeData get lightTheme {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: _primary,
+    /*
+    final colorScheme = ColorScheme(
       brightness: Brightness.light,
       primary: _primary,
+      onPrimary: _surface,
       secondary: _secondary,
+      onSecondary: _white,
       error: _error,
+      onError: _white,
+      surface: _surface,
+      onSurface: _primary,
+      surfaceContainerHighest: _surfaceVariant,
+      onSurfaceVariant: _onSurfaceVariant,
+    );
+    */
+
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: _primary,
+      primary: _primary,
+      brightness: Brightness.light,
     );
 
     return ThemeData(
@@ -63,12 +81,25 @@ class AppTheme {
   }
 
   static ThemeData get darkTheme {
+    /*
+    final colorScheme = ColorScheme(
+      brightness: Brightness.dark,
+      primary: _primary,
+      onPrimary: _surface,
+      secondary: _secondary,
+      onSecondary: _white,
+      error: _error,
+      onError: _white,
+      surface: _surface,
+      onSurface: _primary,
+      surfaceContainerHighest: _surfaceVariant,
+      onSurfaceVariant: _onSurfaceVariant,
+    );
+    */
+
     final colorScheme = ColorScheme.fromSeed(
       seedColor: _primary,
       brightness: Brightness.dark,
-      primary: _primary,
-      secondary: _secondary,
-      error: _error,
     );
 
     return ThemeData(
@@ -110,46 +141,10 @@ class AppTheme {
       ),
 
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: colorScheme.primary,
+        cursorColor: _white,
         selectionColor: colorScheme.primary.withValues(alpha: 0.3),
-        selectionHandleColor: colorScheme.primary,
+        selectionHandleColor: _white,
       ),
     );
-  }
-
-  // Editor-specific styles
-  static TextStyle get editorHeader1Style {
-    return const TextStyle(
-      fontSize: 30,
-      height: 2.0,
-      fontWeight: FontWeight.bold,
-      color: Color(0xFF4285F4),
-    );
-  }
-
-  static TextStyle get editorHeader2Style {
-    return const TextStyle(
-      fontSize: 25,
-      height: 1.8,
-      fontWeight: FontWeight.bold,
-      color: Color(0xFF34A853),
-    );
-  }
-
-  static TextStyle get editorHeader3Style {
-    return const TextStyle(
-      fontSize: 20,
-      height: 1.5,
-      fontWeight: FontWeight.bold,
-      color: Color(0xFFEA4335),
-    );
-  }
-
-  static TextStyle get editorBodyStyle {
-    return const TextStyle(fontSize: 16, height: 1.4, color: Colors.black);
-  }
-
-  static TextStyle get editorBodyStyleDark {
-    return const TextStyle(fontSize: 16, height: 1.4, color: Colors.white);
   }
 }

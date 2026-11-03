@@ -1,15 +1,14 @@
 // Block used in the editor for multiple paragraphs
-import 'package:client/editor/controllers/custom_text_controller.dart';
-import 'package:client/editor/formatters/enterkey.dart';
-import 'package:client/editor/formatters/header.dart';
-import 'package:client/models/block.dart';
-import 'package:client/models/block_node.dart';
+import 'package:Cephal/editor/controllers/custom_text_controller.dart';
+import 'package:Cephal/editor/formatters/enterkey.dart';
+import 'package:Cephal/editor/formatters/header.dart';
+import 'package:Cephal/editor/formatters/list.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// A block that can be edited in the rich text editor
-///
-///
+/// A block that can be edited in the rich text editor.
 class EditorBlock {
   // The domain block node (source of truth)
   final BlockNode node;
@@ -17,43 +16,76 @@ class EditorBlock {
   late CustomTextController controller;
   late FocusNode focusNode;
   late HeaderState headerState;
+  late ListState listState;
   late EnterKeyFormatter formatter;
-
-  /// The Header formatter
   late HFormatter hformatter;
+  late ListFormatter lformatter;
+
+  /// Used to position the [[ autocomplete overlay relative to this block.
+  final LayerLink layerLink = LayerLink();
+
+  /// Whether the cursor is currently inside an open [[ ... trigger.
+  bool _inLinkSearch = false;
+
+  // ---------------------------------------------------------------------------
+  // Callbacks
+  // ---------------------------------------------------------------------------
+
+  /// Called when [[ is typed and the cursor is inside the open bracket pair.
+  /// [partialQuery] is the text after [[, [bracketOffset] is index of '[' in text.
+  final void Function(EditorBlock self, String partialQuery, int bracketOffset)?
+  onLinkSearchStarted;
+
+  /// Called when the [[ trigger is no longer active for this block.
+  final void Function(EditorBlock self)? onLinkSearchEnded;
+
+  /// Called when the user taps a [[Note Title]] rendered link.
+  final Future<void> Function(String noteTitle)? onLinkTapped;
+
+  late final void Function(EditorBlock) onBackSpaceOrDelete;
 
   EditorBlock(
     this.node, {
-    required void Function(EditorBlock) onEnter,
+    required void Function(EditorBlock, String textAfterCursor) onEnter,
     required void Function(EditorBlock) onBackSpaceOrDelete,
+    required void Function(EditorBlock) onMerge,
     required VoidCallback onStyleChanged,
+    required void Function(EditorBlock) onBecameBookmark,
+    this.onLinkSearchStarted,
+    this.onLinkSearchEnded,
+    this.onLinkTapped,
+    required void Function(EditorBlock, int, int) onArrowChange,
   }) {
-    /// Checks if [text] is an HTTP URL
-    bool _isUrl(String text) {
+    this.onBackSpaceOrDelete = onBackSpaceOrDelete;
+
+    bool isUrl(String text) {
       final uri = Uri.tryParse(text.trim());
       return uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
     }
 
     headerState = HeaderState();
+    listState = ListState();
     _syncHeaderStateFromBlock();
+    _syncListStateFromBlock();
 
     controller = CustomTextController(headerState);
-    controller.text = node.blockContent.content ?? "";
+    controller.text = node.blockContent.content ?? '';
 
     controller.addListener(() {
-      final text = controller.text.trim();
+      final text = controller.text;
+      final trimmed = text.trim();
 
       if (node.blockContent.content != text) {
-        node.blockContent.content = controller.text;
+        node.blockContent.content = text;
         node.blockContent.updatedAt = DateTime.now();
       }
 
-      if (_isUrl(text)) {
-        print("is url");
+      if (isUrl(trimmed)) {
         if (node.type != BlockType.webbookmark) {
           node.type = BlockType.webbookmark;
           node.updatedAt = DateTime.now();
           onStyleChanged();
+          onBecameBookmark(this);
         }
       } else {
         if (node.type == BlockType.webbookmark) {
@@ -62,6 +94,25 @@ class EditorBlock {
           onStyleChanged();
         }
       }
+
+      // Detect [[ autocomplete trigger.
+      final cursorPos = controller.selection.baseOffset;
+      bool foundLink = false;
+      if (cursorPos >= 2) {
+        final beforeCursor = text.substring(0, cursorPos);
+        final lastOpen = beforeCursor.lastIndexOf('[[');
+        if (lastOpen != -1) {
+          final afterOpen = beforeCursor.substring(lastOpen + 2);
+          if (!afterOpen.contains(']]') && !afterOpen.contains('\n')) {
+            onLinkSearchStarted?.call(this, afterOpen, lastOpen);
+            foundLink = true;
+          }
+        }
+      }
+      if (!foundLink && _inLinkSearch) {
+        onLinkSearchEnded?.call(this);
+      }
+      _inLinkSearch = foundLink;
     });
 
     focusNode = FocusNode(
@@ -83,17 +134,67 @@ class EditorBlock {
             onBackSpaceOrDelete(this);
             return KeyEventResult.handled;
           }
+
+          if (!isEmpty &&
+              isCursorAtStart &&
+              event.logicalKey == LogicalKeyboardKey.backspace) {
+            onMerge(this);
+            return KeyEventResult.handled;
+          }
         }
+
+        if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+          final selection = controller.selection;
+          onArrowChange(this, -1, selection.baseOffset);
+          return KeyEventResult.handled;
+        }
+
+        if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          final selection = controller.selection;
+          onArrowChange(this, 1, selection.baseOffset);
+          return KeyEventResult.handled;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.enter) {
+          final offset = controller.selection.baseOffset.clamp(
+            0,
+            controller.text.length,
+          );
+          final text = controller.text;
+          final textBefore = text.substring(0, offset);
+          final textAfter = text.substring(offset);
+          this.node.blockContent.content = textBefore;
+          controller.value = TextEditingValue(
+            text: textBefore,
+            selection: TextSelection.collapsed(offset: textBefore.length),
+          );
+          onEnter(this, textAfter);
+          return KeyEventResult.handled;
+        }
+
         return KeyEventResult.ignored;
       },
     );
 
-    formatter = EnterKeyFormatter(onEnter: () => onEnter(this));
-
+    formatter = EnterKeyFormatter(
+      onEnter: (before, after) {
+        this.node.blockContent.content = before;
+        onEnter(this, after);
+      },
+    );
     hformatter = HFormatter(headerState);
+    lformatter = ListFormatter(listState);
 
     headerState.addListener(() {
-      final newType = _blockTypeFromHeaderState();
+      final newType = _blockTypeFromStates();
+      if (node.type != newType) {
+        node.type = newType;
+        node.updatedAt = DateTime.now();
+        onStyleChanged();
+      }
+    });
+
+    listState.addListener(() {
+      final newType = _blockTypeFromStates();
       if (node.type != newType) {
         node.type = newType;
         node.updatedAt = DateTime.now();
@@ -101,6 +202,40 @@ class EditorBlock {
       }
     });
   }
+
+  void merge(EditorBlock editorBlock) {
+    final previousLength = controller.text.length;
+    node.merge(editorBlock.node);
+    controller.value = TextEditingValue(
+      text: node.blockContent.content ?? '',
+      selection: TextSelection.collapsed(offset: previousLength),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Link insertion
+  // ---------------------------------------------------------------------------
+
+  /// Replaces `[[<partial>` (starting at [bracketOffset]) up to the cursor
+  /// with `[[noteTitle]]` and moves the cursor to just after `]]`.
+  void insertLink(String noteTitle, int bracketOffset) {
+    final text = controller.text;
+    final cursor = controller.selection.baseOffset;
+    final before = text.substring(0, bracketOffset);
+    final after = cursor < text.length ? text.substring(cursor) : '';
+    final inserted = '[[$noteTitle]]';
+    controller.value = TextEditingValue(
+      text: before + inserted + after,
+      selection: TextSelection.collapsed(
+        offset: before.length + inserted.length,
+      ),
+    );
+    _inLinkSearch = false;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Private helpers
+  // ---------------------------------------------------------------------------
 
   void _syncHeaderStateFromBlock() {
     switch (node.type) {
@@ -118,7 +253,12 @@ class EditorBlock {
     }
   }
 
-  BlockType _blockTypeFromHeaderState() {
+  void _syncListStateFromBlock() {
+    listState.setIsList = node.type == BlockType.listItem ? 1 : 0;
+  }
+
+  BlockType _blockTypeFromStates() {
+    if (listState.isList == 1) return BlockType.listItem;
     switch (headerState.isHeader) {
       case 1:
         return BlockType.heading1;

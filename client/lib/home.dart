@@ -1,15 +1,18 @@
-import 'package:client/components/block_node_tile.dart';
-import 'package:client/editor/editor.dart';
-import 'package:client/models/block.dart';
-import 'package:client/models/block_node.dart';
-import 'package:client/services/database/block_content_database.dart';
-import 'package:client/services/database/block_database.dart';
-import 'package:client/services/factories/block_content_factory.dart';
-import 'package:client/services/factories/block_factory.dart';
+import 'package:Cephal/components/block_list_view.dart';
+import 'package:Cephal/components/drop_zone.dart';
+import 'package:Cephal/components/fab.dart';
+import 'package:Cephal/components/folder_creation_dialog.dart';
+import 'package:Cephal/components/home_app_bar.dart';
+import 'package:Cephal/components/search_bar.dart';
+import 'package:Cephal/components/search_results.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/media_picker_service.dart';
+import 'package:Cephal/services/navigation_service.dart';
+import 'package:Cephal/services/share_handler_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
-import 'package:client/theme/theme_provider.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -17,162 +20,158 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  //List<Block> _blocks = [];
-  List<BlockNode> _nodes = [];
+  late HomeStateManager stateManager;
+  late NavigationService navigationService;
+  late MediaPickerService mediaPickerService;
+  late ShareHandlerService shareHandlerService;
 
   @override
   void initState() {
     super.initState();
-    _loadBlocks();
-  }
-
-  Future<void> _loadBlocks() async {
-    final blocks = await BlockDatabase.instance.listRootBlocks();
-    final blockContents = await BlockContentDatabase.instance
-        .selectListBlockContent(blocks);
-    var nodes = BlockNode.buildRootNodes(blocks, blockContents);
-    //setState(() => _blocks = blocks);
-    setState(() => _nodes = nodes);
-    for (final b in blocks) {
-      print("Root block: ${b.id} - parentId: ${b.parentId} - type: ${b.type}");
-    }
-  }
-
-  Map<K, List<T>> groupBy<T, K>(Iterable<T> list, K Function(T) keyFunction) {
-    final map = <K, List<T>>{};
-    for (final element in list) {
-      final key = keyFunction(element);
-      map.putIfAbsent(key, () => []).add(element);
-    }
-    return map;
-  }
-
-  Future<void> _navigateToEditor(
-    BuildContext context,
-    int order, {
-    BlockNode? node,
-  }) async {
-    final editorNode = node ?? BlockNode.NoteFromScratch(order + 1);
-
-    final BlockNode? returnedNode = await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => Editor(node: editorNode)),
-    );
-
-    if (returnedNode == null) return;
-
-    setState(() {
-      final index = _nodes.indexWhere((n) => n.id == returnedNode.id);
-
-      if (index != -1) {
-        // Update existing node
-        _nodes[index] = returnedNode;
-      } else {
-        // New note
-        _nodes.insert(order, returnedNode);
-      }
+    shareHandlerService = context.read<ShareHandlerService>();
+    shareHandlerService.initAndListen((media) {
+      shareHandlerService.handleSharedMedia(media);
     });
   }
 
-  void _showCreateFolderDialog(BuildContext context) {
-    final TextEditingController _folderNameController = TextEditingController();
+  // ---------------------------------------------------------------------------
+  // Folder creation
+  // ---------------------------------------------------------------------------
 
+  void _showCreateFolderDialog(BuildContext context) {
     showDialog(
       context: context,
       builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Create Folder'),
-          content: TextField(
-            controller: _folderNameController,
-            decoration: const InputDecoration(hintText: "Enter folder name"),
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('Cancel'),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-            TextButton(
-              child: const Text('Create'),
-              onPressed: () async {
-                if (_folderNameController.text.isNotEmpty) {
-                  final folder = BlockFactory.create(type: BlockType.folder);
-                  final folderContent = BlockContentFactory.create(
-                    content: _folderNameController.text,
-                    blockId: folder.id,
-                  );
-                  BlockDatabase.instance.insertBlock(folder);
-                  BlockContentDatabase.instance.insertBlockContent(
-                    folderContent,
-                    folder,
-                  );
-                  Navigator.of(context).pop();
-                  await _loadBlocks();
-                }
-              },
-            ),
-          ],
+        return FolderCreationDialog(
+          parentFolderId: stateManager.currentFolderId,
+          onFolderCreated: stateManager.refreshCurrentView,
         );
       },
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notes'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.create_new_folder),
-            onPressed: () => _showCreateFolderDialog(context),
-            tooltip: 'Create Folder',
-          ),
-          Consumer<ThemeProvider>(
-            builder: (context, themeProvider, child) {
-              return IconButton(
-                icon: Icon(
-                  themeProvider.isDarkMode
-                      ? Icons.brightness_7
-                      : Icons.brightness_4,
+    stateManager = context.watch<HomeStateManager>();
+    navigationService = context.read<NavigationService>();
+    mediaPickerService = context.read<MediaPickerService>();
+
+    return ChangeNotifierProvider<HomeStateManager>(
+      create: (_) => stateManager,
+      child: Consumer<HomeStateManager>(
+        builder: (context, stateManager, child) {
+          return Scaffold(
+            appBar: CephalAppBar(
+              stateManager: stateManager,
+              onCreateFolder: () => _showCreateFolderDialog(context),
+            ),
+            body: Column(
+              children: [
+                CephalSearchBar(
+                  query: stateManager.searchQuery,
+                  onChanged: stateManager.onSearchChanged,
+                  onClear: stateManager.clearSearch,
                 ),
-                onPressed: () => themeProvider.toggleTheme(),
-                tooltip: 'Toggle Theme',
-              );
-            },
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(72.0),
-          child: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: SearchBar(
-              hintText: 'Search notes...',
-              leading: Icon(Icons.search),
-              onChanged: (query) {
-                //_searchNotes(query);
+                Expanded(
+                  child:
+                      stateManager.searchQuery.isNotEmpty
+                          ? CephalSearchResults(
+                            isSearching: stateManager.isSearching,
+                            query: stateManager.searchQuery,
+                            results: stateManager.searchResults,
+                            onTap:
+                                (result) => navigationService
+                                      .navigateToBlockFromSearch(context, result),
+                          )
+                          : Column(
+                            children: [
+                              DropZone(
+                                nodes: stateManager.nodes,
+                                onDroppedToRoot: stateManager.onDroppedToRoot,
+                              ),
+                              Expanded(
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 280),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                        opacity: animation,
+                                        child: SlideTransition(
+                                          position: Tween<Offset>(
+                                            begin: const Offset(0.04, 0),
+                                            end: Offset.zero,
+                                          ).animate(animation),
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: BlockListView(
+                                    key: ValueKey(stateManager.currentFolderId),
+                                    nodes: stateManager.nodes,
+                                    isGridView: stateManager.isGridView,
+                                    onDelete: stateManager.deleteNode,
+                                    onTap:
+                                        (context, order, {node}) =>
+                                            navigationService.navigateToEditor(
+                                              context,
+                                              order,
+                                              node: node,
+                                            ),
+                                    onDroppedOntoFolder:
+                                        stateManager.onDroppedOntoFolder,
+                                    onDroppedToRoot:
+                                        stateManager.onDroppedToRoot,
+                                    onFolderTap:
+                                        (folder) => navigationService
+                                            .navigateToFolder(folder),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                ),
+              ],
+            ),
+            floatingActionButton: CephalFab(
+              isVisible: stateManager.searchQuery.isEmpty,
+              onAddNote:
+                  () => navigationService.navigateToEditor(
+                    context,
+                    stateManager.nodes.length,
+                  ),
+              onPickImage: () async {
+                final path = await mediaPickerService.pickImage();
+                if (path != null) {
+                  await navigationService.addMediaBlock(path, BlockType.image);
+                }
+              },
+              onPickPdf: () async {
+                final path = await mediaPickerService.pickPdf();
+                if (path != null) {
+                  await navigationService.addMediaBlock(
+                    path,
+                    BlockType.document,
+                  );
+                }
               },
             ),
-          ),
-        ),
-      ),
-
-      body: ListView.builder(
-        itemCount: _nodes.length,
-        itemBuilder: (context, index) {
-          return BlockNodeTile(
-            node: _nodes[index],
-            onTap: _navigateToEditor,
-            order: index,
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _navigateToEditor(context, _nodes.length),
-        tooltip: 'Add Note',
-        child: const Icon(Icons.add),
-      ),
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // DISPOSE
+  // ---------------------------------------------------------------------------
+
+  @override
+  void dispose() {
+    shareHandlerService.dispose();
+    super.dispose();
   }
 }
