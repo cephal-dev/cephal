@@ -63,7 +63,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [ ] FR-3.14 Math (LaTeX), inline and block
 - [ ] FR-3.15 Insert image / PDF from inside a note
 - [ ] FR-3.16 Slash menu (`/`)
-- [ ] FR-3.19 Desktop keyboard shortcuts (new note, search, move block, indent)
+- [~] FR-3.19 Desktop keyboard shortcuts: Ctrl/Cmd+N (quick note) done; search, move block and indent still missing
 - [ ] Decide whether a formatting toolbar returns: the editor `AppBar` is now empty and the old toolbar is gone
 
 ## 3. Organisation and navigation (spec 4)
@@ -75,7 +75,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-4.5 FAB: new note, image, PDF
 - [x] FR-4.6 Light / dark theme
 - [ ] FR-4.7 Sort options (manual, title, created, modified)
-- [x] FR-4.8 Quick capture: "Quick note" action in the + button, app-icon shortcut "New note" (Android and iOS, `quick_actions`) and Ctrl/Cmd+N on the home screen all open an empty note in the Inbox, whatever folder is showing. The shortcut is **not tested on a device**; Ctrl+N does not work while a note is open (FR-3.19)
+- [x] FR-4.8 Quick capture: "Quick note" action in the + button, app-icon shortcut "New note" (Android and iOS, `quick_actions`) and Ctrl/Cmd+N on the home screen all open an empty note in the Inbox, whatever folder is showing. Ctrl/Cmd+N listens to the hardware keyboard, so it works wherever the focus is, including inside a note and after coming back from one. The app-icon shortcut is **not tested on a device**
 - [ ] FR-4.9 Virtualised home list for thousands of items
 
 ## 4. Linking (spec 5)

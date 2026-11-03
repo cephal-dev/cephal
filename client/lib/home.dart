@@ -9,6 +9,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
+import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
 
@@ -16,7 +17,6 @@ import 'package:share_handler/share_handler.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:quick_actions/quick_actions.dart';
 
@@ -37,6 +37,11 @@ class _HomePageState extends State<HomePage> {
     shareHandlerService = context.read<ShareHandlerService>();
     shareHandlerService.initAndListen(_onShared);
     _initQuickActions();
+
+    // Ctrl/Cmd+N works from anywhere on desktop, whatever has the focus.
+    if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+      _quickNoteShortcut = QuickNoteShortcut(_quickNote)..attach();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -44,6 +49,8 @@ class _HomePageState extends State<HomePage> {
   // ---------------------------------------------------------------------------
 
   static const _newNoteShortcut = 'new_note';
+
+  QuickNoteShortcut? _quickNoteShortcut;
 
   /// Long-press on the app icon offers "New note", which opens an empty note
   /// in the Inbox (Android and iOS).
@@ -112,125 +119,101 @@ class _HomePageState extends State<HomePage> {
       create: (_) => stateManager,
       child: Consumer<HomeStateManager>(
         builder: (context, stateManager, child) {
-          return CallbackShortcuts(
-            // Ctrl+N (Cmd+N on macOS): quick note into the Inbox.
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.keyN, control: true):
-                  _quickNote,
-              const SingleActivator(LogicalKeyboardKey.keyN, meta: true):
-                  _quickNote,
-            },
-            child: Focus(
-              autofocus: true,
-              child: Scaffold(
-                appBar: CephalAppBar(
-                  stateManager: stateManager,
-                  onCreateFolder: () => _showCreateFolderDialog(context),
+          return Scaffold(
+            appBar: CephalAppBar(
+              stateManager: stateManager,
+              onCreateFolder: () => _showCreateFolderDialog(context),
+            ),
+            body: Column(
+              children: [
+                CephalSearchBar(
+                  query: stateManager.searchQuery,
+                  onChanged: stateManager.onSearchChanged,
+                  onClear: stateManager.clearSearch,
                 ),
-                body: Column(
-                  children: [
-                    CephalSearchBar(
-                      query: stateManager.searchQuery,
-                      onChanged: stateManager.onSearchChanged,
-                      onClear: stateManager.clearSearch,
-                    ),
-                    Expanded(
-                      child:
-                          stateManager.searchQuery.isNotEmpty
-                              ? CephalSearchResults(
-                                isSearching: stateManager.isSearching,
-                                query: stateManager.searchQuery,
-                                results: stateManager.searchResults,
-                                onTap:
-                                    (result) => navigationService
-                                        .navigateToBlockFromSearch(
-                                          context,
-                                          result,
+                Expanded(
+                  child:
+                      stateManager.searchQuery.isNotEmpty
+                          ? CephalSearchResults(
+                            isSearching: stateManager.isSearching,
+                            query: stateManager.searchQuery,
+                            results: stateManager.searchResults,
+                            onTap:
+                                (result) => navigationService
+                                    .navigateToBlockFromSearch(context, result),
+                          )
+                          : Column(
+                            children: [
+                              DropZone(
+                                nodes: stateManager.nodes,
+                                onDroppedToRoot: stateManager.onDroppedToRoot,
+                              ),
+                              Expanded(
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 280),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder:
+                                      (child, animation) => FadeTransition(
+                                        opacity: animation,
+                                        child: SlideTransition(
+                                          position: Tween<Offset>(
+                                            begin: const Offset(0.04, 0),
+                                            end: Offset.zero,
+                                          ).animate(animation),
+                                          child: child,
                                         ),
-                              )
-                              : Column(
-                                children: [
-                                  DropZone(
+                                      ),
+                                  child: BlockListView(
+                                    key: ValueKey(stateManager.currentFolderId),
                                     nodes: stateManager.nodes,
+                                    isGridView: stateManager.isGridView,
+                                    onDelete: stateManager.deleteNode,
+                                    onTap:
+                                        (context, order, {node}) =>
+                                            navigationService.navigateToEditor(
+                                              context,
+                                              order,
+                                              node: node,
+                                            ),
+                                    onDroppedOntoFolder:
+                                        stateManager.onDroppedOntoFolder,
                                     onDroppedToRoot:
                                         stateManager.onDroppedToRoot,
+                                    onFolderTap:
+                                        (folder) => navigationService
+                                            .navigateToFolder(folder),
                                   ),
-                                  Expanded(
-                                    child: AnimatedSwitcher(
-                                      duration: const Duration(
-                                        milliseconds: 280,
-                                      ),
-                                      switchInCurve: Curves.easeOutCubic,
-                                      switchOutCurve: Curves.easeInCubic,
-                                      transitionBuilder:
-                                          (child, animation) => FadeTransition(
-                                            opacity: animation,
-                                            child: SlideTransition(
-                                              position: Tween<Offset>(
-                                                begin: const Offset(0.04, 0),
-                                                end: Offset.zero,
-                                              ).animate(animation),
-                                              child: child,
-                                            ),
-                                          ),
-                                      child: BlockListView(
-                                        key: ValueKey(
-                                          stateManager.currentFolderId,
-                                        ),
-                                        nodes: stateManager.nodes,
-                                        isGridView: stateManager.isGridView,
-                                        onDelete: stateManager.deleteNode,
-                                        onTap:
-                                            (context, order, {node}) =>
-                                                navigationService
-                                                    .navigateToEditor(
-                                                      context,
-                                                      order,
-                                                      node: node,
-                                                    ),
-                                        onDroppedOntoFolder:
-                                            stateManager.onDroppedOntoFolder,
-                                        onDroppedToRoot:
-                                            stateManager.onDroppedToRoot,
-                                        onFolderTap:
-                                            (folder) => navigationService
-                                                .navigateToFolder(folder),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
-                    ),
-                  ],
+                            ],
+                          ),
                 ),
-                floatingActionButton: CephalFab(
-                  isVisible: stateManager.searchQuery.isEmpty,
-                  onAddNote:
-                      () => navigationService.navigateToEditor(
-                        context,
-                        stateManager.nodes.length,
-                      ),
-                  onQuickNote: _quickNote,
-                  onPickImage: () async {
-                    final path = await mediaPickerService.pickImage();
-                    if (path != null) {
-                      await navigationService.addMediaBlock(
-                        path,
-                        BlockType.image,
-                      );
-                    }
-                  },
-                  onPickPdf: () async {
-                    final path = await mediaPickerService.pickPdf();
-                    if (path != null) {
-                      await navigationService.addMediaBlock(
-                        path,
-                        BlockType.document,
-                      );
-                    }
-                  },
-                ),
-              ),
+              ],
+            ),
+            floatingActionButton: CephalFab(
+              isVisible: stateManager.searchQuery.isEmpty,
+              onAddNote:
+                  () => navigationService.navigateToEditor(
+                    context,
+                    stateManager.nodes.length,
+                  ),
+              onQuickNote: _quickNote,
+              onPickImage: () async {
+                final path = await mediaPickerService.pickImage();
+                if (path != null) {
+                  await navigationService.addMediaBlock(path, BlockType.image);
+                }
+              },
+              onPickPdf: () async {
+                final path = await mediaPickerService.pickPdf();
+                if (path != null) {
+                  await navigationService.addMediaBlock(
+                    path,
+                    BlockType.document,
+                  );
+                }
+              },
             ),
           );
         },
@@ -244,6 +227,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _quickNoteShortcut?.detach();
     shareHandlerService.dispose();
     super.dispose();
   }
