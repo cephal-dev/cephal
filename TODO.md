@@ -106,6 +106,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-6.3 Nested tags (`#topic/subtopic`); a parent tag counts and lists its children
 - [x] FR-6.4 Tags page (tree with counts) and a page per tag listing blocks grouped by note
 - [x] FR-6.5 Filter by tag from the search bar: typing `#` suggests tags, a picked (or finished `#tag `) tag becomes a removable chip in the bar; several tags = AND, nested tags included. With text, the search is limited to the notes carrying all the tags; without text the home list shows those notes from every folder. Also available from the Tags page
+- [ ] FR-6.5 follow-up: Backspace on an empty search field removes the last tag chip (today only the chip's cross does); to be done if wanted
 - [x] FR-6.6 Rename / delete a tag everywhere (text, full-text index, tag index; nested tags follow; delete keeps the words as plain text)
 - [ ] FR-6.7 Note type as a property; templates
 

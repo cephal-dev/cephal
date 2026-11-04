@@ -220,7 +220,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-6.4** Each tag has a page listing the notes and blocks that carry it. [x]
 
-**FR-6.5** The home screen can be filtered by one or more tags. [~] *(available from the Tags page; not yet on the home list, no multi-tag filter)*
+**FR-6.5** The home screen can be filtered by one or more tags, typed as `#tag` in the search bar (with autocomplete); each active tag stays in the bar as a chip that can be removed, and any text typed is searched only within the notes carrying all the tags. [x] *(open point: Backspace on an empty search field should remove the last tag chip; not implemented, only the chip's cross removes it)*
 
 **FR-6.6** Renaming a tag rewrites it everywhere; deleting a tag removes it from all blocks after confirmation. [x]
 
