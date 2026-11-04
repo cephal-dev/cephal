@@ -5,6 +5,7 @@ import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
+import 'package:Cephal/services/sample_content.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
@@ -29,16 +30,30 @@ class BlockDatabase {
 
   Future<Database> _initDatabase() async {
     final path = join(await getDatabasesPath(), 'pkm_database.db');
-    return await openDatabase(
+    var isNew = false;
+    final db = await openDatabase(
       path,
       version: 8,
       onConfigure: _onConfigure,
-      onCreate: onCreate,
+      onCreate: (db, version) async {
+        await onCreate(db, version);
+        isNew = true;
+      },
       onUpgrade: _onUpgrade,
       onOpen: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
     );
+
+    // First launch only: an existing user never gets it back after deleting it.
+    if (isNew) {
+      try {
+        await SampleContent.seed(db);
+      } catch (e) {
+        debugPrint('Sample content failed: $e');
+      }
+    }
+    return db;
   }
 
   /// Write-ahead logging makes a commit cost well under a millisecond instead

@@ -79,6 +79,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `navigation_service.dart` — note/folder/PDF navigation
   - `media_picker_service.dart` — image and PDF picking
   - `share_handler_service.dart` — receives content shared by other apps (including content received while the app was closed)
+  - `sample_content.dart` — the "Getting started" folder and two example notes created on the first launch (new database only); update its text when a user-facing feature changes
   - `capture_service.dart` — Inbox folder, notes/bookmarks/media created from shared or captured content
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
