@@ -162,4 +162,15 @@ void main() {
       }
     },
   );
+
+  test('explains selecting and copying a note as Markdown', () async {
+    await SampleContent.seed(db);
+
+    final text = (await db.query(
+      'block_content',
+    )).map((r) => (r['content'] as String?) ?? '').join('\n');
+
+    expect(text, contains('Select and copy'));
+    expect(text, contains('as Markdown'));
+  });
 }
