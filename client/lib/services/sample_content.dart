@@ -127,6 +127,16 @@ class SampleContent {
             'cross. Add several tags, and the words you type are searched '
             'only in the notes that carry all of them. Try the tag below.',
       ),
+      (BlockType.heading2, 'Select and copy'),
+      (
+        BlockType.paragraph,
+        'Ctrl/Cmd+A selects the text of a block; press it a second time to '
+            'select every block of the note. Ctrl/Cmd+C then copies the whole '
+            'note as Markdown, ready to paste into any other app: headings, '
+            'lists, links and tags are kept, and a block reference is '
+            'replaced by the text it points to. Backspace, Delete and Escape '
+            'only end the selection.',
+      ),
       (BlockType.heading2, 'Where to go next'),
       (
         BlockType.paragraph,

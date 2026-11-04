@@ -312,7 +312,7 @@ All operations keep block IDs and links valid.
 
 **FR-11.1** All data is stored locally in SQLite; the database is the source of truth. [x]
 
-**FR-11.2** **Export to Markdown:** a note, a folder, or the whole workspace. Headings, lists, quotes, code, `[[links]]`, `#tags` and images are preserved; block references are written in a documented form. The result is readable and re-importable without Cephal. [ ]
+**FR-11.2** **Export to Markdown:** a note, a folder, or the whole workspace. Headings, lists, quotes, code, `[[links]]`, `#tags` and images are preserved; block references are written in a documented form. The result is readable and re-importable without Cephal. [~] *(a single note can be copied to the clipboard as Markdown with Ctrl/Cmd+A twice then Ctrl/Cmd+C; files, folders and the workspace are not exported yet)*
 
 **FR-11.3** **Import Markdown:** files and folders become notes and folders; `[[links]]` and `#tags` are recognised. [ ]
 

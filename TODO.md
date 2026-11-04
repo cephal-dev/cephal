@@ -64,7 +64,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [ ] FR-3.14 Math (LaTeX), inline and block
 - [ ] FR-3.15 Insert image / PDF from inside a note
 - [ ] FR-3.16 Slash menu (`/`)
-- [~] FR-3.19 Desktop keyboard shortcuts: Ctrl/Cmd+N (quick note) done; search, move block and indent still missing
+- [~] FR-3.19 Desktop keyboard shortcuts: Ctrl/Cmd+N (quick note) and Ctrl/Cmd+A then Ctrl/Cmd+C (select every block, copy the note as Markdown) done; search, move block and indent still missing
 - [x] A new note nobody typed in is not saved (abandoned quick notes no longer clutter the Inbox); an existing note that is emptied is still saved
 - [ ] Decide whether a formatting toolbar returns: the editor `AppBar` is now empty and the old toolbar is gone
 
@@ -158,7 +158,7 @@ Everything is in scope for v1 unless marked **Later**.
 ## 10. Storage, export, ownership (spec 11)
 
 - [x] FR-11.1 Local SQLite as source of truth
-- [ ] FR-11.2 Markdown export (note, folder, workspace; links, tags, images, block references in a documented form)
+- [~] FR-11.2 Markdown export: **one note to the clipboard is done** (`MarkdownExporter`: Ctrl/Cmd+A twice, then Ctrl/Cmd+C; links and tags kept as typed, references replaced by the text they point to, images and PDFs as relative links; no escaping of Markdown characters in the text). Still to do: write to files, folders, whole workspace, bundle the attachments, document the format (FR-11.7). Original scope: (note, folder, workspace; links, tags, images, block references in a documented form)
 - [ ] FR-11.3 Markdown import (files and folders to notes and folders)
 - [ ] FR-11.4 Full backup and restore (database and attachments as one archive)
 - [ ] FR-11.5 JSON export of the full block tree
@@ -198,7 +198,7 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 153 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
+- [x] Tests: 167 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code
