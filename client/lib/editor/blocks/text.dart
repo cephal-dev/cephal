@@ -76,27 +76,29 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
     },
   );
 
+  // The field always sits under the same widgets: changing the tree when the
+  // type changes (typing `> `) would remount it and lose the focus.
   final scheme = Theme.of(context).colorScheme;
-  switch (editorBlock.node.type) {
-    case BlockType.quote:
-      return Container(
-        decoration: BoxDecoration(
-          border: Border(left: BorderSide(color: scheme.outline, width: 3)),
-        ),
-        padding: const EdgeInsets.only(left: 12),
-        child: field,
-      );
-    case BlockType.code:
-      return Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        padding: const EdgeInsets.all(10),
-        child: field,
-      );
-    default:
-      return field;
-  }
+  final type = editorBlock.node.type;
+  final isQuote = type == BlockType.quote;
+  final isCode = type == BlockType.code;
+  return DecoratedBox(
+    decoration: BoxDecoration(
+      color: isCode ? scheme.surfaceContainerHighest : null,
+      borderRadius: isCode ? BorderRadius.circular(6) : null,
+      border:
+          isQuote
+              ? Border(left: BorderSide(color: scheme.outline, width: 3))
+              : null,
+    ),
+    child: Padding(
+      padding:
+          isCode
+              ? const EdgeInsets.all(10)
+              : isQuote
+              ? const EdgeInsets.only(left: 12)
+              : EdgeInsets.zero,
+      child: field,
+    ),
+  );
 }

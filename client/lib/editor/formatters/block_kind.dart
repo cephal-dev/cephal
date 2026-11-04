@@ -30,6 +30,18 @@ class KindFormatter extends TextInputFormatter {
 
   static final _numbered = RegExp(r'^\d+\. ');
 
+  /// [value] without its first [count] characters, the caret moved with them.
+  static TextEditingValue _strip(TextEditingValue value, int count) {
+    final caret = (value.selection.baseOffset - count).clamp(
+      0,
+      value.text.length - count,
+    );
+    return TextEditingValue(
+      text: value.text.substring(count),
+      selection: TextSelection.collapsed(offset: caret),
+    );
+  }
+
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
@@ -40,19 +52,21 @@ class KindFormatter extends TextInputFormatter {
 
     if (text.startsWith('> ')) {
       kindState.kind = BlockType.quote;
-      return TextEditingValue(text: text.substring(2));
+      return _strip(newValue, 2);
     }
 
     final numbered = _numbered.firstMatch(text);
     if (numbered != null) {
       kindState.kind = BlockType.numberedItem;
-      return TextEditingValue(text: text.substring(numbered.end));
+      return _strip(newValue, numbered.end);
     }
 
     if (text.startsWith('```')) {
       kindState.kind = BlockType.code;
       // Anything after the fence (a language name) is dropped.
-      return const TextEditingValue();
+      return const TextEditingValue(
+        selection: TextSelection.collapsed(offset: 0),
+      );
     }
     return newValue;
   }

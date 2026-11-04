@@ -94,6 +94,16 @@ void main() {
       expect(note.children![1].blockContent.content, '');
     });
 
+    testWidgets('the field keeps the focus after "> "', (tester) async {
+      final note = _note([(BlockType.paragraph, '')]);
+      await tester.runAsync(() => _pumpEditor(tester, note));
+
+      await _type(tester, 1, '> ');
+
+      final field = tester.widget<TextField>(_field(1));
+      expect(field.focusNode!.hasFocus, isTrue);
+    });
+
     testWidgets('"1. " makes a numbered item, Enter carries the list on', (
       tester,
     ) async {
