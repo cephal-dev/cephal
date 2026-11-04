@@ -19,11 +19,12 @@ Widget buildDocument(EditorBlock editorBlock, BuildContext context) {
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: InkWell(
-      onTap: () => PdfViewerPage.open(
-          context,
-          AttachmentStore.instance.resolve(path),
-          fileName,
-        ),
+      onTap:
+          () => PdfViewerPage.open(
+            context,
+            AttachmentStore.instance.resolve(path),
+            fileName,
+          ),
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

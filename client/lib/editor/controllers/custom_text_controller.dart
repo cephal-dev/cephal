@@ -41,8 +41,9 @@ class CustomTextController extends TextEditingController {
     final text = this.text;
     final links = BlockParser.parseLinks(text);
     final tags = BlockParser.parseTags(text);
+    final refs = BlockParser.parseBlockRefs(text);
 
-    if (links.isEmpty && tags.isEmpty) {
+    if (links.isEmpty && tags.isEmpty && refs.isEmpty) {
       return TextSpan(text: text, style: style);
     }
 
@@ -60,6 +61,10 @@ class CustomTextController extends TextEditingController {
       decorationColor: scheme.error,
       decorationStyle: TextDecorationStyle.dashed,
     );
+    final refStyle = (style ?? const TextStyle()).copyWith(
+      color: scheme.tertiary,
+      fontStyle: FontStyle.italic,
+    );
     final tagStyle = (style ?? const TextStyle()).copyWith(
       color: scheme.tertiary,
     );
@@ -75,6 +80,9 @@ class CustomTextController extends TextEditingController {
               : linkStyle,
         ),
       for (final t in tags) (t, tagStyle),
+      // A reference inside a sentence stays visible as such; a block that is
+      // only a reference is drawn as a card instead.
+      for (final t in refs) (t, refStyle),
     ]..sort((a, b) => a.$1.start.compareTo(b.$1.start));
 
     final spans = <InlineSpan>[];

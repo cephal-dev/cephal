@@ -130,6 +130,30 @@ class LinkDatabase {
     return changed;
   }
 
+  /// Rebuilds the `links` rows of one block from its [text].
+  static Future<void> resyncLinks(
+    DatabaseExecutor db,
+    String blockId,
+    String text,
+  ) async {
+    await db.delete(
+      'links',
+      where: 'source_block_id = ?',
+      whereArgs: [blockId],
+    );
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final title in BlockParser.extractLinkTitles(text).toSet()) {
+      final targetId = await NoteTitles.findNoteByTitle(db, title);
+      if (targetId == null) continue;
+      await db.insert('links', {
+        'id': IdFactory.generate(),
+        'source_block_id': blockId,
+        'target_note_id': targetId,
+        'created_at': now,
+      });
+    }
+  }
+
   /// Turns every plain mention of [noteTitle] in the block into a `[[link]]`
   /// (FR-5.9), keeping the full-text index and the links table in sync. Returns
   /// the new text, or null when the block has no mention left.
@@ -169,21 +193,7 @@ class LinkDatabase {
       [after, blockId],
     );
 
-    await db.delete(
-      'links',
-      where: 'source_block_id = ?',
-      whereArgs: [blockId],
-    );
-    for (final title in BlockParser.extractLinkTitles(after).toSet()) {
-      final targetId = await NoteTitles.findNoteByTitle(db, title);
-      if (targetId == null) continue;
-      await db.insert('links', {
-        'id': IdFactory.generate(),
-        'source_block_id': blockId,
-        'target_note_id': targetId,
-        'created_at': now,
-      });
-    }
+    await resyncLinks(db, blockId, after);
     return after;
   }
 

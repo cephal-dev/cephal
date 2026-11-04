@@ -23,7 +23,10 @@ class TagSuggestions extends StatelessWidget {
           spacing: 8,
           children: [
             for (final tag in tags)
-              ActionChip(label: Text('#$tag'), onPressed: () => onSelected(tag)),
+              ActionChip(
+                label: Text('#$tag'),
+                onPressed: () => onSelected(tag),
+              ),
           ],
         ),
       ),

@@ -71,18 +71,24 @@ void main() {
   tearDown(() => db.close());
 
   group('findNoteByTitle', () {
-    test('matches trimmed and case-insensitively, including non-ASCII', () async {
-      await _addNote('n1', 'Été Indien');
+    test(
+      'matches trimmed and case-insensitively, including non-ASCII',
+      () async {
+        await _addNote('n1', 'Été Indien');
 
-      expect(await NoteTitles.findNoteByTitle(db, '  été indien '), 'n1');
-      expect(await NoteTitles.findNoteByTitle(db, 'Autre'), isNull);
-    });
+        expect(await NoteTitles.findNoteByTitle(db, '  été indien '), 'n1');
+        expect(await NoteTitles.findNoteByTitle(db, 'Autre'), isNull);
+      },
+    );
 
     test('excludes the given note and ignores empty titles', () async {
       await _addNote('n1', 'A');
       await _addNote('n2', null);
 
-      expect(await NoteTitles.findNoteByTitle(db, 'A', excludeId: 'n1'), isNull);
+      expect(
+        await NoteTitles.findNoteByTitle(db, 'A', excludeId: 'n1'),
+        isNull,
+      );
       expect(await NoteTitles.findNoteByTitle(db, ''), isNull);
       expect(await NoteTitles.findNoteByTitle(db, '   '), isNull);
     });

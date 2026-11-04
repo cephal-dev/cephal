@@ -262,7 +262,9 @@ class BlockContentDatabase {
   /// For an image or a PDF the indexed text is its OCR / extracted content,
   /// which is no use as a result line, and its note title is the file
   /// reference. Show the file name instead: the text only makes it findable.
-  Future<List<SearchResult>> _withMediaTitles(List<SearchResult> results) async {
+  Future<List<SearchResult>> _withMediaTitles(
+    List<SearchResult> results,
+  ) async {
     bool isMedia(SearchResult r) =>
         r.blockType == BlockType.image.name ||
         r.blockType == BlockType.document.name;

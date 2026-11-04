@@ -186,27 +186,27 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-5.5** Because titles are unique (FR-2.6), a link is identified by its title text. **Renaming a note rewrites every `[[Old Title]]` to `[[New Title]]` in all notes that link to it**, atomically with the rename. [x]
 
-**FR-5.6** Backspace next to a link deletes it as a unit rather than character by character. [ ]
+**FR-5.6** Backspace next to a link deletes it as a unit rather than character by character. [x]
 
-**FR-5.7** A link to a title that does not exist is shown as unresolved; activating it offers to create the note with that title. [ ]
+**FR-5.7** A link to a title that does not exist is shown as unresolved; activating it offers to create the note with that title. [x]
 
 ### 5.2 Backlinks
 
 **FR-5.8** Each note shows a **backlinks panel**: every note and block that links to it, with the surrounding block text as context; tapping navigates to the source. [x]
 
-**FR-5.9** **Linked mentions:** occurrences of the note's title as plain, unlinked text in other notes are listed, with a one-action "link it" conversion. [ ]
+**FR-5.9** **Linked mentions:** occurrences of the note's title as plain, unlinked text in other notes are listed, with a one-action "link it" conversion. [x]
 
 ### 5.3 Block references and transclusion
 
-**FR-5.10** Typing `((` opens a search over blocks; selecting one inserts a reference `((block-id))`. [ ]
+**FR-5.10** Typing `((` opens a search over blocks; selecting one inserts a reference `((block-id))`. [x]
 
-**FR-5.11** A reference renders the referenced block's content inline with a visual indicator that it is transcluded. [ ]
+**FR-5.11** A reference renders the referenced block's content inline with a visual indicator that it is transcluded. [~] *(a block that is only a reference is transcluded; a reference inside a sentence is shown as raw text)*
 
-**FR-5.12** Editing a transcluded block, from either place, edits the original; the change appears everywhere it is referenced. [ ]
+**FR-5.12** Editing a transcluded block, from either place, edits the original; the change appears everywhere it is referenced. [x]
 
-**FR-5.13** A block shows how many times it is referenced and lets the user jump to each reference. [ ]
+**FR-5.13** A block shows how many times it is referenced and lets the user jump to each reference. [~] *(the count and the list work; opening goes to the referencing note, not scrolled to the block)*
 
-**FR-5.14** Deleting a referenced block asks for confirmation and states how many references will break. References to deleted blocks render as "deleted block". [ ]
+**FR-5.14** Deleting a referenced block asks for confirmation and states how many references will break. References to deleted blocks render as "deleted block". [x]
 
 ---
 

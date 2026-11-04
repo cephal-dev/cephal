@@ -33,6 +33,19 @@ class EditorBlock {
   /// Whether the cursor is currently right after an open `#tag`.
   bool _inTagSearch = false;
 
+  /// Whether the cursor is currently inside an open `((` block search.
+  bool _inRefSearch = false;
+
+  /// Whether the block was a lone `((block-id))` after the last change.
+  bool _wasReference = false;
+
+  /// How many blocks reference this one (FR-5.13); set by the editor.
+  int referenceCount = 0;
+
+  /// The block this one is a transclusion of (FR-5.11), when its whole text
+  /// is a single `((block-id))`; such a block is drawn as a card, not a field.
+  String? get referenceId => BlockParser.wholeBlockRef(controller.text);
+
   // ---------------------------------------------------------------------------
   // Callbacks
   // ---------------------------------------------------------------------------
@@ -56,6 +69,24 @@ class EditorBlock {
   /// Called when the `#` trigger is no longer active for this block.
   final void Function(EditorBlock self)? onTagSearchEnded;
 
+  /// Called when `((` is typed: [partialQuery] is the text after it and
+  /// [openOffset] the index of the first `(`.
+  final void Function(EditorBlock self, String partialQuery, int openOffset)?
+  onRefSearchStarted;
+
+  /// Called when the `((` trigger is no longer active for this block.
+  final void Function(EditorBlock self)? onRefSearchEnded;
+
+  /// The editor block of this note with the given block id, if any: a
+  /// transcluded block that lives in the same note is edited in memory.
+  final EditorBlock? Function(String blockId)? findBlock;
+
+  /// Opens the note that holds a transcluded block.
+  final void Function(String noteId)? onReferenceTapped;
+
+  /// Shows the blocks that reference this one (FR-5.13).
+  final void Function(EditorBlock self)? onShowReferences;
+
   /// Whether this block is the note title (first block of the note).
   final bool Function()? isTitle;
 
@@ -77,6 +108,11 @@ class EditorBlock {
     this.onContentChanged,
     this.onTagSearchStarted,
     this.onTagSearchEnded,
+    this.onRefSearchStarted,
+    this.onRefSearchEnded,
+    this.findBlock,
+    this.onReferenceTapped,
+    this.onShowReferences,
     this.isTitle,
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
@@ -94,6 +130,7 @@ class EditorBlock {
 
     controller = CustomTextController(headerState);
     controller.text = node.blockContent.content ?? '';
+    _wasReference = referenceId != null;
 
     controller.addListener(() {
       final text = controller.text;
@@ -138,6 +175,30 @@ class EditorBlock {
         onLinkSearchEnded?.call(this);
       }
       _inLinkSearch = foundLink;
+
+      // Detect the `((` block search trigger (FR-5.10).
+      var foundRef = false;
+      if (!foundLink && cursorPos >= 2) {
+        final beforeCursor = text.substring(0, cursorPos);
+        final lastOpen = beforeCursor.lastIndexOf('((');
+        if (lastOpen != -1) {
+          final afterOpen = beforeCursor.substring(lastOpen + 2);
+          if (!afterOpen.contains('))') && !afterOpen.contains('\n')) {
+            onRefSearchStarted?.call(this, afterOpen, lastOpen);
+            foundRef = true;
+          }
+        }
+      }
+      if (!foundRef && _inRefSearch) onRefSearchEnded?.call(this);
+      _inRefSearch = foundRef;
+
+      // A block that is just `((id))` becomes a transclusion card (FR-5.11).
+      final isReference = referenceId != null;
+      if (isReference != _wasReference) {
+        _wasReference = isReference;
+        onStyleChanged();
+        if (isReference) onBecameBookmark(this);
+      }
 
       // Detect the `#` tag autocomplete trigger.
       var openTag =
@@ -275,6 +336,23 @@ class EditorBlock {
       ),
     );
     _inLinkSearch = false;
+  }
+
+  /// Replaces `((<partial>` (starting at [openOffset]) up to the cursor with
+  /// `((blockId))` and moves the cursor after it.
+  void insertBlockRef(String blockId, int openOffset) {
+    final text = controller.text;
+    final cursor = controller.selection.baseOffset;
+    final before = text.substring(0, openOffset);
+    final after = cursor < text.length ? text.substring(cursor) : '';
+    final inserted = '(($blockId))';
+    controller.value = TextEditingValue(
+      text: before + inserted + after,
+      selection: TextSelection.collapsed(
+        offset: before.length + inserted.length,
+      ),
+    );
+    _inRefSearch = false;
   }
 
   /// Replaces `#<partial>` (starting at [hashOffset]) up to the cursor with

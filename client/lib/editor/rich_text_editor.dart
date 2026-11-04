@@ -1,3 +1,4 @@
+import 'package:Cephal/editor/widgets/block_search_overlay.dart';
 import 'package:Cephal/editor/widgets/tag_search_overlay.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
@@ -8,6 +9,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/block_text_events.dart';
 import 'package:Cephal/services/capture_service.dart';
+import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
@@ -60,6 +62,15 @@ class RichTextEditorState extends State<RichTextEditor> {
   int _activeTagOffset = -1;
   String _tagQuery = '';
 
+  // `((` block search overlay state (FR-5.10)
+  OverlayEntry? _refOverlayEntry;
+  EditorBlock? _activeRefBlock;
+  int _activeRefOffset = -1;
+  String _refQuery = '';
+
+  /// How many blocks reference each block of this note (FR-5.13).
+  Map<String, int> _refCounts = {};
+
   /// Re-checks which `[[links]]` point to no note, shortly after typing stops.
   Timer? _linkStatusTimer;
 
@@ -77,7 +88,9 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     _textEvents = BlockTextEvents.stream.listen(_onBlockTextChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) refreshLinkStatus();
+      if (!mounted) return;
+      refreshLinkStatus();
+      refreshReferenceCounts();
     });
 
     if (widget.autofocus) {
@@ -93,6 +106,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _textEvents?.cancel();
     _closeLinkOverlay();
     _closeTagOverlay();
+    _closeRefOverlay();
     super.dispose();
   }
 
@@ -113,8 +127,14 @@ class RichTextEditorState extends State<RichTextEditor> {
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
       onLinkTapped: _onLinkTapped,
+      onRefSearchStarted: _onRefSearchStarted,
+      onRefSearchEnded: _onRefSearchEnded,
+      findBlock: _findEditorBlock,
+      onReferenceTapped: (noteId) => widget.onNavigateToNote?.call(noteId),
+      onShowReferences: _showReferences,
       onArrowChange: _onArrowChanged,
     );
+    block.referenceCount = _refCounts[node.id] ?? 0;
     block.focusNode.addListener(() {
       if (block.focusNode.hasFocus) {
         final index = editorBlocks.indexOf(block);
@@ -159,6 +179,158 @@ class RichTextEditorState extends State<RichTextEditor> {
     for (final b in editorBlocks) {
       b.controller.unresolvedLinks = unresolved;
     }
+  }
+
+  EditorBlock? _findEditorBlock(String blockId) {
+    for (final block in editorBlocks) {
+      if (block.node.id == blockId) return block;
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Block references (FR-5.13)
+  // ---------------------------------------------------------------------------
+
+  /// Reloads how many blocks reference each block of this note.
+  Future<void> refreshReferenceCounts() async {
+    final counts = await BlockReferenceDatabase.instance.countsFor([
+      for (final b in editorBlocks) b.node.id,
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _refCounts = counts;
+      for (final b in editorBlocks) {
+        b.referenceCount = counts[b.node.id] ?? 0;
+      }
+    });
+  }
+
+  /// Lists the blocks that reference [block]; tapping one opens its note.
+  Future<void> _showReferences(EditorBlock block) async {
+    final references = await BlockReferenceDatabase.instance.referencesTo(
+      block.node.id,
+    );
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder:
+          (sheet) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                ListTile(
+                  title: Text(
+                    'Referenced in ${references.length} '
+                    '${references.length == 1 ? 'block' : 'blocks'}',
+                  ),
+                ),
+                for (final ref in references)
+                  ListTile(
+                    dense: true,
+                    title: Text(
+                      ref.sourceNoteTitle.isEmpty
+                          ? 'Untitled'
+                          : ref.sourceNoteTitle,
+                    ),
+                    subtitle: Text(
+                      ref.content,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      if (ref.sourceNoteId != widget.node.id) {
+                        widget.onNavigateToNote?.call(ref.sourceNoteId);
+                      }
+                    },
+                  ),
+              ],
+            ),
+          ),
+    );
+  }
+
+  /// FR-5.14: deleting a referenced block asks first and says how many
+  /// references will break. Returns false when the user keeps the block.
+  Future<bool> _confirmDeleteReferenced(EditorBlock block) async {
+    final count = await BlockReferenceDatabase.instance.countTo(block.node.id);
+    if (count == 0 || !mounted) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Delete a referenced block?'),
+            content: Text(
+              'This block is referenced in $count '
+              '${count == 1 ? 'block' : 'blocks'}. '
+              '${count == 1 ? 'That reference' : 'Those references'} will show '
+              '"Deleted block".',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+    );
+    return ok == true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // `((` overlay (FR-5.10)
+  // ---------------------------------------------------------------------------
+
+  void _onRefSearchStarted(EditorBlock block, String partial, int openOffset) {
+    _activeRefBlock = block;
+    _activeRefOffset = openOffset;
+    _refQuery = partial;
+
+    if (_refOverlayEntry == null) {
+      _refOverlayEntry = OverlayEntry(builder: (_) => _buildRefOverlay());
+      Overlay.of(context).insert(_refOverlayEntry!);
+    } else {
+      _refOverlayEntry!.markNeedsBuild();
+    }
+  }
+
+  void _onRefSearchEnded(EditorBlock block) {
+    if (_activeRefBlock == block) _closeRefOverlay();
+  }
+
+  void _closeRefOverlay() {
+    _refOverlayEntry?.remove();
+    _refOverlayEntry = null;
+    _activeRefBlock = null;
+    _activeRefOffset = -1;
+  }
+
+  Widget _buildRefOverlay() {
+    final block = _activeRefBlock;
+    if (block == null) return const SizedBox.shrink();
+
+    return CompositedTransformFollower(
+      link: block.layerLink,
+      showWhenUnlinked: false,
+      targetAnchor: Alignment.bottomLeft,
+      followerAnchor: Alignment.topLeft,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: BlockSearchOverlay(
+          query: _refQuery,
+          excludeBlockId: block.node.id,
+          onSelect: (blockId) {
+            block.insertBlockRef(blockId, _activeRefOffset);
+            _closeRefOverlay();
+          },
+        ),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -240,6 +412,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   void _closeOverlays() {
     _closeLinkOverlay();
     _closeTagOverlay();
+    _closeRefOverlay();
   }
 
   void _closeTagOverlay() {
@@ -444,18 +617,23 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   bool _isPrecededByProtectedBlock(int index) {
     if (index <= 0) return false;
-    final prevType = editorBlocks[index - 1].node.type;
-    return prevType == BlockType.webbookmark || prevType == BlockType.image;
+    final prev = editorBlocks[index - 1];
+    final prevType = prev.node.type;
+    return prevType == BlockType.webbookmark ||
+        prevType == BlockType.image ||
+        prev.referenceId != null;
   }
 
-  bool _isProtectedBlock(BlockType type) =>
-      type == BlockType.webbookmark ||
-      type == BlockType.image ||
-      type == BlockType.document;
+  /// Blocks that hold no text field: the cursor cannot go into them.
+  bool _isProtectedBlock(EditorBlock block) =>
+      block.node.type == BlockType.webbookmark ||
+      block.node.type == BlockType.image ||
+      block.node.type == BlockType.document ||
+      block.referenceId != null;
 
   void _focusClosestNonProtectedAbove(int index) {
     for (int i = index - 1; i >= 0; i--) {
-      if (!_isProtectedBlock(editorBlocks[i].node.type)) {
+      if (!_isProtectedBlock(editorBlocks[i])) {
         final target = editorBlocks[i];
         setState(() => focusedBlockIndex = i);
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -472,8 +650,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _focusClosestNonProtectedBelow(int index) {
-    for (int i = index + 1; i >= 0; i++) {
-      if (!_isProtectedBlock(editorBlocks[i].node.type)) {
+    for (int i = index + 1; i < editorBlocks.length; i++) {
+      if (!_isProtectedBlock(editorBlocks[i])) {
         final target = editorBlocks[i];
         setState(() {
           focusedBlockIndex = i;
@@ -491,14 +669,19 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
-  void _mergeWithPreviousBlock(EditorBlock editorBlock) {
+  Future<void> _mergeWithPreviousBlock(EditorBlock editorBlock) async {
     _closeOverlays();
-    final index = editorBlocks.indexOf(editorBlock);
+    var index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) return;
     if (_isPrecededByProtectedBlock(index)) {
       _focusClosestNonProtectedAbove(index);
       return;
     }
+
+    // The merged block disappears: warn if others reference it (FR-5.14).
+    if (!await _confirmDeleteReferenced(editorBlock)) return;
+    index = editorBlocks.indexOf(editorBlock);
+    if (!mounted || index < 1) return;
 
     setState(() {
       editorBlocks[index - 1].merge(editorBlock);
@@ -518,10 +701,9 @@ class RichTextEditorState extends State<RichTextEditor> {
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }
 
-  void _deleteBlock(EditorBlock editorBlock) {
+  Future<void> _deleteBlock(EditorBlock editorBlock) async {
     _closeOverlays();
-    // Getting the index of the block
-    final index = editorBlocks.indexOf(editorBlock);
+    var index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) {
       return;
     }
@@ -535,28 +717,24 @@ class RichTextEditorState extends State<RichTextEditor> {
       return;
     }
 
-    if (index == editorBlocks.length - 1) {
-      // In case the focused block is the last one
-      if (_isPrecededByProtectedBlock(index)) {
-        // Do not delete the last non protected block
-        _focusClosestNonProtectedAbove(index);
-        return;
-      } else {
-        setState(() {
-          widget.node.children!.remove(index);
-          editorBlocks.removeAt(index);
-          focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
-        });
-        _focusClosestNonProtectedAbove(index);
-      }
-    } else {
-      setState(() {
-        widget.node.children!.removeAt(index);
-        editorBlocks.removeAt(index);
-        focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
-      });
+    // Do not delete the last block when a protected one precedes it.
+    if (index == editorBlocks.length - 1 &&
+        _isPrecededByProtectedBlock(index)) {
       _focusClosestNonProtectedAbove(index);
+      return;
     }
+
+    // FR-5.14: warn before breaking references to this block.
+    if (!await _confirmDeleteReferenced(editorBlock)) return;
+    index = editorBlocks.indexOf(editorBlock);
+    if (!mounted || index == -1) return;
+
+    setState(() {
+      widget.node.children!.removeAt(index);
+      editorBlocks.removeAt(index);
+      focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
+    });
+    _focusClosestNonProtectedAbove(index);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         FocusScope.of(

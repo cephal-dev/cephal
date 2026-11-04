@@ -87,10 +87,9 @@ class BlockNode {
 
   /// True when no block of this note holds any text (spaces only count as
   /// empty): nothing the user would want to keep.
-  bool get hasNoText =>
-      (children ?? const <BlockNode>[]).every(
-        (c) => (c.blockContent.content ?? '').trim().isEmpty,
-      );
+  bool get hasNoText => (children ?? const <BlockNode>[]).every(
+    (c) => (c.blockContent.content ?? '').trim().isEmpty,
+  );
 
   factory BlockNode.fromBlockAndContent(
     Block block,

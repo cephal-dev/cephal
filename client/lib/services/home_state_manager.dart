@@ -276,12 +276,14 @@ class HomeStateManager with ChangeNotifier {
       return;
     }
 
-    _tagSuggestions = [
-      if (typing != null)
-        for (final usage in all)
-          if (usage.tag.startsWith(typing) && !_activeTags.contains(usage.tag))
-            usage.tag,
-    ].take(8).toList();
+    _tagSuggestions =
+        [
+          if (typing != null)
+            for (final usage in all)
+              if (usage.tag.startsWith(typing) &&
+                  !_activeTags.contains(usage.tag))
+                usage.tag,
+        ].take(8).toList();
     notifyListeners();
   }
 

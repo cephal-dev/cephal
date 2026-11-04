@@ -67,10 +67,7 @@ void main() {
     test('throws when a block has no content', () {
       final blocks = [_block('n1', null, 1, BlockType.note)];
 
-      expect(
-        () => BlockNode.buildRootNodes(blocks, const []),
-        throwsException,
-      );
+      expect(() => BlockNode.buildRootNodes(blocks, const []), throwsException);
     });
   });
 
@@ -136,8 +133,10 @@ void main() {
       final state = HeaderState();
       final formatter = HFormatter(state);
 
-      expect(formatter.formatEditUpdate(_typed(''), _typed('# Title')).text,
-          'Title');
+      expect(
+        formatter.formatEditUpdate(_typed(''), _typed('# Title')).text,
+        'Title',
+      );
       expect(state.header, 1);
 
       formatter.formatEditUpdate(_typed(''), _typed('## Title'));
@@ -168,10 +167,9 @@ void main() {
     test('leaves other text untouched', () {
       final state = HeaderState();
 
-      final result = HFormatter(state).formatEditUpdate(
-        _typed(''),
-        _typed('#nospace'),
-      );
+      final result = HFormatter(
+        state,
+      ).formatEditUpdate(_typed(''), _typed('#nospace'));
 
       expect(result.text, '#nospace');
       expect(state.header, 0);
@@ -182,10 +180,9 @@ void main() {
     test('strips "- " and flags a list item', () {
       final state = ListState();
 
-      final result = ListFormatter(state).formatEditUpdate(
-        _typed(''),
-        _typed('- item'),
-      );
+      final result = ListFormatter(
+        state,
+      ).formatEditUpdate(_typed(''), _typed('- item'));
 
       expect(result.text, 'item');
       expect(state.isList, 1);

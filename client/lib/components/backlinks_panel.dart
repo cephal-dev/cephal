@@ -98,12 +98,7 @@ class _BacklinksPanelState extends State<BacklinksPanel> {
     );
   }
 
-  Widget _tile(
-    ThemeData theme,
-    List<Backlink> backlinks,
-    int i,
-    bool canLink,
-  ) {
+  Widget _tile(ThemeData theme, List<Backlink> backlinks, int i, bool canLink) {
     final backlink = backlinks[i];
     final showTitle =
         i == 0 || backlinks[i - 1].sourceNoteId != backlink.sourceNoteId;

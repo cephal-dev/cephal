@@ -73,7 +73,9 @@ void main() {
 
   group('splitText', () {
     test('first non-empty line is the title, the rest are paragraphs', () {
-      final parts = CaptureService.splitText('\n  Title \n\nline 1\r\nline 2\n');
+      final parts = CaptureService.splitText(
+        '\n  Title \n\nline 1\r\nline 2\n',
+      );
 
       expect(parts.title, 'Title');
       expect(parts.paragraphs, ['line 1', 'line 2']);
@@ -104,7 +106,8 @@ void main() {
       final second = await capture.ensureInbox();
 
       expect(second, first);
-      final row = (await db.query('block', where: 'id = ?', whereArgs: [first])).single;
+      final row =
+          (await db.query('block', where: 'id = ?', whereArgs: [first])).single;
       expect(row['type'], 'folder');
       expect(row['parent_id'], isNull);
       expect(await _content(first), 'Inbox');
@@ -147,13 +150,18 @@ void main() {
       final id = await capture.createNote('Idea\nfirst line\nsecond #tag');
 
       final inbox = await capture.ensureInbox();
-      final note = (await db.query('block', where: 'id = ?', whereArgs: [id])).single;
+      final note =
+          (await db.query('block', where: 'id = ?', whereArgs: [id])).single;
       expect(note['parent_id'], inbox);
       expect(note['type'], 'note');
       expect(await _content(id), 'Idea');
 
       final children = await _children(id);
-      expect(children.map((c) => c['type']), ['heading1', 'paragraph', 'paragraph']);
+      expect(children.map((c) => c['type']), [
+        'heading1',
+        'paragraph',
+        'paragraph',
+      ]);
       expect(await _content(children[0]['id'] as String), 'Idea');
       expect(await _content(children[2]['id'] as String), 'second #tag');
 
@@ -164,7 +172,9 @@ void main() {
     test('the content is searchable', () async {
       await capture.createNote('Idea\nbanana split');
 
-      final results = await BlockContentDatabase.instance.searchBlocks('banana');
+      final results = await BlockContentDatabase.instance.searchBlocks(
+        'banana',
+      );
 
       expect(results, isNotEmpty);
     });
@@ -200,16 +210,25 @@ void main() {
 
       final reference = await _content(id);
       expect(AttachmentStore.isManaged(reference!), isTrue);
-      expect(File(AttachmentStore.instance.resolve(reference)).existsSync(), isTrue);
+      expect(
+        File(AttachmentStore.instance.resolve(reference)).existsSync(),
+        isTrue,
+      );
     });
 
     test('later saves of the block keep the extracted text indexed', () async {
       final source = await _file('scan.png');
-      final id = await capture.addMedia(source.path, BlockType.image, index: false);
+      final id = await capture.addMedia(
+        source.path,
+        BlockType.image,
+        index: false,
+      );
       await BlockContentDatabase.instance.indexExtractedText(id, 'invoice 42');
 
       final block = (await BlockDatabase.instance.getBlockById(id))!;
-      final content = await BlockContentDatabase.instance.selectBlockContent(id);
+      final content = await BlockContentDatabase.instance.selectBlockContent(
+        id,
+      );
       await BlockContentDatabase.instance.updateBlockContent(content, block);
 
       expect(
@@ -222,7 +241,10 @@ void main() {
       final source = await _file('photo.png');
       await capture.addMedia(source.path, BlockType.image, index: false);
 
-      expect(await BlockContentDatabase.instance.searchBlocks('attachments'), isEmpty);
+      expect(
+        await BlockContentDatabase.instance.searchBlocks('attachments'),
+        isEmpty,
+      );
     });
   });
 
@@ -231,7 +253,9 @@ void main() {
       final url = await capture.handleShared(
         SharedMedia(content: 'https://example.com/page'),
       );
-      final text = await capture.handleShared(SharedMedia(content: 'Hello\nworld'));
+      final text = await capture.handleShared(
+        SharedMedia(content: 'Hello\nworld'),
+      );
 
       expect((url.bookmarks, url.notes), (1, 0));
       expect((text.bookmarks, text.notes), (0, 1));
@@ -240,29 +264,35 @@ void main() {
       expect(types, ['webbookmark', 'note']);
     });
 
-    test('images and PDFs become media blocks, other files are skipped', () async {
-      final image = await _file('a.png');
-      final pdf = await _file('b.pdf');
-      final zip = await _file('c.zip');
+    test(
+      'images and PDFs become media blocks, other files are skipped',
+      () async {
+        final image = await _file('a.png');
+        final pdf = await _file('b.pdf');
+        final zip = await _file('c.zip');
 
-      final result = await capture.handleShared(
-        SharedMedia(
-          attachments: [
-            SharedAttachment(path: image.path, type: SharedAttachmentType.image),
-            SharedAttachment(path: pdf.path, type: SharedAttachmentType.file),
-            SharedAttachment(path: zip.path, type: SharedAttachmentType.file),
-            null,
-          ],
-        ),
-      );
+        final result = await capture.handleShared(
+          SharedMedia(
+            attachments: [
+              SharedAttachment(
+                path: image.path,
+                type: SharedAttachmentType.image,
+              ),
+              SharedAttachment(path: pdf.path, type: SharedAttachmentType.file),
+              SharedAttachment(path: zip.path, type: SharedAttachmentType.file),
+              null,
+            ],
+          ),
+        );
 
-      expect((result.files, result.skipped, result.saved), (2, 1, 2));
-      final inbox = await capture.ensureInbox();
-      expect(
-        (await _children(inbox)).map((c) => c['type']),
-        ['image', 'document'],
-      );
-    });
+        expect((result.files, result.skipped, result.saved), (2, 1, 2));
+        final inbox = await capture.ensureInbox();
+        expect((await _children(inbox)).map((c) => c['type']), [
+          'image',
+          'document',
+        ]);
+      },
+    );
 
     test('empty share saves nothing', () async {
       final result = await capture.handleShared(SharedMedia(content: '  '));
@@ -274,7 +304,11 @@ void main() {
   group('MediaIndexer', () {
     test('extracts the text of a PDF and makes it searchable', () async {
       final pdf = await _pdfWithText('doc.pdf', 'Quarterly zebra report');
-      final id = await capture.addMedia(pdf.path, BlockType.document, index: false);
+      final id = await capture.addMedia(
+        pdf.path,
+        BlockType.document,
+        index: false,
+      );
       final reference = (await _content(id))!;
 
       final text = await MediaIndexer.index(id, BlockType.document, reference);
@@ -286,7 +320,11 @@ void main() {
 
     test('a result shows the file name, not the extracted text', () async {
       final pdf = await _pdfWithText('report.pdf', 'Quarterly zebra report');
-      final id = await capture.addMedia(pdf.path, BlockType.document, index: false);
+      final id = await capture.addMedia(
+        pdf.path,
+        BlockType.document,
+        index: false,
+      );
       await MediaIndexer.index(id, BlockType.document, (await _content(id))!);
 
       final result =
@@ -335,7 +373,11 @@ void main() {
 
     test('a file without text is left unindexed, not an error', () async {
       final source = await _file('broken.pdf', [0, 1, 2]);
-      final id = await capture.addMedia(source.path, BlockType.document, index: false);
+      final id = await capture.addMedia(
+        source.path,
+        BlockType.document,
+        index: false,
+      );
 
       final text = await MediaIndexer.index(
         id,

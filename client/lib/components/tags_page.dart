@@ -79,7 +79,8 @@ class _TagsPageState extends State<TagsPage> {
                     child: const Text('Cancel'),
                   ),
                   FilledButton(
-                    onPressed: valid ? () => Navigator.pop(context, value) : null,
+                    onPressed:
+                        valid ? () => Navigator.pop(context, value) : null,
                     child: const Text('Rename'),
                   ),
                 ],
