@@ -2,6 +2,7 @@ import 'package:Cephal/components/backlinks_panel.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
@@ -88,6 +89,7 @@ class _EditorState extends State<Editor> {
             ? oldTitle
             : null;
 
+    final removedFiles = <String>[];
     await db.transaction((txn) async {
       // 1. Upsert root note block + its content (the title).
       final noteBlock = widget.node.toBlock(parentId: widget.node.parentId);
@@ -114,21 +116,21 @@ class _EditorState extends State<Editor> {
       final currentIds = currentChildren.map((n) => n.id).toSet();
       final deletedIds = _initialChildIds.difference(currentIds);
       for (final id in deletedIds) {
+        // Remember the files of removed images / PDFs before their rows go.
+        removedFiles.addAll(await AttachmentStore.referencesInSubtree(txn, id));
         await BlockDatabase.instance.deleteBlock(id, txn: txn);
       }
 
       // 4. Index the tags of every block (FR-6.2).
       await TagDatabase.syncTags(txn, {
         for (final child in currentChildren)
-          child.id: BlockParser.extractTags(child.blockContent.content ?? ''),
+          child.id: BlockParser.extractTags(_indexedText(child)),
       });
 
       // 5. Index the block references (FR-5.10).
       await BlockReferenceDatabase.syncRefs(txn, {
         for (final child in currentChildren)
-          child.id: BlockParser.extractBlockRefIds(
-            child.blockContent.content ?? '',
-          ),
+          child.id: BlockParser.extractBlockRefIds(_indexedText(child)),
       });
 
       if (renamedFrom != null) {
@@ -141,6 +143,11 @@ class _EditorState extends State<Editor> {
         ..addAll(currentIds);
     });
 
+    // FR-2.12: a file nobody uses any more is deleted with its last block.
+    for (final reference in removedFiles) {
+      await AttachmentStore.instance.deleteIfUnreferenced(db, reference);
+    }
+
     // An emptied title is not a rename target: keep the last real title so
     // retyping one still rewrites the links to the old name.
     if (newTitle.isNotEmpty) _savedTitle = newTitle;
@@ -152,7 +159,7 @@ class _EditorState extends State<Editor> {
     // Collect all unique link titles across all blocks, resolve in one query.
     final allTitles = <String>{
       for (final child in currentChildren)
-        ...BlockParser.extractLinkTitles(child.blockContent.content ?? ''),
+        ...BlockParser.extractLinkTitles(_indexedText(child)),
     };
     final titleToId = await LinkDatabase.instance.getNoteIdsByTitles(
       allTitles.toList(),
@@ -162,7 +169,7 @@ class _EditorState extends State<Editor> {
       for (final child in currentChildren)
         child.id:
             BlockParser.extractLinkTitles(
-              child.blockContent.content ?? '',
+              _indexedText(child),
             ).map((t) => titleToId[t]).whereType<String>().toList(),
     });
 
@@ -171,13 +178,21 @@ class _EditorState extends State<Editor> {
     }
   }
 
+  /// The text of [child] that links, tags and references are read from. Code
+  /// is not: `#include` or `[[1, 2]]` in it are not a tag or a link.
+  String _indexedText(BlockNode child) =>
+      child.type == BlockType.code ? '' : child.blockContent.content ?? '';
+
   Future<void> _save() {
     _autosaveTimer?.cancel();
     // A failed save must not block the ones after it.
-    final run = _saveQueue
-        .catchError((_) {})
-        .then((_) => _persistNote())
-        .then((_) => _editorKey.currentState?.refreshReferenceCounts());
+    final run = _saveQueue.catchError((_) {}).then((_) => _persistNote()).then((
+      _,
+    ) {
+      final editor = _editorKey.currentState;
+      editor?.refreshReferenceCounts();
+      editor?.indexPendingMedia();
+    });
     _saveQueue = run;
     return run;
   }

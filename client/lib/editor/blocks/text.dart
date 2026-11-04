@@ -25,6 +25,15 @@ TextStyle _resolveTextStyle(EditorBlock editorBlock, BuildContext context) {
       return textTheme.headlineMedium ?? const TextStyle(fontSize: 28);
     case BlockType.heading3:
       return textTheme.headlineSmall ?? const TextStyle(fontSize: 24);
+    case BlockType.code:
+      return (textTheme.bodyMedium ?? const TextStyle(fontSize: 14)).copyWith(
+        fontFamily: 'monospace',
+        fontFamilyFallback: const ['Menlo', 'Consolas', 'Courier'],
+      );
+    case BlockType.quote:
+      return (textTheme.bodyLarge ?? const TextStyle(fontSize: 16)).copyWith(
+        fontStyle: FontStyle.italic,
+      );
     default:
       return textTheme.bodyLarge ?? const TextStyle(fontSize: 16);
   }
@@ -32,15 +41,20 @@ TextStyle _resolveTextStyle(EditorBlock editorBlock, BuildContext context) {
 
 Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
   final hintText = _textFieldHintText(editorBlock);
-  return TextField(
+  final field = TextField(
     controller: editorBlock.controller,
     focusNode: editorBlock.focusNode,
-    inputFormatters: [
-      editorBlock.atomFormatter,
-      editorBlock.hformatter,
-      editorBlock.lformatter,
-      editorBlock.formatter,
-    ],
+    // Code is typed as is: none of the shortcuts below apply to it.
+    inputFormatters:
+        editorBlock.isCode
+            ? const []
+            : [
+              editorBlock.atomFormatter,
+              editorBlock.hformatter,
+              editorBlock.lformatter,
+              editorBlock.kformatter,
+              editorBlock.formatter,
+            ],
     maxLines: null,
     decoration: InputDecoration(
       border: InputBorder.none,
@@ -53,11 +67,38 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
       _resolveTextStyle(editorBlock, context),
     ),
     onTap: () {
+      if (editorBlock.isCode) return;
       // After a tap the controller selection is already updated.
       final offset = editorBlock.controller.selection.baseOffset;
       if (offset < 0) return;
       final title = editorBlock.controller.linkTitleAtOffset(offset);
       if (title != null) editorBlock.onLinkTapped?.call(title);
     },
+  );
+
+  // The field always sits under the same widgets: changing the tree when the
+  // type changes (typing `> `) would remount it and lose the focus.
+  final scheme = Theme.of(context).colorScheme;
+  final type = editorBlock.node.type;
+  final isQuote = type == BlockType.quote;
+  final isCode = type == BlockType.code;
+  return DecoratedBox(
+    decoration: BoxDecoration(
+      color: isCode ? scheme.surfaceContainerHighest : null,
+      borderRadius: isCode ? BorderRadius.circular(6) : null,
+      border:
+          isQuote
+              ? Border(left: BorderSide(color: scheme.outline, width: 3))
+              : null,
+    ),
+    child: Padding(
+      padding:
+          isCode
+              ? const EdgeInsets.all(10)
+              : isQuote
+              ? const EdgeInsets.only(left: 12)
+              : EdgeInsets.zero,
+      child: field,
+    ),
   );
 }

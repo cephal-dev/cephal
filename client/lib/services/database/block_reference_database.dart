@@ -30,6 +30,7 @@ class BlockReferenceDatabase {
     'heading2',
     'heading3',
     'listItem',
+    'numberedItem',
     'quote',
     'code',
   ];

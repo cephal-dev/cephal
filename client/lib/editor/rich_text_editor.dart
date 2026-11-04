@@ -1,4 +1,6 @@
+import 'package:Cephal/editor/slash_commands.dart';
 import 'package:Cephal/editor/widgets/block_search_overlay.dart';
+import 'package:Cephal/editor/widgets/slash_menu_overlay.dart';
 import 'package:Cephal/editor/widgets/tag_search_overlay.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/utils/markdown_exporter.dart';
@@ -9,7 +11,11 @@ import 'package:Cephal/editor/widgets/link_search_overlay.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/block_text_events.dart';
+import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
+import 'package:Cephal/services/media_indexer.dart';
+import 'package:Cephal/services/media_picker_service.dart';
+import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
@@ -70,6 +76,17 @@ class RichTextEditorState extends State<RichTextEditor> {
   int _activeRefOffset = -1;
   String _refQuery = '';
 
+  // `/` menu state (FR-3.16)
+  OverlayEntry? _slashEntry;
+  EditorBlock? _slashBlock;
+  int _slashOffset = -1;
+  String _slashQuery = '';
+  int _slashIndex = 0;
+
+  /// Media inserted from the `/` menu whose text (OCR, PDF) is still to be
+  /// indexed once the note holding them has been saved.
+  final List<(String, BlockType, String)> _pendingIndex = [];
+
   /// Every block of the note is selected (Ctrl/Cmd+A on an already fully
   /// selected block). Ctrl/Cmd+C then copies the note as Markdown.
   bool _allSelected = false;
@@ -113,6 +130,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _closeLinkOverlay();
     _closeTagOverlay();
     _closeRefOverlay();
+    _closeSlashOverlay();
     super.dispose();
   }
 
@@ -134,6 +152,9 @@ class RichTextEditorState extends State<RichTextEditor> {
       onLinkSearchEnded: _onLinkSearchEnded,
       onLinkTapped: _onLinkTapped,
       onCommandKey: _onCommandKey,
+      onSlashSearchStarted: _onSlashSearchStarted,
+      onSlashSearchEnded: _onSlashSearchEnded,
+      onRemove: _removeBlock,
       onRefSearchStarted: _onRefSearchStarted,
       onRefSearchEnded: _onRefSearchEnded,
       findBlock: _findEditorBlock,
@@ -167,7 +188,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   Future<void> refreshLinkStatus() async {
     final titles = {
       for (final b in editorBlocks)
-        ...BlockParser.extractLinkTitles(b.controller.text),
+        if (!b.isCode) ...BlockParser.extractLinkTitles(b.controller.text),
     };
     var unresolved = <String>{};
     if (titles.isNotEmpty) {
@@ -199,6 +220,31 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   bool _onCommandKey(EditorBlock block, LogicalKeyboardKey key, bool command) {
+    // The `/` menu takes the arrows, Enter, Tab and Escape while it is open.
+    if (_slashBlock == block && !command) {
+      final commands = SlashCommand.filter(_slashQuery);
+      if (commands.isNotEmpty) {
+        if (key == LogicalKeyboardKey.arrowDown) {
+          _slashIndex = (_slashIndex + 1) % commands.length;
+          _slashEntry?.markNeedsBuild();
+          return true;
+        }
+        if (key == LogicalKeyboardKey.arrowUp) {
+          _slashIndex = (_slashIndex - 1 + commands.length) % commands.length;
+          _slashEntry?.markNeedsBuild();
+          return true;
+        }
+        if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.tab) {
+          _applySlash(commands[_slashIndex.clamp(0, commands.length - 1)]);
+          return true;
+        }
+      }
+      if (key == LogicalKeyboardKey.escape) {
+        _closeSlashOverlay();
+        return true;
+      }
+    }
+
     if (command && key == LogicalKeyboardKey.keyA) {
       // First press: the text field selects its own text. Once that is
       // selected (or the block is empty), the next press selects every block.
@@ -268,6 +314,176 @@ class RichTextEditorState extends State<RichTextEditor> {
       if (block.node.id == blockId) return block;
     }
     return null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // `/` menu (FR-3.16) and media inside a note (FR-3.15)
+  // ---------------------------------------------------------------------------
+
+  void _onSlashSearchStarted(EditorBlock block, String query, int offset) {
+    if (_slashBlock != block || _slashQuery != query) _slashIndex = 0;
+    _slashBlock = block;
+    _slashOffset = offset;
+    _slashQuery = query;
+
+    if (_slashEntry == null) {
+      _slashEntry = OverlayEntry(builder: (_) => _buildSlashOverlay());
+      Overlay.of(context).insert(_slashEntry!);
+    } else {
+      _slashEntry!.markNeedsBuild();
+    }
+  }
+
+  void _onSlashSearchEnded(EditorBlock block) {
+    if (_slashBlock == block) _closeSlashOverlay();
+  }
+
+  void _closeSlashOverlay() {
+    _slashEntry?.remove();
+    _slashEntry = null;
+    _slashBlock = null;
+    _slashOffset = -1;
+    _slashQuery = '';
+    _slashIndex = 0;
+  }
+
+  Widget _buildSlashOverlay() {
+    final block = _slashBlock;
+    if (block == null) return const SizedBox.shrink();
+
+    return CompositedTransformFollower(
+      link: block.layerLink,
+      showWhenUnlinked: false,
+      targetAnchor: Alignment.bottomLeft,
+      followerAnchor: Alignment.topLeft,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: SlashMenuOverlay(
+          commands: SlashCommand.filter(_slashQuery),
+          selected: _slashIndex,
+          onSelect: _applySlash,
+        ),
+      ),
+    );
+  }
+
+  /// Runs a command of the menu: removes the `/query` that was typed, then
+  /// changes the block's type, or inserts a picked image / PDF after it.
+  Future<void> _applySlash(SlashCommand command) async {
+    final block = _slashBlock;
+    if (block == null) return;
+    final start = _slashOffset;
+    final text = block.controller.text;
+    final cursor = block.controller.selection.baseOffset.clamp(0, text.length);
+    _closeSlashOverlay();
+
+    final kept = text.replaceRange(start.clamp(0, text.length), cursor, '');
+    block.controller.value = TextEditingValue(
+      text: kept,
+      selection: TextSelection.collapsed(offset: start.clamp(0, kept.length)),
+    );
+
+    if (command.isMedia) {
+      await _insertMedia(block, command.type);
+    } else {
+      block.setType(command.type);
+      block.focusNode.requestFocus();
+    }
+  }
+
+  Future<void> _insertMedia(EditorBlock after, BlockType type) async {
+    final path = await MediaPickerService().pickMedia(type);
+    if (path == null || !mounted) return;
+    final reference = await AttachmentStore.instance.import(path);
+    if (!mounted) return;
+
+    final index = editorBlocks.indexOf(after);
+    if (index == -1) return;
+
+    final id = IdFactory.generate();
+    final node = BlockNode(
+      id: id,
+      parentId: widget.node.id,
+      type: type,
+      order: after.node.order + 1,
+      blockContent: BlockContentFactory.create(blockId: id, content: reference),
+      children: [],
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+    final mediaBlock = _makeEditorBlock(node);
+
+    // An emptied text block is replaced by the media rather than left behind.
+    final replace =
+        index > 0 &&
+        after.node.type == BlockType.paragraph &&
+        after.controller.text.trim().isEmpty;
+    final at = replace ? index : index + 1;
+
+    setState(() {
+      if (replace) {
+        widget.node.children!.removeAt(index);
+        editorBlocks.removeAt(index);
+      }
+      widget.node.children!.insert(at, node);
+      editorBlocks.insert(at, mediaBlock);
+      // Keep a text block after the media to carry on writing.
+      if (at == editorBlocks.length - 1) {
+        final nextId = IdFactory.generate();
+        final next = BlockNode(
+          id: nextId,
+          parentId: widget.node.id,
+          type: BlockType.paragraph,
+          order: node.order + 1,
+          blockContent: BlockContentFactory.create(
+            blockId: nextId,
+            content: '',
+          ),
+          children: [],
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+        widget.node.children!.add(next);
+        editorBlocks.add(_makeEditorBlock(next));
+      }
+    });
+
+    _pendingIndex.add((id, type, reference));
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
+  }
+
+  /// Extracts the text of the media inserted since the last save. Call it once
+  /// the note is saved: the blocks must exist in the database first.
+  void indexPendingMedia() {
+    final pending = List.of(_pendingIndex);
+    _pendingIndex.clear();
+    for (final (id, type, reference) in pending) {
+      unawaited(MediaIndexer.index(id, type, reference));
+    }
+  }
+
+  /// Removes a block that has no text field to delete it from (image, PDF).
+  Future<void> _removeBlock(EditorBlock block) async {
+    if (editorBlocks.length <= 1) return;
+    if (!await _confirmDeleteReferenced(block)) return;
+    final index = editorBlocks.indexOf(block);
+    if (!mounted || index == -1) return;
+
+    final reference = block.node.blockContent.content;
+    setState(() {
+      widget.node.children!.removeAt(index);
+      editorBlocks.removeAt(index);
+    });
+    _pendingIndex.removeWhere((p) => p.$1 == block.node.id);
+
+    // A file added and removed before any save has no block in the database.
+    if (reference != null) {
+      final db = await BlockDatabase.instance.database;
+      await AttachmentStore.instance.deleteIfUnreferenced(db, reference);
+    }
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }
 
   // ---------------------------------------------------------------------------
@@ -495,6 +711,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _closeLinkOverlay();
     _closeTagOverlay();
     _closeRefOverlay();
+    _closeSlashOverlay();
   }
 
   void _closeTagOverlay() {
@@ -645,13 +862,13 @@ class RichTextEditorState extends State<RichTextEditor> {
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1) return;
 
-    if (editorBlock.node.type == BlockType.listItem &&
-        editorBlock.controller.text.isEmpty) {
-      editorBlock.listState.isList = 0;
-      setState(() {
-        editorBlock.node.type = BlockType.paragraph;
-        editorBlock.node.updatedAt = DateTime.now();
-      });
+    final isListType =
+        editorBlock.node.type == BlockType.listItem ||
+        editorBlock.node.type == BlockType.numberedItem;
+    if (isListType && editorBlock.controller.text.isEmpty) {
+      // Enter on an empty item ends the list.
+      editorBlock.setType(BlockType.paragraph);
+      setState(() {});
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) editorBlock.focusNode.requestFocus();
@@ -659,10 +876,9 @@ class RichTextEditorState extends State<RichTextEditor> {
       return;
     }
 
-    final newType =
-        editorBlock.node.type == BlockType.listItem
-            ? BlockType.listItem
-            : BlockType.paragraph;
+    // A list carries on with the next item; anything else, including a quote
+    // or a code block, goes back to a paragraph.
+    final newType = isListType ? editorBlock.node.type : BlockType.paragraph;
 
     final newId = IdFactory.generate();
     final newNode = BlockNode(
@@ -793,9 +1009,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     // if the block is not yet a paragraph, turn
     // it into one before deleting it
     if (editorBlock.node.type != BlockType.paragraph) {
-      setState(() {
-        editorBlock.node.type = BlockType.paragraph;
-      });
+      setState(() => editorBlock.setType(BlockType.paragraph));
       return;
     }
 
@@ -868,8 +1082,22 @@ class RichTextEditorState extends State<RichTextEditor> {
     widget.onNodesUpdated?.call(widget.node.children!);
   }
 
+  /// Gives every numbered item its position in the run of numbered items it
+  /// belongs to: 1, 2, 3, then 1 again after anything else.
+  void _numberListItems() {
+    var n = 0;
+    for (final b in editorBlocks) {
+      if (b.node.type == BlockType.numberedItem) {
+        b.listNumber = ++n;
+      } else {
+        n = 0;
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    _numberListItems();
     return ReorderableListView.builder(
       itemCount: editorBlocks.length,
       onReorderItem: _onReorder,

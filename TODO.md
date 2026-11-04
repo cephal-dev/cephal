@@ -1,6 +1,6 @@
 # Cephal — TODO
 
-Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (c9c741f, after PR #53).
+Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (aa453e6, after PR #56).
 
 Legend: `[x]` done · `[~]` partial (details inline) · `[ ]` not started
 
@@ -15,8 +15,8 @@ Everything is in scope for v1 unless marked **Later**.
 3. ~~Tags~~ (done except FR-6.7, branch `feat/tags`)
 4. ~~Process shared content, wire OCR and PDF text extraction~~ (done except iOS share extension, branch `feat/capture`)
 5. ~~Home-list tag filter (finishes FR-6.5)~~ (done)
-6. Markdown / JSON export, import, backup
-7. Block references and transclusion
+6. Markdown / JSON export, import, backup (started: one note can be copied to the clipboard as Markdown, FR-11.2)
+7. ~~Block references and transclusion~~ (done except a reference inside a sentence being transcluded, FR-5.11, and scrolling to the block, FR-5.13)
 8. Refactoring tools
 9. Semantic search
 10. Graph views
@@ -38,8 +38,8 @@ Everything is in scope for v1 unless marked **Later**.
 - [~] FR-2.9 Custom properties: data layer is now live (`block_property` table created by DB v7, `BlockPropertyDatabase.setValue/getValue/findBlockWith`) and used internally (Inbox marker, extracted text); **no user-facing property panel yet**, not searchable
 - [ ] FR-2.10 Source reference on media and notes (original URL / file name, import date)
 - [x] FR-2.11 Attachments copied into app storage (`AttachmentStore`), blocks store a relative `attachments/<id>/<name>` reference; legacy absolute paths are migrated at startup
-- [~] FR-2.12 Attachment deleted when its last block is deleted from the home screen; **not yet** when a media block is deleted inside a note (media cannot be inserted in notes yet, FR-3.15)
-- [ ] Block types without UI: `quote`, `code` exist in the enum but cannot be created or rendered (see section 2)
+- [x] FR-2.12 Attachment deleted when its last block is deleted, from the home screen or from inside a note (the cross on an image / PDF, or an unsaved one added and removed)
+- [x] Block types without UI: `quote` and `code` now have an editor UI; `numberedItem` was added to the enum (additive, no migration)
 - [~] `BlockRepository`: parent/child queries are still a TODO (`block_repository.dart:71`)
 - [ ] Remove or implement empty files: `models/workspace.dart`, `models/node.dart`, `components/draggable_block_tile.dart`
 
@@ -53,17 +53,17 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-3.12 Bare URL becomes a web bookmark
 - [x] FR-3.17 Atomic note save
 - [x] Image, PDF (document) and bookmark blocks render
-- [~] FR-3.5 Switch block type (headings and paragraph work; extend to all types)
+- [~] FR-3.5 Switch block type: the slash menu converts a block to any text type (paragraph, headings, bullets, numbered, quote, code); no drag-free way yet to convert an image / bookmark
 - [x] FR-3.18 Save on back navigation and 2 s after the last keystroke (serialised save queue); a duplicate title is not autosaved
 - [ ] FR-3.4 Drag blocks between notes
 - [ ] FR-3.6 Undo / redo across blocks
-- [ ] FR-3.9 Numbered list (`1. `): new `BlockType` or metadata flag
-- [ ] FR-3.10 Quote (`> `): creation and rendering
-- [ ] FR-3.11 Code block (` ``` `): monospace, syntax highlighting
+- [x] FR-3.9 Numbered list: `1. ` (any number) makes a `numberedItem`; Enter carries the list on, Enter on an empty item ends it; the number is the position in the run of numbered items
+- [x] FR-3.10 Quote: `> ` makes a quote (left bar, italic); Enter goes back to a paragraph
+- [~] FR-3.11 Code block: ` ``` ` makes a monospace block on a tinted background; Enter adds a line, Enter on an empty last line leaves it; no heading / bullet / link / tag / reference / URL shortcut applies inside and its text is not indexed for tags, links or references. **No syntax highlighting yet**
 - [ ] FR-3.13 Inline styles: bold, italic, inline code
 - [ ] FR-3.14 Math (LaTeX), inline and block
-- [ ] FR-3.15 Insert image / PDF from inside a note
-- [ ] FR-3.16 Slash menu (`/`)
+- [x] FR-3.15 Image / PDF inserted from the slash menu (file picker, copied into the app, text indexed in the background after the note is saved); a cross on the block removes it
+- [x] FR-3.16 Slash menu: `/` at the start of a word (not in the title or in code) lists block types and the image / PDF actions, filtered as you type; arrows, Enter / Tab and Escape drive it, a tap works too
 - [~] FR-3.19 Desktop keyboard shortcuts: Ctrl/Cmd+N (quick note) and Ctrl/Cmd+A then Ctrl/Cmd+C (select every block, copy the note as Markdown) done; search, move block and indent still missing
 - [x] A new note nobody typed in is not saved (abandoned quick notes no longer clutter the Inbox); an existing note that is emptied is still saved
 - [ ] Decide whether a formatting toolbar returns: the editor `AppBar` is now empty and the old toolbar is gone
@@ -198,7 +198,7 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 167 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
+- [x] Tests: 200 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code
@@ -207,4 +207,4 @@ Everything is in scope for v1 unless marked **Later**.
 - [ ] More tests: `BlockRepository`, search ranking, the editor and home screens (widget tests need the database singleton, see `BlockDatabase.useDatabaseForTesting`), navigation
 - [x] First launch creates a "Getting started" folder with two example notes that explain and use every feature (`SampleContent`, only on a brand-new database, never again once deleted; text is English until the i18n work, FR-14.1). Keep it in sync when a feature lands
 - [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev` and `local-p2p-sync` once their work is merged or abandoned
-- [ ] Delete the merged branches that are still on `origin`: `chore/housekeeping`, `feat/foundations`, `feat/backlinks-rename`, `feat/tags`, `feat/capture` (and `feat/capture` locally)
+- [ ] Delete the merged branches (their changes are all in `main`, checked): on `origin` `chore/housekeeping`, `feat/foundations`, `feat/backlinks-rename`, `feat/tags`, `feat/capture`, `feat/tag-filter`, `fix/skip-empty-notes`, `feat/linking-complete`, `feat/sample-content`, `feat/markdown-copy`, `docs/todo-update`; and locally the same ones that still exist (`feat/capture`, `feat/tag-filter`, `fix/skip-empty-notes`, `feat/linking-complete`, `feat/sample-content`, `feat/markdown-copy`, `docs/todo-update`)

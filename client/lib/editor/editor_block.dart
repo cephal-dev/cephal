@@ -1,6 +1,7 @@
 // Block used in the editor for multiple paragraphs
 import 'package:Cephal/editor/controllers/custom_text_controller.dart';
 import 'package:Cephal/editor/formatters/atom_delete.dart';
+import 'package:Cephal/editor/formatters/block_kind.dart';
 import 'package:Cephal/editor/formatters/enterkey.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/formatters/list.dart';
@@ -19,6 +20,8 @@ class EditorBlock {
   late FocusNode focusNode;
   late HeaderState headerState;
   late ListState listState;
+  late KindState kindState;
+  late KindFormatter kformatter;
   late EnterKeyFormatter formatter;
   late HFormatter hformatter;
   late ListFormatter lformatter;
@@ -38,6 +41,18 @@ class EditorBlock {
 
   /// Whether the block was a lone `((block-id))` after the last change.
   bool _wasReference = false;
+
+  /// Whether the cursor is currently after a `/` that opened the slash menu.
+  bool _inSlashSearch = false;
+
+  /// True while the states are being set together by [setType], so that each
+  /// one does not try to fix the others.
+  bool _syncing = false;
+
+  /// Position of this item in its numbered list (1-based); set by the editor.
+  int listNumber = 1;
+
+  bool get isCode => node.type == BlockType.code;
 
   /// How many blocks reference this one (FR-5.13); set by the editor.
   int referenceCount = 0;
@@ -87,6 +102,17 @@ class EditorBlock {
   /// Shows the blocks that reference this one (FR-5.13).
   final void Function(EditorBlock self)? onShowReferences;
 
+  /// Called when `/` is typed at the start of a word: [partialQuery] is the
+  /// text after it and [slashOffset] the index of the `/`.
+  final void Function(EditorBlock self, String partialQuery, int slashOffset)?
+  onSlashSearchStarted;
+
+  /// Called when the `/` menu trigger is no longer active for this block.
+  final void Function(EditorBlock self)? onSlashSearchEnded;
+
+  /// Removes this block (the cross on an image or a PDF).
+  final void Function(EditorBlock self)? onRemove;
+
   /// Gives the editor first refusal on a key press, so that note-wide
   /// shortcuts (select all blocks, copy as Markdown) can take over from the
   /// text field. [command] is true while Ctrl or Cmd is held. Return true when
@@ -122,9 +148,13 @@ class EditorBlock {
     this.onShowReferences,
     this.isTitle,
     this.onCommandKey,
+    this.onSlashSearchStarted,
+    this.onSlashSearchEnded,
+    this.onRemove,
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
     this.onBackSpaceOrDelete = onBackSpaceOrDelete;
+    _onStyleChanged = onStyleChanged;
 
     bool isUrl(String text) {
       final uri = Uri.tryParse(text.trim());
@@ -133,10 +163,13 @@ class EditorBlock {
 
     headerState = HeaderState();
     listState = ListState();
+    kindState = KindState();
     _syncHeaderStateFromBlock();
     _syncListStateFromBlock();
+    kindState.kind = _kindOf(node.type);
 
     controller = CustomTextController(headerState);
+    controller.plain = isCode;
     controller.text = node.blockContent.content ?? '';
     _wasReference = referenceId != null;
 
@@ -150,7 +183,7 @@ class EditorBlock {
         onContentChanged?.call();
       }
 
-      if (isUrl(trimmed)) {
+      if (!isCode && isUrl(trimmed)) {
         if (node.type != BlockType.webbookmark) {
           node.type = BlockType.webbookmark;
           node.updatedAt = DateTime.now();
@@ -168,7 +201,7 @@ class EditorBlock {
       // Detect [[ autocomplete trigger.
       final cursorPos = controller.selection.baseOffset;
       bool foundLink = false;
-      if (cursorPos >= 2) {
+      if (!isCode && cursorPos >= 2) {
         final beforeCursor = text.substring(0, cursorPos);
         final lastOpen = beforeCursor.lastIndexOf('[[');
         if (lastOpen != -1) {
@@ -186,7 +219,7 @@ class EditorBlock {
 
       // Detect the `((` block search trigger (FR-5.10).
       var foundRef = false;
-      if (!foundLink && cursorPos >= 2) {
+      if (!isCode && !foundLink && cursorPos >= 2) {
         final beforeCursor = text.substring(0, cursorPos);
         final lastOpen = beforeCursor.lastIndexOf('((');
         if (lastOpen != -1) {
@@ -201,7 +234,7 @@ class EditorBlock {
       _inRefSearch = foundRef;
 
       // A block that is just `((id))` becomes a transclusion card (FR-5.11).
-      final isReference = referenceId != null;
+      final isReference = !isCode && referenceId != null;
       if (isReference != _wasReference) {
         _wasReference = isReference;
         onStyleChanged();
@@ -210,7 +243,9 @@ class EditorBlock {
 
       // Detect the `#` tag autocomplete trigger.
       var openTag =
-          foundLink ? null : BlockParser.openTagBefore(text, cursorPos);
+          foundLink || isCode
+              ? null
+              : BlockParser.openTagBefore(text, cursorPos);
       // A lone `#`, `##`... at the start of a block is a heading being typed.
       if (openTag != null &&
           openTag.value.isEmpty &&
@@ -223,6 +258,35 @@ class EditorBlock {
         onTagSearchEnded?.call(this);
       }
       _inTagSearch = openTag != null;
+
+      // Detect the `/` menu trigger (FR-3.16): a `/` at the start of a word,
+      // never in the title, in code, or while another search is open.
+      ParsedToken? slash;
+      if (!isCode &&
+          !foundLink &&
+          !foundRef &&
+          openTag == null &&
+          !(isTitle?.call() ?? false) &&
+          cursorPos >= 0 &&
+          cursorPos <= text.length) {
+        final m = RegExp(
+          r'(?:^|\s)/([\p{L}\p{N}]*)$',
+          unicode: true,
+        ).firstMatch(text.substring(0, cursorPos));
+        if (m != null) {
+          slash = ParsedToken(
+            m.end - m.group(1)!.length - 1,
+            cursorPos,
+            m.group(1)!,
+          );
+        }
+      }
+      if (slash != null) {
+        onSlashSearchStarted?.call(this, slash.value, slash.start);
+      } else if (_inSlashSearch) {
+        onSlashSearchEnded?.call(this);
+      }
+      _inSlashSearch = slash != null;
     });
 
     focusNode = FocusNode(
@@ -270,6 +334,29 @@ class EditorBlock {
           onArrowChange(this, 1, selection.baseOffset);
           return KeyEventResult.handled;
         }
+        if (event.logicalKey == LogicalKeyboardKey.enter && isCode) {
+          // Enter adds a line; Enter on an empty last line leaves the block.
+          final text = controller.text;
+          final sel = controller.selection;
+          final start =
+              sel.isValid ? sel.start.clamp(0, text.length) : text.length;
+          final end = sel.isValid ? sel.end.clamp(0, text.length) : text.length;
+          if (sel.isCollapsed && start == text.length && text.endsWith('\n')) {
+            final kept = text.substring(0, text.length - 1);
+            this.node.blockContent.content = kept;
+            controller.value = TextEditingValue(
+              text: kept,
+              selection: TextSelection.collapsed(offset: kept.length),
+            );
+            onEnter(this, '');
+          } else {
+            controller.value = TextEditingValue(
+              text: text.replaceRange(start, end, '\n'),
+              selection: TextSelection.collapsed(offset: start + 1),
+            );
+          }
+          return KeyEventResult.handled;
+        }
         if (event.logicalKey == LogicalKeyboardKey.enter) {
           final offset = controller.selection.baseOffset.clamp(
             0,
@@ -296,31 +383,72 @@ class EditorBlock {
         this.node.blockContent.content = before;
         onEnter(this, after);
       },
+      disabled: () => isCode,
     );
     hformatter = HFormatter(
       headerState,
       keepLevelWhenEmpty: () => isTitle?.call() ?? false,
+      disabled: () => isCode,
     );
-    lformatter = ListFormatter(listState);
+    lformatter = ListFormatter(listState, disabled: () => isCode);
+    kformatter = KindFormatter(
+      kindState,
+      disabled: () => isCode || (isTitle?.call() ?? false),
+    );
 
-    headerState.addListener(() {
+    void onStatesChanged() {
+      if (_syncing) return;
+      // A heading or a bullet typed over a quote / numbered item wins.
+      if ((headerState.isHeader > 0 || listState.isList == 1) &&
+          kindState.kind != null &&
+          kindState.kind != BlockType.code) {
+        _syncing = true;
+        kindState.kind = null;
+        _syncing = false;
+      }
+      // A quote / numbered item typed over a heading or a bullet wins.
+      if (kindState.kind != null &&
+          (headerState.isHeader > 0 || listState.isList == 1)) {
+        _syncing = true;
+        headerState.isHeader = 0;
+        listState.setIsList = 0;
+        _syncing = false;
+      }
       final newType = _blockTypeFromStates();
       if (node.type != newType) {
         node.type = newType;
         node.updatedAt = DateTime.now();
+        controller.plain = isCode;
         onStyleChanged();
       }
-    });
+    }
 
-    listState.addListener(() {
-      final newType = _blockTypeFromStates();
-      if (node.type != newType) {
-        node.type = newType;
-        node.updatedAt = DateTime.now();
-        onStyleChanged();
-      }
-    });
+    headerState.addListener(onStatesChanged);
+    listState.addListener(onStatesChanged);
+    kindState.addListener(onStatesChanged);
   }
+
+  /// Turns the block into [type] (slash menu, converting a code block back to
+  /// text...), keeping the three states in step with it.
+  void setType(BlockType type) {
+    _syncing = true;
+    headerState.isHeader = switch (type) {
+      BlockType.heading1 => 1,
+      BlockType.heading2 => 2,
+      BlockType.heading3 => 3,
+      _ => 0,
+    };
+    listState.setIsList = type == BlockType.listItem ? 1 : 0;
+    kindState.kind = _kindOf(type);
+    _syncing = false;
+    node.type = type;
+    node.updatedAt = DateTime.now();
+    controller.plain = isCode;
+    onContentChanged?.call();
+    _onStyleChanged?.call();
+  }
+
+  VoidCallback? _onStyleChanged;
 
   void merge(EditorBlock editorBlock) {
     final previousLength = controller.text.length;
@@ -410,7 +538,15 @@ class EditorBlock {
     listState.setIsList = node.type == BlockType.listItem ? 1 : 0;
   }
 
+  static BlockType? _kindOf(BlockType type) =>
+      type == BlockType.quote ||
+              type == BlockType.code ||
+              type == BlockType.numberedItem
+          ? type
+          : null;
+
   BlockType _blockTypeFromStates() {
+    if (kindState.kind != null) return kindState.kind!;
     if (listState.isList == 1) return BlockType.listItem;
     switch (headerState.isHeader) {
       case 1:

@@ -31,6 +31,7 @@ class MarkdownExporter {
 
     final out = StringBuffer();
     var previousWasList = false;
+    var number = 0;
     var wroteTitle = false;
 
     for (final block in blocks) {
@@ -42,6 +43,7 @@ class MarkdownExporter {
 
       var isList = false;
       final String line;
+      if (block.type != BlockType.numberedItem || isTitle) number = 0;
       if (isTitle) {
         line = '# ${resolve(raw)}';
       } else {
@@ -55,6 +57,9 @@ class MarkdownExporter {
           case BlockType.listItem:
             isList = true;
             line = '- ${resolve(raw)}';
+          case BlockType.numberedItem:
+            isList = true;
+            line = '${++number}. ${resolve(raw)}';
           case BlockType.quote:
             line = '> ${resolve(raw)}';
           case BlockType.code:

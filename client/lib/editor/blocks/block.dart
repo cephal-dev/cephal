@@ -57,28 +57,62 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
   }
 
   if (editorBlock.node.type == BlockType.document) {
-    return buildDocument(editorBlock, context);
+    return _withRemoveButton(editorBlock, buildDocument(editorBlock, context));
   }
 
   if (editorBlock.node.type == BlockType.image) {
-    return buildImage(editorBlock, context);
+    return _withRemoveButton(editorBlock, buildImage(editorBlock, context));
   }
 
-  final isList = editorBlock.node.type == BlockType.listItem;
+  final type = editorBlock.node.type;
+  final Widget marker;
+  if (type == BlockType.listItem) {
+    marker = const Padding(
+      padding: EdgeInsets.only(top: 2),
+      child: Text('•', style: TextStyle(fontSize: 16)),
+    );
+  } else if (type == BlockType.numberedItem) {
+    marker = Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(
+        '${editorBlock.listNumber}.',
+        style: const TextStyle(fontSize: 16),
+      ),
+    );
+  } else {
+    marker = const SizedBox.shrink();
+  }
+
   return Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      SizedBox(
-        width: 24,
-        child:
-            isList
-                ? const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: Text('•', style: TextStyle(fontSize: 16)),
-                )
-                : const SizedBox.shrink(),
-      ),
+      SizedBox(width: type == BlockType.numberedItem ? 32 : 24, child: marker),
       Expanded(child: buildTextField(editorBlock, context)),
+    ],
+  );
+}
+
+/// An image or a PDF cannot be selected like text, so it gets a cross to be
+/// removed from the note.
+Widget _withRemoveButton(EditorBlock editorBlock, Widget media) {
+  if (editorBlock.onRemove == null) return media;
+  return Stack(
+    children: [
+      media,
+      Positioned(
+        top: 2,
+        right: 2,
+        child: IconButton(
+          icon: const Icon(Icons.close, size: 16),
+          tooltip: 'Remove',
+          visualDensity: VisualDensity.compact,
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.black45,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => editorBlock.onRemove!(editorBlock),
+        ),
+      ),
     ],
   );
 }

@@ -249,7 +249,7 @@ class BlockContentDatabase {
   ///   heading1    × 4.0
   ///   heading2    × 3.0
   ///   heading3    × 2.5
-  ///   listItem    × 1.5
+  ///   listItem, numberedItem × 1.5
   ///   paragraph   × 1.0  (baseline)
   ///   others      × 1.0
   ///
@@ -349,6 +349,7 @@ class BlockContentDatabase {
               WHEN 'heading2'  THEN 3.0
               WHEN 'heading3'  THEN 2.5
               WHEN 'listItem'  THEN 1.5
+              WHEN 'numberedItem' THEN 1.5
               ELSE                  1.0
             END                                 AS weighted_rank
         FROM block_content_fts fts
@@ -389,6 +390,7 @@ class BlockContentDatabase {
           WHEN 'heading2' THEN 3.0
           WHEN 'heading3' THEN 2.5
           WHEN 'listItem' THEN 1.5
+          WHEN 'numberedItem' THEN 1.5
           ELSE                 1.0
         END                                     AS type_weight
       FROM block_content_fts

@@ -22,13 +22,18 @@ class HFormatter extends TextInputFormatter {
   /// emptied (the note title must stay a heading while it is rewritten).
   final bool Function()? keepLevelWhenEmpty;
 
-  HFormatter(this.headerState, {this.keepLevelWhenEmpty});
+  /// When it returns true the text is left alone (inside a code block, a
+  /// leading `# ` is code, not a heading).
+  final bool Function()? disabled;
+
+  HFormatter(this.headerState, {this.keepLevelWhenEmpty, this.disabled});
 
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
+    if (disabled?.call() ?? false) return newValue;
     final text = newValue.text;
     if (text.startsWith('# ')) {
       headerState.isHeader = 1;

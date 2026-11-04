@@ -15,13 +15,17 @@ class ListState extends ChangeNotifier {
 class ListFormatter extends TextInputFormatter {
   final ListState listState;
 
-  ListFormatter(this.listState);
+  /// When it returns true the text is left alone (inside a code block).
+  final bool Function()? disabled;
+
+  ListFormatter(this.listState, {this.disabled});
 
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
+    if (disabled?.call() ?? false) return newValue;
     final text = newValue.text;
     if (text.startsWith('- ')) {
       listState.setIsList = 1;
