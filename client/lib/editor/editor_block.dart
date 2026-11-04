@@ -87,6 +87,13 @@ class EditorBlock {
   /// Shows the blocks that reference this one (FR-5.13).
   final void Function(EditorBlock self)? onShowReferences;
 
+  /// Gives the editor first refusal on a key press, so that note-wide
+  /// shortcuts (select all blocks, copy as Markdown) can take over from the
+  /// text field. [command] is true while Ctrl or Cmd is held. Return true when
+  /// the key was handled.
+  final bool Function(EditorBlock self, LogicalKeyboardKey key, bool command)?
+  onCommandKey;
+
   /// Whether this block is the note title (first block of the note).
   final bool Function()? isTitle;
 
@@ -114,6 +121,7 @@ class EditorBlock {
     this.onReferenceTapped,
     this.onShowReferences,
     this.isTitle,
+    this.onCommandKey,
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
     this.onBackSpaceOrDelete = onBackSpaceOrDelete;
@@ -221,6 +229,12 @@ class EditorBlock {
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) {
           return KeyEventResult.ignored;
+        }
+
+        final keyboard = HardwareKeyboard.instance;
+        final command = keyboard.isControlPressed || keyboard.isMetaPressed;
+        if (onCommandKey?.call(this, event.logicalKey, command) == true) {
+          return KeyEventResult.handled;
         }
 
         if (event.logicalKey == LogicalKeyboardKey.backspace ||

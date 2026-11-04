@@ -91,6 +91,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `editor_block.dart` — UI wrapper for one block; `CustomTextController`, `FocusNode`, formatters; URL detection converts the block to `webbookmark`
   - `blocks/` — per-type renderers: `text`, `bookmark` (`AnyLinkPreview`), `image`, `document` (PDF card), and the `block` dispatcher
   - `widgets/link_search_overlay.dart` — `[[` autocomplete overlay; `block_search_overlay.dart` — `((` block search; `transclusion_card.dart` — a block that is only `((id))`, editable, edits the original
+  - Ctrl/Cmd+A (twice: text, then every block) and Ctrl/Cmd+C copy the note as Markdown; the key hook is `EditorBlock.onCommandKey`, handled in `RichTextEditor`, text built by `utils/markdown_exporter.dart`
   - `controllers/custom_text_controller.dart` — `TextEditingController` with header state and link styling
   - `formatters/` — `atom_delete.dart` (Backspace/Delete removes a link or reference as a unit), `header.dart` (`# `, `## `, `### `), `list.dart` (`- `), `enterkey.dart` (Enter creates a block)
 

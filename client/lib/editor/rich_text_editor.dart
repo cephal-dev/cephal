@@ -1,6 +1,7 @@
 import 'package:Cephal/editor/widgets/block_search_overlay.dart';
 import 'package:Cephal/editor/widgets/tag_search_overlay.dart';
 import 'package:Cephal/utils/block_parser.dart';
+import 'package:Cephal/utils/markdown_exporter.dart';
 import 'package:Cephal/editor/blocks/block.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/formatters/header.dart';
@@ -17,6 +18,7 @@ import 'package:Cephal/services/factories/id_factory.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class RichTextEditor extends StatefulWidget {
   final BlockNode node;
@@ -67,6 +69,10 @@ class RichTextEditorState extends State<RichTextEditor> {
   EditorBlock? _activeRefBlock;
   int _activeRefOffset = -1;
   String _refQuery = '';
+
+  /// Every block of the note is selected (Ctrl/Cmd+A on an already fully
+  /// selected block). Ctrl/Cmd+C then copies the note as Markdown.
+  bool _allSelected = false;
 
   /// How many blocks reference each block of this note (FR-5.13).
   Map<String, int> _refCounts = {};
@@ -127,6 +133,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
       onLinkTapped: _onLinkTapped,
+      onCommandKey: _onCommandKey,
       onRefSearchStarted: _onRefSearchStarted,
       onRefSearchEnded: _onRefSearchEnded,
       findBlock: _findEditorBlock,
@@ -135,6 +142,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       onArrowChange: _onArrowChanged,
     );
     block.referenceCount = _refCounts[node.id] ?? 0;
+    // Clicking or typing anywhere ends the selection of the whole note.
+    block.controller.addListener(_clearAllSelected);
     block.focusNode.addListener(() {
       if (block.focusNode.hasFocus) {
         final index = editorBlocks.indexOf(block);
@@ -179,6 +188,79 @@ class RichTextEditorState extends State<RichTextEditor> {
     for (final b in editorBlocks) {
       b.controller.unresolvedLinks = unresolved;
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Select all blocks and copy as Markdown
+  // ---------------------------------------------------------------------------
+
+  void _clearAllSelected() {
+    if (_allSelected && mounted) setState(() => _allSelected = false);
+  }
+
+  bool _onCommandKey(EditorBlock block, LogicalKeyboardKey key, bool command) {
+    if (command && key == LogicalKeyboardKey.keyA) {
+      // First press: the text field selects its own text. Once that is
+      // selected (or the block is empty), the next press selects every block.
+      final text = block.controller.text;
+      final selection = block.controller.selection;
+      final textAllSelected =
+          text.isEmpty ||
+          (selection.isValid &&
+              selection.start == 0 &&
+              selection.end == text.length);
+      if (!textAllSelected && !_allSelected) return false;
+      if (!_allSelected) setState(() => _allSelected = true);
+      return true;
+    }
+
+    if (!_allSelected) return false;
+
+    if (command && key == LogicalKeyboardKey.keyC) {
+      _copyAsMarkdown();
+      return true;
+    }
+
+    // Deleting the whole note by accident is too easy: these keys only end
+    // the selection.
+    if (key == LogicalKeyboardKey.backspace ||
+        key == LogicalKeyboardKey.delete ||
+        key == LogicalKeyboardKey.escape) {
+      setState(() => _allSelected = false);
+      return true;
+    }
+    return false;
+  }
+
+  /// The note as Markdown, with references replaced by the text they point to.
+  Future<String> markdown() async {
+    final nodes = [for (final b in editorBlocks) b.node];
+    final refs = <String, String?>{};
+    for (final node in nodes) {
+      for (final id in BlockParser.extractBlockRefIds(
+        node.blockContent.content ?? '',
+      )) {
+        if (refs.containsKey(id)) continue;
+        final local = _findEditorBlock(id);
+        refs[id] =
+            local != null
+                ? local.controller.text
+                : (await BlockReferenceDatabase.instance.lookup(id))?.text;
+      }
+    }
+    return MarkdownExporter.note(nodes, refs: refs);
+  }
+
+  Future<void> _copyAsMarkdown() async {
+    final text = await markdown();
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(
+        content: Text('Note copied as Markdown'),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   EditorBlock? _findEditorBlock(String blockId) {
@@ -797,9 +879,20 @@ class RichTextEditorState extends State<RichTextEditor> {
         return Padding(
           key: ValueKey(editorBlock.node.id),
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: CompositedTransformTarget(
-            link: editorBlock.layerLink,
-            child: buildBlock(editorBlock, context),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color:
+                  _allSelected
+                      ? Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.16)
+                      : null,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: CompositedTransformTarget(
+              link: editorBlock.layerLink,
+              child: buildBlock(editorBlock, context),
+            ),
           ),
         );
       },
