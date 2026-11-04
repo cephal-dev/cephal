@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/blocks/text.dart';
 import 'package:Cephal/editor/editor_block.dart';
 
@@ -38,7 +39,7 @@ Widget buildBookmark(EditorBlock editorBlock, BuildContext context) {
           errorWidget: Container(
             color: Colors.grey[300],
             padding: const EdgeInsets.all(8),
-            child: const Text('Preview unavailable'),
+            child: Text(AppLocalizations.of(context).previewUnavailable),
           ),
           cache: const Duration(days: 7),
           borderRadius: 12,

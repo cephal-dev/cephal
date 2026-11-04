@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:Cephal/home.dart';
+import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
@@ -11,6 +13,7 @@ import 'package:Cephal/theme/theme_config.dart';
 import 'package:Cephal/theme/theme_provider.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:provider/provider.dart';
 
@@ -32,9 +35,14 @@ Future<void> main() async {
         debugPrint('Attachment migration failed: $e');
         return 0;
       });
+  final localeProvider = LocaleProvider();
+  await localeProvider.load();
   runApp(
-    ChangeNotifierProvider(
-      create: (context) => ThemeProvider(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (context) => ThemeProvider()),
+        ChangeNotifierProvider.value(value: localeProvider),
+      ],
       child: const Cephal(),
     ),
   );
@@ -49,7 +57,15 @@ class Cephal extends StatelessWidget {
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Cephal',
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+      locale: context.watch<LocaleProvider>().locale,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeProvider.themeMode,

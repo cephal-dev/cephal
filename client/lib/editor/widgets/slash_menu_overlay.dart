@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/slash_commands.dart';
 
 import 'package:flutter/material.dart';
@@ -33,6 +34,7 @@ class SlashMenuOverlay extends StatelessWidget {
             shrinkWrap: true,
             itemCount: commands.length,
             itemBuilder: (context, index) {
+              final l10n = AppLocalizations.of(context);
               final c = commands[index];
               return ListTile(
                 dense: true,
@@ -41,8 +43,11 @@ class SlashMenuOverlay extends StatelessWidget {
                   alpha: 0.5,
                 ),
                 leading: Icon(c.icon, size: 20),
-                title: Text(c.label),
-                subtitle: Text(c.hint, style: const TextStyle(fontSize: 12)),
+                title: Text(c.label(l10n)),
+                subtitle: Text(
+                  c.hint(l10n),
+                  style: const TextStyle(fontSize: 12),
+                ),
                 onTap: () => onSelect(c),
               );
             },

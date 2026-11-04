@@ -47,6 +47,10 @@ dependencies:
   # receive_sharing_intent: ^1.8.1
   google_mlkit_text_recognition: ^0.16.0  # OCR on-device (Android/iOS)
   quick_actions: ^1.1.1
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.3
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
@@ -66,6 +70,7 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  generate: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

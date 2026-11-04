@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
@@ -27,18 +28,23 @@ class _FolderCreationDialogState extends State<FolderCreationDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Create Folder'),
+      title: Text(AppLocalizations.of(context).createFolder),
       content: TextField(
         controller: _controller,
-        decoration: const InputDecoration(hintText: 'Enter folder name'),
+        decoration: InputDecoration(
+          hintText: AppLocalizations.of(context).enterFolderName,
+        ),
         autofocus: true,
       ),
       actions: [
         TextButton(
-          child: const Text('Cancel'),
+          child: Text(AppLocalizations.of(context).cancel),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        TextButton(child: const Text('Create'), onPressed: _createFolder),
+        TextButton(
+          child: Text(AppLocalizations.of(context).create),
+          onPressed: _createFolder,
+        ),
       ],
     );
   }
@@ -73,7 +79,11 @@ class _FolderCreationDialogState extends State<FolderCreationDialog> {
       // Show error to user
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to create folder: ${e.toString()}')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).failedToCreateFolder(e.toString()),
+          ),
+        ),
       );
     }
   }

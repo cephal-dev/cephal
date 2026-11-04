@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
@@ -75,7 +76,9 @@ class BlockNodeTile extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          title.isEmpty ? 'Untitled' : title,
+                          title.isEmpty
+                              ? AppLocalizations.of(context).untitled
+                              : title,
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(fontWeight: FontWeight.w500),
                           maxLines: 1,
@@ -214,7 +217,8 @@ class BlockNodeTile extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                node.blockContent.content ?? 'Untitled',
+                                node.blockContent.content ??
+                                    AppLocalizations.of(context).untitled,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -268,7 +272,7 @@ class BlockNodeTile extends StatelessWidget {
       case BlockType.note:
         return _buildNote(context);
       case BlockType.webbookmark:
-        return _buildBookmark();
+        return _buildBookmark(context);
       case BlockType.image:
         return _buildImage(context);
       case BlockType.document:
@@ -295,7 +299,9 @@ class BlockNodeTile extends StatelessWidget {
     final tile = ListTile(
       title: Text(node.blockContent.content ?? ''),
       subtitle: Text(
-        'Updated: ${node.updatedAt.day}/${node.updatedAt.month}/${node.updatedAt.year}',
+        AppLocalizations.of(context).updatedOn(
+          '${node.updatedAt.day}/${node.updatedAt.month}/${node.updatedAt.year}',
+        ),
       ),
       onTap: () => onTap(context, order, node: node),
       trailing: IconButton(
@@ -522,7 +528,7 @@ class BlockNodeTile extends StatelessWidget {
       leading: Icon(Icons.picture_as_pdf, color: Colors.red.shade700, size: 28),
       title: Text(fileName, overflow: TextOverflow.ellipsis, maxLines: 1),
       subtitle: Text(
-        'PDF · Appuyer pour ouvrir',
+        AppLocalizations.of(context).pdfTapToOpen,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
           color: Theme.of(context).colorScheme.primary,
         ),
@@ -555,7 +561,7 @@ class BlockNodeTile extends StatelessWidget {
   // Bookmark
   // ---------------------------------------------------------------------------
 
-  Widget _buildBookmark() {
+  Widget _buildBookmark(BuildContext context) {
     return AnyLinkPreview(
       link: node.blockContent.content!,
       displayDirection: UIDirection.uiDirectionHorizontal,
@@ -568,11 +574,11 @@ class BlockNodeTile extends StatelessWidget {
         fontSize: 15,
       ),
       bodyStyle: const TextStyle(color: Colors.grey, fontSize: 12),
-      errorBody: 'Show my custom error body',
-      errorTitle: 'Show my custom error title',
+      errorBody: AppLocalizations.of(context).previewUnavailable,
+      errorTitle: AppLocalizations.of(context).previewUnavailable,
       errorWidget: Container(
         color: Colors.grey[300],
-        child: const Text('Oops!'),
+        child: Text(AppLocalizations.of(context).previewError),
       ),
       errorImage: "https://google.com/",
       cache: const Duration(days: 7),
@@ -614,7 +620,7 @@ class _DragFeedback extends StatelessWidget {
             const SizedBox(width: 10),
             Flexible(
               child: Text(
-                title.isEmpty ? 'Untitled' : title,
+                title.isEmpty ? AppLocalizations.of(context).untitled : title,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),

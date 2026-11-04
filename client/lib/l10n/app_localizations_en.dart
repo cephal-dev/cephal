@@ -1,0 +1,347 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'Cephal';
+
+  @override
+  String get notes => 'Notes';
+
+  @override
+  String get untitled => 'Untitled';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get create => 'Create';
+
+  @override
+  String get rename => 'Rename';
+
+  @override
+  String get link => 'Link';
+
+  @override
+  String get remove => 'Remove';
+
+  @override
+  String get tags => 'Tags';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get clear => 'Clear';
+
+  @override
+  String get search => 'Search…';
+
+  @override
+  String removeTagFilter(String tag) {
+    return 'Remove #$tag';
+  }
+
+  @override
+  String noResultsFor(String query) {
+    return 'No results for \"$query\"';
+  }
+
+  @override
+  String get createFolder => 'Create folder';
+
+  @override
+  String get enterFolderName => 'Folder name';
+
+  @override
+  String failedToCreateFolder(String error) {
+    return 'Failed to create folder: $error';
+  }
+
+  @override
+  String get toggleTheme => 'Toggle theme';
+
+  @override
+  String get toggleView => 'Toggle view';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get languageSystem => 'System language';
+
+  @override
+  String get moveToRoot => 'Move to root level';
+
+  @override
+  String get newNote => 'New note';
+
+  @override
+  String get quickNoteInbox => 'Quick note (Inbox)';
+
+  @override
+  String get addImage => 'Add image';
+
+  @override
+  String get addPdf => 'Add PDF';
+
+  @override
+  String get zoomIn => 'Zoom +';
+
+  @override
+  String get zoomOut => 'Zoom -';
+
+  @override
+  String updatedOn(String date) {
+    return 'Updated: $date';
+  }
+
+  @override
+  String get pdfTapToOpen => 'PDF · Tap to open';
+
+  @override
+  String get tapToOpen => 'Tap to open';
+
+  @override
+  String get imageNotFound => 'Image not found';
+
+  @override
+  String get previewUnavailable => 'Preview unavailable';
+
+  @override
+  String get previewError => 'Oops!';
+
+  @override
+  String get backlinks => 'Backlinks';
+
+  @override
+  String get unlinkedMentions => 'Unlinked mentions';
+
+  @override
+  String get titleAlreadyUsed => 'Title already used';
+
+  @override
+  String titleAlreadyUsedBody(String title) {
+    return 'A note titled \"$title\" already exists. Note titles must be unique.';
+  }
+
+  @override
+  String get editTitle => 'Edit title';
+
+  @override
+  String renameTo(String title) {
+    return 'Rename to \"$title\"';
+  }
+
+  @override
+  String get enterTitle => 'Enter title here';
+
+  @override
+  String renameTag(String tag) {
+    return 'Rename #$tag';
+  }
+
+  @override
+  String nestedTagsFollow(String tag) {
+    return 'Nested tags (#$tag/...) follow';
+  }
+
+  @override
+  String get invalidTag => 'Letters, digits, _ - and /';
+
+  @override
+  String deleteTagTitle(String tag) {
+    return 'Delete #$tag?';
+  }
+
+  @override
+  String deleteTagBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocks',
+      one: '1 block',
+    );
+    return 'The tag is removed from $_temp0 (nested tags included). The words stay as plain text.';
+  }
+
+  @override
+  String get noTagsYet => 'No tags yet. Type #idea in a note to create one.';
+
+  @override
+  String get nothingUsesTag => 'Nothing uses this tag.';
+
+  @override
+  String get noteCopiedAsMarkdown => 'Note copied as Markdown';
+
+  @override
+  String referencedInBlocks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocks',
+      one: '1 block',
+    );
+    return 'Referenced in $_temp0';
+  }
+
+  @override
+  String get deleteReferencedBlockTitle => 'Delete a referenced block?';
+
+  @override
+  String deleteReferencedBlockBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocks. Those references will show \"Deleted block\".',
+      one: '1 block. That reference will show \"Deleted block\".',
+    );
+    return 'This block is referenced in $_temp0';
+  }
+
+  @override
+  String get deleteReferencedContentTitle => 'Delete referenced content?';
+
+  @override
+  String deleteReferencedContentBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count blocks elsewhere. Those references will show \"Deleted block\".',
+      one: '1 block elsewhere. That reference will show \"Deleted block\".',
+    );
+    return 'Blocks in this item are referenced in $_temp0';
+  }
+
+  @override
+  String get noteNotFound => 'Note not found';
+
+  @override
+  String noteNotFoundBody(String title) {
+    return 'No note is titled \"$title\". Create it?';
+  }
+
+  @override
+  String get removeReference => 'Remove reference';
+
+  @override
+  String get reference => 'Reference';
+
+  @override
+  String get thisNote => 'This note';
+
+  @override
+  String get deletedBlock => 'Deleted block';
+
+  @override
+  String get noNotesFound => 'No notes found';
+
+  @override
+  String get typeToSearchBlocks => 'Type to search blocks';
+
+  @override
+  String get noBlocksFound => 'No blocks found';
+
+  @override
+  String get heading1 => 'Heading 1';
+
+  @override
+  String get heading2 => 'Heading 2';
+
+  @override
+  String get heading3 => 'Heading 3';
+
+  @override
+  String get slashText => 'Text';
+
+  @override
+  String get slashTextHint => 'Plain paragraph';
+
+  @override
+  String get slashH1Hint => 'Big section heading';
+
+  @override
+  String get slashH2Hint => 'Medium section heading';
+
+  @override
+  String get slashH3Hint => 'Small section heading';
+
+  @override
+  String get slashBulleted => 'Bulleted list';
+
+  @override
+  String get slashBulletedHint => 'A list item with a bullet';
+
+  @override
+  String get slashNumbered => 'Numbered list';
+
+  @override
+  String get slashNumberedHint => 'A list item with a number';
+
+  @override
+  String get slashQuote => 'Quote';
+
+  @override
+  String get slashQuoteHint => 'Set a passage apart';
+
+  @override
+  String get slashCode => 'Code';
+
+  @override
+  String get slashCodeHint => 'Monospace block, Enter adds a line';
+
+  @override
+  String get slashImage => 'Image';
+
+  @override
+  String get slashImageHint => 'Insert a picture from a file';
+
+  @override
+  String get slashPdf => 'PDF';
+
+  @override
+  String get slashPdfHint => 'Insert a PDF from a file';
+
+  @override
+  String get nothingToSave => 'Nothing to save from this share';
+
+  @override
+  String savedToInbox(int saved, String inbox, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      saved,
+      locale: localeName,
+      other: '$saved items',
+      one: '1 item',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: ' ($skipped unsupported skipped)',
+      zero: '',
+    );
+    return 'Saved $_temp0 to $inbox$_temp1';
+  }
+
+  @override
+  String get welcomeTitle => 'Welcome to Cephal';
+
+  @override
+  String get linkingTitle => 'Linking and organising';
+
+  @override
+  String get gettingStarted => 'Getting started';
+
+  @override
+  String get inbox => 'Inbox';
+}

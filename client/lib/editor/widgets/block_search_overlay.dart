@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 
@@ -57,9 +58,9 @@ class _BlockSearchOverlayState extends State<BlockSearchOverlay> {
   Widget build(BuildContext context) {
     final String hint;
     if (widget.query.trim().isEmpty) {
-      hint = 'Type to search blocks';
+      hint = AppLocalizations.of(context).typeToSearchBlocks;
     } else if (_searched == widget.query && _results.isEmpty) {
-      hint = 'No blocks found';
+      hint = AppLocalizations.of(context).noBlocksFound;
     } else {
       hint = '';
     }

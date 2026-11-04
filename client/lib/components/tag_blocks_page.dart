@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/tag.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -41,7 +42,9 @@ class TagBlocksPage extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
           if (blocks.isEmpty) {
-            return const Center(child: Text('Nothing uses this tag.'));
+            return Center(
+              child: Text(AppLocalizations.of(context).nothingUsesTag),
+            );
           }
           return ListView.builder(
             itemCount: blocks.length,
@@ -55,7 +58,7 @@ class TagBlocksPage extends StatelessWidget {
                     firstOfNote
                         ? Text(
                           block.noteTitle.isEmpty
-                              ? 'Untitled'
+                              ? AppLocalizations.of(context).untitled
                               : block.noteTitle,
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: theme.colorScheme.primary,

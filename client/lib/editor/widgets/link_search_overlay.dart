@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/note_link_suggestion.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 
@@ -57,11 +58,11 @@ class _LinkSearchOverlayState extends State<LinkSearchOverlay> {
           constraints: const BoxConstraints(maxWidth: 320, maxHeight: 260),
           child:
               _suggestions.isEmpty
-                  ? const Padding(
-                    padding: EdgeInsets.all(12),
+                  ? Padding(
+                    padding: const EdgeInsets.all(12),
                     child: Text(
-                      'No notes found',
-                      style: TextStyle(fontSize: 13, color: Colors.grey),
+                      AppLocalizations.of(context).noNotesFound,
+                      style: const TextStyle(fontSize: 13, color: Colors.grey),
                     ),
                   )
                   : ListView.builder(

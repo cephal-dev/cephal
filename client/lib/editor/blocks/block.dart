@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/blocks/bookmark.dart';
 import 'package:Cephal/editor/blocks/document.dart';
 import 'package:Cephal/editor/blocks/image.dart';
@@ -19,7 +20,7 @@ Widget buildBlock(EditorBlock editorBlock, BuildContext context) {
     children: [
       Expanded(child: body),
       Tooltip(
-        message: 'Referenced in $count ${count == 1 ? 'block' : 'blocks'}',
+        message: AppLocalizations.of(context).referencedInBlocks(count),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => editorBlock.onShowReferences?.call(editorBlock),
@@ -57,11 +58,19 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
   }
 
   if (editorBlock.node.type == BlockType.document) {
-    return _withRemoveButton(editorBlock, buildDocument(editorBlock, context));
+    return _withRemoveButton(
+      editorBlock,
+      buildDocument(editorBlock, context),
+      context,
+    );
   }
 
   if (editorBlock.node.type == BlockType.image) {
-    return _withRemoveButton(editorBlock, buildImage(editorBlock, context));
+    return _withRemoveButton(
+      editorBlock,
+      buildImage(editorBlock, context),
+      context,
+    );
   }
 
   final type = editorBlock.node.type;
@@ -94,7 +103,11 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
 
 /// An image or a PDF cannot be selected like text, so it gets a cross to be
 /// removed from the note.
-Widget _withRemoveButton(EditorBlock editorBlock, Widget media) {
+Widget _withRemoveButton(
+  EditorBlock editorBlock,
+  Widget media,
+  BuildContext context,
+) {
   if (editorBlock.onRemove == null) return media;
   return Stack(
     children: [
@@ -104,7 +117,7 @@ Widget _withRemoveButton(EditorBlock editorBlock, Widget media) {
         right: 2,
         child: IconButton(
           icon: const Icon(Icons.close, size: 16),
-          tooltip: 'Remove',
+          tooltip: AppLocalizations.of(context).remove,
           visualDensity: VisualDensity.compact,
           style: IconButton.styleFrom(
             backgroundColor: Colors.black45,

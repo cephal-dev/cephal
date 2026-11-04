@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/expendable_fab.dart';
 
 import 'package:flutter/material.dart';
@@ -28,22 +29,22 @@ class CephalFab extends StatelessWidget {
         ActionButton(
           icon: const Icon(Icons.note_add_outlined),
           onPressed: onAddNote,
-          tooltip: 'New note',
+          tooltip: AppLocalizations.of(context).newNote,
         ),
         ActionButton(
           icon: const Icon(Icons.bolt),
           onPressed: onQuickNote,
-          tooltip: 'Quick note (Inbox)',
+          tooltip: AppLocalizations.of(context).quickNoteInbox,
         ),
         ActionButton(
           icon: const Icon(Icons.image_outlined),
           onPressed: onPickImage,
-          tooltip: 'Add image',
+          tooltip: AppLocalizations.of(context).addImage,
         ),
         ActionButton(
           icon: const Icon(Icons.picture_as_pdf_outlined),
           onPressed: onPickPdf,
-          tooltip: 'Add PDF',
+          tooltip: AppLocalizations.of(context).addPdf,
         ),
       ],
     );

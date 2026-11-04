@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/services/attachment_store.dart';
@@ -55,7 +56,7 @@ Widget buildDocument(EditorBlock editorBlock, BuildContext context) {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Appuyer pour ouvrir',
+                    AppLocalizations.of(context).tapToOpen,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.primary,
                     ),

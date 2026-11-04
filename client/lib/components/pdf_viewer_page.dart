@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
@@ -47,7 +48,7 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.zoom_in),
-            tooltip: 'Zoom +',
+            tooltip: AppLocalizations.of(context).zoomIn,
             onPressed:
                 () =>
                     _controller.zoomLevel = (_controller.zoomLevel + 0.25)
@@ -55,7 +56,7 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
           ),
           IconButton(
             icon: const Icon(Icons.zoom_out),
-            tooltip: 'Zoom -',
+            tooltip: AppLocalizations.of(context).zoomOut,
             onPressed:
                 () =>
                     _controller.zoomLevel = (_controller.zoomLevel - 0.25)

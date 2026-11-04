@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/controllers/custom_text_controller.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,9 @@ void main() {
     late TextSpan span;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+
         home: Builder(
           builder: (context) {
             span = controller.buildTextSpan(

@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/block_list_view.dart';
 import 'package:Cephal/components/drop_zone.dart';
 import 'package:Cephal/components/fab.dart';
@@ -68,8 +69,18 @@ class _HomePageState extends State<HomePage> {
         if (mounted) _quickNote();
       });
     });
-    quickActions.setShortcutItems(const [
-      ShortcutItem(type: _newNoteShortcut, localizedTitle: 'New note'),
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    // Titled in the current language; refreshed when the language changes.
+    const QuickActions().setShortcutItems([
+      ShortcutItem(
+        type: _newNoteShortcut,
+        localizedTitle: AppLocalizations.of(context).newNote,
+      ),
     ]);
   }
 
@@ -81,12 +92,15 @@ class _HomePageState extends State<HomePage> {
     await stateManager.refreshCurrentView();
     if (!mounted) return;
 
+    final l10n = AppLocalizations.of(context);
     final message =
         result.saved == 0
-            ? 'Nothing to save from this share'
-            : 'Saved ${result.saved} ${result.saved == 1 ? 'item' : 'items'} '
-                'to ${CaptureService.inboxName}'
-                '${result.skipped > 0 ? ' (${result.skipped} unsupported skipped)' : ''}';
+            ? l10n.nothingToSave
+            : l10n.savedToInbox(
+              result.saved,
+              CaptureService.inboxName,
+              result.skipped,
+            );
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
@@ -108,21 +122,20 @@ class _HomePageState extends State<HomePage> {
         context: context,
         builder:
             (context) => AlertDialog(
-              title: const Text('Delete referenced content?'),
+              title: Text(
+                AppLocalizations.of(context).deleteReferencedContentTitle,
+              ),
               content: Text(
-                'Blocks in this item are referenced in $count '
-                '${count == 1 ? 'block' : 'blocks'} elsewhere. '
-                '${count == 1 ? 'That reference' : 'Those references'} will '
-                'show "Deleted block".',
+                AppLocalizations.of(context).deleteReferencedContentBody(count),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel'),
+                  child: Text(AppLocalizations.of(context).cancel),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Delete'),
+                  child: Text(AppLocalizations.of(context).delete),
                 ),
               ],
             ),

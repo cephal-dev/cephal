@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:flutter/material.dart';
@@ -22,13 +23,13 @@ Widget buildImage(EditorBlock editorBlock, BuildContext context) {
         File(AttachmentStore.instance.resolve(path)),
         fit: BoxFit.cover,
         errorBuilder:
-            (_, __, ___) => const Padding(
-              padding: EdgeInsets.all(16),
+            (ctx, __, ___) => Padding(
+              padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  Icon(Icons.broken_image, size: 32),
-                  SizedBox(width: 8),
-                  Text('Image introuvable'),
+                  const Icon(Icons.broken_image, size: 32),
+                  const SizedBox(width: 8),
+                  Text(AppLocalizations.of(ctx).imageNotFound),
                 ],
               ),
             ),

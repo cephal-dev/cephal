@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'dart:async';
 
 import 'package:Cephal/editor/editor_block.dart';
@@ -140,10 +141,12 @@ class _TransclusionCardState extends State<TransclusionCard> {
                           : () => widget.host.onReferenceTapped?.call(noteId),
                   child: Text(
                     missing
-                        ? 'Reference'
+                        ? AppLocalizations.of(context).reference
                         : (_local != null
-                            ? 'This note'
-                            : (noteTitle.isEmpty ? 'Untitled' : noteTitle)),
+                            ? AppLocalizations.of(context).thisNote
+                            : (noteTitle.isEmpty
+                                ? AppLocalizations.of(context).untitled
+                                : noteTitle)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
@@ -154,7 +157,7 @@ class _TransclusionCardState extends State<TransclusionCard> {
               ),
               IconButton(
                 icon: const Icon(Icons.close, size: 16),
-                tooltip: 'Remove reference',
+                tooltip: AppLocalizations.of(context).removeReference,
                 visualDensity: VisualDensity.compact,
                 onPressed: () => widget.host.controller.text = '',
               ),
@@ -164,7 +167,7 @@ class _TransclusionCardState extends State<TransclusionCard> {
             const SizedBox(height: 18)
           else if (missing)
             Text(
-              'Deleted block',
+              AppLocalizations.of(context).deletedBlock,
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontStyle: FontStyle.italic,
                 color: scheme.outline,

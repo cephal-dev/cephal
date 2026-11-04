@@ -15,19 +15,30 @@ import 'package:sqflite/sqflite.dart';
 class SampleContent {
   SampleContent._();
 
+  // English titles; [_titles] gives the ones of each language.
   static const folderName = 'Getting started';
   static const welcomeTitle = 'Welcome to Cephal';
   static const linkingTitle = 'Linking and organising';
 
-  /// The paragraph of the first note that the second one transcludes.
-  static const _transcludedText =
-      'Every line is a block. Press Enter to start a new one, press Backspace '
-      'in an empty block to remove it, and drag a block by its handle to '
-      'reorder it. Changes are saved on their own a couple of seconds after '
-      'you stop typing.';
+  /// Languages the example notes are written in (FR-14.1).
+  static const languages = ['en', 'fr'];
 
-  /// Creates the folder and its notes. Call it once, on a brand new database.
-  static Future<void> seed(Database db) async {
+  static ({String folder, String welcome, String linking}) _titles(
+    String language,
+  ) =>
+      language == 'fr'
+          ? (
+            folder: 'Premiers pas',
+            welcome: 'Bienvenue dans Cephal',
+            linking: 'Relier et organiser',
+          )
+          : (folder: folderName, welcome: welcomeTitle, linking: linkingTitle);
+
+  /// Creates the folder and its notes in [language] (`en` or `fr`, English for
+  /// any other). Call it once, on a brand new database.
+  static Future<void> seed(Database db, {String language = 'en'}) async {
+    final fr = language == 'fr';
+    final titles = _titles(language);
     final folder = BlockFactory.create(type: BlockType.folder, order: 0);
     final welcome = BlockFactory.create(
       type: BlockType.note,
@@ -41,8 +52,8 @@ class SampleContent {
     );
     final transcludedBlock = BlockFactory.create();
 
-    final welcomeBlocks = _welcome(welcome.id, transcludedBlock.id);
-    final linkingBlocks = _linking(linking.id, transcludedBlock.id);
+    final welcomeBlocks = _welcome(welcome.id, transcludedBlock.id, fr);
+    final linkingBlocks = _linking(linking.id, transcludedBlock.id, fr);
 
     await db.transaction((txn) async {
       Future<void> add(Block block, String text) async {
@@ -54,9 +65,9 @@ class SampleContent {
         );
       }
 
-      await add(folder, folderName);
-      await add(welcome, welcomeTitle);
-      await add(linking, linkingTitle);
+      await add(folder, titles.folder);
+      await add(welcome, titles.welcome);
+      await add(linking, titles.linking);
       for (final (block, text) in [...welcomeBlocks, ...linkingBlocks]) {
         await add(block, text);
       }
@@ -79,158 +90,343 @@ class SampleContent {
     });
   }
 
-  static List<(Block, String)> _welcome(String noteId, String transcludedId) {
+  static List<(Block, String)> _welcome(
+    String noteId,
+    String transcludedId,
+    bool fr,
+  ) {
+    String t(String en, String french) => fr ? french : en;
+    final titles = _titles(fr ? 'fr' : 'en');
     final items = <(BlockType, String)>[
-      (BlockType.heading1, welcomeTitle),
+      (BlockType.heading1, titles.welcome),
       (
         BlockType.paragraph,
-        'Cephal is a notebook that lives on this device: everything you write '
-            'is stored locally, as blocks. This folder holds two example notes '
-            'that explain the app by using it. Edit them, or delete the '
-            'folder whenever you like.',
+        t(
+          'Cephal is a notebook that lives on this device: everything you write '
+              'is stored locally, as blocks. This folder holds two example notes '
+              'that explain the app by using it. Edit them, or delete the '
+              'folder whenever you like.',
+          'Cephal est un carnet qui vit sur cet appareil : tout ce que tu '
+              'écris est stocké localement, sous forme de blocs. Ce dossier '
+              'contient deux notes d\'exemple qui expliquent l\'application en '
+              'l\'utilisant. Modifie-les, ou supprime le dossier quand tu veux.',
+        ),
       ),
-      (BlockType.heading2, 'Blocks'),
-      (BlockType.paragraph, _transcludedText),
-      (BlockType.heading2, 'Headings and lists'),
+      (BlockType.heading2, t('Blocks', 'Les blocs')),
       (
         BlockType.paragraph,
-        'Type "# ", "## " or "### " at the start of a block to make a '
-            'heading, and "- " to make a list item:',
+        t(
+          'Every line is a block. Press Enter to start a new one, press '
+              'Backspace in an empty block to remove it, and drag a block by '
+              'its handle to reorder it. Changes are saved on their own a '
+              'couple of seconds after you stop typing.',
+          'Chaque ligne est un bloc. Appuie sur Entrée pour en commencer un '
+              'nouveau, sur Retour arrière dans un bloc vide pour le '
+              'supprimer, et glisse un bloc par sa poignée pour le déplacer. '
+              'Les changements sont enregistrés tout seuls quelques secondes '
+              'après que tu as arrêté d\'écrire.',
+        ),
       ),
-      (BlockType.listItem, 'one item per block'),
-      (BlockType.listItem, 'press Enter on an empty item to leave the list'),
-      (BlockType.heading2, 'Quotes, numbered lists and code'),
+      (BlockType.heading2, t('Headings and lists', 'Titres et listes')),
       (
         BlockType.paragraph,
-        'Type "> " for a quote, "1. " for a numbered list, or three '
-            'backticks for a code block. In code, Enter adds a line and Enter '
-            'on an empty last line leaves the block; nothing in it is read as '
-            'a heading, a link or a tag.',
+        t(
+          'Type "# ", "## " or "### " at the start of a block to make a '
+              'heading, and "- " to make a list item:',
+          'Tape "# ", "## " ou "### " au début d\'un bloc pour faire un '
+              'titre, et "- " pour faire un élément de liste :',
+        ),
       ),
-      (BlockType.quote, 'This block is a quote.'),
-      (BlockType.numberedItem, 'numbers follow each other'),
-      (BlockType.numberedItem, 'and start again after any other block'),
-      (BlockType.code, 'print("hello")\n# not a heading, not a tag'),
-      (BlockType.heading2, 'The slash menu'),
+      (BlockType.listItem, t('one item per block', 'un élément par bloc')),
       (
-        BlockType.paragraph,
-        'Type a slash at the start of a word to open a menu: choose a block '
-            'type with the arrow keys and Enter, or insert an image or a PDF '
-            'straight into the note. A cross on the image or the PDF removes '
-            'it again, and its file with it.',
+        BlockType.listItem,
+        t(
+          'press Enter on an empty item to leave the list',
+          'appuie sur Entrée sur un élément vide pour quitter la liste',
+        ),
       ),
-      (BlockType.heading2, 'Folders and the home screen'),
       (
-        BlockType.paragraph,
-        'The folder button creates a folder. Drag a note onto a folder to '
-            'move it in, onto a breadcrumb to move it up, or onto the drop '
-            'zone to send it back to the root. The + button adds a note, a '
-            'quick note, an image or a PDF.',
-      ),
-      (BlockType.heading2, 'Quick capture and sharing'),
-      (
-        BlockType.paragraph,
-        'Quick note (also Ctrl/Cmd+N on desktop, or the app-icon shortcut on '
-            'a phone) opens an empty note in the Inbox. Text, links, images '
-            'and PDFs shared from other apps land in the Inbox too. A note '
-            'you leave empty is not kept.',
-      ),
-      (BlockType.heading2, 'Web links, images and PDFs'),
-      (
-        BlockType.paragraph,
-        'Paste a web address alone in a block and it becomes a bookmark with '
-            'a preview. Images and PDFs are copied into the app, and the text '
-            'they contain is read in the background so that search can find '
-            'it.',
-      ),
-      (BlockType.heading2, 'Search'),
-      (
-        BlockType.paragraph,
-        'The search bar looks in every block. Type a hash sign there to pick '
-            'a tag: it stays in the bar as a chip you can remove with its '
-            'cross. Add several tags, and the words you type are searched '
-            'only in the notes that carry all of them. Try the tag below.',
-      ),
-      (BlockType.heading2, 'Select and copy'),
-      (
-        BlockType.paragraph,
-        'Ctrl/Cmd+A selects the text of a block; press it a second time to '
-            'select every block of the note. Ctrl/Cmd+C then copies the whole '
-            'note as Markdown, ready to paste into any other app: headings, '
-            'lists, links and tags are kept, and a block reference is '
-            'replaced by the text it points to. Backspace, Delete and Escape '
-            'only end the selection.',
-      ),
-      (BlockType.heading2, 'Where to go next'),
-      (
-        BlockType.paragraph,
-        'Open [[$linkingTitle]] to learn how notes connect to each other.',
+        BlockType.heading2,
+        t(
+          'Quotes, numbered lists and code',
+          'Citations, listes numérotées et code',
+        ),
       ),
       (
         BlockType.paragraph,
-        'Tip: this sentence names $linkingTitle without linking to it, so it '
-            'shows up under "Unlinked mentions" at the bottom of that note.',
+        t(
+          'Type "> " for a quote, "1. " for a numbered list, or three '
+              'backticks for a code block. In code, Enter adds a line and Enter '
+              'on an empty last line leaves the block; nothing in it is read as '
+              'a heading, a link or a tag.',
+          'Tape "> " pour une citation, "1. " pour une liste numérotée, ou '
+              'trois accents graves pour un bloc de code. Dans le code, Entrée '
+              'ajoute une ligne et Entrée sur une dernière ligne vide quitte '
+              'le bloc ; rien n\'y est lu comme un titre, un lien ou un tag.',
+        ),
       ),
-      (BlockType.paragraph, 'Tags for this note: #welcome #guide/basics'),
+      (
+        BlockType.quote,
+        t('This block is a quote.', 'Ce bloc est une citation.'),
+      ),
+      (
+        BlockType.numberedItem,
+        t('numbers follow each other', 'les numéros se suivent'),
+      ),
+      (
+        BlockType.numberedItem,
+        t(
+          'and start again after any other block',
+          'et repartent de 1 après n\'importe quel autre bloc',
+        ),
+      ),
+      (
+        BlockType.code,
+        t(
+          'print("hello")\n# not a heading, not a tag',
+          'print("bonjour")\n# ni un titre, ni un tag',
+        ),
+      ),
+      (BlockType.heading2, t('The slash menu', 'Le menu slash')),
+      (
+        BlockType.paragraph,
+        t(
+          'Type a slash at the start of a word to open a menu: choose a block '
+              'type with the arrow keys and Enter, or insert an image or a PDF '
+              'straight into the note. A cross on the image or the PDF removes '
+              'it again, and its file with it.',
+          'Tape une barre oblique au début d\'un mot pour ouvrir un menu : '
+              'choisis un type de bloc avec les flèches et Entrée, ou insère '
+              'une image ou un PDF directement dans la note. Une croix sur '
+              'l\'image ou le PDF le retire, avec son fichier.',
+        ),
+      ),
+      (
+        BlockType.heading2,
+        t('Folders and the home screen', 'Dossiers et écran d\'accueil'),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'The folder button creates a folder. Drag a note onto a folder to '
+              'move it in, onto a breadcrumb to move it up, or onto the drop '
+              'zone to send it back to the root. The + button adds a note, a '
+              'quick note, an image or a PDF.',
+          'Le bouton dossier crée un dossier. Glisse une note sur un dossier '
+              'pour l\'y ranger, sur le fil d\'Ariane pour la remonter, ou sur '
+              'la zone de dépôt pour la remettre à la racine. Le bouton + '
+              'ajoute une note, une note rapide, une image ou un PDF.',
+        ),
+      ),
+      (
+        BlockType.heading2,
+        t('Quick capture and sharing', 'Capture rapide et partage'),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'Quick note (also Ctrl/Cmd+N on desktop, or the app-icon shortcut on '
+              'a phone) opens an empty note in the Inbox. Text, links, images '
+              'and PDFs shared from other apps land in the Inbox too. A note '
+              'you leave empty is not kept.',
+          'Note rapide (aussi Ctrl/Cmd+N sur ordinateur, ou le raccourci de '
+              'l\'icône sur téléphone) ouvre une note vide dans l\'Inbox. Les '
+              'textes, liens, images et PDF partagés depuis d\'autres '
+              'applications arrivent aussi dans l\'Inbox. Une note laissée '
+              'vide n\'est pas conservée.',
+        ),
+      ),
+      (
+        BlockType.heading2,
+        t('Web links, images and PDFs', 'Liens web, images et PDF'),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'Paste a web address alone in a block and it becomes a bookmark with '
+              'a preview. Images and PDFs are copied into the app, and the text '
+              'they contain is read in the background so that search can find '
+              'it.',
+          'Colle une adresse web seule dans un bloc et elle devient un '
+              'favori avec un aperçu. Les images et les PDF sont copiés dans '
+              'l\'application, et le texte qu\'ils contiennent est lu en '
+              'arrière-plan pour que la recherche le trouve.',
+        ),
+      ),
+      (BlockType.heading2, t('Search', 'Recherche')),
+      (
+        BlockType.paragraph,
+        t(
+          'The search bar looks in every block. Type a hash sign there to pick '
+              'a tag: it stays in the bar as a chip you can remove with its '
+              'cross. Add several tags, and the words you type are searched '
+              'only in the notes that carry all of them. Try the tag below.',
+          'La barre de recherche cherche dans tous les blocs. Tape un dièse '
+              'pour choisir un tag : il reste dans la barre sous forme de '
+              'pastille que tu peux retirer avec sa croix. Ajoute plusieurs '
+              'tags, et les mots que tu tapes ne sont cherchés que dans les '
+              'notes qui les portent tous. Essaie avec le tag ci-dessous.',
+        ),
+      ),
+      (BlockType.heading2, t('Select and copy', 'Sélectionner et copier')),
+      (
+        BlockType.paragraph,
+        t(
+          'Ctrl/Cmd+A selects the text of a block; press it a second time to '
+              'select every block of the note. Ctrl/Cmd+C then copies the whole '
+              'note as Markdown, ready to paste into any other app: headings, '
+              'lists, links and tags are kept, and a block reference is '
+              'replaced by the text it points to. Backspace, Delete and Escape '
+              'only end the selection.',
+          'Ctrl/Cmd+A sélectionne le texte d\'un bloc ; appuie une seconde '
+              'fois pour sélectionner tous les blocs de la note. Ctrl/Cmd+C '
+              'copie alors toute la note en Markdown, prête à coller dans '
+              'n\'importe quelle application : titres, listes, liens et tags '
+              'sont conservés, et une référence de bloc est remplacée par le '
+              'texte qu\'elle désigne. Retour arrière, Suppr et Échap ne font '
+              'que terminer la sélection.',
+        ),
+      ),
+      (BlockType.heading2, t('Where to go next', 'Pour aller plus loin')),
+      (
+        BlockType.paragraph,
+        t(
+          'Open [[${titles.linking}]] to learn how notes connect to each other.',
+          'Ouvre [[${titles.linking}]] pour voir comment les notes se relient.',
+        ),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'Tip: this sentence names ${titles.linking} without linking to it, so it '
+              'shows up under "Unlinked mentions" at the bottom of that note.',
+          'Astuce : cette phrase nomme ${titles.linking} sans le lier, donc elle '
+              'apparaît sous « Mentions non liées » en bas de cette note.',
+        ),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'Tags for this note: #welcome #guide/basics',
+          'Tags de cette note : #welcome #guide/basics',
+        ),
+      ),
     ];
     return _build(noteId, items, {3: transcludedId});
   }
 
-  static List<(Block, String)> _linking(String noteId, String transcludedId) {
+  static List<(Block, String)> _linking(
+    String noteId,
+    String transcludedId,
+    bool fr,
+  ) {
+    String t(String en, String french) => fr ? french : en;
+    final titles = _titles(fr ? 'fr' : 'en');
     final items = <(BlockType, String)>[
-      (BlockType.heading1, linkingTitle),
+      (BlockType.heading1, titles.linking),
       (
         BlockType.paragraph,
-        'This note shows how notes connect. It links back to '
-            '[[$welcomeTitle]], which links here: look at the Backlinks list '
-            'at the bottom of the screen.',
+        t(
+          'This note shows how notes connect. It links back to '
+              '[[${titles.welcome}]], which links here: look at the Backlinks list '
+              'at the bottom of the screen.',
+          'Cette note montre comment les notes se relient. Elle renvoie vers '
+              '[[${titles.welcome}]], qui renvoie ici : regarde la liste des '
+              'rétroliens en bas de l\'écran.',
+        ),
       ),
-      (BlockType.heading2, 'Links'),
+      (BlockType.heading2, t('Links', 'Liens')),
       (
         BlockType.paragraph,
-        'Type two opening square brackets to search your notes and insert a '
-            'link, then tap the link to open the note. A link is the title of '
-            'the note, so renaming a note rewrites every link to it. '
-            'Backspace right after a link removes it whole.',
+        t(
+          'Type two opening square brackets to search your notes and insert a '
+              'link, then tap the link to open the note. A link is the title of '
+              'the note, so renaming a note rewrites every link to it. '
+              'Backspace right after a link removes it whole.',
+          'Tape deux crochets ouvrants pour chercher dans tes notes et '
+              'insérer un lien, puis touche le lien pour ouvrir la note. Un '
+              'lien est le titre de la note : renommer une note réécrit donc '
+              'tous les liens qui y mènent. Retour arrière juste après un lien '
+              'le supprime en entier.',
+        ),
       ),
       (
         BlockType.paragraph,
-        'A link to a note that does not exist yet is dashed and red, like '
-            '[[My first idea]]. Tap it and Cephal offers to create the note.',
+        t(
+          'A link to a note that does not exist yet is dashed and red, like '
+              '[[My first idea]]. Tap it and Cephal offers to create the note.',
+          'Un lien vers une note qui n\'existe pas encore est rouge et '
+              'pointillé, comme [[My first idea]]. Touche-le et Cephal te '
+              'propose de créer la note.',
+        ),
       ),
-      (BlockType.heading2, 'Backlinks and mentions'),
+      (
+        BlockType.heading2,
+        t('Backlinks and mentions', 'Rétroliens et mentions'),
+      ),
       (
         BlockType.paragraph,
-        'Under every note, Backlinks lists the blocks that link to it. '
-            'Unlinked mentions lists the blocks that only name it in plain '
-            'text, each with a Link button that turns the mention into a '
-            'link.',
+        t(
+          'Under every note, Backlinks lists the blocks that link to it. '
+              'Unlinked mentions lists the blocks that only name it in plain '
+              'text, each with a Link button that turns the mention into a '
+              'link.',
+          'Sous chaque note, Rétroliens liste les blocs qui y renvoient. '
+              'Mentions non liées liste les blocs qui la nomment seulement en '
+              'texte simple, chacun avec un bouton Lier qui transforme la '
+              'mention en lien.',
+        ),
       ),
-      (BlockType.heading2, 'Tags'),
+      (BlockType.heading2, t('Tags', 'Tags')),
       (
         BlockType.paragraph,
-        'Type a hash sign in a block to pick or create a tag, like '
-            '#guide/tags. A slash nests tags: #guide/tags and #guide/basics '
-            'both belong to #guide. The tag button in the home bar opens the '
-            'Tags page, where you can see every tag with its count, and '
-            'rename or delete one everywhere at once.',
+        t(
+          'Type a hash sign in a block to pick or create a tag, like '
+              '#guide/tags. A slash nests tags: #guide/tags and #guide/basics '
+              'both belong to #guide. The tag button in the home bar opens the '
+              'Tags page, where you can see every tag with its count, and '
+              'rename or delete one everywhere at once.',
+          'Tape un dièse dans un bloc pour choisir ou créer un tag, comme '
+              '#guide/tags. Une barre oblique imbrique les tags : #guide/tags '
+              'et #guide/basics appartiennent tous deux à #guide. Le bouton '
+              'tags de la barre d\'accueil ouvre la page Tags, où tu vois '
+              'chaque tag avec son nombre, et où tu peux en renommer ou en '
+              'supprimer un partout d\'un coup.',
+        ),
       ),
-      (BlockType.heading2, 'Block references'),
+      (BlockType.heading2, t('Block references', 'Références de blocs')),
       (
         BlockType.paragraph,
-        'Type two opening parentheses to search a block and reference it. A '
-            'block that holds only a reference shows the content of the '
-            'original, and editing it edits the original. This one comes '
-            'from the first note:',
+        t(
+          'Type two opening parentheses to search a block and reference it. A '
+              'block that holds only a reference shows the content of the '
+              'original, and editing it edits the original. This one comes '
+              'from the first note:',
+          'Tape deux parenthèses ouvrantes pour chercher un bloc et le '
+              'référencer. Un bloc qui ne contient qu\'une référence affiche '
+              'le contenu de l\'original, et le modifier modifie l\'original. '
+              'Celui-ci vient de la première note :',
+        ),
       ),
       (BlockType.paragraph, '(($transcludedId))'),
       (
         BlockType.paragraph,
-        'The original block shows a link badge with the number of blocks '
-            'that reference it; tap it to see them. Deleting a referenced '
-            'block asks you first.',
+        t(
+          'The original block shows a link badge with the number of blocks '
+              'that reference it; tap it to see them. Deleting a referenced '
+              'block asks you first.',
+          'Le bloc original affiche un badge avec le nombre de blocs qui le '
+              'référencent ; touche-le pour les voir. Supprimer un bloc '
+              'référencé te demande d\'abord confirmation.',
+        ),
       ),
-      (BlockType.paragraph, 'Tags for this note: #guide/tags'),
+      (
+        BlockType.paragraph,
+        t(
+          'Tags for this note: #guide/tags',
+          'Tags de cette note : #guide/tags',
+        ),
+      ),
     ];
     return _build(noteId, items, const {});
   }

@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/components/search_result_tile.dart';
 
@@ -26,7 +27,7 @@ class CephalSearchResults extends StatelessWidget {
     if (results.isEmpty) {
       return Center(
         child: Text(
-          'No results for "$query"',
+          AppLocalizations.of(context).noResultsFor(query),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       );

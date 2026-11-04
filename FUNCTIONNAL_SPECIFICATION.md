@@ -365,7 +365,7 @@ Applies to every assistive feature (§7.2 and any later feature):
 
 ## 14. Internationalisation and accessibility
 
-**FR-14.1** The interface is available in **French and English**, following the system language with a manual override. All strings come from translation files. [ ]
+**FR-14.1** The interface is available in **French and English**, following the system language with a manual override. All strings come from translation files. [x]
 
 **FR-14.2** The specification, code and documentation are in English.
 

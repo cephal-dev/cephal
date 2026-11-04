@@ -48,7 +48,12 @@ class BlockDatabase {
     // First launch only: an existing user never gets it back after deleting it.
     if (isNew) {
       try {
-        await SampleContent.seed(db);
+        // Written in the system language: no choice was saved yet.
+        final language =
+            PlatformDispatcher.instance.locale.languageCode == 'fr'
+                ? 'fr'
+                : 'en';
+        await SampleContent.seed(db, language: language);
       } catch (e) {
         debugPrint('Sample content failed: $e');
       }
