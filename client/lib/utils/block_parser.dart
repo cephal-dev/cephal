@@ -42,15 +42,15 @@ class BlockParser {
   static final _blockRefPattern = RegExp(r'\(\(([A-Za-z0-9-]+)\)\)');
 
   /// Every `[[...]]` span in [text], in order.
-  static List<ParsedToken> parseLinks(String text) => _tokens(_linkPattern, text);
+  static List<ParsedToken> parseLinks(String text) =>
+      _tokens(_linkPattern, text);
 
   /// Note titles referenced by `[[...]]` in [text], trimmed, in order, with
   /// duplicates preserved. Empty titles are skipped.
   static List<String> extractLinkTitles(String text) =>
-      parseLinks(text)
-          .map((t) => t.value.trim())
-          .where((t) => t.isNotEmpty)
-          .toList();
+      parseLinks(
+        text,
+      ).map((t) => t.value.trim()).where((t) => t.isNotEmpty).toList();
 
   /// The title of the `[[...]]` span that contains [offset], or null.
   static String? linkTitleAtOffset(String text, int offset) {
@@ -58,6 +58,36 @@ class BlockParser {
       if (offset > token.start && offset <= token.end) return token.value;
     }
     return null;
+  }
+
+  /// The `[[link]]` or `((block ref))` that ends exactly at [offset], or null
+  /// (FR-5.6: Backspace right after it deletes it as a unit).
+  static ParsedToken? atomEndingAt(String text, int offset) {
+    for (final t in [...parseLinks(text), ...parseBlockRefs(text)]) {
+      if (t.end == offset) return t;
+    }
+    return null;
+  }
+
+  /// The `[[link]]` or `((block ref))` that starts exactly at [offset], or null
+  /// (FR-5.6: Delete right before it deletes it as a unit).
+  static ParsedToken? atomStartingAt(String text, int offset) {
+    for (final t in [...parseLinks(text), ...parseBlockRefs(text)]) {
+      if (t.start == offset) return t;
+    }
+    return null;
+  }
+
+  /// The block id when the whole of [text] (ignoring spaces) is one
+  /// `((block-id))`, else null. Such a block is shown as a transclusion.
+  static String? wholeBlockRef(String text) {
+    final trimmed = text.trim();
+    final refs = parseBlockRefs(trimmed);
+    return refs.length == 1 &&
+            refs.single.start == 0 &&
+            refs.single.end == trimmed.length
+        ? refs.single.value
+        : null;
   }
 
   /// Every `#tag` span in [text], in order. [ParsedToken.value] has no `#`.

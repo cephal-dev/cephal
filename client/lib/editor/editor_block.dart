@@ -1,5 +1,6 @@
 // Block used in the editor for multiple paragraphs
 import 'package:Cephal/editor/controllers/custom_text_controller.dart';
+import 'package:Cephal/editor/formatters/atom_delete.dart';
 import 'package:Cephal/editor/formatters/enterkey.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/formatters/list.dart';
@@ -21,6 +22,7 @@ class EditorBlock {
   late EnterKeyFormatter formatter;
   late HFormatter hformatter;
   late ListFormatter lformatter;
+  final AtomDeleteFormatter atomFormatter = AtomDeleteFormatter();
 
   /// Used to position the [[ autocomplete overlay relative to this block.
   final LayerLink layerLink = LayerLink();

@@ -6,9 +6,13 @@ import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 class RichTextEditor extends StatefulWidget {
@@ -55,6 +59,9 @@ class RichTextEditorState extends State<RichTextEditor> {
   int _activeTagOffset = -1;
   String _tagQuery = '';
 
+  /// Re-checks which `[[links]]` point to no note, shortly after typing stops.
+  Timer? _linkStatusTimer;
+
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------
@@ -65,6 +72,10 @@ class RichTextEditorState extends State<RichTextEditor> {
     widget.node.children ??= [BlockNode.paragraphFromScratch(0)];
     editorBlocks = widget.node.children!.map(_makeEditorBlock).toList();
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) refreshLinkStatus();
+    });
+
     if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) focusFirstBlock();
@@ -74,6 +85,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   @override
   void dispose() {
+    _linkStatusTimer?.cancel();
     _closeLinkOverlay();
     _closeTagOverlay();
     super.dispose();
@@ -88,10 +100,11 @@ class RichTextEditorState extends State<RichTextEditor> {
       onMerge: _mergeWithPreviousBlock,
       onStyleChanged: _onStyleChanged,
       onBecameBookmark: _onBecameBookmark,
-      onContentChanged: widget.onContentChanged,
+      onContentChanged: _onContentChanged,
       onTagSearchStarted: _onTagSearchStarted,
       onTagSearchEnded: _onTagSearchEnded,
-      isTitle: () => editorBlocks.isNotEmpty && identical(editorBlocks.first, block),
+      isTitle:
+          () => editorBlocks.isNotEmpty && identical(editorBlocks.first, block),
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
       onLinkTapped: _onLinkTapped,
@@ -104,6 +117,43 @@ class RichTextEditorState extends State<RichTextEditor> {
       }
     });
     return block;
+  }
+
+  void _onContentChanged() {
+    widget.onContentChanged?.call();
+    _linkStatusTimer?.cancel();
+    _linkStatusTimer = Timer(
+      const Duration(milliseconds: 500),
+      refreshLinkStatus,
+    );
+  }
+
+  /// Marks the `[[links]]` that point to no note (FR-5.7). The note's own title
+  /// counts as known: it may not be saved yet.
+  Future<void> refreshLinkStatus() async {
+    final titles = {
+      for (final b in editorBlocks)
+        ...BlockParser.extractLinkTitles(b.controller.text),
+    };
+    var unresolved = <String>{};
+    if (titles.isNotEmpty) {
+      final resolved = await LinkDatabase.instance.getNoteIdsByTitles(
+        titles.toList(),
+      );
+      if (!mounted) return;
+      final known = {
+        for (final t in resolved.keys) NoteTitles.normalize(t),
+        if (editorBlocks.isNotEmpty)
+          NoteTitles.normalize(editorBlocks.first.controller.text),
+      };
+      unresolved = {
+        for (final t in titles)
+          if (!known.contains(NoteTitles.normalize(t))) NoteTitles.normalize(t),
+      };
+    }
+    for (final b in editorBlocks) {
+      b.controller.unresolvedLinks = unresolved;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -220,7 +270,45 @@ class RichTextEditorState extends State<RichTextEditor> {
     final noteId = await LinkDatabase.instance.getNoteIdByTitle(noteTitle);
     if (noteId != null) {
       widget.onNavigateToNote?.call(noteId);
+      return;
     }
+    await _offerToCreateNote(noteTitle);
+  }
+
+  /// FR-5.7: activating an unresolved link offers to create the note, in the
+  /// folder of the current note (the Inbox at the root), and opens it.
+  Future<void> _offerToCreateNote(String title) async {
+    final ownTitle =
+        editorBlocks.isEmpty ? '' : editorBlocks.first.controller.text;
+    if (NoteTitles.normalize(title) == NoteTitles.normalize(ownTitle)) return;
+    if (!mounted) return;
+
+    final create = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Note not found'),
+            content: Text('No note is titled "$title". Create it?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Create'),
+              ),
+            ],
+          ),
+    );
+    if (create != true || !mounted) return;
+
+    final id = await CaptureService().createNote(
+      title,
+      parentId: widget.node.parentId,
+    );
+    await refreshLinkStatus();
+    widget.onNavigateToNote?.call(id);
   }
 
   // ---------------------------------------------------------------------------
@@ -265,6 +353,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         selection: TextSelection.collapsed(offset: offset),
       );
     }
+    refreshLinkStatus();
   }
 
   /// Replaces the text of the first block (the note title).

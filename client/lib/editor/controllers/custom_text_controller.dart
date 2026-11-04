@@ -1,4 +1,5 @@
 import 'package:Cephal/editor/formatters/header.dart';
+import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,19 @@ class CustomTextController extends TextEditingController {
     headerState.addListener(() {
       notifyListeners();
     });
+  }
+
+  /// Normalised titles (`NoteTitles.normalize`) of the links that point to no
+  /// note (FR-5.7); they are drawn differently.
+  Set<String> _unresolvedLinks = {};
+
+  set unresolvedLinks(Set<String> titles) {
+    if (_unresolvedLinks.length == titles.length &&
+        _unresolvedLinks.containsAll(titles)) {
+      return;
+    }
+    _unresolvedLinks = titles;
+    notifyListeners();
   }
 
   /// Returns the note title if [offset] falls inside a [[...]] span, else null.
@@ -41,6 +55,11 @@ class CustomTextController extends TextEditingController {
       decoration: TextDecoration.underline,
       decorationColor: scheme.primary,
     );
+    final unresolvedStyle = linkStyle.copyWith(
+      color: scheme.error,
+      decorationColor: scheme.error,
+      decorationStyle: TextDecorationStyle.dashed,
+    );
     final tagStyle = (style ?? const TextStyle()).copyWith(
       color: scheme.tertiary,
     );
@@ -48,7 +67,13 @@ class CustomTextController extends TextEditingController {
     // Tags inside links are already excluded by the parser, so the two kinds
     // of span never overlap.
     final styled = <(ParsedToken, TextStyle)>[
-      for (final t in links) (t, linkStyle),
+      for (final t in links)
+        (
+          t,
+          _unresolvedLinks.contains(NoteTitles.normalize(t.value))
+              ? unresolvedStyle
+              : linkStyle,
+        ),
       for (final t in tags) (t, tagStyle),
     ]..sort((a, b) => a.$1.start.compareTo(b.$1.start));
 

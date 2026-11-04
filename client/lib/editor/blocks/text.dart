@@ -36,6 +36,7 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
     controller: editorBlock.controller,
     focusNode: editorBlock.focusNode,
     inputFormatters: [
+      editorBlock.atomFormatter,
       editorBlock.hformatter,
       editorBlock.lformatter,
       editorBlock.formatter,
