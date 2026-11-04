@@ -5,7 +5,7 @@ import 'package:Cephal/components/folder_creation_dialog.dart';
 import 'package:Cephal/components/home_app_bar.dart';
 import 'package:Cephal/components/search_bar.dart';
 import 'package:Cephal/components/search_results.dart';
-import 'package:Cephal/components/tag_filter_bar.dart';
+import 'package:Cephal/components/tag_suggestions.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
@@ -129,15 +129,22 @@ class _HomePageState extends State<HomePage> {
               children: [
                 CephalSearchBar(
                   query: stateManager.searchQuery,
+                  tags: stateManager.activeTags,
                   onChanged: stateManager.onSearchChanged,
+                  onSubmitted: stateManager.submitSearch,
+                  onRemoveTag: stateManager.removeTagFilter,
                   onClear: stateManager.clearSearch,
+                ),
+                TagSuggestions(
+                  tags: stateManager.tagSuggestions,
+                  onSelected: stateManager.selectTagSuggestion,
                 ),
                 Expanded(
                   child:
-                      stateManager.searchQuery.isNotEmpty
+                      stateManager.isTextSearch
                           ? CephalSearchResults(
                             isSearching: stateManager.isSearching,
-                            query: stateManager.searchQuery,
+                            query: stateManager.searchText,
                             results: stateManager.searchResults,
                             onTap:
                                 (result) => navigationService
@@ -145,11 +152,6 @@ class _HomePageState extends State<HomePage> {
                           )
                           : Column(
                             children: [
-                              TagFilterBar(
-                                activeTags: stateManager.activeTags,
-                                onRemove: stateManager.toggleTagFilter,
-                                onClear: stateManager.clearTagFilter,
-                              ),
                               DropZone(
                                 nodes: stateManager.nodes,
                                 onDroppedToRoot: stateManager.onDroppedToRoot,
@@ -198,7 +200,7 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
             floatingActionButton: CephalFab(
-              isVisible: stateManager.searchQuery.isEmpty,
+              isVisible: !stateManager.hasSearchInput,
               onAddNote:
                   () => navigationService.navigateToEditor(
                     context,
