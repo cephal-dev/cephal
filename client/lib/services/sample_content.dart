@@ -62,7 +62,11 @@ class SampleContent {
       }
 
       // The indexes are rebuilt from the text, like a save of the note does.
-      final texts = [...welcomeBlocks, ...linkingBlocks];
+      // Code is not read for tags, links or references.
+      final texts = [
+        for (final entry in [...welcomeBlocks, ...linkingBlocks])
+          if (entry.$1.type != BlockType.code) entry,
+      ];
       await TagDatabase.syncTags(txn, {
         for (final (b, t) in texts) b.id: BlockParser.extractTags(t),
       });
@@ -95,6 +99,26 @@ class SampleContent {
       ),
       (BlockType.listItem, 'one item per block'),
       (BlockType.listItem, 'press Enter on an empty item to leave the list'),
+      (BlockType.heading2, 'Quotes, numbered lists and code'),
+      (
+        BlockType.paragraph,
+        'Type "> " for a quote, "1. " for a numbered list, or three '
+            'backticks for a code block. In code, Enter adds a line and Enter '
+            'on an empty last line leaves the block; nothing in it is read as '
+            'a heading, a link or a tag.',
+      ),
+      (BlockType.quote, 'This block is a quote.'),
+      (BlockType.numberedItem, 'numbers follow each other'),
+      (BlockType.numberedItem, 'and start again after any other block'),
+      (BlockType.code, 'print("hello")\n# not a heading, not a tag'),
+      (BlockType.heading2, 'The slash menu'),
+      (
+        BlockType.paragraph,
+        'Type a slash at the start of a word to open a menu: choose a block '
+            'type with the arrow keys and Enter, or insert an image or a PDF '
+            'straight into the note. A cross on the image or the PDF removes '
+            'it again, and its file with it.',
+      ),
       (BlockType.heading2, 'Folders and the home screen'),
       (
         BlockType.paragraph,

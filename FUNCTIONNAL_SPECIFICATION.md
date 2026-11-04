@@ -102,7 +102,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-2.11** Images and PDFs are **copied into the app's own storage** when added. The block references the copy, not the original path. [x]
 
-**FR-2.12** Deleting a block removes its attachment if no other block uses it. [~] *(done from the home screen; not yet for media blocks inside notes)*
+**FR-2.12** Deleting a block removes its attachment if no other block uses it. [x]
 
 ---
 
@@ -125,18 +125,18 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 |---|---|---|---|
 | FR-3.7 | `# `, `## `, `### ` at block start | Heading 1/2/3 | [x] |
 | FR-3.8 | `- ` at block start | List item | [x] |
-| FR-3.9 | `1. ` at block start | Numbered list item | [ ] |
-| FR-3.10 | `> ` at block start | Quote | [ ] |
-| FR-3.11 | ` ``` ` at block start | Code block | [ ] |
+| FR-3.9 | `1. ` at block start | Numbered list item | [x] |
+| FR-3.10 | `> ` at block start | Quote | [x] |
+| FR-3.11 | ` ``` ` at block start | Code block | [~] *(monospace and multi-line done; syntax highlighting not yet)* |
 | FR-3.12 | A bare http(s) URL | Web bookmark with preview | [x] |
 | FR-3.13 | `**bold**`, `*italic*`, `` `code` `` inline | Styled inline text | [ ] |
 | FR-3.14 | `$...$` / `$$...$$` | Math | [ ] |
 
 ### 3.3 Insertion
 
-**FR-3.15** Images and PDFs can be inserted from inside a note (not only from the home screen). [ ]
+**FR-3.15** Images and PDFs can be inserted from inside a note (not only from the home screen). [x]
 
-**FR-3.16** A slash menu (`/`) lists block types and actions, filterable by typing. [ ]
+**FR-3.16** A slash menu (`/`) lists block types and actions, filterable by typing. [x]
 
 ### 3.4 Saving
 

@@ -6,6 +6,7 @@ enum BlockType {
   heading2,
   heading3,
   listItem,
+  numberedItem,
   quote,
   code,
   image,

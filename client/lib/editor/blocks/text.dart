@@ -25,6 +25,15 @@ TextStyle _resolveTextStyle(EditorBlock editorBlock, BuildContext context) {
       return textTheme.headlineMedium ?? const TextStyle(fontSize: 28);
     case BlockType.heading3:
       return textTheme.headlineSmall ?? const TextStyle(fontSize: 24);
+    case BlockType.code:
+      return (textTheme.bodyMedium ?? const TextStyle(fontSize: 14)).copyWith(
+        fontFamily: 'monospace',
+        fontFamilyFallback: const ['Menlo', 'Consolas', 'Courier'],
+      );
+    case BlockType.quote:
+      return (textTheme.bodyLarge ?? const TextStyle(fontSize: 16)).copyWith(
+        fontStyle: FontStyle.italic,
+      );
     default:
       return textTheme.bodyLarge ?? const TextStyle(fontSize: 16);
   }
@@ -32,15 +41,20 @@ TextStyle _resolveTextStyle(EditorBlock editorBlock, BuildContext context) {
 
 Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
   final hintText = _textFieldHintText(editorBlock);
-  return TextField(
+  final field = TextField(
     controller: editorBlock.controller,
     focusNode: editorBlock.focusNode,
-    inputFormatters: [
-      editorBlock.atomFormatter,
-      editorBlock.hformatter,
-      editorBlock.lformatter,
-      editorBlock.formatter,
-    ],
+    // Code is typed as is: none of the shortcuts below apply to it.
+    inputFormatters:
+        editorBlock.isCode
+            ? const []
+            : [
+              editorBlock.atomFormatter,
+              editorBlock.hformatter,
+              editorBlock.lformatter,
+              editorBlock.kformatter,
+              editorBlock.formatter,
+            ],
     maxLines: null,
     decoration: InputDecoration(
       border: InputBorder.none,
@@ -53,6 +67,7 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
       _resolveTextStyle(editorBlock, context),
     ),
     onTap: () {
+      if (editorBlock.isCode) return;
       // After a tap the controller selection is already updated.
       final offset = editorBlock.controller.selection.baseOffset;
       if (offset < 0) return;
@@ -60,4 +75,28 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
       if (title != null) editorBlock.onLinkTapped?.call(title);
     },
   );
+
+  final scheme = Theme.of(context).colorScheme;
+  switch (editorBlock.node.type) {
+    case BlockType.quote:
+      return Container(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: scheme.outline, width: 3)),
+        ),
+        padding: const EdgeInsets.only(left: 12),
+        child: field,
+      );
+    case BlockType.code:
+      return Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        padding: const EdgeInsets.all(10),
+        child: field,
+      );
+    default:
+      return field;
+  }
 }

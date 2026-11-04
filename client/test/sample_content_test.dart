@@ -143,6 +143,9 @@ void main() {
         'heading1',
         'heading2',
         'listItem',
+        'numberedItem',
+        'quote',
+        'code',
         'paragraph',
       ]),
     );

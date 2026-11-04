@@ -14,6 +14,15 @@ class CustomTextController extends TextEditingController {
     });
   }
 
+  /// Code blocks are shown as typed: no link, tag or reference styling.
+  bool _plain = false;
+
+  set plain(bool value) {
+    if (_plain == value) return;
+    _plain = value;
+    notifyListeners();
+  }
+
   /// Normalised titles (`NoteTitles.normalize`) of the links that point to no
   /// note (FR-5.7); they are drawn differently.
   Set<String> _unresolvedLinks = {};
@@ -39,6 +48,7 @@ class CustomTextController extends TextEditingController {
     required bool withComposing,
   }) {
     final text = this.text;
+    if (_plain) return TextSpan(text: text, style: style);
     final links = BlockParser.parseLinks(text);
     final tags = BlockParser.parseTags(text);
     final refs = BlockParser.parseBlockRefs(text);
