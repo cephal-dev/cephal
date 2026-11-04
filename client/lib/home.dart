@@ -7,6 +7,8 @@ import 'package:Cephal/components/search_bar.dart';
 import 'package:Cephal/components/search_results.dart';
 import 'package:Cephal/components/tag_suggestions.dart';
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -88,6 +90,46 @@ class _HomePageState extends State<HomePage> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Delete (FR-5.14)
+  // ---------------------------------------------------------------------------
+
+  /// Deleting a note or folder that holds blocks referenced from elsewhere asks
+  /// first and says how many references will break.
+  Future<void> _deleteNode(BlockNode node) async {
+    final count = await BlockReferenceDatabase.instance.countIntoSubtree(
+      node.id,
+    );
+    if (count > 0) {
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder:
+            (context) => AlertDialog(
+              title: const Text('Delete referenced content?'),
+              content: Text(
+                'Blocks in this item are referenced in $count '
+                '${count == 1 ? 'block' : 'blocks'} elsewhere. '
+                '${count == 1 ? 'That reference' : 'Those references'} will '
+                'show "Deleted block".',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Delete'),
+                ),
+              ],
+            ),
+      );
+      if (ok != true) return;
+    }
+    await stateManager.deleteNode(node);
   }
 
   // ---------------------------------------------------------------------------
@@ -176,7 +218,7 @@ class _HomePageState extends State<HomePage> {
                                     key: ValueKey(stateManager.currentFolderId),
                                     nodes: stateManager.nodes,
                                     isGridView: stateManager.isGridView,
-                                    onDelete: stateManager.deleteNode,
+                                    onDelete: _deleteNode,
                                     onTap:
                                         (context, order, {node}) =>
                                             navigationService.navigateToEditor(

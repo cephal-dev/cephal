@@ -60,20 +60,16 @@ class _MlKitOcrService implements OcrService {
     final inputImage = InputImage.fromFilePath(imagePath);
     final recognized = await _recognizer.processImage(inputImage);
 
-    final blocks = recognized.blocks
-        .expand((b) => b.lines)
-        .map(
-          (line) => OcrBlock(
-            text: line.text,
-            boundingBox: line.boundingBox,
-          ),
-        )
-        .toList();
+    final blocks =
+        recognized.blocks
+            .expand((b) => b.lines)
+            .map(
+              (line) =>
+                  OcrBlock(text: line.text, boundingBox: line.boundingBox),
+            )
+            .toList();
 
-    return OcrResult(
-      text: recognized.text,
-      blocks: blocks,
-    );
+    return OcrResult(text: recognized.text, blocks: blocks);
   }
 
   @override
@@ -110,16 +106,17 @@ class _TesseractOcrService implements OcrService {
     }
 
     final text = (result.stdout as String).trim();
-    final blocks = text
-        .split('\n')
-        .where((l) => l.trim().isNotEmpty)
-        .map(
-          (line) => OcrBlock(
-            text: line,
-            boundingBox: Rect.zero, // CLI stdout mode has no bbox info
-          ),
-        )
-        .toList();
+    final blocks =
+        text
+            .split('\n')
+            .where((l) => l.trim().isNotEmpty)
+            .map(
+              (line) => OcrBlock(
+                text: line,
+                boundingBox: Rect.zero, // CLI stdout mode has no bbox info
+              ),
+            )
+            .toList();
 
     return OcrResult(text: text, blocks: blocks);
   }

@@ -42,15 +42,15 @@ class BlockParser {
   static final _blockRefPattern = RegExp(r'\(\(([A-Za-z0-9-]+)\)\)');
 
   /// Every `[[...]]` span in [text], in order.
-  static List<ParsedToken> parseLinks(String text) => _tokens(_linkPattern, text);
+  static List<ParsedToken> parseLinks(String text) =>
+      _tokens(_linkPattern, text);
 
   /// Note titles referenced by `[[...]]` in [text], trimmed, in order, with
   /// duplicates preserved. Empty titles are skipped.
   static List<String> extractLinkTitles(String text) =>
-      parseLinks(text)
-          .map((t) => t.value.trim())
-          .where((t) => t.isNotEmpty)
-          .toList();
+      parseLinks(
+        text,
+      ).map((t) => t.value.trim()).where((t) => t.isNotEmpty).toList();
 
   /// The title of the `[[...]]` span that contains [offset], or null.
   static String? linkTitleAtOffset(String text, int offset) {
@@ -58,6 +58,36 @@ class BlockParser {
       if (offset > token.start && offset <= token.end) return token.value;
     }
     return null;
+  }
+
+  /// The `[[link]]` or `((block ref))` that ends exactly at [offset], or null
+  /// (FR-5.6: Backspace right after it deletes it as a unit).
+  static ParsedToken? atomEndingAt(String text, int offset) {
+    for (final t in [...parseLinks(text), ...parseBlockRefs(text)]) {
+      if (t.end == offset) return t;
+    }
+    return null;
+  }
+
+  /// The `[[link]]` or `((block ref))` that starts exactly at [offset], or null
+  /// (FR-5.6: Delete right before it deletes it as a unit).
+  static ParsedToken? atomStartingAt(String text, int offset) {
+    for (final t in [...parseLinks(text), ...parseBlockRefs(text)]) {
+      if (t.start == offset) return t;
+    }
+    return null;
+  }
+
+  /// The block id when the whole of [text] (ignoring spaces) is one
+  /// `((block-id))`, else null. Such a block is shown as a transclusion.
+  static String? wholeBlockRef(String text) {
+    final trimmed = text.trim();
+    final refs = parseBlockRefs(trimmed);
+    return refs.length == 1 &&
+            refs.single.start == 0 &&
+            refs.single.end == trimmed.length
+        ? refs.single.value
+        : null;
   }
 
   /// Every `#tag` span in [text], in order. [ParsedToken.value] has no `#`.
@@ -157,6 +187,53 @@ class BlockParser {
   /// Distinct block ids referenced by `((...))` in [text].
   static List<String> extractBlockRefIds(String text) =>
       parseBlockRefs(text).map((t) => t.value).toSet().toList();
+
+  static bool _isWordChar(String ch) =>
+      RegExp(r'[\p{L}\p{N}_#/]', unicode: true).hasMatch(ch);
+
+  /// Occurrences of [title] in [text] as plain words (FR-5.9): case-insensitive,
+  /// not part of a longer word, not inside a `[[link]]`.
+  static List<ParsedToken> findMentions(String text, String title) {
+    final wanted = title.trim();
+    if (wanted.isEmpty) return [];
+    final links = parseLinks(text);
+    final haystack = text.toLowerCase();
+    final needle = wanted.toLowerCase();
+    // Lower-casing may change the length of exotic characters; offsets would
+    // then be wrong, so give up rather than rewrite the wrong text.
+    if (haystack.length != text.length) return [];
+
+    final found = <ParsedToken>[];
+    var from = 0;
+    while (true) {
+      final i = haystack.indexOf(needle, from);
+      if (i < 0) break;
+      final end = i + needle.length;
+      from = end;
+      final before = i > 0 ? text[i - 1] : '';
+      final after = end < text.length ? text[end] : '';
+      if (before.isNotEmpty && _isWordChar(before)) continue;
+      if (after.isNotEmpty && _isWordChar(after)) continue;
+      if (links.any((l) => i < l.end && end > l.start)) continue;
+      found.add(ParsedToken(i, end, text.substring(i, end)));
+    }
+    return found;
+  }
+
+  /// [text] with every plain mention of [noteTitle] turned into
+  /// `[[noteTitle]]` (FR-5.9). The link uses the note's own spelling.
+  static String linkMentions(String text, String noteTitle) {
+    final buffer = StringBuffer();
+    var last = 0;
+    for (final m in findMentions(text, noteTitle)) {
+      buffer
+        ..write(text.substring(last, m.start))
+        ..write('[[${noteTitle.trim()}]]');
+      last = m.end;
+    }
+    buffer.write(text.substring(last));
+    return buffer.toString();
+  }
 
   /// Returns [text] with every `[[oldTitle]]` replaced by `[[newTitle]]`
   /// (titles compared case-insensitively, ignoring surrounding spaces).

@@ -137,11 +137,12 @@ void main() {
       final migrated = await store.migrateLegacy(db);
 
       expect(migrated, 1);
-      final row = (await db.query(
-        'block_content',
-        where: 'block_id = ?',
-        whereArgs: ['i1'],
-      )).single;
+      final row =
+          (await db.query(
+            'block_content',
+            where: 'block_id = ?',
+            whereArgs: ['i1'],
+          )).single;
       final reference = row['content'] as String;
       expect(AttachmentStore.isManaged(reference), isTrue);
       expect(await File(store.resolve(reference)).readAsString(), 'legacy');

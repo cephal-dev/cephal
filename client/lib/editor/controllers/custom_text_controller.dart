@@ -1,4 +1,5 @@
 import 'package:Cephal/editor/formatters/header.dart';
+import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,19 @@ class CustomTextController extends TextEditingController {
     headerState.addListener(() {
       notifyListeners();
     });
+  }
+
+  /// Normalised titles (`NoteTitles.normalize`) of the links that point to no
+  /// note (FR-5.7); they are drawn differently.
+  Set<String> _unresolvedLinks = {};
+
+  set unresolvedLinks(Set<String> titles) {
+    if (_unresolvedLinks.length == titles.length &&
+        _unresolvedLinks.containsAll(titles)) {
+      return;
+    }
+    _unresolvedLinks = titles;
+    notifyListeners();
   }
 
   /// Returns the note title if [offset] falls inside a [[...]] span, else null.
@@ -27,8 +41,9 @@ class CustomTextController extends TextEditingController {
     final text = this.text;
     final links = BlockParser.parseLinks(text);
     final tags = BlockParser.parseTags(text);
+    final refs = BlockParser.parseBlockRefs(text);
 
-    if (links.isEmpty && tags.isEmpty) {
+    if (links.isEmpty && tags.isEmpty && refs.isEmpty) {
       return TextSpan(text: text, style: style);
     }
 
@@ -41,6 +56,15 @@ class CustomTextController extends TextEditingController {
       decoration: TextDecoration.underline,
       decorationColor: scheme.primary,
     );
+    final unresolvedStyle = linkStyle.copyWith(
+      color: scheme.error,
+      decorationColor: scheme.error,
+      decorationStyle: TextDecorationStyle.dashed,
+    );
+    final refStyle = (style ?? const TextStyle()).copyWith(
+      color: scheme.tertiary,
+      fontStyle: FontStyle.italic,
+    );
     final tagStyle = (style ?? const TextStyle()).copyWith(
       color: scheme.tertiary,
     );
@@ -48,8 +72,17 @@ class CustomTextController extends TextEditingController {
     // Tags inside links are already excluded by the parser, so the two kinds
     // of span never overlap.
     final styled = <(ParsedToken, TextStyle)>[
-      for (final t in links) (t, linkStyle),
+      for (final t in links)
+        (
+          t,
+          _unresolvedLinks.contains(NoteTitles.normalize(t.value))
+              ? unresolvedStyle
+              : linkStyle,
+        ),
       for (final t in tags) (t, tagStyle),
+      // A reference inside a sentence stays visible as such; a block that is
+      // only a reference is drawn as a card instead.
+      for (final t in refs) (t, refStyle),
     ]..sort((a, b) => a.$1.start.compareTo(b.$1.start));
 
     final spans = <InlineSpan>[];

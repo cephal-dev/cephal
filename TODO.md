@@ -32,7 +32,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-2.4 Cycle detection when moving folders
 - [x] FR-2.5 Cascade delete (confirmation not verified)
 - [x] FR-2.8 Creation / modification dates stored
-- [x] FR-11.6 Additive DB migrations (currently version 7; migrations are not reversible, so back up before testing on real data)
+- [x] FR-11.6 Additive DB migrations (currently version 8; migrations are not reversible, so back up before testing on real data)
 - [x] FR-2.6 Unique note titles (case-insensitive, trimmed): checked on save with an edit / "Title (2)" dialog; DB v5 migration renames existing duplicates. Rename UI and link rewriting are FR-5.5
 - [ ] FR-2.8 UI to show creation / modification dates
 - [~] FR-2.9 Custom properties: data layer is now live (`block_property` table created by DB v7, `BlockPropertyDatabase.setValue/getValue/findBlockWith`) and used internally (Inbox marker, extracted text); **no user-facing property panel yet**, not searchable
@@ -87,16 +87,16 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-5.3 Tap a link to navigate (saves first)
 - [x] FR-5.4 Links indexed on save (`links` table, `LinkDatabase`)
 - [x] FR-5.5 Renaming a note (editing its title) rewrites `[[Old]]` to `[[New]]` in all linking blocks, in the same transaction as the save; open editors update their in-memory blocks through `NoteRenameEvents`. Case changes count as a rename
-- [ ] FR-5.6 Backspace deletes a link as a unit (the `LinkFormatter` file no longer exists)
-- [ ] FR-5.7 Unresolved links shown distinctly; activating offers to create the note
+- [x] FR-5.6 Backspace right after a `[[link]]` or `((reference))` deletes all of it, and Delete right before it too (`AtomDeleteFormatter`, works on hardware and soft keyboards)
+- [x] FR-5.7 A link to a title with no note is drawn dashed in the error colour; activating it offers to create the note (in the folder of the current note, the Inbox at the root) and opens it. Checked 0.5 s after typing stops, on opening, and after a rename
 - [x] FR-5.8 Backlinks panel at the bottom of a note (grouped by source note, block text as context, tap to navigate; hidden when empty)
-- [ ] FR-5.9 Linked mentions (unlinked occurrences of the title) with "link it" action
-- [ ] FR-5.10 `((` block search and insert `((block-id))`
-- [ ] FR-5.11 Render a reference inline with a transclusion indicator
-- [ ] FR-5.12 Edits to a transcluded block go to the original and show everywhere
-- [ ] FR-5.13 Reference count on a block, with jump to each reference
-- [ ] FR-5.14 Delete a referenced block: confirm, show the count, render broken references as "deleted block"
-- [ ] `block_references` table
+- [x] FR-5.9 "Unlinked mentions" section under the backlinks: whole-word, case-insensitive mentions in other notes (never a note's title block); "Link" rewrites them to `[[Title]]` (text, full-text index, links table) and open editors follow (`BlockTextEvents`)
+- [x] FR-5.10 `((` opens a block search (text blocks only: never a note title, a reference or the block itself) and inserts `((block-id))`
+- [~] FR-5.11 A block that is only `((id))` is drawn as a card with the original's text and its note name. **A reference inside a sentence is not transcluded**: it stays as raw `((id))` text in italics (replacing text in a text field would break cursor offsets)
+- [x] FR-5.12 Editing the card edits the original: in memory when it is in the same note, in the database otherwise (text, full-text index, tags, links, references), and open editors follow (`BlockTextEvents`)
+- [~] FR-5.13 A referenced block shows a link badge with the count (refreshed on opening, after each save and after coming back from another note); tapping it lists the referencing blocks and opens their note. **Opening goes to the note, not scrolled to the block**
+- [x] FR-5.14 Deleting a referenced block in a note (empty block or merge) or a note / folder from the home screen asks first and says how many references will break; references to a deleted block read "Deleted block"
+- [x] `block_references` table (DB v8, no foreign key on the target so a reference survives its target; backfilled at migration; rebuilt on each save)
 - [x] `BlockParser` (`lib/utils/block_parser.dart`) centralises `[[...]]`, `#tag`, `((ref))` parsing and link renaming; the editor and text controller use it
 
 ## 5. Tags and properties (spec 6)
@@ -198,12 +198,13 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 111 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
+- [x] Tests: 153 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code
 - [x] `plan.md`, `client/CODE_IMPROVEMENTS_SUMMARY.md` and the empty `client/TODO.md` removed (merged here and into the spec)
 - [x] Unused dependencies `english_words` and `image_picker` removed
 - [ ] More tests: `BlockRepository`, search ranking, the editor and home screens (widget tests need the database singleton, see `BlockDatabase.useDatabaseForTesting`), navigation
+- [x] First launch creates a "Getting started" folder with two example notes that explain and use every feature (`SampleContent`, only on a brand-new database, never again once deleted; text is English until the i18n work, FR-14.1). Keep it in sync when a feature lands
 - [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev` and `local-p2p-sync` once their work is merged or abandoned
 - [ ] Delete the merged branches that are still on `origin`: `chore/housekeeping`, `feat/foundations`, `feat/backlinks-rename`, `feat/tags`, `feat/capture` (and `feat/capture` locally)

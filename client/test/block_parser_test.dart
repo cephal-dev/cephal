@@ -47,7 +47,10 @@ void main() {
     });
 
     test('does not match inside words, urls or headings without a tag', () {
-      expect(BlockParser.extractTags('a#b http://x.com/#frag # space'), isEmpty);
+      expect(
+        BlockParser.extractTags('a#b http://x.com/#frag # space'),
+        isEmpty,
+      );
     });
 
     test('reports offsets without the hash in value', () {
@@ -65,7 +68,11 @@ void main() {
 
     test('renameTag renames the tag and its children, case-insensitively', () {
       expect(
-        BlockParser.renameTag('#Idea #idea/sub #ideal #other', 'idea', 'thought'),
+        BlockParser.renameTag(
+          '#Idea #idea/sub #ideal #other',
+          'idea',
+          'thought',
+        ),
         '#thought #thought/sub #ideal #other',
       );
     });
@@ -82,10 +89,7 @@ void main() {
         BlockParser.openTagBefore('note #idea/su', 13),
         const ParsedToken(5, 13, 'idea/su'),
       );
-      expect(
-        BlockParser.openTagBefore('#', 1),
-        const ParsedToken(0, 1, ''),
-      );
+      expect(BlockParser.openTagBefore('#', 1), const ParsedToken(0, 1, ''));
     });
 
     test('openTagBefore is null after a space, inside a link or in a word', () {
@@ -112,13 +116,45 @@ void main() {
   group('block references', () {
     test('extracts distinct ids', () {
       expect(
-        BlockParser.extractBlockRefIds('((abc-123)) and ((def)) and ((abc-123))'),
+        BlockParser.extractBlockRefIds(
+          '((abc-123)) and ((def)) and ((abc-123))',
+        ),
         ['abc-123', 'def'],
       );
     });
 
     test('ignores single parentheses and empty refs', () {
       expect(BlockParser.extractBlockRefIds('(a) (()) ((a b))'), isEmpty);
+    });
+  });
+
+  group('mentions', () {
+    test('finds whole-word, case-insensitive occurrences', () {
+      expect(
+        BlockParser.findMentions(
+          'Rust, rust and trust',
+          'rust',
+        ).map((t) => t.start),
+        [0, 6],
+      );
+    });
+
+    test('ignores text inside a link and tags or paths around it', () {
+      expect(
+        BlockParser.findMentions('[[Rust]] #rust a/rust', 'rust'),
+        isEmpty,
+      );
+    });
+
+    test('linkMentions uses the title spelling of the note', () {
+      expect(
+        BlockParser.linkMentions('about rust and Rust', 'Rust'),
+        'about [[Rust]] and [[Rust]]',
+      );
+    });
+
+    test('an empty title never matches', () {
+      expect(BlockParser.findMentions('anything', '  '), isEmpty);
     });
   });
 }

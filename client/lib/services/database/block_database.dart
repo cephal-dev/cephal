@@ -1,9 +1,11 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
+import 'package:Cephal/services/sample_content.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
@@ -18,8 +20,7 @@ class BlockDatabase {
 
   /// Lets tests run the singleton services against an in-memory database.
   @visibleForTesting
-  static void useDatabaseForTesting(Database? database) =>
-      _database = database;
+  static void useDatabaseForTesting(Database? database) => _database = database;
 
   Future<Database> get database async {
     if (_database != null) return _database!;
@@ -29,16 +30,30 @@ class BlockDatabase {
 
   Future<Database> _initDatabase() async {
     final path = join(await getDatabasesPath(), 'pkm_database.db');
-    return await openDatabase(
+    var isNew = false;
+    final db = await openDatabase(
       path,
-      version: 7,
+      version: 8,
       onConfigure: _onConfigure,
-      onCreate: onCreate,
+      onCreate: (db, version) async {
+        await onCreate(db, version);
+        isNew = true;
+      },
       onUpgrade: _onUpgrade,
       onOpen: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
     );
+
+    // First launch only: an existing user never gets it back after deleting it.
+    if (isNew) {
+      try {
+        await SampleContent.seed(db);
+      } catch (e) {
+        debugPrint('Sample content failed: $e');
+      }
+    }
+    return db;
   }
 
   /// Write-ahead logging makes a commit cost well under a millisecond instead
@@ -104,6 +119,11 @@ class BlockDatabase {
       // The block_property table was declared but never created.
       await BlockPropertyDatabase.onCreate(db, newVersion);
     }
+    if (oldVersion < 8) {
+      // Block references (FR-5.10 to FR-5.14).
+      await BlockReferenceDatabase.onCreate(db, newVersion);
+      await BlockReferenceDatabase.backfill(db);
+    }
     if (oldVersion < 6) {
       // Tags (FR-6.x): index the tags already typed in existing blocks.
       await TagDatabase.onCreate(db, newVersion);
@@ -135,6 +155,7 @@ class BlockDatabase {
     await LinkDatabase.onCreate(db, version);
     await TagDatabase.onCreate(db, version);
     await BlockPropertyDatabase.onCreate(db, version);
+    await BlockReferenceDatabase.onCreate(db, version);
 
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_block_content_block_id ON block_content(block_id)',

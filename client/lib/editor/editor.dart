@@ -4,6 +4,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
@@ -53,7 +54,8 @@ class _EditorState extends State<Editor> {
     _initialChildIds = (widget.node.children ?? []).map((n) => n.id).toSet();
     _savedTitle = widget.node.blockContent.content?.trim() ?? '';
     _renameSubscription = NoteRenameEvents.stream.listen(
-      (e) => _editorKey.currentState?.renameLinkInBlocks(e.oldTitle, e.newTitle),
+      (e) =>
+          _editorKey.currentState?.renameLinkInBlocks(e.oldTitle, e.newTitle),
     );
   }
 
@@ -121,6 +123,14 @@ class _EditorState extends State<Editor> {
           child.id: BlockParser.extractTags(child.blockContent.content ?? ''),
       });
 
+      // 5. Index the block references (FR-5.10).
+      await BlockReferenceDatabase.syncRefs(txn, {
+        for (final child in currentChildren)
+          child.id: BlockParser.extractBlockRefIds(
+            child.blockContent.content ?? '',
+          ),
+      });
+
       if (renamedFrom != null) {
         await LinkDatabase.rewriteLinkText(txn, renamedFrom, newTitle);
       }
@@ -151,10 +161,9 @@ class _EditorState extends State<Editor> {
     await LinkDatabase.instance.syncLinksForBlocks({
       for (final child in currentChildren)
         child.id:
-            BlockParser.extractLinkTitles(child.blockContent.content ?? '')
-                .map((t) => titleToId[t])
-                .whereType<String>()
-                .toList(),
+            BlockParser.extractLinkTitles(
+              child.blockContent.content ?? '',
+            ).map((t) => titleToId[t]).whereType<String>().toList(),
     });
 
     if (renamedFrom != null) {
@@ -165,7 +174,10 @@ class _EditorState extends State<Editor> {
   Future<void> _save() {
     _autosaveTimer?.cancel();
     // A failed save must not block the ones after it.
-    final run = _saveQueue.catchError((_) {}).then((_) => _persistNote());
+    final run = _saveQueue
+        .catchError((_) {})
+        .then((_) => _persistNote())
+        .then((_) => _editorKey.currentState?.refreshReferenceCounts());
     _saveQueue = run;
     return run;
   }
@@ -355,6 +367,7 @@ class _EditorState extends State<Editor> {
             BacklinksPanel(
               key: ValueKey('backlinks-${widget.node.id}-$_backlinksVersion'),
               noteId: widget.node.id,
+              noteTitle: _savedTitle,
               onOpenNote: _onNavigateToNote,
             ),
           ],

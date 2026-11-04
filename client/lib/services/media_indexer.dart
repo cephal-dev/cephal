@@ -47,8 +47,7 @@ class MediaIndexer {
   }
 
   /// All the text of the PDF at [path], extracted in a background isolate.
-  static Future<String> pdfText(String path) =>
-      compute(_extractPdfText, path);
+  static Future<String> pdfText(String path) => compute(_extractPdfText, path);
 
   /// Collapses whitespace and bounds the length.
   @visibleForTesting

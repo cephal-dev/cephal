@@ -73,12 +73,13 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `tree_node.dart` — generic tree node with child unloading; `node.dart` and `workspace.dart` are empty placeholders
 
 - **`client/lib/services/`** — Data and app services
-  - `database/` — `BlockDatabase` (owns the DB, version 7, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase` — singletons via `instance`
+  - `database/` — `BlockDatabase` (owns the DB, version 8, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase`, `BlockReferenceDatabase` (`block_references`, `((id))` references, transclusion lookups, mentions' sibling of links) — singletons via `instance`
   - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory`
   - `home_state_manager.dart` — home screen state (current folder and chain, drag state, delete, move)
   - `navigation_service.dart` — note/folder/PDF navigation
   - `media_picker_service.dart` — image and PDF picking
   - `share_handler_service.dart` — receives content shared by other apps (including content received while the app was closed)
+  - `sample_content.dart` — the "Getting started" folder and two example notes created on the first launch (new database only); update its text when a user-facing feature changes
   - `capture_service.dart` — Inbox folder, notes/bookmarks/media created from shared or captured content
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
@@ -89,9 +90,9 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `rich_text_editor.dart` — `RichTextEditor`; owns the list of `EditorBlock`, handles Enter/Backspace, reorder via `ReorderableListView`, `[[` link overlay and link rendering
   - `editor_block.dart` — UI wrapper for one block; `CustomTextController`, `FocusNode`, formatters; URL detection converts the block to `webbookmark`
   - `blocks/` — per-type renderers: `text`, `bookmark` (`AnyLinkPreview`), `image`, `document` (PDF card), and the `block` dispatcher
-  - `widgets/link_search_overlay.dart` — `[[` autocomplete overlay
+  - `widgets/link_search_overlay.dart` — `[[` autocomplete overlay; `block_search_overlay.dart` — `((` block search; `transclusion_card.dart` — a block that is only `((id))`, editable, edits the original
   - `controllers/custom_text_controller.dart` — `TextEditingController` with header state and link styling
-  - `formatters/` — `header.dart` (`# `, `## `, `### `), `list.dart` (`- `), `enterkey.dart` (Enter creates a block)
+  - `formatters/` — `atom_delete.dart` (Backspace/Delete removes a link or reference as a unit), `header.dart` (`# `, `## `, `### `), `list.dart` (`- `), `enterkey.dart` (Enter creates a block)
 
 - **`client/lib/components/`** — Shared UI widgets
   - `home_app_bar.dart`, `breadcrumb.dart`, `breadcrumb_item.dart` — app bar and folder breadcrumbs (drop targets)
@@ -129,13 +130,14 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - Database singletons are reached through `BlockRepository` and services
 - Editor state is local `StatefulWidget` state inside `RichTextEditor`
 
-### Database Schema (SQLite, version 7)
+### Database Schema (SQLite, version 8)
 
 - `block` (id, parent_id, type, order, created_at, updated_at)
 - `block_content` (id, block_id, content, timestamps)
 - `block_content_fts` — FTS5 virtual table over block content, queried with bm25 weighted by block type
 - `links` — resolved `[[Note]]` links between blocks and notes
 - `block_tags` (block_id, tag) — index of the `#tags` in each child block; rebuilt on save, the block text is the source of truth
+- `block_references` (source_block_id, target_block_id) — index of the `((block-id))` in each block; rebuilt on save, no foreign key on the target so a reference outlives it (shown as "Deleted block")
 - `block_property` (id, block_id, key, value, timestamps) — internal use: `system = inbox` marks the Inbox folder, `extracted_text` holds OCR / PDF text. No user-facing UI yet
 
 Migrations are additive.
