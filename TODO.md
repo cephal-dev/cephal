@@ -65,7 +65,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [ ] FR-3.15 Insert image / PDF from inside a note
 - [ ] FR-3.16 Slash menu (`/`)
 - [~] FR-3.19 Desktop keyboard shortcuts: Ctrl/Cmd+N (quick note) done; search, move block and indent still missing
-- [ ] Do not save a note nobody typed in: an abandoned quick note (and an abandoned "new note") is saved empty, which clutters the Inbox
+- [x] A new note nobody typed in is not saved (abandoned quick notes no longer clutter the Inbox); an existing note that is emptied is still saved
 - [ ] Decide whether a formatting toolbar returns: the editor `AppBar` is now empty and the old toolbar is gone
 
 ## 3. Organisation and navigation (spec 4)
@@ -198,7 +198,7 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 106 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
+- [x] Tests: 111 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code

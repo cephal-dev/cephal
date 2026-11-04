@@ -93,6 +93,27 @@ void main() {
     });
   });
 
+  group('BlockNode.hasNoText', () {
+    test('a new note has no text', () {
+      expect(BlockNode.NoteFromScratch(0).hasNoText, isTrue);
+    });
+
+    test('spaces only count as empty', () {
+      final note = BlockNode.NoteFromScratch(0);
+      note.children!.first.blockContent.content = '  \n ';
+
+      expect(note.hasNoText, isTrue);
+    });
+
+    test('any text in any block counts', () {
+      final note = BlockNode.NoteFromScratch(0);
+      note.children!.add(BlockNode.paragraphFromScratch(1));
+      note.children!.last.blockContent.content = 'hello';
+
+      expect(note.hasNoText, isFalse);
+    });
+  });
+
   group('BlockContent.merge', () {
     test('appends non-empty content', () {
       final a = _content('a', 'Hello ');

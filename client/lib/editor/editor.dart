@@ -63,6 +63,14 @@ class _EditorState extends State<Editor> {
     // Never rewrite a non-note block: its content is not a title.
     if (widget.node.type != BlockType.note) return;
 
+    // A note nobody typed in is not worth keeping (an abandoned quick note
+    // would only clutter the Inbox). A saved note that is emptied is still
+    // saved: the user did that on purpose.
+    if (widget.node.hasNoText &&
+        await BlockDatabase.instance.getBlockById(widget.node.id) == null) {
+      return;
+    }
+
     final children = widget.node.children ?? [];
     widget.node.blockContent.content =
         children.isNotEmpty ? children.first.blockContent.content : null;
