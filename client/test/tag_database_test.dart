@@ -113,6 +113,22 @@ void main() {
     });
   });
 
+  group('noteIdsForTags', () {
+    test('a single tag includes nested tags', () async {
+      expect(await TagDatabase.noteIdsForTags(db, ['topic']), {'n1', 'n2'});
+      expect(await TagDatabase.noteIdsForTags(db, ['topic/sub']), {'n1'});
+    });
+
+    test('several tags must all be present (AND)', () async {
+      expect(await TagDatabase.noteIdsForTags(db, ['topic', 'idea']), {'n1'});
+      expect(await TagDatabase.noteIdsForTags(db, ['idea', 'nope']), isEmpty);
+    });
+
+    test('no tag gives no note', () async {
+      expect(await TagDatabase.noteIdsForTags(db, []), isEmpty);
+    });
+  });
+
   group('blocksForTag', () {
     test('includes nested tags and groups by note', () async {
       final blocks = await TagDatabase.blocksForTag(db, 'topic');

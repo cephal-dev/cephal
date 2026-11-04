@@ -1,4 +1,5 @@
 import 'package:Cephal/components/breadcrumb.dart';
+import 'package:Cephal/components/tag_filter_bar.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -62,6 +63,15 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
               )
               : null,
       actions: [
+        IconButton(
+          icon: Icon(
+            stateManager.isTagFiltering
+                ? Icons.filter_alt
+                : Icons.filter_alt_outlined,
+          ),
+          onPressed: () => showTagFilterSheet(context, stateManager),
+          tooltip: 'Filter by tag',
+        ),
         IconButton(
           icon: const Icon(Icons.sell_outlined),
           onPressed:

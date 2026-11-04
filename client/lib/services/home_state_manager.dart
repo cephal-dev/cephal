@@ -5,6 +5,7 @@ import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/tag_database.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -24,6 +25,7 @@ class HomeStateManager with ChangeNotifier {
   bool _isGridView = true;
   bool _isDragging = false;
   Timer? _searchDebounce;
+  final List<String> _activeTags = [];
 
   // GETTERS
   List<BlockNode> get nodes => _nodes;
@@ -36,6 +38,8 @@ class HomeStateManager with ChangeNotifier {
   bool get isSearching => _isSearching;
   bool get isGridView => _isGridView;
   bool get isDragging => _isDragging;
+  List<String> get activeTags => List.unmodifiable(_activeTags);
+  bool get isTagFiltering => _activeTags.isNotEmpty;
 
   void setDragging(bool value) {
     if (_isDragging == value) return;
@@ -83,7 +87,39 @@ class HomeStateManager with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Adds or removes [tag] from the home filter (FR-6.5). With several tags a
+  /// note must carry all of them; the list then shows matching notes from
+  /// every folder.
+  Future<void> toggleTagFilter(String tag) async {
+    if (!_activeTags.remove(tag)) _activeTags.add(tag);
+    await refreshCurrentView();
+  }
+
+  Future<void> clearTagFilter() async {
+    if (_activeTags.isEmpty) return;
+    _activeTags.clear();
+    await refreshCurrentView();
+  }
+
+  Future<void> _loadTagFiltered() async {
+    final ids = await TagDatabase.instance.getNoteIdsForTags(_activeTags);
+    final blocks = [
+      for (final block in await BlockDatabase.instance.listHomeBlocks())
+        if (ids.contains(block.id)) block,
+    ];
+    final contents = await BlockContentDatabase.instance.selectListBlockContent(
+      blocks,
+    );
+    final byBlock = {for (final c in contents) c.blockId: c};
+    _nodes = [
+      for (final block in blocks)
+        BlockNode.fromBlockAndContent(block, byBlock[block.id]!),
+    ];
+    notifyListeners();
+  }
+
   Future<void> refreshCurrentView() async {
+    if (_activeTags.isNotEmpty) return _loadTagFiltered();
     debugPrint(
       'Refreshing current view - folder stack empty: ${_folderStack.isEmpty}',
     );
