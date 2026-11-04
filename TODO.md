@@ -1,6 +1,6 @@
 # Cephal — TODO
 
-Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (aa453e6, after PR #56).
+Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (ae919bb, after PR #59).
 
 Legend: `[x]` done · `[~]` partial (details inline) · `[ ]` not started
 
@@ -21,7 +21,7 @@ Everything is in scope for v1 unless marked **Later**.
 9. Semantic search
 10. Graph views
 11. CRDT design, then P2P sync
-12. i18n, accessibility, performance hardening
+12. ~~i18n~~ (done, FR-14.1); accessibility (FR-14.3), performance hardening
 
 ---
 
@@ -198,7 +198,7 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 200 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
+- [x] Tests: 206 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code
