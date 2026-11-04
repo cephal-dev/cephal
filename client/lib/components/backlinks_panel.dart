@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/backlink.dart';
 import 'package:Cephal/services/database/link_database.dart';
 
@@ -57,8 +58,12 @@ class _BacklinksPanelState extends State<BacklinksPanel> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _section('Backlinks', _backlinks),
-        _section('Unlinked mentions', _mentions, canLink: true),
+        _section(AppLocalizations.of(context).backlinks, _backlinks),
+        _section(
+          AppLocalizations.of(context).unlinkedMentions,
+          _mentions,
+          canLink: true,
+        ),
       ],
     );
   }
@@ -108,7 +113,7 @@ class _BacklinksPanelState extends State<BacklinksPanel> {
           showTitle
               ? Text(
                 backlink.sourceNoteTitle.isEmpty
-                    ? 'Untitled'
+                    ? AppLocalizations.of(context).untitled
                     : backlink.sourceNoteTitle,
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: theme.colorScheme.primary,
@@ -124,7 +129,7 @@ class _BacklinksPanelState extends State<BacklinksPanel> {
           canLink
               ? TextButton(
                 onPressed: () => _linkMention(backlink),
-                child: const Text('Link'),
+                child: Text(AppLocalizations.of(context).link),
               )
               : null,
       onTap: () => widget.onOpenNote(backlink.sourceNoteId),

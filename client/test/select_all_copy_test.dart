@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
@@ -75,7 +76,11 @@ void main() {
       },
     );
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: RichTextEditor(node: _note()))),
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: RichTextEditor(node: _note())),
+      ),
     );
     await tester.pump();
     await tester.tap(find.text('first'));

@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'dart:io';
 
 import 'package:Cephal/editor/editor.dart';
@@ -36,7 +37,11 @@ BlockNode _note(List<(BlockType, String)> blocks, {String id = 'n1'}) =>
 
 Future<void> _pumpEditor(WidgetTester tester, BlockNode note) async {
   await tester.pumpWidget(
-    MaterialApp(home: Scaffold(body: RichTextEditor(node: note))),
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: RichTextEditor(node: note)),
+    ),
   );
   await tester.pump();
 }
@@ -414,6 +419,9 @@ Future<void> _back(WidgetTester tester) async {
 Future<void> _openRoute(WidgetTester tester, BlockNode node) async {
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+
       home: Builder(
         builder:
             (context) => TextButton(

@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
@@ -60,7 +61,13 @@ BlockNode _note(String id, List<String> paragraphs) => BlockNode(
 );
 
 Future<void> _open(WidgetTester tester, BlockNode node) async {
-  await tester.pumpWidget(MaterialApp(home: Editor(node: node)));
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Editor(node: node),
+    ),
+  );
   // Real database I/O: let it finish, then paint.
   for (var i = 0; i < 20; i++) {
     await Future<void>.delayed(const Duration(milliseconds: 25));

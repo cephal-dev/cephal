@@ -1,0 +1,674 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_en.dart';
+import 'app_localizations_fr.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('fr'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal'**
+  String get appTitle;
+
+  /// No description provided for @notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notes;
+
+  /// No description provided for @untitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get untitled;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @create.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get create;
+
+  /// No description provided for @rename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get rename;
+
+  /// No description provided for @link.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get link;
+
+  /// No description provided for @remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get remove;
+
+  /// No description provided for @tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get tags;
+
+  /// No description provided for @back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
+  /// No description provided for @clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clear;
+
+  /// No description provided for @search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search…'**
+  String get search;
+
+  /// No description provided for @removeTagFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove #{tag}'**
+  String removeTagFilter(String tag);
+
+  /// No description provided for @noResultsFor.
+  ///
+  /// In en, this message translates to:
+  /// **'No results for \"{query}\"'**
+  String noResultsFor(String query);
+
+  /// No description provided for @createFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Create folder'**
+  String get createFolder;
+
+  /// No description provided for @enterFolderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name'**
+  String get enterFolderName;
+
+  /// No description provided for @failedToCreateFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to create folder: {error}'**
+  String failedToCreateFolder(String error);
+
+  /// No description provided for @toggleTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle theme'**
+  String get toggleTheme;
+
+  /// No description provided for @toggleView.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle view'**
+  String get toggleView;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// No description provided for @languageSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System language'**
+  String get languageSystem;
+
+  /// No description provided for @moveToRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to root level'**
+  String get moveToRoot;
+
+  /// No description provided for @newNote.
+  ///
+  /// In en, this message translates to:
+  /// **'New note'**
+  String get newNote;
+
+  /// No description provided for @quickNoteInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick note (Inbox)'**
+  String get quickNoteInbox;
+
+  /// No description provided for @addImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add image'**
+  String get addImage;
+
+  /// No description provided for @addPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Add PDF'**
+  String get addPdf;
+
+  /// No description provided for @zoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom +'**
+  String get zoomIn;
+
+  /// No description provided for @zoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom -'**
+  String get zoomOut;
+
+  /// No description provided for @updatedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated: {date}'**
+  String updatedOn(String date);
+
+  /// No description provided for @pdfTapToOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF · Tap to open'**
+  String get pdfTapToOpen;
+
+  /// No description provided for @tapToOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to open'**
+  String get tapToOpen;
+
+  /// No description provided for @imageNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Image not found'**
+  String get imageNotFound;
+
+  /// No description provided for @previewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview unavailable'**
+  String get previewUnavailable;
+
+  /// No description provided for @previewError.
+  ///
+  /// In en, this message translates to:
+  /// **'Oops!'**
+  String get previewError;
+
+  /// No description provided for @backlinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Backlinks'**
+  String get backlinks;
+
+  /// No description provided for @unlinkedMentions.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlinked mentions'**
+  String get unlinkedMentions;
+
+  /// No description provided for @titleAlreadyUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Title already used'**
+  String get titleAlreadyUsed;
+
+  /// No description provided for @titleAlreadyUsedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A note titled \"{title}\" already exists. Note titles must be unique.'**
+  String titleAlreadyUsedBody(String title);
+
+  /// No description provided for @editTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit title'**
+  String get editTitle;
+
+  /// No description provided for @renameTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename to \"{title}\"'**
+  String renameTo(String title);
+
+  /// No description provided for @enterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter title here'**
+  String get enterTitle;
+
+  /// No description provided for @renameTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename #{tag}'**
+  String renameTag(String tag);
+
+  /// No description provided for @nestedTagsFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Nested tags (#{tag}/...) follow'**
+  String nestedTagsFollow(String tag);
+
+  /// No description provided for @invalidTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Letters, digits, _ - and /'**
+  String get invalidTag;
+
+  /// No description provided for @deleteTagTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete #{tag}?'**
+  String deleteTagTitle(String tag);
+
+  /// No description provided for @deleteTagBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The tag is removed from {count, plural, =1{1 block} other{{count} blocks}} (nested tags included). The words stay as plain text.'**
+  String deleteTagBody(int count);
+
+  /// No description provided for @noTagsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags yet. Type #idea in a note to create one.'**
+  String get noTagsYet;
+
+  /// No description provided for @nothingUsesTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing uses this tag.'**
+  String get nothingUsesTag;
+
+  /// No description provided for @noteCopiedAsMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Note copied as Markdown'**
+  String get noteCopiedAsMarkdown;
+
+  /// No description provided for @referencedInBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Referenced in {count, plural, =1{1 block} other{{count} blocks}}'**
+  String referencedInBlocks(int count);
+
+  /// No description provided for @deleteReferencedBlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete a referenced block?'**
+  String get deleteReferencedBlockTitle;
+
+  /// No description provided for @deleteReferencedBlockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This block is referenced in {count, plural, =1{1 block. That reference will show \"Deleted block\".} other{{count} blocks. Those references will show \"Deleted block\".}}'**
+  String deleteReferencedBlockBody(int count);
+
+  /// No description provided for @deleteReferencedContentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete referenced content?'**
+  String get deleteReferencedContentTitle;
+
+  /// No description provided for @deleteReferencedContentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks in this item are referenced in {count, plural, =1{1 block elsewhere. That reference will show \"Deleted block\".} other{{count} blocks elsewhere. Those references will show \"Deleted block\".}}'**
+  String deleteReferencedContentBody(int count);
+
+  /// No description provided for @noteNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Note not found'**
+  String get noteNotFound;
+
+  /// No description provided for @noteNotFoundBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No note is titled \"{title}\". Create it?'**
+  String noteNotFoundBody(String title);
+
+  /// No description provided for @removeReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove reference'**
+  String get removeReference;
+
+  /// No description provided for @reference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference'**
+  String get reference;
+
+  /// No description provided for @thisNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This note'**
+  String get thisNote;
+
+  /// No description provided for @deletedBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted block'**
+  String get deletedBlock;
+
+  /// No description provided for @noNotesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes found'**
+  String get noNotesFound;
+
+  /// No description provided for @typeToSearchBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Type to search blocks'**
+  String get typeToSearchBlocks;
+
+  /// No description provided for @noBlocksFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No blocks found'**
+  String get noBlocksFound;
+
+  /// No description provided for @heading1.
+  ///
+  /// In en, this message translates to:
+  /// **'Heading 1'**
+  String get heading1;
+
+  /// No description provided for @heading2.
+  ///
+  /// In en, this message translates to:
+  /// **'Heading 2'**
+  String get heading2;
+
+  /// No description provided for @heading3.
+  ///
+  /// In en, this message translates to:
+  /// **'Heading 3'**
+  String get heading3;
+
+  /// No description provided for @slashText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get slashText;
+
+  /// No description provided for @slashTextHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain paragraph'**
+  String get slashTextHint;
+
+  /// No description provided for @slashH1Hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Big section heading'**
+  String get slashH1Hint;
+
+  /// No description provided for @slashH2Hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium section heading'**
+  String get slashH2Hint;
+
+  /// No description provided for @slashH3Hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Small section heading'**
+  String get slashH3Hint;
+
+  /// No description provided for @slashBulleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulleted list'**
+  String get slashBulleted;
+
+  /// No description provided for @slashBulletedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A list item with a bullet'**
+  String get slashBulletedHint;
+
+  /// No description provided for @slashNumbered.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbered list'**
+  String get slashNumbered;
+
+  /// No description provided for @slashNumberedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A list item with a number'**
+  String get slashNumberedHint;
+
+  /// No description provided for @slashQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'Quote'**
+  String get slashQuote;
+
+  /// No description provided for @slashQuoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a passage apart'**
+  String get slashQuoteHint;
+
+  /// No description provided for @slashCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get slashCode;
+
+  /// No description provided for @slashCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Monospace block, Enter adds a line'**
+  String get slashCodeHint;
+
+  /// No description provided for @slashImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get slashImage;
+
+  /// No description provided for @slashImageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert a picture from a file'**
+  String get slashImageHint;
+
+  /// No description provided for @slashPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF'**
+  String get slashPdf;
+
+  /// No description provided for @slashPdfHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert a PDF from a file'**
+  String get slashPdfHint;
+
+  /// No description provided for @nothingToSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to save from this share'**
+  String get nothingToSave;
+
+  /// No description provided for @savedToInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {saved, plural, =1{1 item} other{{saved} items}} to {inbox}{skipped, plural, =0{} other{ ({skipped} unsupported skipped)}}'**
+  String savedToInbox(int saved, String inbox, int skipped);
+
+  /// No description provided for @welcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Cephal'**
+  String get welcomeTitle;
+
+  /// No description provided for @linkingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Linking and organising'**
+  String get linkingTitle;
+
+  /// No description provided for @gettingStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting started'**
+  String get gettingStarted;
+
+  /// No description provided for @inbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbox'**
+  String get inbox;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'fr'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
+    case 'fr':
+      return AppLocalizationsFr();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

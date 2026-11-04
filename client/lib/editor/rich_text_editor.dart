@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/slash_commands.dart';
 import 'package:Cephal/editor/widgets/block_search_overlay.dart';
 import 'package:Cephal/editor/widgets/slash_menu_overlay.dart';
@@ -222,7 +223,10 @@ class RichTextEditorState extends State<RichTextEditor> {
   bool _onCommandKey(EditorBlock block, LogicalKeyboardKey key, bool command) {
     // The `/` menu takes the arrows, Enter, Tab and Escape while it is open.
     if (_slashBlock == block && !command) {
-      final commands = SlashCommand.filter(_slashQuery);
+      final commands = SlashCommand.filter(
+        _slashQuery,
+        AppLocalizations.of(context),
+      );
       if (commands.isNotEmpty) {
         if (key == LogicalKeyboardKey.arrowDown) {
           _slashIndex = (_slashIndex + 1) % commands.length;
@@ -302,9 +306,9 @@ class RichTextEditorState extends State<RichTextEditor> {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(
-        content: Text('Note copied as Markdown'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(AppLocalizations.of(context).noteCopiedAsMarkdown),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -359,7 +363,10 @@ class RichTextEditorState extends State<RichTextEditor> {
       child: Align(
         alignment: Alignment.topLeft,
         child: SlashMenuOverlay(
-          commands: SlashCommand.filter(_slashQuery),
+          commands: SlashCommand.filter(
+            _slashQuery,
+            AppLocalizations.of(context),
+          ),
           selected: _slashIndex,
           onSelect: _applySlash,
         ),
@@ -519,8 +526,9 @@ class RichTextEditorState extends State<RichTextEditor> {
               children: [
                 ListTile(
                   title: Text(
-                    'Referenced in ${references.length} '
-                    '${references.length == 1 ? 'block' : 'blocks'}',
+                    AppLocalizations.of(
+                      context,
+                    ).referencedInBlocks(references.length),
                   ),
                 ),
                 for (final ref in references)
@@ -528,7 +536,7 @@ class RichTextEditorState extends State<RichTextEditor> {
                     dense: true,
                     title: Text(
                       ref.sourceNoteTitle.isEmpty
-                          ? 'Untitled'
+                          ? AppLocalizations.of(context).untitled
                           : ref.sourceNoteTitle,
                     ),
                     subtitle: Text(
@@ -558,21 +566,20 @@ class RichTextEditorState extends State<RichTextEditor> {
       context: context,
       builder:
           (context) => AlertDialog(
-            title: const Text('Delete a referenced block?'),
+            title: Text(
+              AppLocalizations.of(context).deleteReferencedBlockTitle,
+            ),
             content: Text(
-              'This block is referenced in $count '
-              '${count == 1 ? 'block' : 'blocks'}. '
-              '${count == 1 ? 'That reference' : 'Those references'} will show '
-              '"Deleted block".',
+              AppLocalizations.of(context).deleteReferencedBlockBody(count),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
+                child: Text(AppLocalizations.of(context).cancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Delete'),
+                child: Text(AppLocalizations.of(context).delete),
               ),
             ],
           ),
@@ -764,16 +771,16 @@ class RichTextEditorState extends State<RichTextEditor> {
       context: context,
       builder:
           (context) => AlertDialog(
-            title: const Text('Note not found'),
-            content: Text('No note is titled "$title". Create it?'),
+            title: Text(AppLocalizations.of(context).noteNotFound),
+            content: Text(AppLocalizations.of(context).noteNotFoundBody(title)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
+                child: Text(AppLocalizations.of(context).cancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Create'),
+                child: Text(AppLocalizations.of(context).create),
               ),
             ],
           ),

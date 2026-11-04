@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -16,6 +17,9 @@ Future<int> _noteCount() async =>
 Future<void> _openAndLeave(WidgetTester tester, BlockNode node) async {
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+
       home: Builder(
         builder:
             (context) => TextButton(

@@ -1,16 +1,17 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/models/block.dart';
 
 import 'package:flutter/material.dart';
 
-String? _textFieldHintText(EditorBlock editorBlock) {
+String? _textFieldHintText(EditorBlock editorBlock, BuildContext context) {
   switch (editorBlock.node.type) {
     case BlockType.heading1:
-      return "Heading 1";
+      return AppLocalizations.of(context).heading1;
     case BlockType.heading2:
-      return "Heading 2";
+      return AppLocalizations.of(context).heading2;
     case BlockType.heading3:
-      return "Heading 3";
+      return AppLocalizations.of(context).heading3;
     default:
       return null;
   }
@@ -40,7 +41,7 @@ TextStyle _resolveTextStyle(EditorBlock editorBlock, BuildContext context) {
 }
 
 Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
-  final hintText = _textFieldHintText(editorBlock);
+  final hintText = _textFieldHintText(editorBlock, context);
   final field = TextField(
     controller: editorBlock.controller,
     focusNode: editorBlock.focusNode,

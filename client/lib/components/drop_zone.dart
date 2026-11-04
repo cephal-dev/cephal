@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block_node.dart';
 
 import 'package:flutter/material.dart';
@@ -36,7 +37,7 @@ class DropZone extends StatelessWidget {
           child:
               isHovered
                   ? Text(
-                    'Move to root level',
+                    AppLocalizations.of(context).moveToRoot,
                     style: Theme.of(context).textTheme.bodySmall,
                   )
                   : null,

@@ -178,7 +178,7 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 12. Internationalisation and accessibility (spec 14)
 
-- [ ] FR-14.1 French and English UI via translation files (system language, manual override); extract all hard-coded strings
+- [x] FR-14.1 French and English UI: ARB files in `client/lib/l10n/` (`app_en.arb` is the template, `app_fr.arb`), generated `AppLocalizations`, system language with a manual override (language button in the home bar, saved with `shared_preferences`). Every new user-facing string goes in both ARB files (`test/l10n_test.dart` checks they match). Left in English on purpose: text stored as data (the `Inbox` folder, `Untitled` titles given to captured notes), the Markdown export and debug messages
 - [ ] FR-14.3 Font scaling, WCAG AA contrast in both themes, accessible labels
 
 ## 13. Performance (spec 15)
@@ -205,6 +205,6 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] `plan.md`, `client/CODE_IMPROVEMENTS_SUMMARY.md` and the empty `client/TODO.md` removed (merged here and into the spec)
 - [x] Unused dependencies `english_words` and `image_picker` removed
 - [ ] More tests: `BlockRepository`, search ranking, the editor and home screens (widget tests need the database singleton, see `BlockDatabase.useDatabaseForTesting`), navigation
-- [x] First launch creates a "Getting started" folder with two example notes that explain and use every feature (`SampleContent`, only on a brand-new database, never again once deleted; text is English until the i18n work, FR-14.1). Keep it in sync when a feature lands
+- [x] First launch creates a "Getting started" folder with two example notes that explain and use every feature (`SampleContent`, only on a brand-new database, never again once deleted; written in the system language, English or French, FR-14.1). Keep it in sync when a feature lands
 - [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev` and `local-p2p-sync` once their work is merged or abandoned
 - [ ] Delete the merged branches (their changes are all in `main`, checked): on `origin` `chore/housekeeping`, `feat/foundations`, `feat/backlinks-rename`, `feat/tags`, `feat/capture`, `feat/tag-filter`, `fix/skip-empty-notes`, `feat/linking-complete`, `feat/sample-content`, `feat/markdown-copy`, `docs/todo-update`; and locally the same ones that still exist (`feat/capture`, `feat/tag-filter`, `fix/skip-empty-notes`, `feat/linking-complete`, `feat/sample-content`, `feat/markdown-copy`, `docs/todo-update`)

@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations_en.dart';
 import 'package:Cephal/editor/formatters/block_kind.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/formatters/list.dart';
@@ -78,12 +79,13 @@ void main() {
   });
 
   group('SlashCommand.filter', () {
+    final l10n = AppLocalizationsEn();
     List<String> labels(String q) => [
-      for (final c in SlashCommand.filter(q)) c.label,
+      for (final c in SlashCommand.filter(q, l10n)) c.label(l10n),
     ];
 
     test('no query lists every command', () {
-      expect(SlashCommand.filter(''), SlashCommand.all);
+      expect(SlashCommand.filter('', l10n), SlashCommand.all);
     });
 
     test('matches the label start, ignoring case', () {
@@ -102,7 +104,7 @@ void main() {
     });
 
     test('nothing matches gibberish', () {
-      expect(SlashCommand.filter('zzzz'), isEmpty);
+      expect(SlashCommand.filter('zzzz', l10n), isEmpty);
     });
 
     test('image and PDF are the media commands', () {

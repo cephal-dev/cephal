@@ -1,5 +1,7 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
+import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/theme/theme_provider.dart';
@@ -22,12 +24,13 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return AppBar(
       title:
           stateManager.currentPath.isEmpty
-              ? const Text('Notes')
+              ? Text(l10n.notes)
               : Breadcrumb(
-                items: ['Notes', ...stateManager.currentPath],
+                items: [l10n.notes, ...stateManager.currentPath],
                 onTap: (index) {
                   // index 0 = Notes (root)
                   if (index == 0) {
@@ -58,7 +61,7 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
               ? IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: stateManager.navigateBack,
-                tooltip: 'Back',
+                tooltip: l10n.back,
               )
               : null,
       actions: [
@@ -66,12 +69,12 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
           icon: const Icon(Icons.sell_outlined),
           onPressed:
               () => TagsPage.open(context, context.read<NavigationService>()),
-          tooltip: 'Tags',
+          tooltip: l10n.tags,
         ),
         IconButton(
           icon: const Icon(Icons.create_new_folder),
           onPressed: onCreateFolder,
-          tooltip: 'Create Folder',
+          tooltip: l10n.createFolder,
         ),
         Consumer<ThemeProvider>(
           builder: (context, themeProvider, child) {
@@ -82,7 +85,7 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
                     : Icons.brightness_4,
               ),
               onPressed: themeProvider.toggleTheme,
-              tooltip: 'Toggle Theme',
+              tooltip: l10n.toggleTheme,
             );
           },
         ),
@@ -91,7 +94,21 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
             stateManager.isGridView ? Icons.view_list : Icons.grid_view,
           ),
           onPressed: stateManager.toggleViewMode,
-          tooltip: 'Toggle View',
+          tooltip: l10n.toggleView,
+        ),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.language),
+          tooltip: l10n.language,
+          onSelected:
+              (code) => context.read<LocaleProvider>().setLocale(
+                code.isEmpty ? null : Locale(code),
+              ),
+          itemBuilder:
+              (_) => [
+                PopupMenuItem(value: '', child: Text(l10n.languageSystem)),
+                const PopupMenuItem(value: 'en', child: Text('English')),
+                const PopupMenuItem(value: 'fr', child: Text('Français')),
+              ],
         ),
       ],
     );

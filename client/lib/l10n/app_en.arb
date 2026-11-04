@@ -1,0 +1,204 @@
+{
+  "@@locale": "en",
+  "appTitle": "Cephal",
+  "notes": "Notes",
+  "untitled": "Untitled",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "create": "Create",
+  "rename": "Rename",
+  "link": "Link",
+  "remove": "Remove",
+  "tags": "Tags",
+  "back": "Back",
+  "clear": "Clear",
+  "search": "Search…",
+  "removeTagFilter": "Remove #{tag}",
+  "@removeTagFilter": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "noResultsFor": "No results for \"{query}\"",
+  "@noResultsFor": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "createFolder": "Create folder",
+  "enterFolderName": "Folder name",
+  "failedToCreateFolder": "Failed to create folder: {error}",
+  "@failedToCreateFolder": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "toggleTheme": "Toggle theme",
+  "toggleView": "Toggle view",
+  "language": "Language",
+  "languageSystem": "System language",
+  "moveToRoot": "Move to root level",
+  "newNote": "New note",
+  "quickNoteInbox": "Quick note (Inbox)",
+  "addImage": "Add image",
+  "addPdf": "Add PDF",
+  "zoomIn": "Zoom +",
+  "zoomOut": "Zoom -",
+  "updatedOn": "Updated: {date}",
+  "@updatedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfTapToOpen": "PDF · Tap to open",
+  "tapToOpen": "Tap to open",
+  "imageNotFound": "Image not found",
+  "previewUnavailable": "Preview unavailable",
+  "previewError": "Oops!",
+  "backlinks": "Backlinks",
+  "unlinkedMentions": "Unlinked mentions",
+  "titleAlreadyUsed": "Title already used",
+  "titleAlreadyUsedBody": "A note titled \"{title}\" already exists. Note titles must be unique.",
+  "@titleAlreadyUsedBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "editTitle": "Edit title",
+  "renameTo": "Rename to \"{title}\"",
+  "@renameTo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "enterTitle": "Enter title here",
+  "renameTag": "Rename #{tag}",
+  "@renameTag": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "nestedTagsFollow": "Nested tags (#{tag}/...) follow",
+  "@nestedTagsFollow": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "invalidTag": "Letters, digits, _ - and /",
+  "deleteTagTitle": "Delete #{tag}?",
+  "@deleteTagTitle": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteTagBody": "The tag is removed from {count, plural, =1{1 block} other{{count} blocks}} (nested tags included). The words stay as plain text.",
+  "@deleteTagBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noTagsYet": "No tags yet. Type #idea in a note to create one.",
+  "nothingUsesTag": "Nothing uses this tag.",
+  "noteCopiedAsMarkdown": "Note copied as Markdown",
+  "referencedInBlocks": "Referenced in {count, plural, =1{1 block} other{{count} blocks}}",
+  "@referencedInBlocks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteReferencedBlockTitle": "Delete a referenced block?",
+  "deleteReferencedBlockBody": "This block is referenced in {count, plural, =1{1 block. That reference will show \"Deleted block\".} other{{count} blocks. Those references will show \"Deleted block\".}}",
+  "@deleteReferencedBlockBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteReferencedContentTitle": "Delete referenced content?",
+  "deleteReferencedContentBody": "Blocks in this item are referenced in {count, plural, =1{1 block elsewhere. That reference will show \"Deleted block\".} other{{count} blocks elsewhere. Those references will show \"Deleted block\".}}",
+  "@deleteReferencedContentBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noteNotFound": "Note not found",
+  "noteNotFoundBody": "No note is titled \"{title}\". Create it?",
+  "@noteNotFoundBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "removeReference": "Remove reference",
+  "reference": "Reference",
+  "thisNote": "This note",
+  "deletedBlock": "Deleted block",
+  "noNotesFound": "No notes found",
+  "typeToSearchBlocks": "Type to search blocks",
+  "noBlocksFound": "No blocks found",
+  "heading1": "Heading 1",
+  "heading2": "Heading 2",
+  "heading3": "Heading 3",
+  "slashText": "Text",
+  "slashTextHint": "Plain paragraph",
+  "slashH1Hint": "Big section heading",
+  "slashH2Hint": "Medium section heading",
+  "slashH3Hint": "Small section heading",
+  "slashBulleted": "Bulleted list",
+  "slashBulletedHint": "A list item with a bullet",
+  "slashNumbered": "Numbered list",
+  "slashNumberedHint": "A list item with a number",
+  "slashQuote": "Quote",
+  "slashQuoteHint": "Set a passage apart",
+  "slashCode": "Code",
+  "slashCodeHint": "Monospace block, Enter adds a line",
+  "slashImage": "Image",
+  "slashImageHint": "Insert a picture from a file",
+  "slashPdf": "PDF",
+  "slashPdfHint": "Insert a PDF from a file",
+  "nothingToSave": "Nothing to save from this share",
+  "savedToInbox": "Saved {saved, plural, =1{1 item} other{{saved} items}} to {inbox}{skipped, plural, =0{} other{ ({skipped} unsupported skipped)}}",
+  "@savedToInbox": {
+    "placeholders": {
+      "saved": {
+        "type": "int"
+      },
+      "inbox": {
+        "type": "String"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "welcomeTitle": "Welcome to Cephal",
+  "linkingTitle": "Linking and organising",
+  "gettingStarted": "Getting started",
+  "inbox": "Inbox"
+}

@@ -176,4 +176,41 @@ void main() {
     expect(text, contains('Select and copy'));
     expect(text, contains('as Markdown'));
   });
+
+  test('can be written in French, with the same structure', () async {
+    await SampleContent.seed(db, language: 'fr');
+
+    final folder = (await db.query('block', where: "type = 'folder'")).single;
+    final folderText =
+        (await db.query(
+          'block_content',
+          where: 'block_id = ?',
+          whereArgs: [folder['id']],
+        )).single['content'];
+    expect(folderText, 'Premiers pas');
+    expect(
+      await LinkDatabase.instance.getNoteIdByTitle('Bienvenue dans Cephal'),
+      isNotNull,
+    );
+    final linking = await LinkDatabase.instance.getNoteIdByTitle(
+      'Relier et organiser',
+    );
+    expect(linking, isNotNull);
+    expect(
+      (await LinkDatabase.backlinksFor(
+        db,
+        linking!,
+      )).map((b) => b.sourceNoteId),
+      hasLength(1),
+    );
+    expect(
+      await LinkDatabase.mentionsFor(db, linking, 'Relier et organiser'),
+      hasLength(1),
+    );
+    expect(await db.query('block_references'), hasLength(1));
+    expect(
+      {for (final u in await TagDatabase.allTags(db)) u.tag},
+      {'welcome', 'guide', 'guide/basics', 'guide/tags'},
+    );
+  });
 }

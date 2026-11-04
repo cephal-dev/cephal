@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/expendable_fab.dart';
 import 'package:Cephal/components/fab.dart';
 import 'package:Cephal/services/quick_note_shortcut.dart';
@@ -6,6 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _fab({required Map<String, int> taps}) => MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+
   home: Scaffold(
     body: SizedBox(
       width: 400,
@@ -80,7 +84,13 @@ void main() {
       var count = 0;
       final shortcut = QuickNoteShortcut(() => count++)..attach();
       addTearDown(shortcut.detach);
-      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(),
+        ),
+      );
 
       await press(
         tester,
@@ -98,7 +108,13 @@ void main() {
       var count = 0;
       final shortcut = QuickNoteShortcut(() => count++)..attach();
       addTearDown(shortcut.detach);
-      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(),
+        ),
+      );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
       await press(
@@ -120,7 +136,13 @@ void main() {
     testWidgets('stops firing once detached', (tester) async {
       var count = 0;
       final shortcut = QuickNoteShortcut(() => count++)..attach();
-      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(),
+        ),
+      );
 
       shortcut.detach();
       await press(

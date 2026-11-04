@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 /// Search field where tag filters sit as removable chips in front of the text
@@ -69,9 +70,10 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 10),
-              child: Icon(Icons.search),
+            // Same 48 px height as a line of the field, so they line up.
+            const SizedBox(
+              height: 48,
+              child: Center(child: Icon(Icons.search)),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -84,11 +86,18 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
                       label: Text('#$tag'),
                       visualDensity: VisualDensity.compact,
                       onDeleted: () => widget.onRemoveTag(tag),
-                      deleteButtonTooltipMessage: 'Remove #$tag',
+                      deleteButtonTooltipMessage: AppLocalizations.of(
+                        context,
+                      ).removeTagFilter(tag),
                     ),
                   SizedBox(
                     width: 200,
+                    height: 48,
                     child: TextField(
+                      expands: true,
+                      maxLines: null,
+                      minLines: null,
+                      textAlignVertical: TextAlignVertical.center,
                       controller: _controller,
                       focusNode: _focus,
                       onChanged: widget.onChanged,
@@ -97,10 +106,7 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
                         _focus.requestFocus();
                       },
                       decoration: InputDecoration(
-                        hintText:
-                            widget.tags.isEmpty
-                                ? 'Search notes... (#tag to filter)'
-                                : 'Search in these tags...',
+                        hintText: AppLocalizations.of(context).search,
                         isDense: true,
                         border: InputBorder.none,
                       ),
@@ -112,7 +118,7 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
             if (hasInput)
               IconButton(
                 icon: const Icon(Icons.clear),
-                tooltip: 'Clear',
+                tooltip: AppLocalizations.of(context).clear,
                 onPressed: () {
                   widget.onClear();
                   _controller.clear();

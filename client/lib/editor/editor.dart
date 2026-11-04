@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/models/block.dart';
@@ -259,19 +260,18 @@ class _EditorState extends State<Editor> {
       context: context,
       builder:
           (context) => AlertDialog(
-            title: const Text('Title already used'),
+            title: Text(AppLocalizations.of(context).titleAlreadyUsed),
             content: Text(
-              'A note titled "$title" already exists. '
-              'Note titles must be unique.',
+              AppLocalizations.of(context).titleAlreadyUsedBody(title),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Edit title'),
+                child: Text(AppLocalizations.of(context).editTitle),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: Text('Rename to "$suggestion"'),
+                child: Text(AppLocalizations.of(context).renameTo(suggestion)),
               ),
             ],
           ),
@@ -347,7 +347,7 @@ class _EditorState extends State<Editor> {
                 child: TextField(
                   controller: _titleController,
                   decoration: const InputDecoration(
-                    hintText: "Enter title here",
+                    hintText: AppLocalizations.of(context).enterTitle,
                   ),
                   autofocus: true,
                   onSubmitted: (_) {

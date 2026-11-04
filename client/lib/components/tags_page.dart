@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/tag_blocks_page.dart';
 import 'package:Cephal/models/tag.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -59,14 +60,17 @@ class _TagsPageState extends State<TagsPage> {
               );
               final valid = BlockParser.isValidTag(value);
               return AlertDialog(
-                title: Text('Rename #${usage.tag}'),
+                title: Text(AppLocalizations.of(context).renameTag(usage.tag)),
                 content: TextField(
                   controller: controller,
                   autofocus: true,
                   decoration: InputDecoration(
                     prefixText: '#',
-                    helperText: 'Nested tags (#${usage.tag}/...) follow',
-                    errorText: valid ? null : 'Letters, digits, _ - and /',
+                    helperText: AppLocalizations.of(
+                      context,
+                    ).nestedTagsFollow(usage.tag),
+                    errorText:
+                        valid ? null : AppLocalizations.of(context).invalidTag,
                   ),
                   onChanged: (_) => setDialogState(() {}),
                   onSubmitted: (_) {
@@ -76,12 +80,12 @@ class _TagsPageState extends State<TagsPage> {
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel'),
+                    child: Text(AppLocalizations.of(context).cancel),
                   ),
                   FilledButton(
                     onPressed:
                         valid ? () => Navigator.pop(context, value) : null,
-                    child: const Text('Rename'),
+                    child: Text(AppLocalizations.of(context).rename),
                   ),
                 ],
               );
@@ -100,20 +104,18 @@ class _TagsPageState extends State<TagsPage> {
       context: context,
       builder:
           (context) => AlertDialog(
-            title: Text('Delete #${usage.tag}?'),
+            title: Text(AppLocalizations.of(context).deleteTagTitle(usage.tag)),
             content: Text(
-              'The tag is removed from ${usage.blockCount} '
-              '${usage.blockCount == 1 ? 'block' : 'blocks'} '
-              '(nested tags included). The words stay as plain text.',
+              AppLocalizations.of(context).deleteTagBody(usage.blockCount),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
+                child: Text(AppLocalizations.of(context).cancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Delete'),
+                child: Text(AppLocalizations.of(context).delete),
               ),
             ],
           ),
@@ -128,7 +130,7 @@ class _TagsPageState extends State<TagsPage> {
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.tertiary;
     return Scaffold(
-      appBar: AppBar(title: const Text('Tags')),
+      appBar: AppBar(title: Text(AppLocalizations.of(context).tags)),
       body: FutureBuilder<List<TagUsage>>(
         future: _tags,
         builder: (context, snapshot) {
@@ -137,10 +139,10 @@ class _TagsPageState extends State<TagsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (tags.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('No tags yet. Type #idea in a note to create one.'),
+                padding: const EdgeInsets.all(24),
+                child: Text(AppLocalizations.of(context).noTagsYet),
               ),
             );
           }
@@ -167,9 +169,15 @@ class _TagsPageState extends State<TagsPage> {
                     if (action == 'delete') _delete(usage);
                   },
                   itemBuilder:
-                      (_) => const [
-                        PopupMenuItem(value: 'rename', child: Text('Rename')),
-                        PopupMenuItem(value: 'delete', child: Text('Delete')),
+                      (_) => [
+                        PopupMenuItem(
+                          value: 'rename',
+                          child: Text(AppLocalizations.of(context).rename),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(AppLocalizations.of(context).delete),
+                        ),
                       ],
                 ),
                 onTap: () async {
