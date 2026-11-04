@@ -12,9 +12,9 @@ Everything is in scope for v1 unless marked **Later**.
 
 1. ~~Foundations: unique note titles, `BlockParser`, attachment copy, debounced autosave~~ (done, branch `feat/foundations`)
 2. ~~Backlinks panel and rename propagation~~ (done, branch `feat/backlinks-rename`)
-3. ~~Tags~~ (done except home-list filter, FR-6.5 and FR-6.7, branch `feat/tags`)
+3. ~~Tags~~ (done except FR-6.7, branch `feat/tags`)
 4. ~~Process shared content, wire OCR and PDF text extraction~~ (done except iOS share extension, branch `feat/capture`)
-5. Home-list tag filter (finishes FR-6.5)
+5. ~~Home-list tag filter (finishes FR-6.5)~~ (done)
 6. Markdown / JSON export, import, backup
 7. Block references and transclusion
 8. Refactoring tools
@@ -105,7 +105,8 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-6.2 Tags stored on the block (`block_tags`, DB v6, rebuilt on every save and backfilled at migration), aggregated onto the note in queries
 - [x] FR-6.3 Nested tags (`#topic/subtopic`); a parent tag counts and lists its children
 - [x] FR-6.4 Tags page (tree with counts) and a page per tag listing blocks grouped by note
-- [~] FR-6.5 Filter by tag: available from the Tags page (tag -> notes); **not yet a filter on the home list itself**, and no multi-tag filter
+- [x] FR-6.5 Filter by tag from the search bar: typing `#` suggests tags, a picked (or finished `#tag `) tag becomes a removable chip in the bar; several tags = AND, nested tags included. With text, the search is limited to the notes carrying all the tags; without text the home list shows those notes from every folder. Also available from the Tags page
+- [ ] FR-6.5 follow-up: Backspace on an empty search field removes the last tag chip (today only the chip's cross does); to be done if wanted
 - [x] FR-6.6 Rename / delete a tag everywhere (text, full-text index, tag index; nested tags follow; delete keeps the words as plain text)
 - [ ] FR-6.7 Note type as a property; templates
 
@@ -197,7 +198,7 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 97 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
+- [x] Tests: 106 tests in `client/test/` (models and formatters, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code

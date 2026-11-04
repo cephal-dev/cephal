@@ -1,3 +1,4 @@
+import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/utils/block_parser.dart';
@@ -33,7 +34,9 @@ Future<void> _block(
     [content ?? '', id],
   );
   if (type != 'note') {
-    await TagDatabase.syncTags(db, {id: BlockParser.extractTags(content ?? '')});
+    await TagDatabase.syncTags(db, {
+      id: BlockParser.extractTags(content ?? ''),
+    });
   }
 }
 
@@ -68,19 +71,30 @@ void main() {
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       ),
     );
+    BlockDatabase.useDatabaseForTesting(db);
     await _block('n1', 'note', 'Alpha');
     await _block('n2', 'note', 'Beta');
     await _block('h2', 'heading1', 'Beta #topic', parentId: 'n2', order: 0);
-    await _block('a1', 'paragraph', 'about #topic/sub and #idea',
-        parentId: 'n1', order: 1);
+    await _block(
+      'a1',
+      'paragraph',
+      'about #topic/sub and #idea',
+      parentId: 'n1',
+      order: 1,
+    );
     await _block('a2', 'paragraph', 'more #idea', parentId: 'n1', order: 2);
     await _block('b1', 'paragraph', 'only #topic here', parentId: 'n2');
   });
 
-  tearDown(() => db.close());
+  tearDown(() async {
+    BlockDatabase.useDatabaseForTesting(null);
+    await db.close();
+  });
 
   test('syncTags replaces the previous tags of a block', () async {
-    await TagDatabase.syncTags(db, {'a1': ['new']});
+    await TagDatabase.syncTags(db, {
+      'a1': ['new'],
+    });
 
     expect(await _tagsOf('a1'), ['new']);
   });
@@ -92,24 +106,66 @@ void main() {
   });
 
   group('allTags', () {
-    test('counts blocks and distinct notes, parents include children', () async {
-      final usages = {
-        for (final u in await TagDatabase.allTags(db)) u.tag: u,
-      };
+    test(
+      'counts blocks and distinct notes, parents include children',
+      () async {
+        final usages = {
+          for (final u in await TagDatabase.allTags(db)) u.tag: u,
+        };
 
-      expect(usages.keys.toSet(), {'topic', 'topic/sub', 'idea'});
-      expect(usages['idea']!.blockCount, 2);
-      expect(usages['idea']!.noteCount, 1);
-      // a1 (topic/sub), b1 and the title h2 carry topic or a child.
-      expect(usages['topic']!.blockCount, 3);
-      expect(usages['topic']!.noteCount, 2);
-      expect(usages['topic/sub']!.blockCount, 1);
-    });
+        expect(usages.keys.toSet(), {'topic', 'topic/sub', 'idea'});
+        expect(usages['idea']!.blockCount, 2);
+        expect(usages['idea']!.noteCount, 1);
+        // a1 (topic/sub), b1 and the title h2 carry topic or a child.
+        expect(usages['topic']!.blockCount, 3);
+        expect(usages['topic']!.noteCount, 2);
+        expect(usages['topic/sub']!.blockCount, 1);
+      },
+    );
 
     test('is sorted by usage then name', () async {
       final tags = [for (final u in await TagDatabase.allTags(db)) u.tag];
 
       expect(tags, ['topic', 'idea', 'topic/sub']);
+    });
+  });
+
+  group('noteIdsForTags', () {
+    test('a single tag includes nested tags', () async {
+      expect(await TagDatabase.noteIdsForTags(db, ['topic']), {'n1', 'n2'});
+      expect(await TagDatabase.noteIdsForTags(db, ['topic/sub']), {'n1'});
+    });
+
+    test('several tags must all be present (AND)', () async {
+      expect(await TagDatabase.noteIdsForTags(db, ['topic', 'idea']), {'n1'});
+      expect(await TagDatabase.noteIdsForTags(db, ['idea', 'nope']), isEmpty);
+    });
+
+    test('no tag gives no note', () async {
+      expect(await TagDatabase.noteIdsForTags(db, []), isEmpty);
+    });
+  });
+
+  group('searchBlocks restricted to notes', () {
+    test('only blocks of the given notes are returned', () async {
+      final search = BlockContentDatabase.instance;
+
+      expect((await search.searchBlocks('more')).map((r) => r.noteId), ['n1']);
+      expect(await search.searchBlocks('more', noteIds: {'n2'}), isEmpty);
+      expect(
+        (await search.searchBlocks(
+          'more',
+          noteIds: {'n1'},
+        )).map((r) => r.noteId),
+        ['n1'],
+      );
+    });
+
+    test('no matching note means no result', () async {
+      expect(
+        await BlockContentDatabase.instance.searchBlocks('more', noteIds: {}),
+        isEmpty,
+      );
     });
   });
 

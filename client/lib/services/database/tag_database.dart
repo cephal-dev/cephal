@@ -236,6 +236,36 @@ class TagDatabase {
     ];
   }
 
+  Future<Set<String>> getNoteIdsForTags(Iterable<String> tags) async =>
+      noteIdsForTags(await database, tags);
+
+  /// Ids of the notes that carry **every** tag in [tags] (AND), each tag
+  /// matching itself and its nested tags (FR-6.3, FR-6.5). Tags may sit on
+  /// different blocks of the note. Empty [tags] gives an empty set.
+  static Future<Set<String>> noteIdsForTags(
+    DatabaseExecutor db,
+    Iterable<String> tags,
+  ) async {
+    Set<String>? result;
+    for (final tag in tags) {
+      final wanted = tag.toLowerCase();
+      final rows = await db.rawQuery(
+        '''
+        SELECT DISTINCT nb.id AS note_id
+        FROM block_tags t
+        JOIN block b ON b.id = t.block_id
+        JOIN block nb ON nb.id = b.parent_id
+        WHERE (t.tag = ? OR t.tag LIKE ? ESCAPE '\\') AND nb.type = 'note'
+        ''',
+        [wanted, '${_escapeLike(wanted)}/%'],
+      );
+      final ids = {for (final r in rows) r['note_id'] as String};
+      result = result == null ? ids : result.intersection(ids);
+      if (result.isEmpty) break;
+    }
+    return result ?? {};
+  }
+
   static String _escapeLike(String value) => value
       .replaceAll('\\', '\\\\')
       .replaceAll('%', '\\%')

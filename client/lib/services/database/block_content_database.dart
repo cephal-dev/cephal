@@ -252,8 +252,12 @@ class BlockContentDatabase {
   ///   listItem    × 1.5
   ///   paragraph   × 1.0  (baseline)
   ///   others      × 1.0
-  Future<List<SearchResult>> searchBlocks(String query) async =>
-      _withMediaTitles(await _searchBlocksRaw(query));
+  ///
+  /// With [noteIds], only blocks of those notes are returned (tag filter).
+  Future<List<SearchResult>> searchBlocks(
+    String query, {
+    Set<String>? noteIds,
+  }) async => _withMediaTitles(await _searchBlocksRaw(query, noteIds));
 
   /// For an image or a PDF the indexed text is its OCR / extracted content,
   /// which is no use as a result line, and its note title is the file
@@ -296,9 +300,18 @@ class BlockContentDatabase {
     ];
   }
 
-  Future<List<SearchResult>> _searchBlocksRaw(String query) async {
+  Future<List<SearchResult>> _searchBlocksRaw(
+    String query,
+    Set<String>? noteIds,
+  ) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return [];
+    if (noteIds != null && noteIds.isEmpty) return [];
+    final noteFilter =
+        noteIds == null
+            ? ''
+            : 'AND COALESCE(b.parent_id, b.id) IN '
+                '(${List.filled(noteIds.length, '?').join(',')})';
 
     // Build a safe prefix-match FTS5 query: each word becomes word*
     final words =
@@ -340,11 +353,11 @@ class BlockContentDatabase {
         JOIN block b ON b.id = fts.block_id
         LEFT JOIN block_content note_bc
                ON note_bc.block_id = COALESCE(b.parent_id, b.id)
-        WHERE block_content_fts MATCH ?
+        WHERE block_content_fts MATCH ? $noteFilter
         ORDER BY weighted_rank ASC
         LIMIT 50
         ''',
-        [ftsQuery],
+        [ftsQuery, ...?noteIds],
       );
 
       return rows.map((row) {
@@ -380,11 +393,11 @@ class BlockContentDatabase {
       JOIN block b ON b.id = block_content_fts.block_id
       LEFT JOIN block_content note_bc
             ON note_bc.block_id = COALESCE(b.parent_id, b.id)
-      WHERE block_content_fts MATCH ?
+      WHERE block_content_fts MATCH ? $noteFilter
       ORDER BY type_weight DESC
       LIMIT 50;
         ''',
-        [ftsQuery],
+        [ftsQuery, ...?noteIds],
       );
 
       return rows.map((row) {
