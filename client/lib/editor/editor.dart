@@ -355,6 +355,7 @@ class _EditorState extends State<Editor> {
             BacklinksPanel(
               key: ValueKey('backlinks-${widget.node.id}-$_backlinksVersion'),
               noteId: widget.node.id,
+              noteTitle: _savedTitle,
               onOpenNote: _onNavigateToNote,
             ),
           ],

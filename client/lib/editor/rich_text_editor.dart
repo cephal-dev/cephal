@@ -6,6 +6,7 @@ import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/block_text_events.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
@@ -62,6 +63,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// Re-checks which `[[links]]` point to no note, shortly after typing stops.
   Timer? _linkStatusTimer;
 
+  StreamSubscription<BlockTextChanged>? _textEvents;
+
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------
@@ -72,6 +75,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     widget.node.children ??= [BlockNode.paragraphFromScratch(0)];
     editorBlocks = widget.node.children!.map(_makeEditorBlock).toList();
 
+    _textEvents = BlockTextEvents.stream.listen(_onBlockTextChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) refreshLinkStatus();
     });
@@ -86,6 +90,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   @override
   void dispose() {
     _linkStatusTimer?.cancel();
+    _textEvents?.cancel();
     _closeLinkOverlay();
     _closeTagOverlay();
     super.dispose();
@@ -354,6 +359,24 @@ class RichTextEditorState extends State<RichTextEditor> {
       );
     }
     refreshLinkStatus();
+  }
+
+  /// A block of this note was rewritten in the database (linked mention,
+  /// edit of a transcluded block): mirror it so a later save keeps it.
+  void _onBlockTextChanged(BlockTextChanged event) {
+    for (final block in editorBlocks) {
+      if (block.node.id != event.blockId) continue;
+      if (block.controller.text == event.text) return;
+      final offset = block.controller.selection.baseOffset.clamp(
+        0,
+        event.text.length,
+      );
+      block.controller.value = TextEditingValue(
+        text: event.text,
+        selection: TextSelection.collapsed(offset: offset),
+      );
+      return;
+    }
   }
 
   /// Replaces the text of the first block (the note title).

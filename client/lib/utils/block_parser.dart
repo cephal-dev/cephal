@@ -188,6 +188,53 @@ class BlockParser {
   static List<String> extractBlockRefIds(String text) =>
       parseBlockRefs(text).map((t) => t.value).toSet().toList();
 
+  static bool _isWordChar(String ch) =>
+      RegExp(r'[\p{L}\p{N}_#/]', unicode: true).hasMatch(ch);
+
+  /// Occurrences of [title] in [text] as plain words (FR-5.9): case-insensitive,
+  /// not part of a longer word, not inside a `[[link]]`.
+  static List<ParsedToken> findMentions(String text, String title) {
+    final wanted = title.trim();
+    if (wanted.isEmpty) return [];
+    final links = parseLinks(text);
+    final haystack = text.toLowerCase();
+    final needle = wanted.toLowerCase();
+    // Lower-casing may change the length of exotic characters; offsets would
+    // then be wrong, so give up rather than rewrite the wrong text.
+    if (haystack.length != text.length) return [];
+
+    final found = <ParsedToken>[];
+    var from = 0;
+    while (true) {
+      final i = haystack.indexOf(needle, from);
+      if (i < 0) break;
+      final end = i + needle.length;
+      from = end;
+      final before = i > 0 ? text[i - 1] : '';
+      final after = end < text.length ? text[end] : '';
+      if (before.isNotEmpty && _isWordChar(before)) continue;
+      if (after.isNotEmpty && _isWordChar(after)) continue;
+      if (links.any((l) => i < l.end && end > l.start)) continue;
+      found.add(ParsedToken(i, end, text.substring(i, end)));
+    }
+    return found;
+  }
+
+  /// [text] with every plain mention of [noteTitle] turned into
+  /// `[[noteTitle]]` (FR-5.9). The link uses the note's own spelling.
+  static String linkMentions(String text, String noteTitle) {
+    final buffer = StringBuffer();
+    var last = 0;
+    for (final m in findMentions(text, noteTitle)) {
+      buffer
+        ..write(text.substring(last, m.start))
+        ..write('[[${noteTitle.trim()}]]');
+      last = m.end;
+    }
+    buffer.write(text.substring(last));
+    return buffer.toString();
+  }
+
   /// Returns [text] with every `[[oldTitle]]` replaced by `[[newTitle]]`
   /// (titles compared case-insensitively, ignoring surrounding spaces).
   static String renameLink(String text, String oldTitle, String newTitle) {

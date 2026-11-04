@@ -3,16 +3,19 @@ import 'package:Cephal/services/database/link_database.dart';
 
 import 'package:flutter/material.dart';
 
-/// Collapsible list of the blocks in other notes that link to [noteId]
-/// (FR-5.8). Hidden when there are none. Tapping an entry opens its note.
+/// Collapsible lists, hidden when empty, of the blocks in other notes that
+/// link to [noteId] (FR-5.8) and of those that mention its [noteTitle] without
+/// a link (FR-5.9, with a "Link" action). Tapping an entry opens its note.
 class BacklinksPanel extends StatefulWidget {
   final String noteId;
+  final String noteTitle;
   final void Function(String noteId) onOpenNote;
 
   const BacklinksPanel({
     super.key,
     required this.noteId,
     required this.onOpenNote,
+    this.noteTitle = '',
   });
 
   @override
@@ -21,38 +24,71 @@ class BacklinksPanel extends StatefulWidget {
 
 class _BacklinksPanelState extends State<BacklinksPanel> {
   late Future<List<Backlink>> _backlinks;
+  late Future<List<Backlink>> _mentions;
 
   @override
   void initState() {
     super.initState();
     _backlinks = LinkDatabase.instance.getBacklinks(widget.noteId);
+    _loadMentions();
+  }
+
+  void _loadMentions() {
+    _mentions = LinkDatabase.instance.getMentions(
+      widget.noteId,
+      widget.noteTitle,
+    );
+  }
+
+  Future<void> _linkMention(Backlink mention) async {
+    await LinkDatabase.instance.linkMention(
+      mention.sourceBlockId,
+      widget.noteTitle,
+    );
+    if (!mounted) return;
+    setState(() {
+      _backlinks = LinkDatabase.instance.getBacklinks(widget.noteId);
+      _loadMentions();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _section('Backlinks', _backlinks),
+        _section('Unlinked mentions', _mentions, canLink: true),
+      ],
+    );
+  }
+
+  Widget _section(
+    String label,
+    Future<List<Backlink>> future, {
+    bool canLink = false,
+  }) {
     return FutureBuilder<List<Backlink>>(
-      future: _backlinks,
+      future: future,
       builder: (context, snapshot) {
-        final backlinks = snapshot.data;
-        if (backlinks == null || backlinks.isEmpty) {
-          return const SizedBox.shrink();
-        }
+        final items = snapshot.data;
+        if (items == null || items.isEmpty) return const SizedBox.shrink();
 
         final theme = Theme.of(context);
         return Material(
           color: theme.colorScheme.surfaceContainerLow,
           child: ExpansionTile(
-            title: Text('Backlinks (${backlinks.length})'),
+            title: Text('$label (${items.length})'),
             dense: true,
             children: [
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.35,
+                  maxHeight: MediaQuery.of(context).size.height * 0.3,
                 ),
                 child: ListView.builder(
                   shrinkWrap: true,
-                  itemCount: backlinks.length,
-                  itemBuilder: (context, i) => _tile(theme, backlinks, i),
+                  itemCount: items.length,
+                  itemBuilder: (context, i) => _tile(theme, items, i, canLink),
                 ),
               ),
             ],
@@ -62,7 +98,12 @@ class _BacklinksPanelState extends State<BacklinksPanel> {
     );
   }
 
-  Widget _tile(ThemeData theme, List<Backlink> backlinks, int i) {
+  Widget _tile(
+    ThemeData theme,
+    List<Backlink> backlinks,
+    int i,
+    bool canLink,
+  ) {
     final backlink = backlinks[i];
     final showTitle =
         i == 0 || backlinks[i - 1].sourceNoteId != backlink.sourceNoteId;
@@ -84,6 +125,13 @@ class _BacklinksPanelState extends State<BacklinksPanel> {
         maxLines: 3,
         overflow: TextOverflow.ellipsis,
       ),
+      trailing:
+          canLink
+              ? TextButton(
+                onPressed: () => _linkMention(backlink),
+                child: const Text('Link'),
+              )
+              : null,
       onTap: () => widget.onOpenNote(backlink.sourceNoteId),
     );
   }

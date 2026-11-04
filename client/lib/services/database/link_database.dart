@@ -1,4 +1,5 @@
 import 'package:Cephal/models/backlink.dart';
+import 'package:Cephal/services/block_text_events.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
@@ -129,6 +130,63 @@ class LinkDatabase {
     return changed;
   }
 
+  /// Turns every plain mention of [noteTitle] in the block into a `[[link]]`
+  /// (FR-5.9), keeping the full-text index and the links table in sync. Returns
+  /// the new text, or null when the block has no mention left.
+  static Future<String?> linkMentionsInBlock(
+    DatabaseExecutor db,
+    String blockId,
+    String noteTitle,
+  ) async {
+    final rows = await db.query(
+      'block_content',
+      where: 'block_id = ?',
+      whereArgs: [blockId],
+    );
+    if (rows.isEmpty) return null;
+    final before = (rows.single['content'] as String?) ?? '';
+    final after = BlockParser.linkMentions(before, noteTitle);
+    if (after == before) return null;
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.update(
+      'block_content',
+      {'content': after, 'updated_at': now},
+      where: 'block_id = ?',
+      whereArgs: [blockId],
+    );
+    await db.update(
+      'block',
+      {'updated_at': now},
+      where: 'id = ?',
+      whereArgs: [blockId],
+    );
+    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
+      blockId,
+    ]);
+    await db.rawInsert(
+      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+      [after, blockId],
+    );
+
+    await db.delete(
+      'links',
+      where: 'source_block_id = ?',
+      whereArgs: [blockId],
+    );
+    for (final title in BlockParser.extractLinkTitles(after).toSet()) {
+      final targetId = await NoteTitles.findNoteByTitle(db, title);
+      if (targetId == null) continue;
+      await db.insert('links', {
+        'id': IdFactory.generate(),
+        'source_block_id': blockId,
+        'target_note_id': targetId,
+        'created_at': now,
+      });
+    }
+    return after;
+  }
+
   // ---------------------------------------------------------------------------
   // Reads
   // ---------------------------------------------------------------------------
@@ -195,5 +253,58 @@ class LinkDatabase {
           content: (row['content'] as String?) ?? '',
         ),
     ];
+  }
+
+  /// Blocks in other notes that mention [title] as plain text (FR-5.9), with
+  /// the same shape as backlinks. The title block of a note is left out:
+  /// turning it into a link would rename that note.
+  Future<List<Backlink>> getMentions(String noteId, String title) async =>
+      mentionsFor(await database, noteId, title);
+
+  static Future<List<Backlink>> mentionsFor(
+    DatabaseExecutor db,
+    String noteId,
+    String title,
+  ) async {
+    if (title.trim().isEmpty) return [];
+    final rows = await db.rawQuery(
+      '''
+      SELECT sb.id AS block_id, sb.parent_id AS note_id,
+             bc.content AS content, nc.content AS note_title
+      FROM block sb
+      JOIN block nb ON nb.id = sb.parent_id AND nb.type = 'note'
+      JOIN block_content bc ON bc.block_id = sb.id
+      JOIN block_content nc ON nc.block_id = nb.id
+      WHERE sb.parent_id != ?
+        AND sb.type NOT IN ('image', 'document', 'webbookmark')
+        AND instr(lower(bc.content), lower(?)) > 0
+        AND EXISTS (SELECT 1 FROM block e
+                    WHERE e.parent_id = sb.parent_id AND e."order" < sb."order")
+      ORDER BY nc.content COLLATE NOCASE ASC, sb."order" ASC
+    ''',
+      [noteId, title.trim()],
+    );
+    return [
+      for (final row in rows)
+        if (BlockParser.findMentions(
+          (row['content'] as String?) ?? '',
+          title,
+        ).isNotEmpty)
+          Backlink(
+            sourceNoteId: row['note_id'] as String,
+            sourceNoteTitle: (row['note_title'] as String?) ?? '',
+            sourceBlockId: row['block_id'] as String,
+            content: (row['content'] as String?) ?? '',
+          ),
+    ];
+  }
+
+  /// Links the mentions of [noteTitle] in a block, and tells the open editors.
+  Future<void> linkMention(String blockId, String noteTitle) async {
+    final db = await database;
+    final text = await db.transaction(
+      (txn) => linkMentionsInBlock(txn, blockId, noteTitle),
+    );
+    if (text != null) BlockTextEvents.emit(BlockTextChanged(blockId, text));
   }
 }
