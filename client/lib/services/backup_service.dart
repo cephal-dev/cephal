@@ -3,6 +3,10 @@ import 'dart:io';
 
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/export/archive_readme.dart';
+import 'package:Cephal/services/export/cephal_tree.dart';
+import 'package:Cephal/services/export/markdown_files.dart';
+import 'package:Cephal/services/export/workspace_snapshot.dart';
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart';
@@ -37,20 +41,35 @@ class BackupSummary {
   final int bytes;
 }
 
-/// Full backup and restore (FR-11.4): the database and the attachments as one
-/// zip archive.
+/// Which part of the archive a restore was rebuilt from.
+enum RestoreSource {
+  /// The SQLite file (the normal case).
+  database,
+
+  /// `cephal.json`, because the database was missing or damaged.
+  tree,
+}
+
+/// Full backup and restore (FR-11.4) as a hybrid archive: the database for a
+/// fast, exact restore, plus readable copies of the notes (FR-11.2, FR-11.5).
 ///
-/// Layout of the archive (documented for FR-11.7):
+/// Layout of the zip (described for humans in the archive's own `README.txt`,
+/// see [archiveReadme]; FR-11.7):
 ///
 /// ```
-/// manifest.json         {"format": "cephal-backup", "formatVersion": 1,
+/// README.txt            what each part is
+/// manifest.json         {"format": "cephal-backup", "formatVersion": 2,
 ///                        "dbVersion": 8, "createdAt": "<ISO 8601 UTC>"}
 /// pkm_database.db       the SQLite file (checkpointed, no -wal / -shm)
+/// cephal.json           the whole block tree ([CephalTree])
+/// notes/...             one Markdown file per note, with a YAML front matter
+///                       ([MarkdownFiles]); a readable copy, never restored
 /// attachments/<id>/<name>   every image and PDF, same layout as the app
 /// ```
 ///
-/// Both are standard formats (zip, SQLite) so a backup stays readable without
-/// Cephal.
+/// Restore reads the database; if it is missing or damaged it rebuilds the
+/// workspace from `cephal.json`. Version 1 archives (no JSON, no notes) still
+/// restore.
 class BackupService {
   BackupService({required this.baseDir, BlockDatabase? database})
     : _database = database ?? BlockDatabase.instance;
@@ -61,7 +80,7 @@ class BackupService {
 
   static const manifestName = 'manifest.json';
   static const formatName = 'cephal-backup';
-  static const formatVersion = 1;
+  static const formatVersion = 2;
 
   /// Service on the real app folder (next to the database).
   static BackupService forApp() =>
@@ -92,14 +111,18 @@ class BackupService {
       p.join(baseDir, '.backup-work'),
     ).create(recursive: true);
     try {
-      final snapshot = File(p.join(work.path, BlockDatabase.fileName));
-      await File(_dbPath).copy(snapshot.path);
+      final snapshotFile = File(p.join(work.path, BlockDatabase.fileName));
+      await File(_dbPath).copy(snapshotFile.path);
       final zipFile = p.join(work.path, 'backup.zip');
+      // Read the notes from the copy, not the live database, so that every
+      // part of the archive comes from the same moment.
+      final snapshot = await _readSnapshot(snapshotFile.path);
 
       final encoder = ZipFileEncoder();
       encoder.create(zipFile);
       var attachments = 0;
       try {
+        encoder.addArchiveFile(ArchiveFile.string('README.txt', archiveReadme));
         encoder.addArchiveFile(
           ArchiveFile.string(
             manifestName,
@@ -111,7 +134,18 @@ class BackupService {
             }),
           ),
         );
-        await encoder.addFile(snapshot, BlockDatabase.fileName);
+        await encoder.addFile(snapshotFile, BlockDatabase.fileName);
+        encoder.addArchiveFile(
+          ArchiveFile.string(
+            CephalTree.fileName,
+            const JsonEncoder.withIndent('  ').convert(
+              CephalTree.toJson(snapshot),
+            ),
+          ),
+        );
+        MarkdownFiles.build(snapshot).forEach((path, text) {
+          encoder.addArchiveFile(ArchiveFile.string(path, text));
+        });
 
         final dir = Directory(_attachmentsDir);
         if (await dir.exists()) {
@@ -138,6 +172,19 @@ class BackupService {
     }
   }
 
+  Future<WorkspaceSnapshot> _readSnapshot(String databasePath) async {
+    final db = await openDatabase(
+      databasePath,
+      readOnly: true,
+      singleInstance: false,
+    );
+    try {
+      return await WorkspaceSnapshot.read(db);
+    } finally {
+      await db.close();
+    }
+  }
+
   // --------------------------------------------------------------- restore
 
   /// Replaces the database and the attachments by the content of [zipPath].
@@ -145,13 +192,17 @@ class BackupService {
   /// The archive is checked and unpacked aside first: a bad file throws a
   /// [BackupException] and leaves the app untouched. The current data is kept
   /// until the restored database has opened, and put back if it does not.
-  Future<void> restore(String zipPath) async {
+  ///
+  /// Returns where the data came from: the database, or `cephal.json` when the
+  /// database was missing or damaged.
+  Future<RestoreSource> restore(String zipPath) async {
     await _clean(_stagingDir);
     await _clean(_rollbackDir);
     try {
       await _unpack(zipPath, _stagingDir);
-      await _checkDatabase(p.join(_stagingDir, BlockDatabase.fileName));
+      final source = await _prepareDatabase();
       await _swapIn();
+      return source;
     } finally {
       await _clean(_stagingDir);
     }
@@ -169,7 +220,8 @@ class BackupService {
 
       final manifestEntry = archive.findFile(manifestName);
       if (manifestEntry == null ||
-          archive.findFile(BlockDatabase.fileName) == null) {
+          (archive.findFile(BlockDatabase.fileName) == null &&
+              archive.findFile(CephalTree.fileName) == null)) {
         throw BackupException(BackupErrorKind.notABackup, 'missing entries');
       }
       final Map<String, dynamic> manifest;
@@ -186,7 +238,9 @@ class BackupService {
       if (dbVersion is! int) {
         throw BackupException(BackupErrorKind.notABackup, 'dbVersion');
       }
-      if (dbVersion > BlockDatabase.schemaVersion) {
+      final archiveFormat = manifest['formatVersion'];
+      if (dbVersion > BlockDatabase.schemaVersion ||
+          (archiveFormat is int && archiveFormat > formatVersion)) {
         throw BackupException(BackupErrorKind.tooNew, '$dbVersion');
       }
 
@@ -196,6 +250,7 @@ class BackupService {
         final name = entry.name;
         final wanted =
             name == BlockDatabase.fileName ||
+            name == CephalTree.fileName ||
             name.startsWith('${AttachmentStore.folderName}/');
         if (!wanted) continue;
 
@@ -213,6 +268,54 @@ class BackupService {
       }
     } finally {
       await input.close();
+    }
+  }
+
+  /// Makes sure the staging folder holds a usable database: the one from the
+  /// archive, or one rebuilt from `cephal.json` when that one is missing or
+  /// damaged.
+  Future<RestoreSource> _prepareDatabase() async {
+    final dbPath = p.join(_stagingDir, BlockDatabase.fileName);
+    final jsonFile = File(p.join(_stagingDir, CephalTree.fileName));
+
+    BackupException? failure;
+    if (File(dbPath).existsSync()) {
+      try {
+        await _checkDatabase(dbPath);
+        return RestoreSource.database;
+      } on BackupException catch (e) {
+        failure = e;
+        if (!jsonFile.existsSync()) rethrow;
+        debugPrint('Database in the backup is unusable ($e): using the JSON');
+      }
+    }
+
+    try {
+      final json = jsonDecode(await jsonFile.readAsString());
+      if (json is! Map<String, dynamic>) {
+        throw const FormatException('cephal.json is not an object');
+      }
+      for (final suffix in ['', '-wal', '-shm']) {
+        final f = File('$dbPath$suffix');
+        if (await f.exists()) await f.delete();
+      }
+      final db = await openDatabase(
+        dbPath,
+        version: BlockDatabase.schemaVersion,
+        singleInstance: false,
+        onCreate: BlockDatabase.onCreate,
+      );
+      try {
+        await CephalTree.restoreInto(db, json);
+      } finally {
+        await db.close();
+      }
+      await _checkDatabase(dbPath);
+      return RestoreSource.tree;
+    } on BackupException {
+      rethrow;
+    } catch (e) {
+      throw failure ?? BackupException(BackupErrorKind.corrupt, 'json: $e');
     }
   }
 

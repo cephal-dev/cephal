@@ -698,6 +698,12 @@ abstract class AppLocalizations {
   /// **'Backup restored'**
   String get restoreDone;
 
+  /// No description provided for @restoreDoneFromTree.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored from cephal.json (the database in the archive was unusable)'**
+  String get restoreDoneFromTree;
+
   /// No description provided for @restoreNotABackup.
   ///
   /// In en, this message translates to:

@@ -212,6 +212,7 @@
   "restoreConfirmBody": "All your notes and attachments will be replaced by the content of the backup. This cannot be undone: back up first if you want to keep the current ones.",
   "restoreAction": "Restore",
   "restoreDone": "Backup restored",
+  "restoreDoneFromTree": "Backup restored from cephal.json (the database in the archive was unusable)",
   "restoreNotABackup": "This file is not a Cephal backup",
   "restoreTooNew": "This backup comes from a newer version of Cephal",
   "restoreCorrupt": "The database in this backup is damaged",

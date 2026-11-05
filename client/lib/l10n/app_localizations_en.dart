@@ -386,6 +386,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreDone => 'Backup restored';
 
   @override
+  String get restoreDoneFromTree =>
+      'Backup restored from cephal.json (the database in the archive was unusable)';
+
+  @override
   String get restoreNotABackup => 'This file is not a Cephal backup';
 
   @override

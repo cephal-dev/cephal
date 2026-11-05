@@ -312,17 +312,17 @@ All operations keep block IDs and links valid.
 
 **FR-11.1** All data is stored locally in SQLite; the database is the source of truth. [x]
 
-**FR-11.2** **Export to Markdown:** a note, a folder, or the whole workspace. Headings, lists, quotes, code, `[[links]]`, `#tags` and images are preserved; block references are written in a documented form. The result is readable and re-importable without Cephal. [~] *(a single note can be copied to the clipboard as Markdown with Ctrl/Cmd+A twice then Ctrl/Cmd+C; files, folders and the workspace are not exported yet)*
+**FR-11.2** **Export to Markdown:** a note, a folder, or the whole workspace. Headings, lists, quotes, code, `[[links]]`, `#tags` and images are preserved; block references are written in a documented form. The result is readable and re-importable without Cephal. [~] *(a single note can be copied to the clipboard as Markdown with Ctrl/Cmd+A twice then Ctrl/Cmd+C; the whole workspace is also written as Markdown files, one per note with a YAML front matter, in the `notes/` folder of the backup archive; exporting a single note or folder to a file on its own is not available yet)*
 
 **FR-11.3** **Import Markdown:** files and folders become notes and folders; `[[links]]` and `#tags` are recognised. [ ]
 
-**FR-11.4** **Full backup and restore:** database and attachments as a single archive. [ ]
+**FR-11.4** **Full backup and restore:** database and attachments as a single archive. [x] *(hybrid zip: the SQLite database for an exact restore, `cephal.json`, Markdown copies of the notes, the attachments and a `README.txt`; if the database is damaged the workspace is rebuilt from `cephal.json`)*
 
-**FR-11.5** **JSON export** of the complete block tree for lossless round-tripping. [ ]
+**FR-11.5** **JSON export** of the complete block tree for lossless round-tripping. [x] *(`cephal.json` inside the backup archive; no separate export action)*
 
 **FR-11.6** Schema changes are additive migrations; an upgrade never loses user data. [x]
 
-**FR-11.7** Notes remain readable for 10+ years: formats are documented and non-proprietary.
+**FR-11.7** Notes remain readable for 10+ years: formats are documented and non-proprietary. [~] *(every backup archive carries a `README.txt` describing its parts and the `cephal.json` format; a standalone format document is still to write)*
 
 ---
 

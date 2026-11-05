@@ -388,6 +388,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get restoreDone => 'Sauvegarde restaurée';
 
   @override
+  String get restoreDoneFromTree =>
+      'Sauvegarde restaurée depuis cephal.json (la base de données de l\'archive était inutilisable)';
+
+  @override
   String get restoreNotABackup => 'Ce fichier n\'est pas une sauvegarde Cephal';
 
   @override

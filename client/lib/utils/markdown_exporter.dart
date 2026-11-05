@@ -20,10 +20,16 @@ class MarkdownExporter {
 
   /// [refs] maps a referenced block id to its text, or to null when that block
   /// no longer exists.
+  ///
+  /// [mediaPath] rewrites the reference of an image or PDF into the link
+  /// written in the Markdown (for a file that is not at the root of the
+  /// attachments, e.g. `../attachments/...`); by default it is kept as is.
   static String note(
     List<BlockNode> blocks, {
     Map<String, String?> refs = const {},
+    String Function(String reference)? mediaPath,
   }) {
+    String media(String reference) => mediaPath?.call(reference) ?? reference;
     String resolve(String text) => text.replaceAllMapped(
       RegExp(r'\(\(([A-Za-z0-9-]+)\)\)'),
       (m) => refs[m.group(1)!] ?? deletedBlock,
@@ -67,9 +73,9 @@ class MarkdownExporter {
           case BlockType.webbookmark:
             line = '<$raw>';
           case BlockType.image:
-            line = '![${_fileName(raw)}]($raw)';
+            line = '![${_fileName(raw)}](${media(raw)})';
           case BlockType.document:
-            line = '[${_fileName(raw)}]($raw)';
+            line = '[${_fileName(raw)}](${media(raw)})';
           default:
             final ref = BlockParser.wholeBlockRef(raw);
             line =

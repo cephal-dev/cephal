@@ -93,10 +93,18 @@ class BackupActions {
     if (confirmed != true) return;
 
     try {
-      await BackupService.forApp().restore(path);
+      final source = await BackupService.forApp().restore(path);
       stateManager.clearSearch();
       await stateManager.loadBlocks();
-      messenger.showSnackBar(SnackBar(content: Text(l10n.restoreDone)));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            source == RestoreSource.tree
+                ? l10n.restoreDoneFromTree
+                : l10n.restoreDone,
+          ),
+        ),
+      );
     } on BackupException catch (e) {
       messenger.showSnackBar(
         SnackBar(
