@@ -89,5 +89,19 @@
   "welcomeTitle": "Bienvenue dans Cephal",
   "linkingTitle": "Relier et organiser",
   "gettingStarted": "Premiers pas",
-  "inbox": "Inbox"
+  "inbox": "Inbox",
+  "backupMenu": "Sauvegarde et restauration",
+  "backupCreate": "Tout sauvegarder…",
+  "backupRestore": "Restaurer une sauvegarde…",
+  "backupSaveDialogTitle": "Enregistrer la sauvegarde",
+  "backupDone": "Sauvegarde enregistrée ({count, plural, =0{aucune pièce jointe} =1{1 pièce jointe} other{{count} pièces jointes}})",
+  "backupFailed": "La sauvegarde a échoué",
+  "restoreConfirmTitle": "Restaurer une sauvegarde ?",
+  "restoreConfirmBody": "Toutes vos notes et pièces jointes seront remplacées par le contenu de la sauvegarde. C'est irréversible : faites d'abord une sauvegarde si vous voulez garder l'existant.",
+  "restoreAction": "Restaurer",
+  "restoreDone": "Sauvegarde restaurée",
+  "restoreNotABackup": "Ce fichier n'est pas une sauvegarde Cephal",
+  "restoreTooNew": "Cette sauvegarde vient d'une version plus récente de Cephal",
+  "restoreCorrupt": "La base de données de cette sauvegarde est endommagée",
+  "restoreFailed": "La restauration a échoué, vos notes n'ont pas été modifiées"
 }

@@ -346,4 +346,59 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get inbox => 'Inbox';
+
+  @override
+  String get backupMenu => 'Sauvegarde et restauration';
+
+  @override
+  String get backupCreate => 'Tout sauvegarder…';
+
+  @override
+  String get backupRestore => 'Restaurer une sauvegarde…';
+
+  @override
+  String get backupSaveDialogTitle => 'Enregistrer la sauvegarde';
+
+  @override
+  String backupDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pièces jointes',
+      one: '1 pièce jointe',
+      zero: 'aucune pièce jointe',
+    );
+    return 'Sauvegarde enregistrée ($_temp0)';
+  }
+
+  @override
+  String get backupFailed => 'La sauvegarde a échoué';
+
+  @override
+  String get restoreConfirmTitle => 'Restaurer une sauvegarde ?';
+
+  @override
+  String get restoreConfirmBody =>
+      'Toutes vos notes et pièces jointes seront remplacées par le contenu de la sauvegarde. C\'est irréversible : faites d\'abord une sauvegarde si vous voulez garder l\'existant.';
+
+  @override
+  String get restoreAction => 'Restaurer';
+
+  @override
+  String get restoreDone => 'Sauvegarde restaurée';
+
+  @override
+  String get restoreNotABackup => 'Ce fichier n\'est pas une sauvegarde Cephal';
+
+  @override
+  String get restoreTooNew =>
+      'Cette sauvegarde vient d\'une version plus récente de Cephal';
+
+  @override
+  String get restoreCorrupt =>
+      'La base de données de cette sauvegarde est endommagée';
+
+  @override
+  String get restoreFailed =>
+      'La restauration a échoué, vos notes n\'ont pas été modifiées';
 }

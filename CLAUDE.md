@@ -81,6 +81,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `share_handler_service.dart` — receives content shared by other apps (including content received while the app was closed)
   - `sample_content.dart` — the "Getting started" folder and two example notes created on the first launch (new database only); update its text when a user-facing feature changes
   - `capture_service.dart` — Inbox folder, notes/bookmarks/media created from shared or captured content
+  - `backup_service.dart` — full backup / restore as one zip (FR-11.4: `manifest.json`, `pkm_database.db`, `attachments/`); restore validates aside, swaps files, rolls back on failure; UI in `components/backup_actions.dart` (home bar menu)
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
 - **`client/lib/repositories/block_repository.dart`** — database abstraction used by the home screen

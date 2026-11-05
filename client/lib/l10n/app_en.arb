@@ -200,5 +200,20 @@
   "welcomeTitle": "Welcome to Cephal",
   "linkingTitle": "Linking and organising",
   "gettingStarted": "Getting started",
-  "inbox": "Inbox"
+  "inbox": "Inbox",
+  "backupMenu": "Backup and restore",
+  "backupCreate": "Back up everything…",
+  "backupRestore": "Restore a backup…",
+  "backupSaveDialogTitle": "Save the backup",
+  "backupDone": "Backup saved ({count, plural, =0{no attachment} =1{1 attachment} other{{count} attachments}})",
+  "@backupDone": {"placeholders": {"count": {"type": "int"}}},
+  "backupFailed": "The backup failed",
+  "restoreConfirmTitle": "Restore a backup?",
+  "restoreConfirmBody": "All your notes and attachments will be replaced by the content of the backup. This cannot be undone: back up first if you want to keep the current ones.",
+  "restoreAction": "Restore",
+  "restoreDone": "Backup restored",
+  "restoreNotABackup": "This file is not a Cephal backup",
+  "restoreTooNew": "This backup comes from a newer version of Cephal",
+  "restoreCorrupt": "The database in this backup is damaged",
+  "restoreFailed": "The restore failed, your notes were left as they were"
 }
