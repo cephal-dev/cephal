@@ -344,4 +344,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inbox => 'Inbox';
+
+  @override
+  String get backupMenu => 'Backup and restore';
+
+  @override
+  String get backupCreate => 'Back up everything…';
+
+  @override
+  String get backupRestore => 'Restore a backup…';
+
+  @override
+  String get backupSaveDialogTitle => 'Save the backup';
+
+  @override
+  String backupDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attachments',
+      one: '1 attachment',
+      zero: 'no attachment',
+    );
+    return 'Backup saved ($_temp0)';
+  }
+
+  @override
+  String get backupFailed => 'The backup failed';
+
+  @override
+  String get restoreConfirmTitle => 'Restore a backup?';
+
+  @override
+  String get restoreConfirmBody =>
+      'All your notes and attachments will be replaced by the content of the backup. This cannot be undone: back up first if you want to keep the current ones.';
+
+  @override
+  String get restoreAction => 'Restore';
+
+  @override
+  String get restoreDone => 'Backup restored';
+
+  @override
+  String get restoreNotABackup => 'This file is not a Cephal backup';
+
+  @override
+  String get restoreTooNew =>
+      'This backup comes from a newer version of Cephal';
+
+  @override
+  String get restoreCorrupt => 'The database in this backup is damaged';
+
+  @override
+  String get restoreFailed =>
+      'The restore failed, your notes were left as they were';
 }

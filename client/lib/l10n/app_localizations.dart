@@ -637,6 +637,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Inbox'**
   String get inbox;
+
+  /// No description provided for @backupMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup and restore'**
+  String get backupMenu;
+
+  /// No description provided for @backupCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up everything…'**
+  String get backupCreate;
+
+  /// No description provided for @backupRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a backup…'**
+  String get backupRestore;
+
+  /// No description provided for @backupSaveDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the backup'**
+  String get backupSaveDialogTitle;
+
+  /// No description provided for @backupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved ({count, plural, =0{no attachment} =1{1 attachment} other{{count} attachments}})'**
+  String backupDone(int count);
+
+  /// No description provided for @backupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup failed'**
+  String get backupFailed;
+
+  /// No description provided for @restoreConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a backup?'**
+  String get restoreConfirmTitle;
+
+  /// No description provided for @restoreConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All your notes and attachments will be replaced by the content of the backup. This cannot be undone: back up first if you want to keep the current ones.'**
+  String get restoreConfirmBody;
+
+  /// No description provided for @restoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get restoreAction;
+
+  /// No description provided for @restoreDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored'**
+  String get restoreDone;
+
+  /// No description provided for @restoreNotABackup.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not a Cephal backup'**
+  String get restoreNotABackup;
+
+  /// No description provided for @restoreTooNew.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup comes from a newer version of Cephal'**
+  String get restoreTooNew;
+
+  /// No description provided for @restoreCorrupt.
+  ///
+  /// In en, this message translates to:
+  /// **'The database in this backup is damaged'**
+  String get restoreCorrupt;
+
+  /// No description provided for @restoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The restore failed, your notes were left as they were'**
+  String get restoreFailed;
 }
 
 class _AppLocalizationsDelegate

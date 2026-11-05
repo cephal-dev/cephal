@@ -18,6 +18,20 @@ class BlockDatabase {
 
   static Database? _database;
 
+  /// Current schema version; a backup made by a newer one cannot be restored.
+  static const schemaVersion = 8;
+
+  /// File name of the database inside the databases folder.
+  static const fileName = 'pkm_database.db';
+
+  /// Closes the connection; the next access reopens (and migrates) the file.
+  /// Used by the restore of a backup (FR-11.4), which swaps the file.
+  Future<void> close() async {
+    final db = _database;
+    _database = null;
+    await db?.close();
+  }
+
   /// Lets tests run the singleton services against an in-memory database.
   @visibleForTesting
   static void useDatabaseForTesting(Database? database) => _database = database;
@@ -29,11 +43,11 @@ class BlockDatabase {
   }
 
   Future<Database> _initDatabase() async {
-    final path = join(await getDatabasesPath(), 'pkm_database.db');
+    final path = join(await getDatabasesPath(), fileName);
     var isNew = false;
     final db = await openDatabase(
       path,
-      version: 8,
+      version: schemaVersion,
       onConfigure: _onConfigure,
       onCreate: (db, version) async {
         await onCreate(db, version);

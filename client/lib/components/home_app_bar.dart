@@ -1,4 +1,5 @@
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/components/backup_actions.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
@@ -95,6 +96,28 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
           onPressed: stateManager.toggleViewMode,
           tooltip: l10n.toggleView,
+        ),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.backup_outlined),
+          tooltip: l10n.backupMenu,
+          onSelected: (action) {
+            if (action == 'create') {
+              BackupActions.create(context);
+            } else {
+              BackupActions.restore(context, stateManager);
+            }
+          },
+          itemBuilder:
+              (_) => [
+                PopupMenuItem(
+                  value: 'create',
+                  child: Text(l10n.backupCreate),
+                ),
+                PopupMenuItem(
+                  value: 'restore',
+                  child: Text(l10n.backupRestore),
+                ),
+              ],
         ),
         PopupMenuButton<String>(
           icon: const Icon(Icons.language),

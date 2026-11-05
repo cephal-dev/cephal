@@ -1,6 +1,6 @@
 # Cephal — TODO
 
-Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (ae919bb, after PR #59).
+Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (ae919bb, after PR #59) plus branch `feat/backup-restore` (FR-11.4).
 
 Legend: `[x]` done · `[~]` partial (details inline) · `[ ]` not started
 
@@ -15,7 +15,7 @@ Everything is in scope for v1 unless marked **Later**.
 3. ~~Tags~~ (done except FR-6.7, branch `feat/tags`)
 4. ~~Process shared content, wire OCR and PDF text extraction~~ (done except iOS share extension, branch `feat/capture`)
 5. ~~Home-list tag filter (finishes FR-6.5)~~ (done)
-6. Markdown / JSON export, import, backup (started: one note can be copied to the clipboard as Markdown, FR-11.2)
+6. Markdown / JSON export, import, backup (next: Markdown export to files, then import and JSON; backup and restore done, FR-11.4; one note can be copied to the clipboard as Markdown, FR-11.2; files export, import and JSON still to do)
 7. ~~Block references and transclusion~~ (done except a reference inside a sentence being transcluded, FR-5.11, and scrolling to the block, FR-5.13)
 8. Refactoring tools
 9. Semantic search
@@ -160,7 +160,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-11.1 Local SQLite as source of truth
 - [~] FR-11.2 Markdown export: **one note to the clipboard is done** (`MarkdownExporter`: Ctrl/Cmd+A twice, then Ctrl/Cmd+C; links and tags kept as typed, references replaced by the text they point to, images and PDFs as relative links; no escaping of Markdown characters in the text). Still to do: write to files, folders, whole workspace, bundle the attachments, document the format (FR-11.7). Original scope: (note, folder, workspace; links, tags, images, block references in a documented form)
 - [ ] FR-11.3 Markdown import (files and folders to notes and folders)
-- [ ] FR-11.4 Full backup and restore (database and attachments as one archive)
+- [x] FR-11.4 Full backup and restore: the backup button in the home bar writes one zip (`manifest.json`, the checkpointed `pkm_database.db`, `attachments/`); restore checks the archive aside (manifest, schema version not newer, `integrity_check`, no path leaving the folder), asks for confirmation, swaps the files and reopens (older schemas migrate), and puts the previous data back if that fails (`BackupService`, `BackupActions`). **Not tested on a device** (mobile save goes through `FilePicker.saveFile` with bytes, held in memory)
 - [ ] FR-11.5 JSON export of the full block tree
 - [ ] FR-11.7 Document the export formats
 
@@ -198,13 +198,14 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 206 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard); the data layer is tested against an in-memory SQLite
+- [x] Tests: 212 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard, backup and restore); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code
 - [x] `plan.md`, `client/CODE_IMPROVEMENTS_SUMMARY.md` and the empty `client/TODO.md` removed (merged here and into the spec)
 - [x] Unused dependencies `english_words` and `image_picker` removed
-- [ ] More tests: `BlockRepository`, search ranking, the editor and home screens (widget tests need the database singleton, see `BlockDatabase.useDatabaseForTesting`), navigation
+- [ ] Mention backup and restore in the "Getting started" example notes (`sample_content.dart`, English and French)
+- [ ] More tests: the backup menu (widget test), `BlockRepository`, search ranking, the editor and home screens (widget tests need the database singleton, see `BlockDatabase.useDatabaseForTesting`), navigation
 - [x] First launch creates a "Getting started" folder with two example notes that explain and use every feature (`SampleContent`, only on a brand-new database, never again once deleted; written in the system language, English or French, FR-14.1). Keep it in sync when a feature lands
 - [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev` and `local-p2p-sync` once their work is merged or abandoned
-- [ ] Delete the merged branches (their changes are all in `main`, checked): on `origin` `chore/housekeeping`, `feat/foundations`, `feat/backlinks-rename`, `feat/tags`, `feat/capture`, `feat/tag-filter`, `fix/skip-empty-notes`, `feat/linking-complete`, `feat/sample-content`, `feat/markdown-copy`, `docs/todo-update`; and locally the same ones that still exist (`feat/capture`, `feat/tag-filter`, `fix/skip-empty-notes`, `feat/linking-complete`, `feat/sample-content`, `feat/markdown-copy`, `docs/todo-update`)
+- [ ] Delete the merged branches (their changes are all in `main`, checked; add `feat/backup-restore` once its PR is merged): on `origin` `chore/housekeeping`, `feat/foundations`, `feat/backlinks-rename`, `feat/tags`, `feat/capture`, `feat/tag-filter`, `fix/skip-empty-notes`, `feat/linking-complete`, `feat/sample-content`, `feat/markdown-copy`, `docs/todo-update`; and locally the same ones that still exist (`feat/capture`, `feat/tag-filter`, `fix/skip-empty-notes`, `feat/linking-complete`, `feat/sample-content`, `feat/markdown-copy`, `docs/todo-update`)

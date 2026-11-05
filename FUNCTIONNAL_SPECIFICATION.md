@@ -61,20 +61,20 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 - text or media content, stored separately from structure;
 - creation and last-modification timestamps.
 
-| Block type | Role | Status |
-|---|---|---|
-| note | Top-level document; has a unique title | [x] |
-| folder | Container of notes and folders | [x] |
-| paragraph | Plain text | [x] |
-| heading 1/2/3 | Section titles | [x] |
-| list item | Bulleted item (`- `) | [x] |
-| numbered list item | Ordered item | [ ] |
-| quote | Quoted text (`> `) | [ ] (type exists, no UI) |
-| code | Fenced, monospace, syntax highlighted | [ ] (type exists, no UI) |
-| math | LaTeX expression, inline and block | [ ] |
-| image | Local image, with optional OCR text | [~] renders; OCR not wired |
-| document | PDF, opens in the in-app viewer | [~] renders and opens; text not indexed |
-| web bookmark | URL with link preview | [x] |
+| Block type         | Role                                   | Status                                  |
+|--------------------|----------------------------------------|-----------------------------------------|
+| note               | Top-level document; has a unique title | [x]                                     |
+| folder             | Container of notes and folders         | [x]                                     |
+| paragraph          | Plain text                             | [x]                                     |
+| heading 1/2/3      | Section titles                         | [x]                                     |
+| list item          | Bulleted item (`- `)                   | [x]                                     |
+| numbered list item | Ordered item                           | [ ]                                     |
+| quote              | Quoted text (`> `)                     | [ ] (type exists, no UI)                |
+| code               | Fenced, monospace, syntax highlighted  | [ ] (type exists, no UI)                |
+| math               | LaTeX expression, inline and block     | [ ]                                     |
+| image              | Local image, with optional OCR text    | [~] renders; OCR not wired              |
+| document           | PDF, opens in the in-app viewer        | [~] renders and opens; text not indexed |
+| web bookmark       | URL with link preview                  | [x]                                     |
 
 ### 2.2 Hierarchy
 
