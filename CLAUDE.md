@@ -133,6 +133,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `share_handler` — receive shared content from the OS (Android; iOS needs a Share Extension)
 - `flutter_localizations` + `intl` — translations; `shared_preferences` — saved language
 - `quick_actions` — app-icon shortcut "New note" (quick capture)
+- `flutter_local_notifications` (19.5) + `timezone` + `flutter_timezone` — task reminders (FR-3.22)
 - `syncfusion_flutter_pdf` — PDF text extraction
 - `google_mlkit_text_recognition` — OCR on Android/iOS
 

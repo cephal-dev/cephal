@@ -833,4 +833,25 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get reminderTitle => 'Tâche à faire';
+
+  @override
+  String get remindersSwitch => 'Me rappeler les tâches à échéance';
+
+  @override
+  String get remindersSwitchHint =>
+      'Une notification à l\'heure prévue, ou à 9 h pour une date seule.';
+
+  @override
+  String get remindersDenied =>
+      'Les notifications sont bloquées pour Cephal : autorise-les dans les réglages du système, puis touche ici.';
+
+  @override
+  String get remindersChannelName => 'Rappels de tâches';
+
+  @override
+  String get remindersChannelDescription =>
+      'Notifications pour les échéances de tes tâches';
 }

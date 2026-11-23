@@ -340,5 +340,11 @@
   "tasksTagFilter": "Tag",
   "tasksOverdue": "overdue",
   "tasksCount": "{count, plural, =1{1 task} other{{count} tasks}}",
-  "@tasksCount": {"placeholders": {"count": {"type": "int"}}}
+  "@tasksCount": {"placeholders": {"count": {"type": "int"}}},
+  "reminderTitle": "Task due",
+  "remindersSwitch": "Remind me of due tasks",
+  "remindersSwitchHint": "A notification at the due time, or at 9:00 for a date alone.",
+  "remindersDenied": "Notifications are blocked for Cephal: allow them in the system settings, then tap here.",
+  "remindersChannelName": "Task reminders",
+  "remindersChannelDescription": "Notifications for the due dates of your tasks"
 }

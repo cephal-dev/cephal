@@ -829,4 +829,25 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get reminderTitle => 'Task due';
+
+  @override
+  String get remindersSwitch => 'Remind me of due tasks';
+
+  @override
+  String get remindersSwitchHint =>
+      'A notification at the due time, or at 9:00 for a date alone.';
+
+  @override
+  String get remindersDenied =>
+      'Notifications are blocked for Cephal: allow them in the system settings, then tap here.';
+
+  @override
+  String get remindersChannelName => 'Task reminders';
+
+  @override
+  String get remindersChannelDescription =>
+      'Notifications for the due dates of your tasks';
 }

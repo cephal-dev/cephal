@@ -20,6 +20,7 @@ import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
+import 'package:Cephal/services/task_reminders.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:share_handler/share_handler.dart';
@@ -46,6 +47,17 @@ class _HomePageState extends State<HomePage> {
     shareHandlerService = context.read<ShareHandlerService>();
     shareHandlerService.initAndListen(_onShared);
     _initQuickActions();
+
+    // Tapping a task reminder opens its note (FR-3.22). A reminder that
+    // launched the app is held by the service until this is set.
+    final reminders = TaskReminders.current;
+    if (reminders != null) {
+      reminders.onOpenNote = (noteId) {
+        if (mounted) {
+          context.read<NavigationService>().openNoteById(context, noteId);
+        }
+      };
+    }
 
     // Ctrl/Cmd+N works from anywhere on desktop, whatever has the focus.
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
@@ -372,6 +384,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    TaskReminders.current?.onOpenNote = null;
     _quickNoteShortcut?.detach();
     shareHandlerService.dispose();
     super.dispose();

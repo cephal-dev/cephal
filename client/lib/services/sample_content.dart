@@ -324,12 +324,14 @@ class SampleContent {
               'checkbox item you can tick. A right click on it sets a due '
               'date, written as @2026-12-01 (add a time with @2026-12-01 '
               '14:30). The checklist button in the home bar lists every open '
-              'task, note by note.',
+              'task, note by note, and a notification reminds you of each '
+              'due date (the bell turns it on or off).',
           'Tape « [ ] » au début d\'un bloc, ou / puis Tâche, pour faire une '
               'case à cocher. Un clic droit dessus définit une échéance, '
               'écrite @2026-12-01 (ajoute une heure avec @2026-12-01 14:30). '
               'Le bouton liste de la barre d\'accueil montre toutes les '
-              'tâches ouvertes, note par note.',
+              'tâches ouvertes, note par note, et une notification te '
+              'rappelle chaque échéance (la cloche l\'active ou la coupe).',
         ),
       ),
       (

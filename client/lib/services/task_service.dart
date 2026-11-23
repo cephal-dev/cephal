@@ -1,6 +1,7 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/refactoring_events.dart';
+import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/utils/task_due.dart';
 
 import 'package:sqflite/sqflite.dart';
@@ -166,5 +167,7 @@ class TaskService {
     if (noteId != null) {
       RefactoringEvents.emit(NotesRefactored(changed: {noteId}));
     }
+    // An item checked is no longer reminded of; one unchecked is again.
+    TaskReminders.requestResync();
   }
 }

@@ -4,6 +4,7 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
+  flutter_timezone
   syncfusion_pdfviewer_linux
   url_launcher_linux
 )

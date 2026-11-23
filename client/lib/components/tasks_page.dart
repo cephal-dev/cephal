@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/navigation_service.dart';
+import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/task_service.dart';
 import 'package:Cephal/utils/task_due.dart';
 
@@ -70,7 +71,28 @@ class _TasksPageState extends State<TasksPage> {
     final l10n = AppLocalizations.of(context);
     final groups = _groups;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.tasksTitle)),
+      appBar: AppBar(
+        title: Text(l10n.tasksTitle),
+        actions: [
+          if (TaskReminders.current != null)
+            ListenableBuilder(
+              listenable: TaskReminders.current!,
+              builder: (context, _) {
+                final reminders = TaskReminders.current!;
+                return IconButton(
+                  key: const ValueKey('tasks-reminders'),
+                  tooltip: l10n.remindersSwitch,
+                  icon: Icon(
+                    reminders.enabled
+                        ? Icons.notifications_active_outlined
+                        : Icons.notifications_off_outlined,
+                  ),
+                  onPressed: () => reminders.setEnabled(!reminders.enabled),
+                );
+              },
+            ),
+        ],
+      ),
       body:
           groups == null
               ? const Center(child: CircularProgressIndicator())
@@ -86,6 +108,25 @@ class _TasksPageState extends State<TasksPage> {
                       _load();
                     },
                   ),
+                  if (TaskReminders.current != null)
+                    ListenableBuilder(
+                      listenable: TaskReminders.current!,
+                      builder:
+                          (context, _) =>
+                              TaskReminders.current!.permissionDenied
+                                  ? ListTile(
+                                    key: const ValueKey(
+                                      'tasks-reminders-denied',
+                                    ),
+                                    dense: true,
+                                    leading: const Icon(
+                                      Icons.notifications_off_outlined,
+                                    ),
+                                    title: Text(l10n.remindersDenied),
+                                    onTap: TaskReminders.current!.askAgain,
+                                  )
+                                  : const SizedBox.shrink(),
+                    ),
                   if (_tags.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),

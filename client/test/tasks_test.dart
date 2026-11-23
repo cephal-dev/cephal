@@ -3,11 +3,13 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/refactoring_events.dart';
+import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/task_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 late Database db;
@@ -75,6 +77,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
@@ -368,6 +371,71 @@ void main() {
       expect(find.text('other'), findsNothing);
     });
 
+    testWidgets('the bell turns the reminders off and on', (tester) async {
+      final reminders = TaskReminders(
+        backend: _QuietBackend(),
+        locale: () => const Locale('en'),
+      );
+      await tester.runAsync(reminders.load);
+      TaskReminders.current = reminders;
+      addTearDown(() => TaskReminders.current = null);
+      await tester.pumpWidget(app());
+      await settle(tester);
+
+      expect(find.byIcon(Icons.notifications_active_outlined), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('tasks-reminders')));
+      await settle(tester);
+      expect(reminders.enabled, isFalse);
+      expect(find.byIcon(Icons.notifications_off_outlined), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('tasks-reminders')));
+      await settle(tester);
+      expect(reminders.enabled, isTrue);
+    });
+
+    testWidgets('no bell without a running reminder service', (tester) async {
+      TaskReminders.current = null;
+      await tester.pumpWidget(app());
+      await settle(tester);
+
+      expect(find.byKey(const ValueKey('tasks-reminders')), findsNothing);
+    });
+
+    testWidgets('a refusal of the system is shown, and tapping asks again', (
+      tester,
+    ) async {
+      await tester.runAsync(
+        () => _note('a', 'Alpha', [('todoItem', 'x @2999-12-01 10:00')]),
+      );
+      final backend = _QuietBackend()..grant = false;
+      final reminders = TaskReminders(
+        backend: backend,
+        locale: () => const Locale('en'),
+      );
+      await tester.runAsync(() async {
+        await reminders.load();
+        await reminders.resync();
+      });
+      TaskReminders.current = reminders;
+      addTearDown(() => TaskReminders.current = null);
+      await tester.pumpWidget(app());
+      await settle(tester);
+
+      expect(
+        find.byKey(const ValueKey('tasks-reminders-denied')),
+        findsOneWidget,
+      );
+
+      backend.grant = true;
+      await tester.tap(find.byKey(const ValueKey('tasks-reminders-denied')));
+      await settle(tester, rounds: 20);
+      expect(reminders.permissionDenied, isFalse);
+      expect(
+        find.byKey(const ValueKey('tasks-reminders-denied')),
+        findsNothing,
+      );
+    });
+
     testWidgets('tapping an item opens its note', (tester) async {
       await tester.runAsync(() => _note('a', 'Alpha', [('todoItem', 'one')]));
       await tester.pumpWidget(app());
@@ -379,6 +447,18 @@ void main() {
       expect(opened, ['a']);
     });
   });
+}
+
+class _QuietBackend implements ReminderBackend {
+  bool grant = true;
+  @override
+  Future<void> init(void Function(String noteId) onTap) async {}
+  @override
+  Future<String?> launchNoteId() async => null;
+  @override
+  Future<bool> requestPermission() async => grant;
+  @override
+  Future<void> replaceAll(List<Reminder> reminders) async {}
 }
 
 class _FakeNavigation extends NavigationService {

@@ -204,5 +204,11 @@
   "tasksAllTags": "Tous les tags",
   "tasksTagFilter": "Tag",
   "tasksOverdue": "en retard",
-  "tasksCount": "{count, plural, =1{1 tâche} other{{count} tâches}}"
+  "tasksCount": "{count, plural, =1{1 tâche} other{{count} tâches}}",
+  "reminderTitle": "Tâche à faire",
+  "remindersSwitch": "Me rappeler les tâches à échéance",
+  "remindersSwitchHint": "Une notification à l'heure prévue, ou à 9 h pour une date seule.",
+  "remindersDenied": "Les notifications sont bloquées pour Cephal : autorise-les dans les réglages du système, puis touche ici.",
+  "remindersChannelName": "Rappels de tâches",
+  "remindersChannelDescription": "Notifications pour les échéances de tes tâches"
 }
