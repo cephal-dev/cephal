@@ -15,6 +15,7 @@ import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/note_rename_events.dart';
 import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/refactoring_service.dart';
+import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
 import 'dart:async';
@@ -126,7 +127,21 @@ class _EditorState extends State<Editor> {
       final currentIds = currentChildren.map((n) => n.id).toSet();
       final deletedIds = _initialChildIds.difference(currentIds);
       for (final id in deletedIds) {
-        // Remember the files of removed images / PDFs before their rows go.
+        // An image or PDF taken out of the note goes to the trash, with its
+        // file (FR-2.13). Anything else that disappeared is a block whose text
+        // was merged into another or that was empty: nothing to keep.
+        final type = await txn.query(
+          'block',
+          columns: ['type'],
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+        final name = type.isEmpty ? null : type.first['type'];
+        if (name == BlockType.image.name || name == BlockType.document.name) {
+          await TrashService.instance.moveToTrashIn(txn, id);
+          continue;
+        }
+        // Remember the files of removed rows before they go.
         removedFiles.addAll(await AttachmentStore.referencesInSubtree(txn, id));
         await BlockDatabase.instance.deleteBlock(id, txn: txn);
       }

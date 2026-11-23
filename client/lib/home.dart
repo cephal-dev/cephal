@@ -13,6 +13,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/markdown_importer.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -182,7 +183,35 @@ class _HomePageState extends State<HomePage> {
       );
       if (ok != true) return;
     }
-    await stateManager.deleteNode(node);
+    final item = await stateManager.deleteNode(node);
+    if (!mounted) return;
+    // No confirmation: it can be undone here, and later from the trash.
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.movedToTrash(item.title.isEmpty ? l10n.untitled : item.title),
+          ),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: l10n.undo,
+            onPressed: () async {
+              try {
+                await TrashService.instance.restore(item.id);
+                await stateManager.refreshCurrentView();
+              } catch (e) {
+                debugPrint('Undo of a deletion failed: $e');
+                messenger.showSnackBar(
+                  SnackBar(content: Text(l10n.trashFailed)),
+                );
+              }
+            },
+          ),
+        ),
+      );
   }
 
   // ---------------------------------------------------------------------------

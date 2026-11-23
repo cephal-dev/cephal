@@ -5,6 +5,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
+import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
@@ -34,6 +35,13 @@ Future<void> main() async {
       .then(AttachmentStore.instance.migrateLegacy)
       .catchError((Object e) {
         debugPrint('Attachment migration failed: $e');
+        return 0;
+      });
+  // Erase what has been in the trash for 30 days (FR-2.13); no need to wait.
+  BlockDatabase.instance.database
+      .then((_) => TrashService.instance.purgeExpired())
+      .catchError((Object e) {
+        debugPrint('Trash purge failed: $e');
         return 0;
       });
   final localeProvider = LocaleProvider();

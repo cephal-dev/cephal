@@ -528,6 +528,104 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mergeAction => 'Merge';
 
   @override
+  String get trashTitle => 'Trash';
+
+  @override
+  String get trashEmpty => 'The trash is empty';
+
+  @override
+  String get trashEmptyHint =>
+      'Deleted notes, folders, images and PDFs stay here for 30 days before they are erased.';
+
+  @override
+  String get trashRestore => 'Restore';
+
+  @override
+  String get trashDeleteForever => 'Delete forever';
+
+  @override
+  String get trashEmptyAction => 'Empty the trash';
+
+  @override
+  String get trashEmptyConfirmTitle => 'Empty the trash?';
+
+  @override
+  String trashEmptyConfirmBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0 will be erased for good, with the files they hold. This cannot be undone.';
+  }
+
+  @override
+  String trashPurgeConfirmTitle(String title) {
+    return 'Delete “$title” forever?';
+  }
+
+  @override
+  String get trashPurgeConfirmBody => 'It cannot be restored afterwards.';
+
+  @override
+  String get trashHome => 'Home';
+
+  @override
+  String trashBlockCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocks',
+      one: '1 block',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trashDeletedOn(String date) {
+    return 'Deleted $date';
+  }
+
+  @override
+  String trashErasedIn(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'erased in $days days',
+      one: 'erased tomorrow',
+      zero: 'erased today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trashRestored(String title) {
+    return 'Restored “$title”';
+  }
+
+  @override
+  String trashRestoredRenamed(String title) {
+    return 'Restored as “$title”: its title was taken';
+  }
+
+  @override
+  String trashRestoredInNewNote(String title) {
+    return 'Its note is gone: restored in the new note “$title”';
+  }
+
+  @override
+  String movedToTrash(String title) {
+    return '“$title” moved to the trash';
+  }
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get trashFailed => 'The trash could not be updated';
+
+  @override
   String get autoBackupMenu => 'Automatic backup…';
 
   @override

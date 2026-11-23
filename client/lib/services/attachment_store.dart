@@ -56,6 +56,12 @@ class AttachmentStore {
       [reference],
     );
     if ((rows.first['n'] as int) > 0) return;
+    // A file of something in the trash stays until it is purged (FR-2.13).
+    final trashed = await db.rawQuery(
+      'SELECT COUNT(*) AS n FROM trash_attachment WHERE reference = ?',
+      [reference],
+    );
+    if ((trashed.first['n'] as int) > 0) return;
 
     final file = File(resolve(reference));
     if (await file.exists()) await file.delete();

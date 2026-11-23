@@ -884,6 +884,126 @@ abstract class AppLocalizations {
   /// **'Merge'**
   String get mergeAction;
 
+  /// No description provided for @trashTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash'**
+  String get trashTitle;
+
+  /// No description provided for @trashEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The trash is empty'**
+  String get trashEmpty;
+
+  /// No description provided for @trashEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted notes, folders, images and PDFs stay here for 30 days before they are erased.'**
+  String get trashEmptyHint;
+
+  /// No description provided for @trashRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get trashRestore;
+
+  /// No description provided for @trashDeleteForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete forever'**
+  String get trashDeleteForever;
+
+  /// No description provided for @trashEmptyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the trash'**
+  String get trashEmptyAction;
+
+  /// No description provided for @trashEmptyConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the trash?'**
+  String get trashEmptyConfirmTitle;
+
+  /// No description provided for @trashEmptyConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}} will be erased for good, with the files they hold. This cannot be undone.'**
+  String trashEmptyConfirmBody(int count);
+
+  /// No description provided for @trashPurgeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{title}” forever?'**
+  String trashPurgeConfirmTitle(String title);
+
+  /// No description provided for @trashPurgeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be restored afterwards.'**
+  String get trashPurgeConfirmBody;
+
+  /// No description provided for @trashHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get trashHome;
+
+  /// No description provided for @trashBlockCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 block} other{{count} blocks}}'**
+  String trashBlockCount(int count);
+
+  /// No description provided for @trashDeletedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {date}'**
+  String trashDeletedOn(String date);
+
+  /// No description provided for @trashErasedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{erased today} =1{erased tomorrow} other{erased in {days} days}}'**
+  String trashErasedIn(int days);
+
+  /// No description provided for @trashRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored “{title}”'**
+  String trashRestored(String title);
+
+  /// No description provided for @trashRestoredRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored as “{title}”: its title was taken'**
+  String trashRestoredRenamed(String title);
+
+  /// No description provided for @trashRestoredInNewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Its note is gone: restored in the new note “{title}”'**
+  String trashRestoredInNewNote(String title);
+
+  /// No description provided for @movedToTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” moved to the trash'**
+  String movedToTrash(String title);
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @trashFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The trash could not be updated'**
+  String get trashFailed;
+
   /// No description provided for @autoBackupMenu.
   ///
   /// In en, this message translates to:

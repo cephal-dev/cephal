@@ -531,6 +531,104 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mergeAction => 'Fusionner';
 
   @override
+  String get trashTitle => 'Corbeille';
+
+  @override
+  String get trashEmpty => 'La corbeille est vide';
+
+  @override
+  String get trashEmptyHint =>
+      'Les notes, dossiers, images et PDF supprimés restent ici 30 jours avant d\'être effacés.';
+
+  @override
+  String get trashRestore => 'Restaurer';
+
+  @override
+  String get trashDeleteForever => 'Supprimer définitivement';
+
+  @override
+  String get trashEmptyAction => 'Vider la corbeille';
+
+  @override
+  String get trashEmptyConfirmTitle => 'Vider la corbeille ?';
+
+  @override
+  String trashEmptyConfirmBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count éléments seront effacés',
+      one: '1 élément sera effacé',
+    );
+    return '$_temp0 définitivement, avec les fichiers qu\'ils contiennent. Cette action est irréversible.';
+  }
+
+  @override
+  String trashPurgeConfirmTitle(String title) {
+    return 'Supprimer « $title » définitivement ?';
+  }
+
+  @override
+  String get trashPurgeConfirmBody => 'Il ne pourra plus être restauré.';
+
+  @override
+  String get trashHome => 'Accueil';
+
+  @override
+  String trashBlockCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocs',
+      one: '1 bloc',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trashDeletedOn(String date) {
+    return 'Supprimé le $date';
+  }
+
+  @override
+  String trashErasedIn(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'effacé dans $days jours',
+      one: 'effacé demain',
+      zero: 'effacé aujourd\'hui',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trashRestored(String title) {
+    return '« $title » restauré';
+  }
+
+  @override
+  String trashRestoredRenamed(String title) {
+    return 'Restauré sous « $title » : son titre était pris';
+  }
+
+  @override
+  String trashRestoredInNewNote(String title) {
+    return 'Sa note n\'existe plus : restauré dans la nouvelle note « $title »';
+  }
+
+  @override
+  String movedToTrash(String title) {
+    return '« $title » placé dans la corbeille';
+  }
+
+  @override
+  String get undo => 'Annuler';
+
+  @override
+  String get trashFailed => 'La corbeille n\'a pas pu être mise à jour';
+
+  @override
   String get autoBackupMenu => 'Sauvegarde automatique…';
 
   @override
