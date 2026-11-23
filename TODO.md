@@ -1,6 +1,6 @@
 # Cephal — TODO
 
-Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (ae919bb, after PR #59) plus branch `feat/backup-restore` (FR-11.4).
+Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (f38204d, after PR #62).
 
 Legend: `[x]` done · `[~]` partial (details inline) · `[ ]` not started
 
@@ -10,18 +10,20 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 0. Suggested order
 
-1. ~~Foundations: unique note titles, `BlockParser`, attachment copy, debounced autosave~~ (done, branch `feat/foundations`)
-2. ~~Backlinks panel and rename propagation~~ (done, branch `feat/backlinks-rename`)
-3. ~~Tags~~ (done except FR-6.7, branch `feat/tags`)
-4. ~~Process shared content, wire OCR and PDF text extraction~~ (done except iOS share extension, branch `feat/capture`)
-5. ~~Home-list tag filter (finishes FR-6.5)~~ (done)
-6. Markdown / JSON export, import, backup (hybrid backup archive done: database + `cephal.json` + Markdown files with front matter; Markdown import done, FR-11.3; next: an import action for mobile, and exporting one note or folder on its own; backup and restore done, FR-11.4; one note can be copied to the clipboard as Markdown, FR-11.2; files export, import and JSON still to do)
-7. ~~Block references and transclusion~~ (done except a reference inside a sentence being transcluded, FR-5.11, and scrolling to the block, FR-5.13)
-8. ~~Refactoring tools~~ (done, FR-10.1 to FR-10.4 and FR-10.6; drag a block onto another note and a 'move to' for several blocks still to do)
-9. Semantic search
-10. Graph views
-11. CRDT design, then P2P sync
-12. ~~i18n~~ (done, FR-14.1); accessibility (FR-14.3), performance hardening
+Done: foundations, backlinks and rename propagation, tags, shared content and OCR, the home tag filter, block references, refactoring tools (FR-10.x), i18n, Markdown import, the hybrid backup archive.
+
+The remaining work, in the order decided on 2026-11-23 (safety first):
+
+1. **Data safety**: trash 30 days (FR-2.13), automatic daily backup (FR-11.8), version history (FR-2.14), the trash and history in the backup (FR-11.10)
+2. **Tasks**: to-do block (FR-3.20), open-tasks view grouped by note (FR-3.21), due dates and local reminders (FR-3.22)
+3. **Comfort**: find and replace in a note (FR-3.23), pinned items (FR-4.10), daily note (FR-4.11), aliases (FR-6.8) with properties and templates (FR-2.9, FR-6.7)
+4. **Protection**: app lock (FR-11.11), optional password-protected backup (FR-11.9, once the library question of spec 19 is answered)
+5. Finish export and import: an import action on mobile, exporting one note or folder, the format document (FR-11.2, FR-11.3, FR-11.7)
+6. Small editing items: inline styles (FR-3.13), drag a block to another note (FR-3.4), undo / redo (FR-3.6), sort (FR-4.7), keyboard shortcuts (FR-3.19)
+7. **Graph views** (FR-8.x), drawn by the app
+8. **Semantic search** (FR-7.8 to 7.14) with bge-micro downloaded on first use
+9. CRDT design (text of each block only), then P2P sync (FR-12.x)
+10. Accessibility (FR-14.3) and performance hardening (FR-15.x), done alongside the others rather than last
 
 ---
 
@@ -35,6 +37,8 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-11.6 Additive DB migrations (currently version 8; migrations are not reversible, so back up before testing on real data)
 - [x] FR-2.6 Unique note titles (case-insensitive, trimmed): checked on save with an edit / "Title (2)" dialog; DB v5 migration renames existing duplicates. Rename UI and link rewriting are FR-5.5
 - [ ] FR-2.8 UI to show creation / modification dates
+- [ ] FR-2.13 Trash: deleting moves the item and its descendants to a trash, listed with date and place, restorable with ids, links, tags and references intact, purged after 30 days or by hand (confirmation); attachments are removed at the purge (FR-2.12 moves from deletion to purge); trashed items are left out of search, backlinks, tags and graphs. Needs a way to mark a block as deleted (a `deleted_at` column or a `trash` property; additive migration)
+- [ ] FR-2.14 Version history: per-note snapshots (when changed and a few minutes passed, and when the note is left), kept 30 days; list, diff, restore (a snapshot of the current state is taken first). Storage format to decide (whole note or differences), see spec 19
 - [~] FR-2.9 Custom properties: data layer is now live (`block_property` table created by DB v7, `BlockPropertyDatabase.setValue/getValue/findBlockWith`) and used internally (Inbox marker, extracted text); **no user-facing property panel yet**, not searchable
 - [ ] FR-2.10 Source reference on media and notes (original URL / file name, import date)
 - [x] FR-2.11 Attachments copied into app storage (`AttachmentStore`), blocks store a relative `attachments/<id>/<name>` reference; legacy absolute paths are migrated at startup
@@ -61,6 +65,11 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-3.10 Quote: `> ` makes a quote (left bar, italic); Enter goes back to a paragraph
 - [~] FR-3.11 Code block: ` ``` ` makes a monospace block on a tinted background; Enter adds a line, Enter on an empty last line leaves it; no heading / bullet / link / tag / reference / URL shortcut applies inside and its text is not indexed for tags, links or references. **No syntax highlighting yet**
 - [ ] FR-3.13 Inline styles: bold, italic, inline code
+- [ ] FR-3.20 To-do block: `- [ ] ` / `- [x] `, click toggles, Enter continues, slash menu, Markdown import and export; the checked state belongs to the block (new block type or property)
+- [ ] FR-3.21 Open-tasks view: unchecked items of all notes grouped by note, switch for checked ones, tag filter, trashed notes left out
+- [ ] FR-3.22 Due date (typed `@date` or from a menu) and local notification: `flutter_local_notifications` or equivalent, permission asked at the first reminder, scheduled on device, cancelled when checked / deleted / date removed, tap opens the note; to check on Android (exact alarms) and desktop
+- [ ] FR-3.23 Find and replace in the open note: Ctrl/Cmd+F bar, highlighting, next / previous, count, case switch, replace one or all as one undoable step
+- [ ] FR-3.24 Collapsible blocks, tables, callouts (**Later**)
 - [ ] FR-3.14 Math (LaTeX), inline and block
 - [x] FR-3.15 Image / PDF inserted from the slash menu (file picker, copied into the app, text indexed in the background after the note is saved); a cross on the block removes it
 - [x] FR-3.16 Slash menu: `/` at the start of a word (not in the title or in code) lists block types and the image / PDF actions, filtered as you type; arrows, Enter / Tab and Escape drive it, a tap works too
@@ -79,6 +88,8 @@ Everything is in scope for v1 unless marked **Later**.
 - [ ] FR-4.7 Sort options (manual, title, created, modified)
 - [x] FR-4.8 Quick capture: "Quick note" action in the + button, app-icon shortcut "New note" (Android and iOS, `quick_actions`) and Ctrl/Cmd+N on the home screen all open an empty note in the Inbox, whatever folder is showing. Ctrl/Cmd+N listens to the hardware keyboard, so it works wherever the focus is, including inside a note and after coming back from one. The app-icon shortcut is **not tested on a device**
 - [ ] FR-4.9 Virtualised home list for thousands of items
+- [ ] FR-4.10 Pinned notes and folders: section at the top of the home screen, user order, stored with the item (property or column), follows the trash
+- [ ] FR-4.11 Daily note: home button and Ctrl/Cmd+D, `Journal` folder created on first use, dated title (format in a setting), optional template, never two notes for one day
 
 ## 4. Linking (spec 5)
 
@@ -108,7 +119,8 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] FR-6.5 Filter by tag from the search bar: typing `#` suggests tags, a picked (or finished `#tag `) tag becomes a removable chip in the bar; several tags = AND, nested tags included. With text, the search is limited to the notes carrying all the tags; without text the home list shows those notes from every folder. Also available from the Tags page
 - [ ] FR-6.5 follow-up: Backspace on an empty search field removes the last tag chip (today only the chip's cross does); to be done if wanted
 - [x] FR-6.6 Rename / delete a tag everywhere (text, full-text index, tag index; nested tags follow; delete keeps the words as plain text)
-- [ ] FR-6.7 Note type as a property; templates
+- [ ] FR-6.7 Note type as a property; templates (also used by the daily note, FR-4.11)
+- [ ] FR-6.8 Aliases: `aliases` property, `[[Alias]]` resolves and is offered in the `[[` autocomplete as "alias of Title", counted by backlinks and mentions, unique against titles and other aliases, rewritten when an alias is renamed, exported in the front matter and `cephal.json`. Depends on the property panel (FR-2.9) and on link resolution looking at aliases (`LinkDatabase.getNoteIdByTitle`, `NoteTitles`, `BlockParser.renameLink`)
 
 ## 6. Search (spec 7)
 
@@ -126,7 +138,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [ ] FR-7.12 Explanation for every suggestion
 - [ ] FR-7.13 Settings switch that disables all semantic features and stops embedding
 - [ ] FR-7.14 Incremental background embedding that never blocks the UI
-- [ ] Decide model (MiniLM vs bge-micro), and whether models ship in the app or download on first use (about 160 MB of ONNX files currently in git; consider Git LFS)
+- [x] Decided: **bge-micro, downloaded the first time the semantic features are turned on** (off by default), never bundled. Still to do: take the ~160 MB of ONNX files out of git (history rewrite or Git LFS) once the download exists. Was: decide model (MiniLM vs bge-micro), and whether models ship in the app or download on first use (about 160 MB of ONNX files currently in git; consider Git LFS)
 
 ## 7. Views (spec 8)
 
@@ -134,7 +146,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [ ] FR-8.2 Global graph with filters (tag, link type, time range)
 - [ ] FR-8.3 Graph as navigation (centre, open, show neighbours)
 - [ ] FR-8.4 Linked-notes, tag-based and search-driven list views
-- [ ] Choose a graph rendering library; plan sampling or clustering for large graphs
+- [x] Decided: the app draws the graph itself (custom painter, force-directed layout off the UI thread, no library); the global graph is sampled above about 500 nodes and says so; the local graph is never sampled (FR-8.2, FR-8.5)
 
 ## 8. Media and capture (spec 9)
 
@@ -144,6 +156,7 @@ Everything is in scope for v1 unless marked **Later**.
 - [~] FR-9.3 OCR runs in the background on every image added (picker or share) and the text is indexed (`MediaIndexer`); failure (e.g. Tesseract not installed on desktop) just leaves the image unindexed. **Not tested on a device**: only the surrounding pipeline is covered by tests
 - [x] FR-9.4 PDF text extraction (Syncfusion, in a background isolate) and indexing, covered by a test on a generated PDF. Scanned PDFs without a text layer are not OCRed
 - [ ] FR-9.6 PDF annotation (**Later**)
+- [ ] FR-9.8 Web page capture: readable text of the page in a note, optional full page archive (**Later**); v1 keeps the bookmark with a preview
 - [ ] FR-9.7 Audio notes and transcription (**Later**)
 
 ## 9. Refactoring (spec 10)
@@ -170,6 +183,10 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
   - Not done: one line is one block (a hard-wrapped paragraph becomes several blocks); nesting is flattened; inline styles, tables, callouts and Obsidian `![[embeds]]` / `[[a|alias]]` are kept as text; no import action on mobile (no drag and drop there) and Markdown files shared to the app are skipped; dropping on an open note does nothing; no undo of a paste or an import
 - [x] FR-11.4 Full backup and restore: the backup button in the home bar writes one hybrid zip (`README.txt`, `manifest.json` v2, the checkpointed `pkm_database.db`, `cephal.json`, `notes/*.md`, `attachments/`); a v1 archive still restores; if the database in the archive is missing or damaged the workspace is rebuilt from `cephal.json` (the user is told); restore checks the archive aside (manifest, schema version not newer, `integrity_check`, no path leaving the folder), asks for confirmation, swaps the files and reopens (older schemas migrate), and puts the previous data back if that fails (`BackupService`, `BackupActions`). **Not tested on a device** (mobile save goes through `FilePicker.saveFile` with bytes, held in memory)
 - [x] FR-11.5 JSON export of the full block tree: `cephal.json` in the backup archive (`CephalTree`: nested blocks with id, type, order, dates, text, properties, tags, links, references); a test deletes a whole workspace and rebuilds it from the JSON identically. No separate "export JSON" action
+- [ ] FR-11.8 Automatic daily backup to a chosen folder, keep the latest N (7), failure shown, never delete the last good one before the new one is complete; on mobile, app storage plus share. Can be switched off
+- [ ] FR-11.9 Optional password-protected backup as a standard AES-256 ZIP (opens in 7-Zip, WinRAR, Keka; not in Windows Explorer or macOS Archive Utility, the app says so). **First check that the Dart `archive` package, or another, writes standard AES ZIPs**; otherwise drop it
+- [ ] FR-11.10 Trash and version history are in the backup and come back with a restore
+- [ ] FR-11.11 App lock (code or biometrics, delay setting, hidden in the app switcher, salted hash in secure storage, waiting after wrong codes); the data is **not** encrypted on disk, which is a stated choice
 - [~] FR-11.7 Document the export formats: the archive's own `README.txt` describes every part and the `cephal.json` format; still to do: a standalone document in the repo
 
 ## 11. Synchronisation (spec 12)
@@ -179,7 +196,7 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 - [ ] FR-12.2 Explicit pairing (code or QR) and encrypted transport
 - [ ] FR-12.3 Incremental sync that never blocks local use
 - [ ] FR-12.4 Attachment sync
-- [ ] FR-12.5 CRDT conflict resolution
+- [ ] FR-12.5 CRDT conflict resolution: scope decided, **text of each block only**; moves, renames and type changes are last-writer-wins, and an edit beats a concurrent delete (FR-12.6)
 - [ ] FR-12.6 Reconcile deletes with concurrent edits
 - [ ] FR-12.7 Sync status per device and error display
 - [ ] FR-12.8 Self-hosted sync server on the Go backend (**Later**; `server/` has one `notes.go` handler and is not integrated)
