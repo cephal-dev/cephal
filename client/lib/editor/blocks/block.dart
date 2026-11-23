@@ -80,6 +80,18 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
       padding: EdgeInsets.only(top: 2),
       child: Text('•', style: TextStyle(fontSize: 16)),
     );
+  } else if (type == BlockType.todoItem || type == BlockType.todoDone) {
+    marker = SizedBox(
+      width: 24,
+      height: 24,
+      child: Checkbox(
+        key: ValueKey('todo-${editorBlock.node.id}'),
+        value: type == BlockType.todoDone,
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        onChanged: (_) => editorBlock.toggleDone(),
+      ),
+    );
   } else if (type == BlockType.numberedItem) {
     marker = Padding(
       padding: const EdgeInsets.only(top: 2),

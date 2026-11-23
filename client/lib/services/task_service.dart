@@ -1,0 +1,170 @@
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/refactoring_events.dart';
+import 'package:Cephal/utils/task_due.dart';
+
+import 'package:sqflite/sqflite.dart';
+
+/// A to-do item, with the note it is in (FR-3.20 to FR-3.22).
+class TaskEntry {
+  TaskEntry({
+    required this.blockId,
+    required this.noteId,
+    required this.noteTitle,
+    required this.text,
+    required this.done,
+    required this.order,
+    required this.tags,
+  }) : due = TaskDue.parse(text);
+
+  final String blockId;
+  final String noteId;
+  final String noteTitle;
+
+  /// The text of the block, `@date` included.
+  final String text;
+  final bool done;
+  final double order;
+
+  /// Tags written in the item, lowercase, without `#`.
+  final List<String> tags;
+  final TaskDue? due;
+
+  /// The text without its `@date`, for a list that shows the date apart.
+  String get label {
+    final d = due;
+    if (d == null) return text;
+    return TaskDue.withDue(text, null).trim();
+  }
+}
+
+/// The to-do items of one note.
+class TaskGroup {
+  const TaskGroup(this.noteId, this.noteTitle, this.tasks);
+  final String noteId;
+  final String noteTitle;
+  final List<TaskEntry> tasks;
+}
+
+/// Reads and ticks to-do items across notes (FR-3.21).
+class TaskService {
+  TaskService._();
+  static final TaskService instance = TaskService._();
+
+  Future<Database> get _db => BlockDatabase.instance.database;
+
+  /// The to-do items of every note, grouped by note (by title), each group
+  /// ordered by due date (those with none last) then by position.
+  ///
+  /// Only unchecked ones unless [includeDone]. With a [tag], only items that
+  /// carry it or one of its nested tags. Notes in the trash are not there: the
+  /// trash holds them outside the tables this reads.
+  Future<List<TaskGroup>> load({bool includeDone = false, String? tag}) async {
+    final db = await _db;
+    final types = [
+      BlockType.todoItem.name,
+      if (includeDone) BlockType.todoDone.name,
+    ];
+    final rows = await db.rawQuery('''
+      SELECT b.id AS id, b.type AS type, b."order" AS ord,
+             bc.content AS text, nb.id AS note_id, nbc.content AS note_title
+      FROM block b
+      JOIN block_content bc ON bc.block_id = b.id
+      JOIN block nb ON nb.id = b.parent_id AND nb.type = 'note'
+      LEFT JOIN block_content nbc ON nbc.block_id = nb.id
+      WHERE b.type IN (${List.filled(types.length, '?').join(',')})
+    ''', types);
+
+    final tagsOf = <String, List<String>>{};
+    for (final r in await db.query('block_tags')) {
+      (tagsOf[r['block_id'] as String] ??= []).add(r['tag'] as String);
+    }
+
+    final wanted = tag?.toLowerCase();
+    final byNote = <String, List<TaskEntry>>{};
+    final titles = <String, String>{};
+    for (final r in rows) {
+      final id = r['id'] as String;
+      final tags = tagsOf[id] ?? const <String>[];
+      if (wanted != null &&
+          !tags.any((t) => t == wanted || t.startsWith('$wanted/'))) {
+        continue;
+      }
+      final noteId = r['note_id'] as String;
+      titles[noteId] = ((r['note_title'] as String?) ?? '').trim();
+      (byNote[noteId] ??= []).add(
+        TaskEntry(
+          blockId: id,
+          noteId: noteId,
+          noteTitle: titles[noteId]!,
+          text: (r['text'] as String?) ?? '',
+          done: r['type'] == BlockType.todoDone.name,
+          order: (r['ord'] as num).toDouble(),
+          tags: tags,
+        ),
+      );
+    }
+
+    for (final tasks in byNote.values) {
+      tasks.sort((a, b) {
+        if (a.done != b.done) return a.done ? 1 : -1;
+        final da = a.due?.dueAt;
+        final dbb = b.due?.dueAt;
+        if (da != null && dbb != null) {
+          final c = da.compareTo(dbb);
+          if (c != 0) return c;
+        } else if (da != null) {
+          return -1;
+        } else if (dbb != null) {
+          return 1;
+        }
+        return a.order.compareTo(b.order);
+      });
+    }
+    final groups = [
+      for (final e in byNote.entries) TaskGroup(e.key, titles[e.key]!, e.value),
+    ]..sort(
+      (a, b) => a.noteTitle.toLowerCase().compareTo(b.noteTitle.toLowerCase()),
+    );
+    return groups;
+  }
+
+  /// The tags carried by to-do items, for the filter of the tasks view.
+  Future<List<String>> tags({bool includeDone = false}) async {
+    final groups = await load(includeDone: includeDone);
+    return ({
+        for (final g in groups)
+          for (final t in g.tasks) ...t.tags,
+      }.toList()
+      ..sort());
+  }
+
+  /// Checks or unchecks an item. Open editors of its note reload.
+  Future<void> setDone(String blockId, bool done) async {
+    final db = await _db;
+    final rows = await db.query(
+      'block',
+      columns: ['parent_id', 'type'],
+      where: 'id = ?',
+      whereArgs: [blockId],
+    );
+    if (rows.isEmpty) return;
+    final type = rows.first['type'];
+    if (type != BlockType.todoItem.name && type != BlockType.todoDone.name) {
+      return;
+    }
+    await db.update(
+      'block',
+      {
+        'type': (done ? BlockType.todoDone : BlockType.todoItem).name,
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [blockId],
+    );
+    final noteId = rows.first['parent_id'] as String?;
+    if (noteId != null) {
+      RefactoringEvents.emit(NotesRefactored(changed: {noteId}));
+    }
+  }
+}

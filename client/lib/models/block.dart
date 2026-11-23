@@ -9,6 +9,10 @@ enum BlockType {
   numberedItem,
   quote,
   code,
+  // To-do items (FR-3.20): the checked state is the type, so it is saved,
+  // searched, exported and synchronised like any other block.
+  todoItem,
+  todoDone,
   image,
   webbookmark,
   document,

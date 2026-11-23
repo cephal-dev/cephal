@@ -301,5 +301,19 @@
   "@autoBackupFailedDetail": {"placeholders": {"reason": {"type": "String"}}},
   "autoBackupSettings": "Settings",
   "dismiss": "Dismiss",
-  "autoBackupSameDevice": "Backups in the app's own storage protect against a mistake, not against losing the device. Choose another folder (a synced one, an external drive) for that."
+  "autoBackupSameDevice": "Backups in the app's own storage protect against a mistake, not against losing the device. Choose another folder (a synced one, an external drive) for that.",
+  "slashTodo": "To-do",
+  "slashTodoHint": "A checkbox item you can tick",
+  "dueSet": "Set due date…",
+  "dueRemove": "Remove due date",
+  "dueTimeHelp": "Add a time? Cancel keeps the date alone",
+  "tasksTitle": "Tasks",
+  "tasksEmpty": "No open task",
+  "tasksEmptyHint": "Write \"[ ] \" at the start of a block (or / then To-do) to add one. They all appear here, by note.",
+  "tasksShowDone": "Show checked tasks",
+  "tasksAllTags": "All tags",
+  "tasksTagFilter": "Tag",
+  "tasksOverdue": "overdue",
+  "tasksCount": "{count, plural, =1{1 task} other{{count} tasks}}",
+  "@tasksCount": {"placeholders": {"count": {"type": "int"}}}
 }

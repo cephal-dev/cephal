@@ -45,6 +45,10 @@ class SearchResultTile extends StatelessWidget {
         return Icons.title;
       case 'listItem':
         return Icons.format_list_bulleted;
+      case 'todoItem':
+        return Icons.check_box_outline_blank;
+      case 'todoDone':
+        return Icons.check_box_outlined;
       case 'quote':
         return Icons.format_quote;
       case 'code':

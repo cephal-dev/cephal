@@ -316,6 +316,26 @@ class SampleContent {
               'notes.',
         ),
       ),
+      (BlockType.heading2, t('Tasks', 'Tâches')),
+      (
+        BlockType.paragraph,
+        t(
+          'Type "[ ] " at the start of a block, or / then To-do, to make a '
+              'checkbox item you can tick. A right click on it sets a due '
+              'date, written as @2026-12-01 (add a time with @2026-12-01 '
+              '14:30). The checklist button in the home bar lists every open '
+              'task, note by note.',
+          'Tape « [ ] » au début d\'un bloc, ou / puis Tâche, pour faire une '
+              'case à cocher. Un clic droit dessus définit une échéance, '
+              'écrite @2026-12-01 (ajoute une heure avec @2026-12-01 14:30). '
+              'Le bouton liste de la barre d\'accueil montre toutes les '
+              'tâches ouvertes, note par note.',
+        ),
+      ),
+      (
+        BlockType.todoItem,
+        t('try ticking this one', 'essaie de cocher celle-ci'),
+      ),
       (BlockType.heading2, t('Where to go next', 'Pour aller plus loin')),
       (
         BlockType.paragraph,

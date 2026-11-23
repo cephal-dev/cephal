@@ -63,6 +63,12 @@ class MarkdownExporter {
           case BlockType.listItem:
             isList = true;
             line = '- ${resolve(raw)}';
+          case BlockType.todoItem:
+            isList = true;
+            line = '- [ ] ${resolve(raw)}';
+          case BlockType.todoDone:
+            isList = true;
+            line = '- [x] ${resolve(raw)}';
           case BlockType.numberedItem:
             isList = true;
             line = '${++number}. ${resolve(raw)}';

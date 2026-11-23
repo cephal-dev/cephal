@@ -1,6 +1,7 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
+import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
@@ -73,6 +74,13 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
               )
               : null,
       actions: [
+        IconButton(
+          key: const ValueKey('open-tasks'),
+          icon: const Icon(Icons.checklist),
+          onPressed:
+              () => TasksPage.open(context, context.read<NavigationService>()),
+          tooltip: l10n.tasksTitle,
+        ),
         IconButton(
           icon: const Icon(Icons.sell_outlined),
           onPressed:

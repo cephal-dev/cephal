@@ -9,6 +9,7 @@ import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/refactor_action.dart';
+import 'package:Cephal/utils/task_due.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
 import 'package:Cephal/models/block.dart';
@@ -141,26 +142,82 @@ class RichTextEditorState extends State<RichTextEditor> {
     super.dispose();
   }
 
-  /// The reorganising entries of a block's context menu. The first block is
-  /// the title of the note: it has none.
+  /// The entries added to a block's context menu: a due date for a to-do item
+  /// (FR-3.22), and the reorganising ones (FR-10.x). The first block is the
+  /// title of the note: it has no reorganising entries.
   List<ContextMenuButtonItem> _contextMenuItems(EditorBlock block) {
-    final onRefactor = widget.onRefactor;
-    if (onRefactor == null || isTitleBlock(block.node)) return const [];
     final l10n = AppLocalizations.of(context);
-    ContextMenuButtonItem item(String label, RefactorAction action) =>
+    ContextMenuButtonItem item(String label, VoidCallback action) =>
         ContextMenuButtonItem(
           type: ContextMenuButtonType.custom,
           label: label,
           onPressed: () {
             ContextMenuController.removeAny();
-            onRefactor(block.node, action);
+            action();
           },
         );
+    final onRefactor = widget.onRefactor;
     return [
-      item(l10n.promoteBlockAction, RefactorAction.promoteBlock),
-      item(l10n.moveBlockAction, RefactorAction.moveBlock),
-      item(l10n.splitNoteAction, RefactorAction.splitNote),
+      if (block.isTodo) ...[
+        item(l10n.dueSet, () => _pickDue(block)),
+        if (TaskDue.parse(block.controller.text) != null)
+          item(l10n.dueRemove, () => _setDue(block, null)),
+      ],
+      if (onRefactor != null && !isTitleBlock(block.node)) ...[
+        item(
+          l10n.promoteBlockAction,
+          () => onRefactor(block.node, RefactorAction.promoteBlock),
+        ),
+        item(
+          l10n.moveBlockAction,
+          () => onRefactor(block.node, RefactorAction.moveBlock),
+        ),
+        item(
+          l10n.splitNoteAction,
+          () => onRefactor(block.node, RefactorAction.splitNote),
+        ),
+      ],
     ];
+  }
+
+  /// Asks for a date, then for a time (cancelling the time keeps the date
+  /// alone), and writes it into the text of the to-do item.
+  Future<void> _pickDue(EditorBlock block) async {
+    final current = TaskDue.parse(block.controller.text);
+    final now = DateTime.now();
+    final l10n = AppLocalizations.of(context);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: current?.date ?? now,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 20),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      helpText: l10n.dueTimeHelp,
+      initialTime:
+          current != null && current.hasTime
+              ? TimeOfDay.fromDateTime(current.date)
+              : const TimeOfDay(hour: 9, minute: 0),
+    );
+    _setDue(
+      block,
+      time == null
+          ? date
+          : DateTime(date.year, date.month, date.day, time.hour, time.minute),
+      withTime: time != null,
+    );
+  }
+
+  void _setDue(EditorBlock block, DateTime? due, {bool withTime = false}) {
+    final text = block.controller.text;
+    final next = TaskDue.withDue(text, due, withTime: withTime);
+    if (next == text) return;
+    block.controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
   }
 
   EditorBlock _makeEditorBlock(BlockNode node) {
@@ -1061,7 +1118,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     final isListType =
         editorBlock.node.type == BlockType.listItem ||
-        editorBlock.node.type == BlockType.numberedItem;
+        editorBlock.node.type == BlockType.numberedItem ||
+        editorBlock.isTodo;
     if (isListType && editorBlock.controller.text.isEmpty) {
       // Enter on an empty item ends the list.
       editorBlock.setType(BlockType.paragraph);
@@ -1075,7 +1133,13 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     // A list carries on with the next item; anything else, including a quote
     // or a code block, goes back to a paragraph.
-    final newType = isListType ? editorBlock.node.type : BlockType.paragraph;
+    // (a new to-do item after a checked one starts unchecked).
+    final newType =
+        editorBlock.node.type == BlockType.todoDone
+            ? BlockType.todoItem
+            : isListType
+            ? editorBlock.node.type
+            : BlockType.paragraph;
 
     final newId = IdFactory.generate();
     final newNode = BlockNode(
