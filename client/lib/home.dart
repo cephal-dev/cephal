@@ -1,4 +1,5 @@
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/block_list_view.dart';
 import 'package:Cephal/components/drop_zone.dart';
 import 'package:Cephal/components/fab.dart';
@@ -258,6 +259,7 @@ class _HomePageState extends State<HomePage> {
                   onRemoveTag: stateManager.removeTagFilter,
                   onClear: stateManager.clearSearch,
                 ),
+                const AutoBackupBanner(),
                 TagSuggestions(
                   tags: stateManager.tagSuggestions,
                   onSelected: stateManager.selectTagSuggestion,

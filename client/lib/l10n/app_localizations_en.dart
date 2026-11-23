@@ -624,4 +624,76 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trashFailed => 'The trash could not be updated';
+
+  @override
+  String get autoBackupMenu => 'Automatic backup…';
+
+  @override
+  String get autoBackupTitle => 'Automatic backup';
+
+  @override
+  String get autoBackupSwitch => 'Back up every day';
+
+  @override
+  String get autoBackupSwitchHint =>
+      'One backup a day when the app is open, the last few kept.';
+
+  @override
+  String get autoBackupFolder => 'Backup folder';
+
+  @override
+  String get autoBackupFolderDefault => 'App storage (the default)';
+
+  @override
+  String get autoBackupFolderChoose => 'Choose…';
+
+  @override
+  String get autoBackupFolderReset => 'Use the default';
+
+  @override
+  String get autoBackupFolderNotWritable =>
+      'Cephal cannot write in this folder';
+
+  @override
+  String get autoBackupKeep => 'Keep the last backups';
+
+  @override
+  String autoBackupKeepCount(int count) {
+    return '$count backups';
+  }
+
+  @override
+  String autoBackupLast(String date) {
+    return 'Last backup: $date';
+  }
+
+  @override
+  String get autoBackupNever => 'No backup made yet';
+
+  @override
+  String get autoBackupNow => 'Back up now';
+
+  @override
+  String get autoBackupRunning => 'Backing up…';
+
+  @override
+  String get autoBackupNowDone => 'Backup made';
+
+  @override
+  String get autoBackupFailed => 'The automatic backup failed';
+
+  @override
+  String autoBackupFailedDetail(String reason) {
+    return 'The automatic backup failed: $reason';
+  }
+
+  @override
+  String get autoBackupSettings => 'Settings';
+
+  @override
+  String get dismiss => 'Dismiss';
+
+  @override
+  String get autoBackupSameDevice =>
+      'Backups in the app\'s own storage protect against a mistake, not against losing the device. Choose another folder (a synced one, an external drive) for that.';
 }
