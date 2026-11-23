@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backup_actions.dart';
+import 'package:Cephal/components/trash_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
@@ -76,6 +77,12 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
           onPressed:
               () => TagsPage.open(context, context.read<NavigationService>()),
           tooltip: l10n.tags,
+        ),
+        IconButton(
+          key: const ValueKey('open-trash'),
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () => TrashPage.open(context, stateManager),
+          tooltip: l10n.trashTitle,
         ),
         IconButton(
           icon: const Icon(Icons.create_new_folder),

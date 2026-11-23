@@ -73,7 +73,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `tree_node.dart` — generic tree node with child unloading; `node.dart` and `workspace.dart` are empty placeholders
 
 - **`client/lib/services/`** — Data and app services
-  - `database/` — `BlockDatabase` (owns the DB, version 8, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase`, `BlockReferenceDatabase` (`block_references`, `((id))` references, transclusion lookups, mentions' sibling of links) — singletons via `instance`
+  - `database/` — `BlockDatabase` (owns the DB, version 9, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase`, `BlockReferenceDatabase` (`block_references`, `((id))` references, transclusion lookups, mentions' sibling of links) — singletons via `instance`
   - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory`
   - `home_state_manager.dart` — home screen state (current folder and chain, drag state, delete, move)
   - `navigation_service.dart` — note/folder/PDF navigation
@@ -83,6 +83,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `capture_service.dart` — Inbox folder, notes/bookmarks/media created from shared or captured content
   - `backup_service.dart` — full backup / restore as one hybrid zip (FR-11.4: `README.txt`, `manifest.json`, `pkm_database.db`, `cephal.json`, `notes/*.md` with YAML front matter, `attachments/`); restore validates aside, falls back to `cephal.json` when the database is unusable, swaps files, rolls back on failure; the readable layers are built in `services/export/` (`workspace_snapshot.dart` reads the tree, `cephal_tree.dart` is the JSON, `markdown_files.dart` the notes, `archive_readme.dart` the README); UI in `components/backup_actions.dart` (home bar menu)
   - `markdown_importer.dart` — Markdown files and folders to notes and folders (FR-11.3); the Markdown is read by `utils/markdown_parser.dart` (one line = one block, YAML front matter, title rules); the home screen's single `DropTarget` finds the folder dropped on through the `ImportDropRegion` registry (`components/import_drop_region.dart`)
+  - `trash_service.dart` — move to the trash / restore / purge (FR-2.13); `home_state_manager.deleteNode` and the editor's save (images and PDFs taken out of a note) go through it; `AttachmentStore.deleteIfUnreferenced` also looks at `trash_attachment`; `components/trash_page.dart` is the UI
   - `refactoring_service.dart` — move blocks to another note, promote blocks to a note, split a note, merge notes (FR-10.1 to FR-10.4), each one transaction returning an `undo` (FR-10.6); blocks keep their ids; `refactoring_events.dart` tells open editors to reload or close; UI: the tree button in `editor.dart`, the block context menu (`EditorBlock.onContextMenuItems`, `editor/refactor_action.dart`) and `editor/widgets/refactoring_dialogs.dart`
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
@@ -140,7 +141,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - Database singletons are reached through `BlockRepository` and services
 - Editor state is local `StatefulWidget` state inside `RichTextEditor`
 
-### Database Schema (SQLite, version 8)
+### Database Schema (SQLite, version 9)
 
 - `block` (id, parent_id, type, order, created_at, updated_at)
 - `block_content` (id, block_id, content, timestamps)
@@ -148,6 +149,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `links` — resolved `[[Note]]` links between blocks and notes
 - `block_tags` (block_id, tag) — index of the `#tags` in each child block; rebuilt on save, the block text is the source of truth
 - `block_references` (source_block_id, target_block_id) — index of the `((block-id))` in each block; rebuilt on save, no foreign key on the target so a reference outlives it (shown as "Deleted block")
+- `trash_item` (id, block_id, parent_id, parent_type, block_order, type, title, place, block_count, deleted_at, payload JSON) and `trash_attachment` (item_id, reference) — the trash (FR-2.13): deleting writes the subtree into `payload` and removes it from the live tables, so no other query knows about the trash; restore writes it back; items are erased after 30 days
 - `block_property` (id, block_id, key, value, timestamps) — internal use: `system = inbox` marks the Inbox folder, `extracted_text` holds OCR / PDF text. No user-facing UI yet
 
 Migrations are additive.
