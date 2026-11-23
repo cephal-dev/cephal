@@ -52,7 +52,11 @@ class ImportDropRegistry {
 /// Marks [child] as a place a Markdown file can be dropped on: the file
 /// becomes a note in [folderId] (null = the root).
 class ImportDropRegion extends StatefulWidget {
-  const ImportDropRegion({super.key, required this.folderId, required this.child});
+  const ImportDropRegion({
+    super.key,
+    required this.folderId,
+    required this.child,
+  });
 
   final String? folderId;
   final Widget child;
@@ -85,7 +89,9 @@ class ImportDropRegionState extends State<ImportDropRegion> {
 
     final scrollBox = Scrollable.maybeOf(context)?.context.findRenderObject();
     if (scrollBox is RenderBox && scrollBox.attached && scrollBox.hasSize) {
-      rect = rect.intersect(scrollBox.localToGlobal(Offset.zero) & scrollBox.size);
+      rect = rect.intersect(
+        scrollBox.localToGlobal(Offset.zero) & scrollBox.size,
+      );
     }
     return rect.isEmpty ? null : rect;
   }

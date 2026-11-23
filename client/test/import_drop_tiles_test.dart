@@ -32,7 +32,10 @@ void main() {
   setUp(() async {
     db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
-      options: OpenDatabaseOptions(version: 8, onCreate: BlockDatabase.onCreate),
+      options: OpenDatabaseOptions(
+        version: 8,
+        onCreate: BlockDatabase.onCreate,
+      ),
     );
     BlockDatabase.useDatabaseForTesting(db);
   });
@@ -43,39 +46,53 @@ void main() {
   });
 
   for (final grid in [true, false]) {
-    testWidgets('folders are drop places and notes are not (${grid ? 'grid' : 'list'})', (tester) async {
-      final manager = HomeStateManager();
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-      await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: manager,
-          child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: BlockListView(
-                nodes: [
-                  node('f-work', BlockType.folder, 'Work'),
-                  node('n-1', BlockType.note, 'A note'),
-                  node('f-home', BlockType.folder, 'Home'),
-                ],
-                isGridView: grid,
-                onDelete: (_) async {},
-                onTap: (_, __, {node}) async {},
-                onDroppedOntoFolder: (_, __) async {},
-                onDroppedToRoot: (_) async {},
+    testWidgets(
+      'folders are drop places and notes are not (${grid ? 'grid' : 'list'})',
+      (tester) async {
+        final manager = HomeStateManager();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpWidget(
+          ChangeNotifierProvider.value(
+            value: manager,
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: BlockListView(
+                  nodes: [
+                    node('f-work', BlockType.folder, 'Work'),
+                    node('n-1', BlockType.note, 'A note'),
+                    node('f-home', BlockType.folder, 'Home'),
+                  ],
+                  isGridView: grid,
+                  onDelete: (_) async {},
+                  onTap: (_, __, {node}) async {},
+                  onDroppedOntoFolder: (_, __) async {},
+                  onDroppedToRoot: (_) async {},
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      final registry = ImportDropRegistry.instance;
-      expect(registry.regionCount, 2);
-      expect(registry.resolve(tester.getCenter(find.text('Work'))), (found: true, folderId: 'f-work'));
-      expect(registry.resolve(tester.getCenter(find.text('Home'))), (found: true, folderId: 'f-home'));
-      expect(registry.resolve(tester.getCenter(find.text('A note'))).found, false);
-    });
+        final registry = ImportDropRegistry.instance;
+        expect(registry.regionCount, 2);
+        expect(registry.resolve(tester.getCenter(find.text('Work'))), (
+          found: true,
+          folderId: 'f-work',
+        ));
+        expect(registry.resolve(tester.getCenter(find.text('Home'))), (
+          found: true,
+          folderId: 'f-home',
+        ));
+        expect(
+          registry.resolve(tester.getCenter(find.text('A note'))).found,
+          false,
+        );
+      },
+    );
   }
 }

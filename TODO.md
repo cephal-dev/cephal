@@ -17,7 +17,7 @@ Everything is in scope for v1 unless marked **Later**.
 5. ~~Home-list tag filter (finishes FR-6.5)~~ (done)
 6. Markdown / JSON export, import, backup (hybrid backup archive done: database + `cephal.json` + Markdown files with front matter; Markdown import done, FR-11.3; next: an import action for mobile, and exporting one note or folder on its own; backup and restore done, FR-11.4; one note can be copied to the clipboard as Markdown, FR-11.2; files export, import and JSON still to do)
 7. ~~Block references and transclusion~~ (done except a reference inside a sentence being transcluded, FR-5.11, and scrolling to the block, FR-5.13)
-8. Refactoring tools
+8. ~~Refactoring tools~~ (done, FR-10.1 to FR-10.4 and FR-10.6; drag a block onto another note and a 'move to' for several blocks still to do)
 9. Semantic search
 10. Graph views
 11. CRDT design, then P2P sync
@@ -148,12 +148,16 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 9. Refactoring (spec 10)
 
-- [ ] FR-10.1 Promote block to note (leaves a `[[link]]`)
-- [ ] FR-10.2 Split note at the cursor
-- [ ] FR-10.3 Merge notes, redirecting links
-- [ ] FR-10.4 Move block between notes (drag-and-drop and "move to...")
+The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on the block the caret was last in; right click (desktop) or long press (phone) on a text block adds the same entries (Turn block into a note, Move block to, Split note here) after Cut / Copy / Paste (`contextMenuBuilder` in `blocks/text.dart`). Image, PDF, bookmark and reference blocks have no such menu yet. `RefactoringService` does the work in one SQLite transaction each and returns an `undo`; blocks keep their id, so references, tags and the links written in them follow. `RefactoringEvents` tells the open editors (including the ones lower in the navigation stack) to reload, or to close when their note is gone, so a stale editor never saves over a refactoring.
+
+- [x] FR-10.1 Promote block to note: asks for a title (suggested from the block's text), creates the note in the same folder, moves the block in under a new title block and leaves a paragraph `[[Title]]` where it was
+- [x] FR-10.2 Split note at the cursor: the blocks from the one the caret is in to the end move to a new note; a `[[link]]` to it is left in their place. The first block (the title) cannot be a split point
+- [x] FR-10.3 Merge notes: "Merge a note into this one" picks a note by search, asks to confirm, appends its blocks, rewrites `[[Source]]` to `[[Target]]` in every block (text, full-text index, `links` table) and deletes the source note. Merging the open note into another one is not offered
+- [x] FR-10.4 Move block between notes with "Move block to…" (note picker with search), from the tree button or from the block's context menu. Moves one block at a time; **no drag-and-drop between notes** (FR-3.4) and no multi-block selection yet
 - [x] FR-10.5 Rename note (see FR-5.5)
-- [ ] FR-10.6 Undo for each refactoring
+- [x] FR-10.6 Undo: a message with an Undo button for 10 s after each operation. It is meant to be used right away: text typed in a note created by the operation goes with that note when undone, and a rewritten link is restored only in the blocks the merge changed. Undo is not kept across restarts and there is no redo
+- [ ] Blocks that are inside a block (nesting) are not a thing yet, so every refactoring works on a flat list of blocks
+- [ ] The refactoring menu is a desktop-style popup in the app bar; check it on a phone
 
 ## 10. Storage, export, ownership (spec 11)
 
@@ -202,7 +206,7 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 288 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard, backup and restore); the data layer is tested against an in-memory SQLite
+- [x] Tests: 309 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard, backup and restore, Markdown import, refactoring); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code
@@ -211,5 +215,5 @@ Everything is in scope for v1 unless marked **Later**.
 - [x] Backup and restore (and the readable `notes/` folder of the archive), pasting Markdown and dropping Markdown files are in the "Getting started" example notes (`sample_content.dart`, English and French)
 - [ ] More tests: the backup menu (widget test), `BlockRepository`, search ranking, the editor and home screens (widget tests need the database singleton, see `BlockDatabase.useDatabaseForTesting`), navigation
 - [x] First launch creates a "Getting started" folder with two example notes that explain and use every feature (`SampleContent`, only on a brand-new database, never again once deleted; written in the system language, English or French, FR-14.1). Keep it in sync when a feature lands
-- [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev` and `local-p2p-sync` once their work is merged or abandoned
-- [ ] Delete the merged branches (their changes are all in `main`, checked; add `feat/backup-restore` once its PR is merged): on `origin` `chore/housekeeping`, `feat/foundations`, `feat/backlinks-rename`, `feat/tags`, `feat/capture`, `feat/tag-filter`, `fix/skip-empty-notes`, `feat/linking-complete`, `feat/sample-content`, `feat/markdown-copy`, `docs/todo-update`; and locally the same ones that still exist (`feat/capture`, `feat/tag-filter`, `fix/skip-empty-notes`, `feat/linking-complete`, `feat/sample-content`, `feat/markdown-copy`, `docs/todo-update`)
+- [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev`, `local-p2p-sync`, `feat/editor-blocks` and `feat/hybrid-archive` once their work is merged or abandoned (checked: not merged by git, but `feat/hybrid-archive` was part of the backup PR and `feat/editor-blocks` is probably in `main`: verify before deleting)
+- [x] Merged branches deleted (local and `origin`)

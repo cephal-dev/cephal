@@ -434,4 +434,99 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get restoreFailed =>
       'La restauration a échoué, vos notes n\'ont pas été modifiées';
+
+  @override
+  String get refactorMenu => 'Réorganiser';
+
+  @override
+  String get moveBlockAction => 'Déplacer le bloc vers…';
+
+  @override
+  String get promoteBlockAction => 'Transformer le bloc en note…';
+
+  @override
+  String get splitNoteAction => 'Scinder la note ici…';
+
+  @override
+  String get mergeNoteAction => 'Fusionner une note dans celle-ci…';
+
+  @override
+  String get pickNoteMoveTitle => 'Déplacer vers quelle note ?';
+
+  @override
+  String get pickNoteMergeTitle => 'Fusionner quelle note dans celle-ci ?';
+
+  @override
+  String get pickNoteEmpty => 'Aucune note trouvée';
+
+  @override
+  String get newNoteTitleLabel => 'Titre de la nouvelle note';
+
+  @override
+  String get promoteDialogTitle => 'Transformer en note';
+
+  @override
+  String get splitDialogTitle => 'Scinder la note';
+
+  @override
+  String refactorMoved(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocs déplacés',
+      one: '1 bloc déplacé',
+    );
+    return '$_temp0 vers « $title »';
+  }
+
+  @override
+  String refactorCreated(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocs',
+      one: '1 bloc',
+    );
+    return 'Note « $title » créée avec $_temp0';
+  }
+
+  @override
+  String refactorMerged(String title) {
+    return '« $title » fusionnée dans cette note';
+  }
+
+  @override
+  String get refactorUndo => 'Annuler';
+
+  @override
+  String get refactorUndone => 'Annulé';
+
+  @override
+  String get refactorTitleBlock =>
+      'Le premier bloc est le titre de la note : il ne peut pas être déplacé.';
+
+  @override
+  String get refactorTitleTaken => 'Une note porte déjà ce titre.';
+
+  @override
+  String get refactorEmptyTitle => 'Le titre ne peut pas être vide.';
+
+  @override
+  String get refactorNothing => 'Il n\'y a rien à faire ici.';
+
+  @override
+  String get refactorFailed => 'La modification a échoué, rien n\'a été changé';
+
+  @override
+  String mergeConfirmTitle(String title) {
+    return 'Fusionner « $title » ici ?';
+  }
+
+  @override
+  String mergeConfirmBody(String title) {
+    return 'Tous ses blocs sont ajoutés à la fin de cette note, les liens vers elle pointent ici, et la note « $title » est supprimée. Tu peux annuler juste après.';
+  }
+
+  @override
+  String get mergeAction => 'Fusionner';
 }

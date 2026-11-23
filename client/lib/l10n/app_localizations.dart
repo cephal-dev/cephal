@@ -739,6 +739,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The restore failed, your notes were left as they were'**
   String get restoreFailed;
+
+  /// No description provided for @refactorMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorganise'**
+  String get refactorMenu;
+
+  /// No description provided for @moveBlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Move block to…'**
+  String get moveBlockAction;
+
+  /// No description provided for @promoteBlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn block into a note…'**
+  String get promoteBlockAction;
+
+  /// No description provided for @splitNoteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Split note here…'**
+  String get splitNoteAction;
+
+  /// No description provided for @mergeNoteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge a note into this one…'**
+  String get mergeNoteAction;
+
+  /// No description provided for @pickNoteMoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to which note?'**
+  String get pickNoteMoveTitle;
+
+  /// No description provided for @pickNoteMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge which note into this one?'**
+  String get pickNoteMergeTitle;
+
+  /// No description provided for @pickNoteEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No note found'**
+  String get pickNoteEmpty;
+
+  /// No description provided for @newNoteTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title of the new note'**
+  String get newNoteTitleLabel;
+
+  /// No description provided for @promoteDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn into a note'**
+  String get promoteDialogTitle;
+
+  /// No description provided for @splitDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Split the note'**
+  String get splitDialogTitle;
+
+  /// No description provided for @refactorMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {count, plural, =1{1 block} other{{count} blocks}} to “{title}”'**
+  String refactorMoved(int count, String title);
+
+  /// No description provided for @refactorCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created the note “{title}” with {count, plural, =1{1 block} other{{count} blocks}}'**
+  String refactorCreated(int count, String title);
+
+  /// No description provided for @refactorMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” merged into this note'**
+  String refactorMerged(String title);
+
+  /// No description provided for @refactorUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get refactorUndo;
+
+  /// No description provided for @refactorUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get refactorUndone;
+
+  /// No description provided for @refactorTitleBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'The first block is the title of the note: it cannot be moved.'**
+  String get refactorTitleBlock;
+
+  /// No description provided for @refactorTitleTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'A note with this title already exists.'**
+  String get refactorTitleTaken;
+
+  /// No description provided for @refactorEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The title cannot be empty.'**
+  String get refactorEmptyTitle;
+
+  /// No description provided for @refactorNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing to do here.'**
+  String get refactorNothing;
+
+  /// No description provided for @refactorFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The change failed, nothing was modified'**
+  String get refactorFailed;
+
+  /// No description provided for @mergeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge “{title}” here?'**
+  String mergeConfirmTitle(String title);
+
+  /// No description provided for @mergeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All its blocks are added at the end of this note, the links to it point here, and the note “{title}” is deleted. You can undo right after.'**
+  String mergeConfirmBody(String title);
+
+  /// No description provided for @mergeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get mergeAction;
 }
 
 class _AppLocalizationsDelegate

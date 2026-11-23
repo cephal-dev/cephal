@@ -65,17 +65,19 @@ class ParsedMarkdown {
   DateTime? get updated =>
       _date(frontMatter['updated'] ?? frontMatter['modified']);
 
-  static DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
+  static DateTime? _date(Object? v) =>
+      v is String ? DateTime.tryParse(v) : null;
 
   /// Tags of the front matter (`tags: [a, b]`, a YAML list, or `tags: a, b`),
   /// lowercase, without `#`, keeping only those Cephal accepts as a tag.
   List<String> get tags {
     final raw = frontMatter['tags'] ?? frontMatter['tag'];
-    final items = raw is List
-        ? raw.map((e) => '$e')
-        : raw is String
-        ? raw.split(RegExp(r'[,\s]+'))
-        : const <String>[];
+    final items =
+        raw is List
+            ? raw.map((e) => '$e')
+            : raw is String
+            ? raw.split(RegExp(r'[,\s]+'))
+            : const <String>[];
     final seen = <String>{};
     return [
       for (final item in items)
@@ -148,7 +150,10 @@ class ParsedMarkdown {
 
   /// A title is one line without the brackets that would break `[[links]]`.
   static String _cleanTitle(String t) =>
-      t.replaceAll(RegExp(r'[\[\]]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      t
+          .replaceAll(RegExp(r'[\[\]]'), '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
 
   static bool _same(String a, String b) =>
       a.trim().toLowerCase() == b.trim().toLowerCase();
@@ -173,7 +178,10 @@ class MarkdownParser {
   static final _quote = RegExp(r'^\s{0,3}(?:>\s?)+(.*)$');
   static final _bullet = RegExp(r'^\s*[-*+]\s+(.*)$');
   static final _numbered = RegExp(r'^\s*\d+[.)]\s+(.*)$');
-  static final _target = r'(?:<([^>]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|' "'[^']*'" r'))?';
+  static final _target =
+      r'(?:<([^>]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|'
+      "'[^']*'"
+      r'))?';
   static final _image = RegExp(r'^\s*!\[([^\]]*)\]\(' + _target + r'\)\s*$');
   static final _fileLink = RegExp(r'^\s*\[([^\]]*)\]\(' + _target + r'\)\s*$');
   static final _angleUrl = RegExp(r'^<(https?://[^>\s]+)>$');
@@ -182,7 +190,10 @@ class MarkdownParser {
   );
 
   static ParsedMarkdown parse(String source) {
-    final lines = source.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
+    final lines = source
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .split('\n');
     if (lines.isNotEmpty) lines[0] = lines[0].replaceFirst('﻿', '');
 
     var i = 0;
@@ -318,7 +329,9 @@ class MarkdownParser {
     final target = m.group(2) ?? m.group(3)!;
     final path = _decode(target);
     final extension =
-        path.contains('.') ? path.split('?').first.split('.').last.toLowerCase() : '';
+        path.contains('.')
+            ? path.split('?').first.split('.').last.toLowerCase()
+            : '';
 
     final BlockType? type;
     if (extension == 'pdf') {
@@ -344,7 +357,9 @@ class MarkdownParser {
   // YAML front matter (the small subset note apps write)
   // ---------------------------------------------------------------------------
 
-  static final _yamlLine = RegExp(r'^(?:\s+.*|#.*|-\s.*|-|[^\s:#][^:]*:(?:\s.*)?)$');
+  static final _yamlLine = RegExp(
+    r'^(?:\s+.*|#.*|-\s.*|-|[^\s:#][^:]*:(?:\s.*)?)$',
+  );
 
   static bool _looksLikeYaml(List<String> lines) {
     var keys = 0;
@@ -359,7 +374,9 @@ class MarkdownParser {
   static Map<String, Object?> _frontMatter(List<String> lines) {
     final out = <String, Object?>{};
     for (var i = 0; i < lines.length; i++) {
-      final m = RegExp(r'^([^\s:#-][^:]*?)\s*:(?:\s+(.*))?$').firstMatch(lines[i]);
+      final m = RegExp(
+        r'^([^\s:#-][^:]*?)\s*:(?:\s+(.*))?$',
+      ).firstMatch(lines[i]);
       if (m == null) continue;
       final key = m.group(1)!.trim().toLowerCase();
       final value = (m.group(2) ?? '').trim();
@@ -418,7 +435,8 @@ class MarkdownParser {
         buffer.write(c);
       }
     }
-    if (buffer.toString().trim().isNotEmpty) items.add(_scalar(buffer.toString()));
+    if (buffer.toString().trim().isNotEmpty)
+      items.add(_scalar(buffer.toString()));
     return items;
   }
 }

@@ -78,7 +78,7 @@ class MarkdownFiles {
         case BlockType.webbookmark:
           final name = unique(
             '${sanitizeName(_host(block.content), fallback: 'Bookmark')}'
-            '-${_shortId(block.id)}',
+                '-${_shortId(block.id)}',
             block.id,
             '.md',
           );
@@ -171,10 +171,11 @@ class MarkdownFiles {
   /// separators or reserved characters, no leading / trailing dot or space,
   /// at most 100 characters. [fallback] is used when nothing is left.
   static String sanitizeName(String title, {required String fallback}) {
-    var name = title
-        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    var name =
+        title
+            .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
     if (name.length > 100) name = name.substring(0, 100).trim();
     name = name.replaceAll(RegExp(r'^[.\s]+|[.\s]+$'), '');
     if (name.isEmpty) return fallback;

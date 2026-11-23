@@ -1,6 +1,8 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
+import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
+import 'package:Cephal/editor/widgets/refactoring_dialogs.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/attachment_store.dart';
@@ -11,6 +13,8 @@ import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/note_rename_events.dart';
+import 'package:Cephal/services/refactoring_events.dart';
+import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
 import 'dart:async';
@@ -29,10 +33,9 @@ class Editor extends StatefulWidget {
 class _EditorState extends State<Editor> {
   /// IDs of children that existed when the editor opened.
   /// Used to detect blocks the user deleted during this session.
-  late final Set<String> _initialChildIds;
+  late Set<String> _initialChildIds;
 
-  final GlobalKey<RichTextEditorState> _editorKey =
-      GlobalKey<RichTextEditorState>();
+  GlobalKey<RichTextEditorState> _editorKey = GlobalKey<RichTextEditorState>();
 
   /// Idle delay after the last keystroke before the note is saved (FR-3.18).
   static const _autosaveDelay = Duration(seconds: 2);
@@ -43,6 +46,10 @@ class _EditorState extends State<Editor> {
   late String _savedTitle;
 
   StreamSubscription<NoteRenamed>? _renameSubscription;
+  StreamSubscription<NotesRefactored>? _refactorSubscription;
+
+  /// The note was deleted by a refactoring (a merge): never save it again.
+  bool _deleted = false;
 
   /// Bumped to rebuild the backlinks panel when coming back from another note.
   int _backlinksVersion = 0;
@@ -59,6 +66,7 @@ class _EditorState extends State<Editor> {
       (e) =>
           _editorKey.currentState?.renameLinkInBlocks(e.oldTitle, e.newTitle),
     );
+    _refactorSubscription = RefactoringEvents.stream.listen(_onRefactored);
   }
 
   /// Persists the note and all its children in a single transaction.
@@ -66,6 +74,7 @@ class _EditorState extends State<Editor> {
   Future<void> _persistNote() async {
     // Never rewrite a non-note block: its content is not a title.
     if (widget.node.type != BlockType.note) return;
+    if (_deleted) return;
 
     // A note nobody typed in is not worth keeping (an abandoned quick note
     // would only clutter the Inbox). A saved note that is emptied is still
@@ -285,13 +294,10 @@ class _EditorState extends State<Editor> {
     return false;
   }
 
-  /// Saves the current note and opens [noteId] in a new Editor page.
-  Future<void> _onNavigateToNote(String noteId) async {
-    if (!await _ensureUniqueTitle()) return;
-    await _save();
-
+  /// Reads a note and its blocks from the database; null if it is gone.
+  Future<BlockNode?> _loadNote(String noteId) async {
     final block = await BlockDatabase.instance.getBlockById(noteId);
-    if (block == null || !mounted) return;
+    if (block == null) return null;
 
     final noteContent = await BlockContentDatabase.instance.selectBlockContent(
       noteId,
@@ -306,6 +312,16 @@ class _EditorState extends State<Editor> {
         childBlocks
             .map((b) => BlockNode.fromBlockAndContent(b, contentMap[b.id]!))
             .toList();
+    return noteNode;
+  }
+
+  /// Saves the current note and opens [noteId] in a new Editor page.
+  Future<void> _onNavigateToNote(String noteId) async {
+    if (!await _ensureUniqueTitle()) return;
+    await _save();
+
+    final noteNode = await _loadNote(noteId);
+    if (noteNode == null || !mounted) return;
 
     if (mounted) {
       await Navigator.push(
@@ -318,10 +334,242 @@ class _EditorState extends State<Editor> {
 
   void _onNodesUpdated(List<BlockNode> updatedNodes) {}
 
+  // ---------------------------------------------------------------------------
+  // Refactoring (FR-10.1 to FR-10.4, FR-10.6)
+  // ---------------------------------------------------------------------------
+
+  /// A refactoring changed this note in the database: show what is there now.
+  /// Also reached by an editor lower in the navigation stack, which must not
+  /// save its stale blocks over the change.
+  Future<void> _onRefactored(NotesRefactored event) async {
+    final id = widget.node.id;
+    if (event.deleted.contains(id)) {
+      _deleted = true;
+      _autosaveTimer?.cancel();
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route != null) Navigator.of(context).removeRoute(route);
+      return;
+    }
+    if (!event.changed.contains(id)) return;
+
+    _autosaveTimer?.cancel();
+    await _saveQueue.catchError((_) {});
+    final fresh = await _loadNote(id);
+    if (fresh == null || !mounted) return;
+
+    widget.node.children = fresh.children;
+    widget.node.blockContent.content = fresh.blockContent.content;
+    _initialChildIds = (fresh.children ?? []).map((n) => n.id).toSet();
+    _savedTitle = fresh.blockContent.content?.trim() ?? '';
+    setState(() {
+      // A new key builds the editor again from the blocks just loaded.
+      _editorKey = GlobalKey<RichTextEditorState>();
+      _backlinksVersion++;
+    });
+  }
+
+  /// Saves the note, runs [run], and offers to undo it. The editor itself is
+  /// refreshed by the event the service sends.
+  Future<void> _refactor(
+    Future<RefactoringResult> Function() run,
+    String Function(AppLocalizations l10n, RefactoringResult result) message,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await _ensureUniqueTitle()) return;
+    await _save();
+
+    final RefactoringResult result;
+    try {
+      result = await run();
+    } on RefactoringException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(_problemText(l10n, e.problem))),
+      );
+      return;
+    } catch (e) {
+      debugPrint('Refactoring failed: $e');
+      messenger.showSnackBar(SnackBar(content: Text(l10n.refactorFailed)));
+      return;
+    }
+
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message(l10n, result)),
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            label: l10n.refactorUndo,
+            onPressed: () async {
+              try {
+                await result.undo();
+                messenger.showSnackBar(
+                  SnackBar(content: Text(l10n.refactorUndone)),
+                );
+              } catch (e) {
+                debugPrint('Undo failed: $e');
+                messenger.showSnackBar(
+                  SnackBar(content: Text(l10n.refactorFailed)),
+                );
+              }
+            },
+          ),
+        ),
+      );
+  }
+
+  String _problemText(AppLocalizations l10n, RefactoringProblem problem) =>
+      switch (problem) {
+        RefactoringProblem.titleBlock => l10n.refactorTitleBlock,
+        RefactoringProblem.titleTaken => l10n.refactorTitleTaken,
+        RefactoringProblem.emptyTitle => l10n.refactorEmptyTitle,
+        _ => l10n.refactorNothing,
+      };
+
+  /// The block the caret was in, or null (with a message) when it cannot move:
+  /// the first block is the title of the note.
+  BlockNode? _blockToRefactor() {
+    final editor = _editorKey.currentState;
+    final node = editor?.focusedNode;
+    if (node == null) return null;
+    if (editor!.isTitleBlock(node)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).refactorTitleBlock),
+        ),
+      );
+      return null;
+    }
+    return node;
+  }
+
+  /// A free title to suggest, starting from [text].
+  Future<String> _suggestTitle(String text) async {
+    final db = await BlockDatabase.instance.database;
+    final line = text.trim().split('\n').first.trim();
+    final base = line.length > 60 ? line.substring(0, 60).trim() : line;
+    return NoteTitles.uniqueTitle(db, base.isEmpty ? _title : base);
+  }
+
+  Future<void> _moveBlock([BlockNode? block]) async {
+    final node = block ?? _blockToRefactor();
+    if (node == null) return;
+    final l10n = AppLocalizations.of(context);
+    final target = await RefactoringDialogs.pickNote(
+      context,
+      heading: l10n.pickNoteMoveTitle,
+      excludeNoteId: widget.node.id,
+    );
+    if (target == null || !mounted) return;
+    await _refactor(
+      () => RefactoringService.instance.moveBlocks([node.id], target.noteId),
+      (l10n, r) => l10n.refactorMoved(r.blockCount, target.noteTitle),
+    );
+  }
+
+  Future<void> _promoteBlock([BlockNode? block]) async {
+    final node = block ?? _blockToRefactor();
+    if (node == null) return;
+    final title = await RefactoringDialogs.askTitle(
+      context,
+      heading: AppLocalizations.of(context).promoteDialogTitle,
+      initial: await _suggestTitle(node.blockContent.content ?? ''),
+    );
+    if (title == null || !mounted) return;
+    await _refactor(
+      () => RefactoringService.instance.promoteBlocks([node.id], title),
+      (l10n, r) => l10n.refactorCreated(r.blockCount, title),
+    );
+  }
+
+  Future<void> _splitNote([BlockNode? block]) async {
+    final node = block ?? _blockToRefactor();
+    if (node == null) return;
+    final title = await RefactoringDialogs.askTitle(
+      context,
+      heading: AppLocalizations.of(context).splitDialogTitle,
+      initial: await _suggestTitle('$_title (2)'),
+    );
+    if (title == null || !mounted) return;
+    await _refactor(
+      () =>
+          RefactoringService.instance.splitNote(widget.node.id, node.id, title),
+      (l10n, r) => l10n.refactorCreated(r.blockCount, title),
+    );
+  }
+
+  Future<void> _mergeNote() async {
+    final l10n = AppLocalizations.of(context);
+    final source = await RefactoringDialogs.pickNote(
+      context,
+      heading: l10n.pickNoteMergeTitle,
+      excludeNoteId: widget.node.id,
+    );
+    if (source == null || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: Text(l10n.mergeConfirmTitle(source.noteTitle)),
+            content: Text(l10n.mergeConfirmBody(source.noteTitle)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(l10n.mergeAction),
+              ),
+            ],
+          ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _refactor(
+      () =>
+          RefactoringService.instance.mergeNotes(source.noteId, widget.node.id),
+      (l10n, r) => l10n.refactorMerged(source.noteTitle),
+    );
+  }
+
+  void _onRefactorRequested(BlockNode node, RefactorAction action) {
+    switch (action) {
+      case RefactorAction.moveBlock:
+        _moveBlock(node);
+      case RefactorAction.promoteBlock:
+        _promoteBlock(node);
+      case RefactorAction.splitNote:
+        _splitNote(node);
+    }
+  }
+
+  Widget _refactorMenu() {
+    final l10n = AppLocalizations.of(context);
+    return PopupMenuButton<VoidCallback>(
+      key: const ValueKey('refactor-menu'),
+      tooltip: l10n.refactorMenu,
+      icon: const Icon(Icons.account_tree_outlined),
+      onSelected: (action) => action(),
+      itemBuilder:
+          (context) => [
+            PopupMenuItem(value: _moveBlock, child: Text(l10n.moveBlockAction)),
+            PopupMenuItem(
+              value: _promoteBlock,
+              child: Text(l10n.promoteBlockAction),
+            ),
+            PopupMenuItem(value: _splitNote, child: Text(l10n.splitNoteAction)),
+            PopupMenuItem(value: _mergeNote, child: Text(l10n.mergeNoteAction)),
+          ],
+    );
+  }
+
   @override
   void dispose() {
     _autosaveTimer?.cancel();
     _renameSubscription?.cancel();
+    _refactorSubscription?.cancel();
     super.dispose();
   }
 
@@ -338,7 +586,7 @@ class _EditorState extends State<Editor> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(actions: [_refactorMenu()]),
         /*
 
           title: Row(
@@ -375,6 +623,7 @@ class _EditorState extends State<Editor> {
                   onNodesUpdated: _onNodesUpdated,
                   onContentChanged: _scheduleAutosave,
                   onNavigateToNote: _onNavigateToNote,
+                  onRefactor: _onRefactorRequested,
                   autofocus: widget.node.blockContent.content == null,
                 ),
               ),

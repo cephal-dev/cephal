@@ -431,4 +431,99 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restoreFailed =>
       'The restore failed, your notes were left as they were';
+
+  @override
+  String get refactorMenu => 'Reorganise';
+
+  @override
+  String get moveBlockAction => 'Move block to…';
+
+  @override
+  String get promoteBlockAction => 'Turn block into a note…';
+
+  @override
+  String get splitNoteAction => 'Split note here…';
+
+  @override
+  String get mergeNoteAction => 'Merge a note into this one…';
+
+  @override
+  String get pickNoteMoveTitle => 'Move to which note?';
+
+  @override
+  String get pickNoteMergeTitle => 'Merge which note into this one?';
+
+  @override
+  String get pickNoteEmpty => 'No note found';
+
+  @override
+  String get newNoteTitleLabel => 'Title of the new note';
+
+  @override
+  String get promoteDialogTitle => 'Turn into a note';
+
+  @override
+  String get splitDialogTitle => 'Split the note';
+
+  @override
+  String refactorMoved(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocks',
+      one: '1 block',
+    );
+    return 'Moved $_temp0 to “$title”';
+  }
+
+  @override
+  String refactorCreated(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocks',
+      one: '1 block',
+    );
+    return 'Created the note “$title” with $_temp0';
+  }
+
+  @override
+  String refactorMerged(String title) {
+    return '“$title” merged into this note';
+  }
+
+  @override
+  String get refactorUndo => 'Undo';
+
+  @override
+  String get refactorUndone => 'Undone';
+
+  @override
+  String get refactorTitleBlock =>
+      'The first block is the title of the note: it cannot be moved.';
+
+  @override
+  String get refactorTitleTaken => 'A note with this title already exists.';
+
+  @override
+  String get refactorEmptyTitle => 'The title cannot be empty.';
+
+  @override
+  String get refactorNothing => 'There is nothing to do here.';
+
+  @override
+  String get refactorFailed => 'The change failed, nothing was modified';
+
+  @override
+  String mergeConfirmTitle(String title) {
+    return 'Merge “$title” here?';
+  }
+
+  @override
+  String mergeConfirmBody(String title) {
+    return 'All its blocks are added at the end of this note, the links to it point here, and the note “$title” is deleted. You can undo right after.';
+  }
+
+  @override
+  String get mergeAction => 'Merge';
 }

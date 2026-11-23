@@ -139,6 +139,11 @@ class EditorBlock {
   /// Called whenever the text of this block changes (used for autosave).
   final VoidCallback? onContentChanged;
 
+  /// Extra entries for the context menu of this block's text field (right
+  /// click on desktop, long press on a phone), after the usual Cut, Copy...
+  final List<ContextMenuButtonItem> Function(EditorBlock self)?
+  onContextMenuItems;
+
   late final void Function(EditorBlock) onBackSpaceOrDelete;
 
   EditorBlock(
@@ -152,6 +157,7 @@ class EditorBlock {
     this.onLinkSearchEnded,
     this.onLinkTapped,
     this.onContentChanged,
+    this.onContextMenuItems,
     this.onTagSearchStarted,
     this.onTagSearchEnded,
     this.onRefSearchStarted,
@@ -486,13 +492,27 @@ class EditorBlock {
   // Link insertion
   // ---------------------------------------------------------------------------
 
+  /// The text after the cursor once a completed `[[..]]` or `((..))` is
+  /// inserted. When the cursor was in the middle of the thing being typed (it
+  /// was edited in place), the rest of it up to [close] goes as well; leaving
+  /// it would glue stray words and brackets to the new one.
+  String _afterPartial(String text, int cursor, String open, String close) {
+    if (cursor >= text.length) return '';
+    final after = text.substring(cursor);
+    final end = after.indexOf(close);
+    if (end == -1) return after;
+    final rest = after.substring(0, end);
+    if (rest.contains(open) || rest.contains('\n')) return after;
+    return after.substring(end + close.length);
+  }
+
   /// Replaces `[[<partial>` (starting at [bracketOffset]) up to the cursor
   /// with `[[noteTitle]]` and moves the cursor to just after `]]`.
   void insertLink(String noteTitle, int bracketOffset) {
     final text = controller.text;
     final cursor = controller.selection.baseOffset;
     final before = text.substring(0, bracketOffset);
-    final after = cursor < text.length ? text.substring(cursor) : '';
+    final after = _afterPartial(text, cursor, '[[', ']]');
     final inserted = '[[$noteTitle]]';
     controller.value = TextEditingValue(
       text: before + inserted + after,
@@ -509,7 +529,7 @@ class EditorBlock {
     final text = controller.text;
     final cursor = controller.selection.baseOffset;
     final before = text.substring(0, openOffset);
-    final after = cursor < text.length ? text.substring(cursor) : '';
+    final after = _afterPartial(text, cursor, '((', '))');
     final inserted = '(($blockId))';
     controller.value = TextEditingValue(
       text: before + inserted + after,
@@ -526,7 +546,9 @@ class EditorBlock {
     final text = controller.text;
     final cursor = controller.selection.baseOffset;
     final before = text.substring(0, hashOffset);
-    final after = cursor < text.length ? text.substring(cursor) : '';
+    // The rest of the word the cursor was in goes too, as for a link.
+    final after = (cursor < text.length ? text.substring(cursor) : '')
+        .replaceFirst(RegExp(r'^[\p{L}\p{N}_/]+', unicode: true), '');
     final inserted = '#$tag ';
     controller.value = TextEditingValue(
       text: before + inserted + after,

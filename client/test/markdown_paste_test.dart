@@ -102,11 +102,12 @@ void main() {
   }
 
   List<String> shape(RichTextEditorState e) => [
-    for (final b in e.editorBlocks)
-      '${b.node.type.name}: ${b.controller.text}',
+    for (final b in e.editorBlocks) '${b.node.type.name}: ${b.controller.text}',
   ];
 
-  testWidgets('Markdown pasted into an empty block becomes blocks', (tester) async {
+  testWidgets('Markdown pasted into an empty block becomes blocks', (
+    tester,
+  ) async {
     final editor = await open(tester, [_para('', 1)]);
     await paste(
       tester,
@@ -127,11 +128,24 @@ void main() {
       'paragraph: plain end',
     ]);
     // The tree the editor saves holds the same blocks, in order.
-    expect([for (final n in note.children!) n.type.name], [
-      'heading1', 'heading2', 'listItem', 'listItem', 'numberedItem',
-      'numberedItem', 'quote', 'code', 'paragraph',
-    ]);
-    expect([for (final n in note.children!) n.order], [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(
+      [for (final n in note.children!) n.type.name],
+      [
+        'heading1',
+        'heading2',
+        'listItem',
+        'listItem',
+        'numberedItem',
+        'numberedItem',
+        'quote',
+        'code',
+        'paragraph',
+      ],
+    );
+    expect(
+      [for (final n in note.children!) n.order],
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+    );
     expect(updates, greaterThan(0));
   });
 
@@ -142,22 +156,25 @@ void main() {
     expect(editor.editorBlocks.last.controller.selection.baseOffset, 1);
   });
 
-  testWidgets('pasted in the middle of a paragraph: text before stays, text after goes last', (tester) async {
-    final editor = await open(tester, [_para('hello world', 1)]);
-    await paste(tester, editor, 1, '\n- one\n- two\n', cursor: 5);
+  testWidgets(
+    'pasted in the middle of a paragraph: text before stays, text after goes last',
+    (tester) async {
+      final editor = await open(tester, [_para('hello world', 1)]);
+      await paste(tester, editor, 1, '\n- one\n- two\n', cursor: 5);
 
-    expect(shape(editor), [
-      'heading1: My note',
-      'paragraph: hello',
-      'listItem: one',
-      'listItem: two',
-      'paragraph:  world',
-    ]);
-    // The caret is where the text continues, at the start of what followed.
-    final last = editor.editorBlocks.last;
-    expect(last.focusNode.hasFocus, true);
-    expect(last.controller.selection.baseOffset, 0);
-  });
+      expect(shape(editor), [
+        'heading1: My note',
+        'paragraph: hello',
+        'listItem: one',
+        'listItem: two',
+        'paragraph:  world',
+      ]);
+      // The caret is where the text continues, at the start of what followed.
+      final last = editor.editorBlocks.last;
+      expect(last.focusNode.hasFocus, true);
+      expect(last.controller.selection.baseOffset, 0);
+    },
+  );
 
   testWidgets('the selection that is pasted over is replaced', (tester) async {
     final editor = await open(tester, [_para('keep REMOVE keep', 1)]);
@@ -171,44 +188,60 @@ void main() {
     ]);
   });
 
-  testWidgets('an existing text block is kept when something is pasted after it', (tester) async {
-    final editor = await open(tester, [_para('first', 1), _para('last', 2)]);
-    await paste(tester, editor, 1, '\n## Mid\nline');
-    expect(shape(editor), [
-      'heading1: My note',
-      'paragraph: first',
-      'heading2: Mid',
-      'paragraph: line',
-      'paragraph: last',
-    ]);
-  });
+  testWidgets(
+    'an existing text block is kept when something is pasted after it',
+    (tester) async {
+      final editor = await open(tester, [_para('first', 1), _para('last', 2)]);
+      await paste(tester, editor, 1, '\n## Mid\nline');
+      expect(shape(editor), [
+        'heading1: My note',
+        'paragraph: first',
+        'heading2: Mid',
+        'paragraph: line',
+        'paragraph: last',
+      ]);
+    },
+  );
 
-  testWidgets('in the title, the first line is the title and the rest follows', (tester) async {
-    final editor = await open(tester, [_para('body', 1)]);
-    await paste(tester, editor, 0, '# New title\n\nfirst\n- item', cursor: 0, selectionEnd: 7);
-    expect(shape(editor), [
-      'heading1: New title',
-      'paragraph: first',
-      'listItem: item',
-      'paragraph: body',
-    ]);
-  });
+  testWidgets(
+    'in the title, the first line is the title and the rest follows',
+    (tester) async {
+      final editor = await open(tester, [_para('body', 1)]);
+      await paste(
+        tester,
+        editor,
+        0,
+        '# New title\n\nfirst\n- item',
+        cursor: 0,
+        selectionEnd: 7,
+      );
+      expect(shape(editor), [
+        'heading1: New title',
+        'paragraph: first',
+        'listItem: item',
+        'paragraph: body',
+      ]);
+    },
+  );
 
-  testWidgets('a whole file with a front matter: no front matter in the note, its tags added', (tester) async {
-    final editor = await open(tester, [_para('', 1)]);
-    await paste(
-      tester,
-      editor,
-      1,
-      '---\ntitle: T\ntags: [alpha, beta]\n---\n# Heading\nbody #alpha',
-    );
-    expect(shape(editor), [
-      'heading1: My note',
-      'heading1: Heading',
-      'paragraph: body #alpha',
-      'paragraph: #beta',
-    ]);
-  });
+  testWidgets(
+    'a whole file with a front matter: no front matter in the note, its tags added',
+    (tester) async {
+      final editor = await open(tester, [_para('', 1)]);
+      await paste(
+        tester,
+        editor,
+        1,
+        '---\ntitle: T\ntags: [alpha, beta]\n---\n# Heading\nbody #alpha',
+      );
+      expect(shape(editor), [
+        'heading1: My note',
+        'heading1: Heading',
+        'paragraph: body #alpha',
+        'paragraph: #beta',
+      ]);
+    },
+  );
 
   testWidgets('a link or image path is kept as text', (tester) async {
     final editor = await open(tester, [_para('', 1)]);
@@ -220,7 +253,9 @@ void main() {
     ]);
   });
 
-  testWidgets('a bookmark pasted last leaves a line to write on', (tester) async {
+  testWidgets('a bookmark pasted last leaves a line to write on', (
+    tester,
+  ) async {
     final editor = await open(tester, [_para('', 1)]);
     await paste(tester, editor, 1, 'Read this\nhttps://example.com');
     expect(shape(editor), [
@@ -231,38 +266,54 @@ void main() {
     ]);
   });
 
-  testWidgets('a single line block marker in an empty block makes that block', (tester) async {
+  testWidgets('a single line block marker in an empty block makes that block', (
+    tester,
+  ) async {
     final editor = await open(tester, [_para('', 1)]);
     await paste(tester, editor, 1, '## Section');
     expect(shape(editor), ['heading1: My note', 'heading2: Section']);
   });
 
   group('is left alone', () {
-    testWidgets('a sentence, even with a Markdown marker inside', (tester) async {
+    testWidgets('a sentence, even with a Markdown marker inside', (
+      tester,
+    ) async {
       final editor = await open(tester, [_para('', 1)]);
       await paste(tester, editor, 1, 'a sentence with a - dash and (parens)');
-      expect(shape(editor), ['heading1: My note', 'paragraph: a sentence with a - dash and (parens)']);
+      expect(shape(editor), [
+        'heading1: My note',
+        'paragraph: a sentence with a - dash and (parens)',
+      ]);
     });
 
     testWidgets('a block marker line pasted after some text', (tester) async {
       final editor = await open(tester, [_para('see: ', 1)]);
       await paste(tester, editor, 1, '- not a list here');
-      expect(shape(editor), ['heading1: My note', 'paragraph: see: - not a list here']);
+      expect(shape(editor), [
+        'heading1: My note',
+        'paragraph: see: - not a list here',
+      ]);
     });
 
-    testWidgets('a URL pasted into an empty block is still a bookmark', (tester) async {
+    testWidgets('a URL pasted into an empty block is still a bookmark', (
+      tester,
+    ) async {
       final editor = await open(tester, [_para('', 1)]);
       await paste(tester, editor, 1, 'https://example.com/page');
       expect(editor.editorBlocks[1].node.type, BlockType.webbookmark);
     });
 
     testWidgets('anything pasted in a code block', (tester) async {
-      final code = BlockNode.paragraphFromScratch(1)
-        ..type = BlockType.code
-        ..blockContent.content = '';
+      final code =
+          BlockNode.paragraphFromScratch(1)
+            ..type = BlockType.code
+            ..blockContent.content = '';
       final editor = await open(tester, [code]);
       await paste(tester, editor, 1, '# not a heading\n- not a list');
-      expect(shape(editor), ['heading1: My note', 'code: # not a heading\n- not a list']);
+      expect(shape(editor), [
+        'heading1: My note',
+        'code: # not a heading\n- not a list',
+      ]);
     });
 
     testWidgets('typing a character at a time', (tester) async {
@@ -272,7 +323,10 @@ void main() {
       await tester.pump();
       for (final text in ['-', '- ', '- a']) {
         tester.testTextInput.updateEditingValue(
-          TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length)),
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          ),
         );
         await tester.pump();
       }

@@ -287,10 +287,7 @@ class SampleContent {
               'que terminer la sélection.',
         ),
       ),
-      (
-        BlockType.heading2,
-        t('Backup and Markdown', 'Sauvegarde et Markdown'),
-      ),
+      (BlockType.heading2, t('Backup and Markdown', 'Sauvegarde et Markdown')),
       (
         BlockType.paragraph,
         t(
@@ -441,6 +438,24 @@ class SampleContent {
           'Le bloc original affiche un badge avec le nombre de blocs qui le '
               'référencent ; touche-le pour les voir. Supprimer un bloc '
               'référencé te demande d\'abord confirmation.',
+        ),
+      ),
+      (BlockType.heading2, t('Reorganising notes', 'Réorganiser les notes')),
+      (
+        BlockType.paragraph,
+        t(
+          'The tree button at the top of a note moves things around without '
+              'breaking anything: move the block you are in to another note, '
+              'turn it into a note of its own (a link takes its place), split '
+              'the note from that block on, or merge another note into this '
+              'one. Links, tags and block references follow, and a message '
+              'right after lets you undo.',
+          'Le bouton en arbre en haut d\'une note réorganise sans rien casser '
+              ': déplace le bloc où tu es vers une autre note, transforme-le '
+              'en note à part entière (un lien prend sa place), scinde la '
+              'note à partir de ce bloc, ou fusionne une autre note dans '
+              'celle-ci. Les liens, les tags et les références de blocs '
+              'suivent, et un message juste après permet d\'annuler.',
         ),
       ),
       (

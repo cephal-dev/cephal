@@ -22,7 +22,8 @@ void main() {
     await f.writeAsString(content);
   }
 
-  Future<void> writeBytes(String relative, String content) => write(relative, content);
+  Future<void> writeBytes(String relative, String content) =>
+      write(relative, content);
 
   Future<void> wipe() async {
     final d = await db();
@@ -67,8 +68,10 @@ void main() {
     return out;
   }
 
-  Future<List<Map<String, Object?>>> rows(String sql, [List<Object?>? args]) async =>
-      (await db()).rawQuery(sql, args);
+  Future<List<Map<String, Object?>>> rows(
+    String sql, [
+    List<Object?>? args,
+  ]) async => (await db()).rawQuery(sql, args);
 
   setUp(() async {
     sqfliteFfiInit();
@@ -142,10 +145,17 @@ void main() {
       );
       await importer.importPaths([p.join(src.path, 'x.md')]);
 
-      final note = (await rows("SELECT b.* FROM block b WHERE b.type = 'note'")).single;
+      final note =
+          (await rows("SELECT b.* FROM block b WHERE b.type = 'note'")).single;
       expect(note['id'], isNot('old-id')); // ids are never reused
-      expect(note['created_at'], DateTime.utc(2026, 3, 2, 9, 14).millisecondsSinceEpoch);
-      expect(note['updated_at'], DateTime.utc(2026, 11, 5, 18).millisecondsSinceEpoch);
+      expect(
+        note['created_at'],
+        DateTime.utc(2026, 3, 2, 9, 14).millisecondsSinceEpoch,
+      );
+      expect(
+        note['updated_at'],
+        DateTime.utc(2026, 11, 5, 18).millisecondsSinceEpoch,
+      );
       expect(await shape(), [
         {
           'note': 'Real: title',
@@ -156,31 +166,42 @@ void main() {
           ],
         },
       ]);
-      final tags = await rows('SELECT DISTINCT tag FROM block_tags ORDER BY tag');
+      final tags = await rows(
+        'SELECT DISTINCT tag FROM block_tags ORDER BY tag',
+      );
       expect(tags.map((r) => r['tag']), ['idea', 'project/cephal']);
     });
 
-    test('is searchable and its tags, links and references are indexed', () async {
-      await write('A.md', '# A\nsee [[B]] and #topic\n```\n#nottag [[nolink]]\n```\n');
-      await write('B.md', '# B\nHello unique-word\n');
-      // A links to B, which is imported after it.
-      await importer.importPaths([p.join(src.path, 'A.md'), p.join(src.path, 'B.md')]);
+    test(
+      'is searchable and its tags, links and references are indexed',
+      () async {
+        await write(
+          'A.md',
+          '# A\nsee [[B]] and #topic\n```\n#nottag [[nolink]]\n```\n',
+        );
+        await write('B.md', '# B\nHello unique-word\n');
+        // A links to B, which is imported after it.
+        await importer.importPaths([
+          p.join(src.path, 'A.md'),
+          p.join(src.path, 'B.md'),
+        ]);
 
-      final tags = await rows('SELECT tag FROM block_tags');
-      expect(tags.map((r) => r['tag']), ['topic']);
-      final links = await rows(
-        'SELECT s.content AS src, t.content AS target FROM links l '
-        'JOIN block_content s ON s.block_id = l.source_block_id '
-        'JOIN block_content t ON t.block_id = l.target_note_id',
-      );
-      expect(links, [
-        {'src': 'see [[B]] and #topic', 'target': 'B'},
-      ]);
-      final hits = await rows(
-        "SELECT block_id FROM block_content_fts WHERE block_content_fts MATCH 'unique'",
-      );
-      expect(hits, hasLength(1));
-    });
+        final tags = await rows('SELECT tag FROM block_tags');
+        expect(tags.map((r) => r['tag']), ['topic']);
+        final links = await rows(
+          'SELECT s.content AS src, t.content AS target FROM links l '
+          'JOIN block_content s ON s.block_id = l.source_block_id '
+          'JOIN block_content t ON t.block_id = l.target_note_id',
+        );
+        expect(links, [
+          {'src': 'see [[B]] and #topic', 'target': 'B'},
+        ]);
+        final hits = await rows(
+          "SELECT block_id FROM block_content_fts WHERE block_content_fts MATCH 'unique'",
+        );
+        expect(hits, hasLength(1));
+      },
+    );
 
     test('a title already used gets a (2)', () async {
       await write('one/Note.md', '# Same\nfirst');
@@ -189,14 +210,18 @@ void main() {
         p.join(src.path, 'one/Note.md'),
         p.join(src.path, 'two/Note.md'),
       ]);
-      final titles = await rows("SELECT c.content AS t FROM block b JOIN block_content c ON c.block_id = b.id WHERE b.type = 'note' ORDER BY b.\"order\"");
+      final titles = await rows(
+        "SELECT c.content AS t FROM block b JOIN block_content c ON c.block_id = b.id WHERE b.type = 'note' ORDER BY b.\"order\"",
+      );
       expect(titles.map((r) => r['t']), ['Same', 'Same (2)']);
     });
 
     test('lands in the folder asked for, after what is already there', () async {
       await write('Dest/first.md', '# First');
       await importer.importPaths([p.join(src.path, 'Dest')]);
-      final folder = (await rows("SELECT id FROM block WHERE type='folder'")).single['id'] as String;
+      final folder =
+          (await rows("SELECT id FROM block WHERE type='folder'")).single['id']
+              as String;
       await write('M.md', '# M');
       await write('O.md', '# O');
       await importer.importPaths([p.join(src.path, 'M.md')], parentId: folder);
@@ -211,7 +236,10 @@ void main() {
 
   group('media', () {
     test('relative images and PDFs are copied into the app', () async {
-      await write('notes/Trip.md', '# Trip\n![view](pics/lake%20view.png)\n[guide](guide.pdf)\n');
+      await write(
+        'notes/Trip.md',
+        '# Trip\n![view](pics/lake%20view.png)\n[guide](guide.pdf)\n',
+      );
       await writeBytes('notes/pics/lake view.png', 'PNGDATA');
       await writeBytes('notes/guide.pdf', 'PDFDATA');
       await importer.importPaths([p.join(src.path, 'notes/Trip.md')]);
@@ -226,13 +254,18 @@ void main() {
         expect(File(AttachmentStore.instance.resolve(ref)).existsSync(), true);
       }
       expect(
-        File(AttachmentStore.instance.resolve(media.last['content'] as String)).readAsStringSync(),
+        File(
+          AttachmentStore.instance.resolve(media.last['content'] as String),
+        ).readAsStringSync(),
         'PNGDATA',
       );
     });
 
     test('a missing or remote file stays as a line of text', () async {
-      await write('T.md', '# T\n![gone](nowhere.png)\n![web](https://x.org/a.png)\n');
+      await write(
+        'T.md',
+        '# T\n![gone](nowhere.png)\n![web](https://x.org/a.png)\n',
+      );
       await importer.importPaths([p.join(src.path, 'T.md')]);
       expect(await shape(), [
         {
@@ -265,15 +298,32 @@ void main() {
         {
           'folder': 'Vault',
           'items': [
-            {'note': 'Home', 'blocks': [{'heading1': 'Home'}]},
+            {
+              'note': 'Home',
+              'blocks': [
+                {'heading1': 'Home'},
+              ],
+            },
             {
               'folder': 'Work',
               'items': [
-                {'note': 'Meeting', 'blocks': [{'heading1': 'Meeting'}, {'paragraph': 'notes'}]},
+                {
+                  'note': 'Meeting',
+                  'blocks': [
+                    {'heading1': 'Meeting'},
+                    {'paragraph': 'notes'},
+                  ],
+                },
                 {
                   'folder': 'Projects',
                   'items': [
-                    {'note': 'Sprint', 'blocks': [{'heading1': 'Sprint'}, {'paragraph': 'plan'}]},
+                    {
+                      'note': 'Sprint',
+                      'blocks': [
+                        {'heading1': 'Sprint'},
+                        {'paragraph': 'plan'},
+                      ],
+                    },
                   ],
                 },
               ],
@@ -300,9 +350,18 @@ void main() {
   test('a backup archive comes back as the same notes', () async {
     // A small workspace written as Markdown, imported, exported as a backup
     // archive, its notes/ folder imported again after wiping everything.
-    await write('Work/Sprint 12.md', '# Sprint 12\n\n## Goals\n\n- Ship it #work/sprint\n- Test it\n\n1. Code\n2. Review\n\n> Done is better than perfect\n');
-    await write('Work/Meeting.md', '# Meeting\n\nTalked about [[Sprint 12]]\n\n```\nx = 1\n```\n');
-    await write('Recipes/Pasta.md', '# Pasta\n\nBoil water #food/italian\n\n![pasta](img/pasta.jpg)\n');
+    await write(
+      'Work/Sprint 12.md',
+      '# Sprint 12\n\n## Goals\n\n- Ship it #work/sprint\n- Test it\n\n1. Code\n2. Review\n\n> Done is better than perfect\n',
+    );
+    await write(
+      'Work/Meeting.md',
+      '# Meeting\n\nTalked about [[Sprint 12]]\n\n```\nx = 1\n```\n',
+    );
+    await write(
+      'Recipes/Pasta.md',
+      '# Pasta\n\nBoil water #food/italian\n\n![pasta](img/pasta.jpg)\n',
+    );
     await write('Recipes/img/pasta.jpg', 'JPG');
     await write('Ideas.md', '# Ideas\n\nhttps://example.com\n');
     await importer.importPaths([
@@ -321,7 +380,9 @@ void main() {
     final out = Directory(p.join(src.path, 'unzipped'))..createSync();
     final archive = ZipDecoder().decodeBytes(File(zip).readAsBytesSync());
     for (final f in archive) {
-      if (!f.isFile || !(f.name.startsWith('notes/') || f.name.startsWith('attachments/'))) continue;
+      if (!f.isFile ||
+          !(f.name.startsWith('notes/') || f.name.startsWith('attachments/')))
+        continue;
       File(p.join(out.path, f.name))
         ..createSync(recursive: true)
         ..writeAsBytesSync(f.content as List<int>);
@@ -338,7 +399,12 @@ void main() {
     // Folders and notes come back by name; the order among siblings is the
     // alphabetical order of the files, so compare as sets of the same names.
     List<Object?> sorted(Object? shape) => [
-      for (final e in (shape as List)..sort((a, b) => '${(a as Map).values.first}'.compareTo('${(b as Map).values.first}')))
+      for (final e
+          in (shape as List)..sort(
+            (a, b) => '${(a as Map).values.first}'.compareTo(
+              '${(b as Map).values.first}',
+            ),
+          ))
         e is Map && e.containsKey('items')
             ? {'folder': e['folder'], 'items': sorted(e['items'])}
             : e,
@@ -346,7 +412,14 @@ void main() {
     expect(sorted(await shape()), sorted(original));
     expect(await rows('SELECT tag FROM block_tags ORDER BY tag'), tagsBefore);
     expect(await rows('SELECT * FROM links'), hasLength(1));
-    final media = await rows("SELECT c.content FROM block b JOIN block_content c ON c.block_id = b.id WHERE b.type = 'image'");
-    expect(File(AttachmentStore.instance.resolve(media.single['content'] as String)).readAsStringSync(), 'JPG');
+    final media = await rows(
+      "SELECT c.content FROM block b JOIN block_content c ON c.block_id = b.id WHERE b.type = 'image'",
+    );
+    expect(
+      File(
+        AttachmentStore.instance.resolve(media.single['content'] as String),
+      ).readAsStringSync(),
+      'JPG',
+    );
   });
 }

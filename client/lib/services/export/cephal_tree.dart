@@ -136,9 +136,9 @@ class CephalTree {
         );
         for (final tag in _strings(raw['tags'])) {
           batch.insert('block_tags', {
-          'block_id': id,
-          'tag': tag,
-        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+            'block_id': id,
+            'tag': tag,
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
         for (final target in _strings(raw['links'])) {
           links.add((id, target));
