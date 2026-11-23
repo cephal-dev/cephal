@@ -73,6 +73,13 @@ class SlashCommand {
       keywords: ['number', 'list', 'ol'],
     ),
     SlashCommand(
+      (l) => l.slashTodo,
+      (l) => l.slashTodoHint,
+      Icons.check_box_outlined,
+      BlockType.todoItem,
+      keywords: ['task', 'todo', 'checkbox', 'check', 'tâche', 'case'],
+    ),
+    SlashCommand(
       (l) => l.slashQuote,
       (l) => l.slashQuoteHint,
       Icons.format_quote,

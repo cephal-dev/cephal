@@ -1,6 +1,7 @@
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/utils/block_parser.dart';
+import 'package:Cephal/utils/task_due.dart';
 
 import 'package:flutter/material.dart';
 
@@ -20,6 +21,16 @@ class CustomTextController extends TextEditingController {
   set plain(bool value) {
     if (_plain == value) return;
     _plain = value;
+    notifyListeners();
+  }
+
+  /// To-do items show their `@date` in a colour of its own, red once past
+  /// (FR-3.22).
+  bool _styleDue = false;
+
+  set styleDue(bool value) {
+    if (_styleDue == value) return;
+    _styleDue = value;
     notifyListeners();
   }
 
@@ -53,7 +64,9 @@ class CustomTextController extends TextEditingController {
     final tags = BlockParser.parseTags(text);
     final refs = BlockParser.parseBlockRefs(text);
 
-    if (links.isEmpty && tags.isEmpty && refs.isEmpty) {
+    final due = _styleDue ? TaskDue.parse(text) : null;
+
+    if (links.isEmpty && tags.isEmpty && refs.isEmpty && due == null) {
       return TextSpan(text: text, style: style);
     }
 
@@ -93,6 +106,14 @@ class CustomTextController extends TextEditingController {
       // A reference inside a sentence stays visible as such; a block that is
       // only a reference is drawn as a card instead.
       for (final t in refs) (t, refStyle),
+      if (due != null)
+        (
+          ParsedToken(due.start, due.end, text.substring(due.start, due.end)),
+          (style ?? const TextStyle()).copyWith(
+            color: due.isOverdue() ? scheme.error : scheme.secondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
     ]..sort((a, b) => a.$1.start.compareTo(b.$1.start));
 
     final spans = <InlineSpan>[];

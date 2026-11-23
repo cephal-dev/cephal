@@ -191,5 +191,18 @@
   "historyRestoreConfirmTitle": "Restaurer cette version ?",
   "historyRestoreConfirmBody": "La note revient à son état du {date}. Son état actuel est d'abord gardé dans l'historique, tu pourras donc y revenir.",
   "historyRestored": "Version du {date} restaurée",
-  "historyFailed": "La version n'a pas pu être restaurée, rien n'a été changé"
+  "historyFailed": "La version n'a pas pu être restaurée, rien n'a été changé",
+  "slashTodo": "Tâche",
+  "slashTodoHint": "Une case à cocher",
+  "dueSet": "Définir une échéance…",
+  "dueRemove": "Retirer l'échéance",
+  "dueTimeHelp": "Ajouter une heure ? Annuler garde la date seule",
+  "tasksTitle": "Tâches",
+  "tasksEmpty": "Aucune tâche ouverte",
+  "tasksEmptyHint": "Écris « [ ] » au début d'un bloc (ou / puis Tâche) pour en ajouter. Elles apparaissent toutes ici, par note.",
+  "tasksShowDone": "Afficher les tâches cochées",
+  "tasksAllTags": "Tous les tags",
+  "tasksTagFilter": "Tag",
+  "tasksOverdue": "en retard",
+  "tasksCount": "{count, plural, =1{1 tâche} other{{count} tâches}}"
 }

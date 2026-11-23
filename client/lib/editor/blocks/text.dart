@@ -35,6 +35,12 @@ TextStyle _resolveTextStyle(EditorBlock editorBlock, BuildContext context) {
       return (textTheme.bodyLarge ?? const TextStyle(fontSize: 16)).copyWith(
         fontStyle: FontStyle.italic,
       );
+    case BlockType.todoDone:
+      // Done: struck through and dimmed.
+      return (textTheme.bodyLarge ?? const TextStyle(fontSize: 16)).copyWith(
+        decoration: TextDecoration.lineThrough,
+        color: Theme.of(context).colorScheme.outline,
+      );
     default:
       return textTheme.bodyLarge ?? const TextStyle(fontSize: 16);
   }

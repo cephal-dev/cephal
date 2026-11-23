@@ -785,4 +785,52 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get historyFailed =>
       'La version n\'a pas pu être restaurée, rien n\'a été changé';
+
+  @override
+  String get slashTodo => 'Tâche';
+
+  @override
+  String get slashTodoHint => 'Une case à cocher';
+
+  @override
+  String get dueSet => 'Définir une échéance…';
+
+  @override
+  String get dueRemove => 'Retirer l\'échéance';
+
+  @override
+  String get dueTimeHelp => 'Ajouter une heure ? Annuler garde la date seule';
+
+  @override
+  String get tasksTitle => 'Tâches';
+
+  @override
+  String get tasksEmpty => 'Aucune tâche ouverte';
+
+  @override
+  String get tasksEmptyHint =>
+      'Écris « [ ] » au début d\'un bloc (ou / puis Tâche) pour en ajouter. Elles apparaissent toutes ici, par note.';
+
+  @override
+  String get tasksShowDone => 'Afficher les tâches cochées';
+
+  @override
+  String get tasksAllTags => 'Tous les tags';
+
+  @override
+  String get tasksTagFilter => 'Tag';
+
+  @override
+  String get tasksOverdue => 'en retard';
+
+  @override
+  String tasksCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tâches',
+      one: '1 tâche',
+    );
+    return '$_temp0';
+  }
 }

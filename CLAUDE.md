@@ -65,7 +65,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 ### Key Layers
 
 - **`client/lib/models/`** — Domain models
-  - `Block` + `BlockType` enum (note, folder, paragraph, heading1-3, listItem, numberedItem, quote, code, image, webbookmark, document)
+  - `Block` + `BlockType` enum (note, folder, paragraph, heading1-3, listItem, numberedItem, quote, code, todoItem, todoDone, image, webbookmark, document)
   - `BlockNode` — tree wrapper; `BlockNode.buildRootNodes()` converts flat DB list → tree; factories `NoteFromScratch`, `paragraphFromScratch`, `heading1FromScratch`
   - `BlockContent` — text content of a block (separate table for FTS support)
   - `BlockProperty` — key-value metadata (model + DB exist, nothing reads/writes)

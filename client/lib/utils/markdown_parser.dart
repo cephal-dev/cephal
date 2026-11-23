@@ -177,6 +177,7 @@ class MarkdownParser {
   static final _heading = RegExp(r'^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$');
   static final _quote = RegExp(r'^\s{0,3}(?:>\s?)+(.*)$');
   static final _bullet = RegExp(r'^\s*[-*+]\s+(.*)$');
+  static final _task = RegExp(r'^\[( |x|X)\](?:\s+(.*))?$');
   static final _numbered = RegExp(r'^\s*\d+[.)]\s+(.*)$');
   static final _target =
       r'(?:<([^>]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|'
@@ -272,8 +273,24 @@ class MarkdownParser {
 
       final bullet = _bullet.firstMatch(line);
       if (bullet != null) {
-        final text = bullet.group(1)!.trim();
-        if (text.isNotEmpty) blocks.add(ParsedBlock(BlockType.listItem, text));
+        final item = bullet.group(1)!.trim();
+        // `- [ ] text` / `- [x] text` is a to-do item (FR-3.20).
+        final task = _task.firstMatch(item);
+        if (task != null) {
+          final text = (task.group(2) ?? '').trim();
+          if (text.isNotEmpty) {
+            blocks.add(
+              ParsedBlock(
+                task.group(1)!.toLowerCase() == 'x'
+                    ? BlockType.todoDone
+                    : BlockType.todoItem,
+                text,
+              ),
+            );
+          }
+          continue;
+        }
+        if (item.isNotEmpty) blocks.add(ParsedBlock(BlockType.listItem, item));
         continue;
       }
 

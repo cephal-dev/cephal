@@ -190,6 +190,7 @@ class EditorBlock {
 
     controller = CustomTextController(headerState);
     controller.plain = isCode;
+    controller.styleDue = isTodo;
     controller.text = node.blockContent.content ?? '';
     _wasReference = referenceId != null;
 
@@ -427,8 +428,12 @@ class EditorBlock {
 
     void onStatesChanged() {
       if (_syncing) return;
-      // A heading or a bullet typed over a quote / numbered item wins.
-      if ((headerState.isHeader > 0 || listState.isList == 1) &&
+      // A heading or a bullet typed over a quote / numbered item wins. A
+      // to-do marker typed after a bullet (`- [ ] `) wins over the bullet.
+      final todo =
+          kindState.kind == BlockType.todoItem ||
+          kindState.kind == BlockType.todoDone;
+      if ((headerState.isHeader > 0 || (listState.isList == 1 && !todo)) &&
           kindState.kind != null &&
           kindState.kind != BlockType.code) {
         _syncing = true;
@@ -448,6 +453,7 @@ class EditorBlock {
         node.type = newType;
         node.updatedAt = DateTime.now();
         controller.plain = isCode;
+        controller.styleDue = isTodo;
         onStyleChanged();
       }
     }
@@ -473,8 +479,21 @@ class EditorBlock {
     node.type = type;
     node.updatedAt = DateTime.now();
     controller.plain = isCode;
+    controller.styleDue = isTodo;
     onContentChanged?.call();
     _onStyleChanged?.call();
+  }
+
+  /// A to-do item is checked or unchecked (FR-3.20).
+  bool get isTodo =>
+      node.type == BlockType.todoItem || node.type == BlockType.todoDone;
+
+  /// Checks an unchecked to-do item and the other way round.
+  void toggleDone() {
+    if (!isTodo) return;
+    setType(
+      node.type == BlockType.todoDone ? BlockType.todoItem : BlockType.todoDone,
+    );
   }
 
   VoidCallback? _onStyleChanged;
@@ -586,7 +605,9 @@ class EditorBlock {
   static BlockType? _kindOf(BlockType type) =>
       type == BlockType.quote ||
               type == BlockType.code ||
-              type == BlockType.numberedItem
+              type == BlockType.numberedItem ||
+              type == BlockType.todoItem ||
+              type == BlockType.todoDone
           ? type
           : null;
 

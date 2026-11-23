@@ -15,7 +15,7 @@ Done: foundations, backlinks and rename propagation, tags, shared content and OC
 The remaining work, in the order decided on 2026-11-23 (safety first):
 
 1. **Data safety**: ~~trash 30 days (FR-2.13)~~ (done), ~~automatic daily backup (FR-11.8)~~ (done except mobile share), ~~version history (FR-2.14)~~ (done), ~~the trash and history in the backup (FR-11.10)~~ (done)
-2. **Tasks**: to-do block (FR-3.20), open-tasks view grouped by note (FR-3.21), due dates and local reminders (FR-3.22)
+2. **Tasks**: ~~to-do block (FR-3.20)~~ (done), ~~open-tasks view grouped by note (FR-3.21)~~ (done), due dates (done) and local reminders (FR-3.22, next)
 3. **Comfort**: find and replace in a note (FR-3.23), pinned items (FR-4.10), daily note (FR-4.11), aliases (FR-6.8) with properties and templates (FR-2.9, FR-6.7)
 4. **Protection**: app lock (FR-11.11), optional password-protected backup (FR-11.9, once the library question of spec 19 is answered)
 5. Finish export and import: an import action on mobile, exporting one note or folder, the format document (FR-11.2, FR-11.3, FR-11.7)
@@ -65,9 +65,9 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 - [x] FR-3.10 Quote: `> ` makes a quote (left bar, italic); Enter goes back to a paragraph
 - [~] FR-3.11 Code block: ` ``` ` makes a monospace block on a tinted background; Enter adds a line, Enter on an empty last line leaves it; no heading / bullet / link / tag / reference / URL shortcut applies inside and its text is not indexed for tags, links or references. **No syntax highlighting yet**
 - [ ] FR-3.13 Inline styles: bold, italic, inline code
-- [ ] FR-3.20 To-do block: `- [ ] ` / `- [x] `, click toggles, Enter continues, slash menu, Markdown import and export; the checked state belongs to the block (new block type or property)
-- [ ] FR-3.21 Open-tasks view: unchecked items of all notes grouped by note, switch for checked ones, tag filter, trashed notes left out
-- [ ] FR-3.22 Due date (typed `@date` or from a menu) and local notification: `flutter_local_notifications` or equivalent, permission asked at the first reminder, scheduled on device, cancelled when checked / deleted / date removed, tap opens the note; to check on Android (exact alarms) and desktop
+- [x] FR-3.20 To-do block: `BlockType.todoItem` / `todoDone` (the checked state is the type); `[ ] `, `[] `, `[x] ` at the start of a block or after a bullet (`KindFormatter`, a to-do marker wins over a bullet typed before it), slash menu entry, checkbox in `editor/blocks/block.dart` (struck and dimmed when done), Enter continues (unchecked), Markdown import and export as `- [ ]` / `- [x]`, referenceable by `((`. Not done: tabs / indentation of sub-tasks (nesting is flat everywhere), a context-menu entry to tick
+- [x] FR-3.21 Open-tasks view (`TaskService`, `components/tasks_page.dart`, checklist button in the home bar): unchecked items of every note grouped by note title with a count, ordered by due date then position, switch for checked ones, tag filter (nested tags included), tick from the list, tap opens the note. Notes in the trash are not there (their rows are out of the tables). Not done: a due-date filter, an "overdue" section on top
+- [~] FR-3.22 Due date and local notification: **due date done** (`TaskDue`, `utils/task_due.dart`: `@2026-12-01` or `@2026-12-01 14:30` in the text, first one counts, set / removed from the block's context menu with a date then an optional time picker, coloured in the text and red once past, shown and ordered in the tasks view). **Notification not done yet** (`flutter_local_notifications` or equivalent, permission at the first reminder, scheduled on the device, cancelled when checked / deleted / date removed, tap opens the note; to check on Android exact alarms and on desktop)
 - [ ] FR-3.23 Find and replace in the open note: Ctrl/Cmd+F bar, highlighting, next / previous, count, case switch, replace one or all as one undoable step
 - [ ] FR-3.24 Collapsible blocks, tables, callouts (**Later**)
 - [ ] FR-3.14 Math (LaTeX), inline and block
@@ -223,7 +223,7 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 394 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard, backup and restore, Markdown import, refactoring); the data layer is tested against an in-memory SQLite
+- [x] Tests: 442 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard, backup and restore, Markdown import, refactoring); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code

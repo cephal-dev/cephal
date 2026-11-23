@@ -781,4 +781,52 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get historyFailed =>
       'The version could not be restored, nothing was changed';
+
+  @override
+  String get slashTodo => 'To-do';
+
+  @override
+  String get slashTodoHint => 'A checkbox item you can tick';
+
+  @override
+  String get dueSet => 'Set due date…';
+
+  @override
+  String get dueRemove => 'Remove due date';
+
+  @override
+  String get dueTimeHelp => 'Add a time? Cancel keeps the date alone';
+
+  @override
+  String get tasksTitle => 'Tasks';
+
+  @override
+  String get tasksEmpty => 'No open task';
+
+  @override
+  String get tasksEmptyHint =>
+      'Write \"[ ] \" at the start of a block (or / then To-do) to add one. They all appear here, by note.';
+
+  @override
+  String get tasksShowDone => 'Show checked tasks';
+
+  @override
+  String get tasksAllTags => 'All tags';
+
+  @override
+  String get tasksTagFilter => 'Tag';
+
+  @override
+  String get tasksOverdue => 'overdue';
+
+  @override
+  String tasksCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks',
+      one: '1 task',
+    );
+    return '$_temp0';
+  }
 }

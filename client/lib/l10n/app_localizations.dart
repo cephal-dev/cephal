@@ -1249,6 +1249,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The version could not be restored, nothing was changed'**
   String get historyFailed;
+
+  /// No description provided for @slashTodo.
+  ///
+  /// In en, this message translates to:
+  /// **'To-do'**
+  String get slashTodo;
+
+  /// No description provided for @slashTodoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A checkbox item you can tick'**
+  String get slashTodoHint;
+
+  /// No description provided for @dueSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set due date…'**
+  String get dueSet;
+
+  /// No description provided for @dueRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove due date'**
+  String get dueRemove;
+
+  /// No description provided for @dueTimeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a time? Cancel keeps the date alone'**
+  String get dueTimeHelp;
+
+  /// No description provided for @tasksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks'**
+  String get tasksTitle;
+
+  /// No description provided for @tasksEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No open task'**
+  String get tasksEmpty;
+
+  /// No description provided for @tasksEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write \"[ ] \" at the start of a block (or / then To-do) to add one. They all appear here, by note.'**
+  String get tasksEmptyHint;
+
+  /// No description provided for @tasksShowDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Show checked tasks'**
+  String get tasksShowDone;
+
+  /// No description provided for @tasksAllTags.
+  ///
+  /// In en, this message translates to:
+  /// **'All tags'**
+  String get tasksAllTags;
+
+  /// No description provided for @tasksTagFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get tasksTagFilter;
+
+  /// No description provided for @tasksOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'overdue'**
+  String get tasksOverdue;
+
+  /// No description provided for @tasksCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task} other{{count} tasks}}'**
+  String tasksCount(int count);
 }
 
 class _AppLocalizationsDelegate

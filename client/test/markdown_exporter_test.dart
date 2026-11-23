@@ -108,4 +108,18 @@ void main() {
     );
     expect(_md([_b(BlockType.heading1, '')]), '');
   });
+
+  test('to-do items are written as task list items, together with bullets', () {
+    final md = _md([
+      _b(BlockType.heading1, 'Title'),
+      _b(BlockType.todoItem, 'buy milk @2026-12-01'),
+      _b(BlockType.todoDone, 'call Ana'),
+      _b(BlockType.listItem, 'plain'),
+    ]);
+
+    expect(
+      md,
+      '# Title\n\n- [ ] buy milk @2026-12-01\n- [x] call Ana\n- plain\n',
+    );
+  });
 }

@@ -133,6 +133,43 @@ void main() {
     });
   });
 
+  group('to-do items', () {
+    List<(BlockType, String)> read(String md) => [
+      for (final b in MarkdownParser.parse(md).blocks) (b.type, b.text),
+    ];
+
+    test('task list items become to-do items, checked or not', () {
+      expect(
+        read('- [ ] open\n- [x] done\n- [X] also done\n* [ ] star\n+ [x] plus'),
+        [
+          (BlockType.todoItem, 'open'),
+          (BlockType.todoDone, 'done'),
+          (BlockType.todoDone, 'also done'),
+          (BlockType.todoItem, 'star'),
+          (BlockType.todoDone, 'plus'),
+        ],
+      );
+    });
+
+    test('the due date stays in the text', () {
+      expect(read('- [ ] pay @2026-12-01 14:30'), [
+        (BlockType.todoItem, 'pay @2026-12-01 14:30'),
+      ]);
+    });
+
+    test('a bullet that only looks like one is a bullet', () {
+      expect(read('- [link](http://a.b) text\n- [] nothing\n- [y] no'), [
+        (BlockType.listItem, '[link](http://a.b) text'),
+        (BlockType.listItem, '[] nothing'),
+        (BlockType.listItem, '[y] no'),
+      ]);
+    });
+
+    test('an empty task is dropped, as an empty bullet is', () {
+      expect(read('- [ ] \n- [x]\n- [ ] real'), [(BlockType.todoItem, 'real')]);
+    });
+  });
+
   group('front matter', () {
     const md =
         '---\n'
