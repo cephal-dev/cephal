@@ -64,12 +64,24 @@ void main() {
       parent: 'n1',
       order: 2,
     );
-    await block('n1i', 'image', 'attachments/a1/pic one.png', parent: 'n1', order: 3);
+    await block(
+      'n1i',
+      'image',
+      'attachments/a1/pic one.png',
+      parent: 'n1',
+      order: 3,
+    );
     await block('n1q', 'quote', 'Said "hi": yes', parent: 'n1', order: 4);
     await block('n1c', 'code', '#notatag [[nope]]', parent: 'n1', order: 5);
     // Same file name once sanitised: "Cephal_ plan".
     await block('n3-aaaa-bbbb', 'note', 'Cephal_ plan', parent: 'f1', order: 2);
-    await block('bm1', 'webbookmark', 'https://www.example.com/x', parent: 'f1', order: 3);
+    await block(
+      'bm1',
+      'webbookmark',
+      'https://www.example.com/x',
+      parent: 'f1',
+      order: 3,
+    );
     await block('n2', 'note', 'Other', order: 2);
     await block('n2t', 'heading1', 'Other', parent: 'n2', order: 1);
     await block('n2a', 'paragraph', 'Quoted text', parent: 'n2', order: 2);
@@ -121,29 +133,32 @@ void main() {
   });
 
   group('the archive', () {
-    test('holds README, manifest v2, database, JSON, notes and files', () async {
-      final zip = p.join(dir.path, 'b.zip');
-      await service.create(zip);
-      final a = await open(zip);
+    test(
+      'holds README, manifest v2, database, JSON, notes and files',
+      () async {
+        final zip = p.join(dir.path, 'b.zip');
+        await service.create(zip);
+        final a = await open(zip);
 
-      expect(
-        a.map((f) => f.name),
-        containsAll([
-          'README.txt',
-          'manifest.json',
-          'pkm_database.db',
-          'cephal.json',
-          'attachments/a1/pic one.png',
-          'notes/Projects/Cephal_ plan.md',
-          'notes/Other.md',
-        ]),
-      );
-      expect(
-        jsonDecode(text(a, 'manifest.json'))['formatVersion'],
-        BackupService.formatVersion,
-      );
-      expect(text(a, 'README.txt'), contains('cephal.json'));
-    });
+        expect(
+          a.map((f) => f.name),
+          containsAll([
+            'README.txt',
+            'manifest.json',
+            'pkm_database.db',
+            'cephal.json',
+            'attachments/a1/pic one.png',
+            'notes/Projects/Cephal_ plan.md',
+            'notes/Other.md',
+          ]),
+        );
+        expect(
+          jsonDecode(text(a, 'manifest.json'))['formatVersion'],
+          BackupService.formatVersion,
+        );
+        expect(text(a, 'README.txt'), contains('cephal.json'));
+      },
+    );
 
     test('the JSON is the nested tree with everything in it', () async {
       final zip = p.join(dir.path, 'b.zip');
@@ -188,26 +203,43 @@ void main() {
       expect(lines.indexOf('---', 1), greaterThan(0));
     });
 
-    test('keep links and tags as typed, quote references, point to files', () async {
-      final zip = p.join(dir.path, 'b.zip');
-      await service.create(zip);
-      final md = text(await open(zip), 'notes/Projects/Cephal_ plan.md');
+    test(
+      'keep links and tags as typed, quote references, point to files',
+      () async {
+        final zip = p.join(dir.path, 'b.zip');
+        await service.create(zip);
+        final md = text(await open(zip), 'notes/Projects/Cephal_ plan.md');
 
-      expect(md, contains('# Cephal: plan'));
-      expect(md, contains('Idea #idea/big see [[Other]] and Quoted text'));
-      // notes/Projects/x.md → ../../attachments/...
-      expect(md, contains('![pic one.png](../../attachments/a1/pic%20one.png)'));
-      expect(md, contains('> Said "hi": yes'));
-      expect(md, contains('```\n#notatag [[nope]]\n```'));
-      // The code block is not read for tags.
-      expect(md, contains('tags: ["idea/big"]'));
-      expect(md, isNot(contains('notatag"')));
-    });
+        expect(md, contains('# Cephal: plan'));
+        expect(md, contains('Idea #idea/big see [[Other]] and Quoted text'));
+        // notes/Projects/x.md → ../../attachments/...
+        expect(
+          md,
+          contains('![pic one.png](../../attachments/a1/pic%20one.png)'),
+        );
+        expect(md, contains('> Said "hi": yes'));
+        expect(md, contains('```\n#notatag [[nope]]\n```'));
+        // The code block is not read for tags.
+        expect(md, contains('tags: ["idea/big"]'));
+        expect(md, isNot(contains('notatag"')));
+      },
+    );
 
     test('a note at the root reaches attachments with one ../', () async {
       final d = await db();
-      await block('n2i', 'image', 'attachments/a2/p.png', parent: 'n2', order: 3);
-      await d.update('block', {'type': 'image'}, where: 'id = ?', whereArgs: ['n2i']);
+      await block(
+        'n2i',
+        'image',
+        'attachments/a2/p.png',
+        parent: 'n2',
+        order: 3,
+      );
+      await d.update(
+        'block',
+        {'type': 'image'},
+        where: 'id = ?',
+        whereArgs: ['n2i'],
+      );
       final zip = p.join(dir.path, 'b.zip');
       await service.create(zip);
       expect(
@@ -228,7 +260,9 @@ void main() {
       final zip = p.join(dir.path, 'b.zip');
       await service.create(zip);
       final a = await open(zip);
-      final name = a.map((f) => f.name).firstWhere((n) => n.contains('example.com'));
+      final name = a
+          .map((f) => f.name)
+          .firstWhere((n) => n.contains('example.com'));
       expect(name, 'notes/Projects/example.com-bm100000.md');
       expect(text(a, name), contains('<https://www.example.com/x>'));
     });
@@ -241,7 +275,10 @@ void main() {
       await service.create(zip);
       final a = await open(zip);
       expect(a.findFile('notes/Été à Paris 🌍.md'), isNotNull);
-      expect(text(a, 'notes/Été à Paris 🌍.md'), contains('title: "Été à Paris 🌍"'));
+      expect(
+        text(a, 'notes/Été à Paris 🌍.md'),
+        contains('title: "Été à Paris 🌍"'),
+      );
       expect(d.isOpen, true);
     });
 
@@ -277,14 +314,21 @@ void main() {
       final d = await db();
       final blocks = await d.query('block', orderBy: 'id');
       expect(blocks.length, 12);
-      final n1 = (await d.query('block', where: 'id = ?', whereArgs: ['n1'])).single;
+      final n1 =
+          (await d.query('block', where: 'id = ?', whereArgs: ['n1'])).single;
       expect(n1['parent_id'], 'f1');
       expect(n1['type'], 'note');
-      expect(n1['created_at'], DateTime.utc(2026, 3, 2, 9, 14).millisecondsSinceEpoch);
+      expect(
+        n1['created_at'],
+        DateTime.utc(2026, 3, 2, 9, 14).millisecondsSinceEpoch,
+      );
       expect(n1['order'], 1.0);
       expect(
-        (await d.query('block_content', where: 'block_id = ?', whereArgs: ['n1a']))
-            .single['content'],
+        (await d.query(
+          'block_content',
+          where: 'block_id = ?',
+          whereArgs: ['n1a'],
+        )).single['content'],
         'Idea #idea/big see [[Other]] and ((n2a))',
       );
       expect(await d.query('block_tags'), [
@@ -313,23 +357,28 @@ void main() {
       expect(await search('pic'), isEmpty);
     }
 
-    test('rebuilds an identical workspace when the database is damaged', () async {
-      final zip = p.join(dir.path, 'b.zip');
-      await service.create(zip);
-      final broken = await withBrokenDatabase(zip);
+    test(
+      'rebuilds an identical workspace when the database is damaged',
+      () async {
+        final zip = p.join(dir.path, 'b.zip');
+        await service.create(zip);
+        final broken = await withBrokenDatabase(zip);
 
-      // Change things so we can see the restore did something.
-      await (await db()).delete('block');
+        // Change things so we can see the restore did something.
+        await (await db()).delete('block');
 
-      final source = await service.restore(broken);
+        final source = await service.restore(broken);
 
-      expect(source, RestoreSource.tree);
-      await expectSeeded();
-      expect(
-        File(p.join(dir.path, 'attachments/a1/pic one.png')).readAsStringSync(),
-        'IMG',
-      );
-    });
+        expect(source, RestoreSource.tree);
+        await expectSeeded();
+        expect(
+          File(
+            p.join(dir.path, 'attachments/a1/pic one.png'),
+          ).readAsStringSync(),
+          'IMG',
+        );
+      },
+    );
 
     test('an intact database is used first', () async {
       final zip = p.join(dir.path, 'b.zip');
@@ -353,23 +402,29 @@ void main() {
       await expectSeeded();
     });
 
-    test('a damaged database and a bad JSON is refused, nothing changes', () async {
-      final zip = p.join(dir.path, 'b.zip');
-      await service.create(zip);
-      final out = Archive();
-      for (final f in await open(zip)) {
-        out.addFile(switch (f.name) {
-          'pkm_database.db' => ArchiveFile.string(f.name, 'garbage'),
-          'cephal.json' => ArchiveFile.string(f.name, '{"format": "nope"}'),
-          _ => ArchiveFile.bytes(f.name, f.content as List<int>),
-        });
-      }
-      final path = p.join(dir.path, 'bad.zip');
-      File(path).writeAsBytesSync(ZipEncoder().encode(out));
+    test(
+      'a damaged database and a bad JSON is refused, nothing changes',
+      () async {
+        final zip = p.join(dir.path, 'b.zip');
+        await service.create(zip);
+        final out = Archive();
+        for (final f in await open(zip)) {
+          out.addFile(switch (f.name) {
+            'pkm_database.db' => ArchiveFile.string(f.name, 'garbage'),
+            'cephal.json' => ArchiveFile.string(f.name, '{"format": "nope"}'),
+            _ => ArchiveFile.bytes(f.name, f.content as List<int>),
+          });
+        }
+        final path = p.join(dir.path, 'bad.zip');
+        File(path).writeAsBytesSync(ZipEncoder().encode(out));
 
-      await expectLater(service.restore(path), throwsA(isA<BackupException>()));
-      await expectSeeded();
-    });
+        await expectLater(
+          service.restore(path),
+          throwsA(isA<BackupException>()),
+        );
+        await expectSeeded();
+      },
+    );
 
     test('a version 1 archive (database only) still restores', () async {
       final zip = p.join(dir.path, 'b.zip');
@@ -387,7 +442,8 @@ void main() {
               }),
             ),
           );
-        } else if (f.name == 'pkm_database.db' || f.name.startsWith('attachments/')) {
+        } else if (f.name == 'pkm_database.db' ||
+            f.name.startsWith('attachments/')) {
           out.addFile(ArchiveFile.bytes(f.name, f.content as List<int>));
         }
       }
@@ -419,7 +475,11 @@ void main() {
       await expectLater(
         service.restore(path),
         throwsA(
-          isA<BackupException>().having((e) => e.kind, 'kind', BackupErrorKind.tooNew),
+          isA<BackupException>().having(
+            (e) => e.kind,
+            'kind',
+            BackupErrorKind.tooNew,
+          ),
         ),
       );
     });
@@ -489,7 +549,13 @@ void main() {
         ('paragraph', 'Read about CRDTs #idea'),
         ('document', 'attachments/doc1/crdt-paper.pdf'),
       ]);
-      await block('bm', 'webbookmark', 'https://www.sqlite.org/', parent: 'inbox', order: 1);
+      await block(
+        'bm',
+        'webbookmark',
+        'https://www.sqlite.org/',
+        parent: 'inbox',
+        order: 1,
+      );
       await note('quick', 'Untitled', 'inbox', 2, []);
 
       await index('sprint-3', tags: ['work/sprint']);
@@ -513,8 +579,12 @@ void main() {
         'created_at': 1,
         'updated_at': 1,
       });
-      await d.update('block_content_fts', {'content': 'boil salt water'},
-          where: 'block_id = ?', whereArgs: ['pasta-4']);
+      await d.update(
+        'block_content_fts',
+        {'content': 'boil salt water'},
+        where: 'block_id = ?',
+        whereArgs: ['pasta-4'],
+      );
 
       for (final f in ['img1/pasta photo.jpg', 'doc1/crdt-paper.pdf']) {
         final file = File(p.join(dir.path, 'attachments', f));
@@ -564,7 +634,11 @@ void main() {
         () async {
           await workspace();
           final before = await tree();
-          final searchBefore = [await fts('Goals'), await fts('boil'), await fts('CRDTs')];
+          final searchBefore = [
+            await fts('Goals'),
+            await fts('boil'),
+            await fts('CRDTs'),
+          ];
           expect(searchBefore.every((r) => (r as List).isNotEmpty), true);
 
           var zip = p.join(dir.path, 'out', 'full.zip');
@@ -589,20 +663,25 @@ void main() {
 
           expect(source, viaJson ? RestoreSource.tree : RestoreSource.database);
           expect(await tree(), before);
-          expect(
-            [await fts('Goals'), await fts('boil'), await fts('CRDTs')],
-            searchBefore,
-          );
+          expect([
+            await fts('Goals'),
+            await fts('boil'),
+            await fts('CRDTs'),
+          ], searchBefore);
           final d = await db();
           expect(await d.query('block_tags', orderBy: 'tag'), hasLength(3));
           expect(await d.query('links'), hasLength(1));
           expect(await d.query('block_references'), hasLength(1));
           expect(
-            File(p.join(dir.path, 'attachments/img1/pasta photo.jpg')).readAsStringSync(),
+            File(
+              p.join(dir.path, 'attachments/img1/pasta photo.jpg'),
+            ).readAsStringSync(),
             'FILE:img1/pasta photo.jpg',
           );
           expect(
-            File(p.join(dir.path, 'attachments/doc1/crdt-paper.pdf')).readAsStringSync(),
+            File(
+              p.join(dir.path, 'attachments/doc1/crdt-paper.pdf'),
+            ).readAsStringSync(),
             'FILE:doc1/crdt-paper.pdf',
           );
         },
@@ -619,14 +698,20 @@ void main() {
           if (f.name.startsWith('notes/')) f.name: text(a, f.name),
       };
 
-      expect(md.keys.toList()..sort(), [
-        'notes/Ideas.md',
-        'notes/Inbox/Untitled.md',
-        'notes/Inbox/sqlite.org-bm100000.md'.replaceAll('bm100000', 'bm000000'),
-        'notes/Personal/Recipes/Pasta.md',
-        'notes/Work/Meeting 2026-11-04.md',
-        'notes/Work/Projects/Sprint 12.md',
-      ]..sort());
+      expect(
+        md.keys.toList()..sort(),
+        [
+          'notes/Ideas.md',
+          'notes/Inbox/Untitled.md',
+          'notes/Inbox/sqlite.org-bm100000.md'.replaceAll(
+            'bm100000',
+            'bm000000',
+          ),
+          'notes/Personal/Recipes/Pasta.md',
+          'notes/Work/Meeting 2026-11-04.md',
+          'notes/Work/Projects/Sprint 12.md',
+        ]..sort(),
+      );
 
       expect(
         md['notes/Work/Projects/Sprint 12.md'],
@@ -690,7 +775,9 @@ void main() {
       if (scratch != null) {
         final out = Directory(scratch)..createSync(recursive: true);
         for (final f in a) {
-          if (f.isFile && !f.name.startsWith('attachments/') && f.name != 'pkm_database.db') {
+          if (f.isFile &&
+              !f.name.startsWith('attachments/') &&
+              f.name != 'pkm_database.db') {
             File(p.join(out.path, f.name))
               ..createSync(recursive: true)
               ..writeAsBytesSync(f.content as List<int>);

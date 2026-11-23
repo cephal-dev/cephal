@@ -41,19 +41,24 @@ void main() {
       ]);
     });
 
-    test('nesting is flattened, closing hashes and line breaks are removed', () {
-      expect(blocks('- top\n    - nested\n  1. deep\n## Title ##\nbreak\\'), [
-        b(BlockType.listItem, 'top'),
-        b(BlockType.listItem, 'nested'),
-        b(BlockType.numberedItem, 'deep'),
-        b(BlockType.heading2, 'Title'),
-        b(BlockType.paragraph, 'break'),
-      ]);
-    });
+    test(
+      'nesting is flattened, closing hashes and line breaks are removed',
+      () {
+        expect(blocks('- top\n    - nested\n  1. deep\n## Title ##\nbreak\\'), [
+          b(BlockType.listItem, 'top'),
+          b(BlockType.listItem, 'nested'),
+          b(BlockType.numberedItem, 'deep'),
+          b(BlockType.heading2, 'Title'),
+          b(BlockType.paragraph, 'break'),
+        ]);
+      },
+    );
 
     test('fenced code keeps its lines and ignores the language', () {
       expect(
-        blocks('```dart\nvoid main() {\n  print(1);\n}\n```\nafter\n\n~~~\nx\n~~~'),
+        blocks(
+          '```dart\nvoid main() {\n  print(1);\n}\n```\nafter\n\n~~~\nx\n~~~',
+        ),
         [
           b(BlockType.code, 'void main() {\n  print(1);\n}'),
           b(BlockType.paragraph, 'after'),
@@ -62,26 +67,37 @@ void main() {
       );
     });
 
-    test('markers inside code are not read, and an unclosed fence runs to the end', () {
-      expect(blocks('```\n# not a heading\n- nor a list\n'), [
-        b(BlockType.code, '# not a heading\n- nor a list'),
-      ]);
-    });
+    test(
+      'markers inside code are not read, and an unclosed fence runs to the end',
+      () {
+        expect(blocks('```\n# not a heading\n- nor a list\n'), [
+          b(BlockType.code, '# not a heading\n- nor a list'),
+        ]);
+      },
+    );
 
     test('links, tags and references stay as typed', () {
       expect(blocks('See [[Other note]] and #idea/big, ((abc-123)) ok'), [
-        b(BlockType.paragraph, 'See [[Other note]] and #idea/big, ((abc-123)) ok'),
+        b(
+          BlockType.paragraph,
+          'See [[Other note]] and #idea/big, ((abc-123)) ok',
+        ),
       ]);
       // A tag at the start of a line is a tag, not a heading.
-      expect(blocks('#idea is good'), [b(BlockType.paragraph, '#idea is good')]);
+      expect(blocks('#idea is good'), [
+        b(BlockType.paragraph, '#idea is good'),
+      ]);
     });
 
     test('a URL alone becomes a bookmark', () {
-      expect(blocks('https://example.com/a?b=1\n<https://x.org>\nsee https://y.org'), [
-        b(BlockType.webbookmark, 'https://example.com/a?b=1'),
-        b(BlockType.webbookmark, 'https://x.org'),
-        b(BlockType.paragraph, 'see https://y.org'),
-      ]);
+      expect(
+        blocks('https://example.com/a?b=1\n<https://x.org>\nsee https://y.org'),
+        [
+          b(BlockType.webbookmark, 'https://example.com/a?b=1'),
+          b(BlockType.webbookmark, 'https://x.org'),
+          b(BlockType.paragraph, 'see https://y.org'),
+        ],
+      );
     });
 
     test('images and PDFs alone on a line, with escapes decoded', () {
@@ -135,7 +151,10 @@ void main() {
       expect(p.created, DateTime.utc(2026, 3, 2, 9, 14));
       expect(p.updated, DateTime.utc(2026, 11, 5, 18));
       expect(p.tags, ['project/cephal', 'idea']);
-      expect(p.blocks, [b(BlockType.heading1, 'My: note'), b(BlockType.paragraph, 'Body')]);
+      expect(p.blocks, [
+        b(BlockType.heading1, 'My: note'),
+        b(BlockType.paragraph, 'Body'),
+      ]);
     });
 
     test('YAML lists and a plain tags string', () {
@@ -153,7 +172,10 @@ void main() {
     test('a leading rule that is not YAML is not front matter', () {
       final p = MarkdownParser.parse('---\nJust a sentence\n---\nafter');
       expect(p.hasFrontMatter, false);
-      expect(p.blocks, [b(BlockType.paragraph, 'Just a sentence'), b(BlockType.paragraph, 'after')]);
+      expect(p.blocks, [
+        b(BlockType.paragraph, 'Just a sentence'),
+        b(BlockType.paragraph, 'after'),
+      ]);
       expect(MarkdownParser.parse('---\nno closing').hasFrontMatter, false);
     });
   });
@@ -162,19 +184,29 @@ void main() {
     String title(String md, [String fallback = 'file']) =>
         MarkdownParser.parse(md).asNote(fallbackTitle: fallback).title;
 
-    test('the title comes from the front matter, then the first # heading, then the file', () {
-      expect(title('---\ntitle: FM\n---\n# Heading\nx'), 'FM');
-      expect(title('# Heading\nx'), 'Heading');
-      expect(title('just text'), 'file');
-      expect(title(''), 'file');
-      expect(title('', ''), 'Untitled');
-    });
+    test(
+      'the title comes from the front matter, then the first # heading, then the file',
+      () {
+        expect(title('---\ntitle: FM\n---\n# Heading\nx'), 'FM');
+        expect(title('# Heading\nx'), 'Heading');
+        expect(title('just text'), 'file');
+        expect(title(''), 'file');
+        expect(title('', ''), 'Untitled');
+      },
+    );
 
     test('a first heading that repeats the title is not kept twice', () {
-      final same = MarkdownParser.parse('---\ntitle: T\n---\n# t\nx').asNote(fallbackTitle: 'f');
+      final same = MarkdownParser.parse(
+        '---\ntitle: T\n---\n# t\nx',
+      ).asNote(fallbackTitle: 'f');
       expect(same.body, [b(BlockType.paragraph, 'x')]);
-      final other = MarkdownParser.parse('---\ntitle: T\n---\n# Other\nx').asNote(fallbackTitle: 'f');
-      expect(other.body, [b(BlockType.heading1, 'Other'), b(BlockType.paragraph, 'x')]);
+      final other = MarkdownParser.parse(
+        '---\ntitle: T\n---\n# Other\nx',
+      ).asNote(fallbackTitle: 'f');
+      expect(other.body, [
+        b(BlockType.heading1, 'Other'),
+        b(BlockType.paragraph, 'x'),
+      ]);
       final h = MarkdownParser.parse('# T\nx').asNote(fallbackTitle: 'f');
       expect(h.body, [b(BlockType.paragraph, 'x')]);
     });
@@ -184,10 +216,17 @@ void main() {
     });
 
     test('front matter tags missing from the text are added', () {
-      final n = MarkdownParser.parse('---\ntags: [a, b]\n---\n# T\nsee #a').asNote(fallbackTitle: 'f');
-      expect(n.body, [b(BlockType.paragraph, 'see #a'), b(BlockType.paragraph, '#b')]);
+      final n = MarkdownParser.parse(
+        '---\ntags: [a, b]\n---\n# T\nsee #a',
+      ).asNote(fallbackTitle: 'f');
+      expect(n.body, [
+        b(BlockType.paragraph, 'see #a'),
+        b(BlockType.paragraph, '#b'),
+      ]);
       // Code is not read for tags.
-      final c = MarkdownParser.parse('---\ntags: [a]\n---\n```\n#a\n```').asNote(fallbackTitle: 'f');
+      final c = MarkdownParser.parse(
+        '---\ntags: [a]\n---\n```\n#a\n```',
+      ).asNote(fallbackTitle: 'f');
       expect(c.body.last, b(BlockType.paragraph, '#a'));
     });
   });

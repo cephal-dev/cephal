@@ -31,7 +31,8 @@ class BackupException implements Exception {
   final String? detail;
 
   @override
-  String toString() => 'BackupException($kind${detail == null ? '' : ': $detail'})';
+  String toString() =>
+      'BackupException($kind${detail == null ? '' : ': $detail'})';
 }
 
 /// What was written by [BackupService.create].
@@ -138,9 +139,9 @@ class BackupService {
         encoder.addArchiveFile(
           ArchiveFile.string(
             CephalTree.fileName,
-            const JsonEncoder.withIndent('  ').convert(
-              CephalTree.toJson(snapshot),
-            ),
+            const JsonEncoder.withIndent(
+              '  ',
+            ).convert(CephalTree.toJson(snapshot)),
           ),
         );
         MarkdownFiles.build(snapshot).forEach((path, text) {
@@ -227,7 +228,8 @@ class BackupService {
       final Map<String, dynamic> manifest;
       try {
         manifest =
-            jsonDecode(utf8.decode(manifestEntry.content)) as Map<String, dynamic>;
+            jsonDecode(utf8.decode(manifestEntry.content))
+                as Map<String, dynamic>;
       } catch (e) {
         throw BackupException(BackupErrorKind.notABackup, 'manifest: $e');
       }
@@ -361,13 +363,13 @@ class BackupService {
       }
       final attachments = Directory(_attachmentsDir);
       if (await attachments.exists()) {
-        await attachments.rename(p.join(_rollbackDir, AttachmentStore.folderName));
+        await attachments.rename(
+          p.join(_rollbackDir, AttachmentStore.folderName),
+        );
       }
 
       // Move the restored data in.
-      await File(
-        p.join(_stagingDir, BlockDatabase.fileName),
-      ).rename(_dbPath);
+      await File(p.join(_stagingDir, BlockDatabase.fileName)).rename(_dbPath);
       final staged = Directory(p.join(_stagingDir, AttachmentStore.folderName));
       if (await staged.exists()) {
         await staged.rename(_attachmentsDir);

@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
+import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/editor/widgets/refactoring_dialogs.dart';
 import 'package:Cephal/models/block.dart';
@@ -452,8 +453,8 @@ class _EditorState extends State<Editor> {
     return NoteTitles.uniqueTitle(db, base.isEmpty ? _title : base);
   }
 
-  Future<void> _moveBlock() async {
-    final node = _blockToRefactor();
+  Future<void> _moveBlock([BlockNode? block]) async {
+    final node = block ?? _blockToRefactor();
     if (node == null) return;
     final l10n = AppLocalizations.of(context);
     final target = await RefactoringDialogs.pickNote(
@@ -468,8 +469,8 @@ class _EditorState extends State<Editor> {
     );
   }
 
-  Future<void> _promoteBlock() async {
-    final node = _blockToRefactor();
+  Future<void> _promoteBlock([BlockNode? block]) async {
+    final node = block ?? _blockToRefactor();
     if (node == null) return;
     final title = await RefactoringDialogs.askTitle(
       context,
@@ -483,8 +484,8 @@ class _EditorState extends State<Editor> {
     );
   }
 
-  Future<void> _splitNote() async {
-    final node = _blockToRefactor();
+  Future<void> _splitNote([BlockNode? block]) async {
+    final node = block ?? _blockToRefactor();
     if (node == null) return;
     final title = await RefactoringDialogs.askTitle(
       context,
@@ -531,6 +532,17 @@ class _EditorState extends State<Editor> {
           RefactoringService.instance.mergeNotes(source.noteId, widget.node.id),
       (l10n, r) => l10n.refactorMerged(source.noteTitle),
     );
+  }
+
+  void _onRefactorRequested(BlockNode node, RefactorAction action) {
+    switch (action) {
+      case RefactorAction.moveBlock:
+        _moveBlock(node);
+      case RefactorAction.promoteBlock:
+        _promoteBlock(node);
+      case RefactorAction.splitNote:
+        _splitNote(node);
+    }
   }
 
   Widget _refactorMenu() {
@@ -611,6 +623,7 @@ class _EditorState extends State<Editor> {
                   onNodesUpdated: _onNodesUpdated,
                   onContentChanged: _scheduleAutosave,
                   onNavigateToNote: _onNavigateToNote,
+                  onRefactor: _onRefactorRequested,
                   autofocus: widget.node.blockContent.content == null,
                 ),
               ),

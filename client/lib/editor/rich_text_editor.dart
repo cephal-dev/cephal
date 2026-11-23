@@ -8,6 +8,7 @@ import 'package:Cephal/utils/markdown_exporter.dart';
 import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
 import 'package:Cephal/editor/editor_block.dart';
+import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
 import 'package:Cephal/models/block.dart';
@@ -39,6 +40,9 @@ class RichTextEditor extends StatefulWidget {
   final Future<void> Function(String noteId)? onNavigateToNote;
   final bool autofocus;
 
+  /// Called when a block's context menu asks to move, promote or split at it.
+  final void Function(BlockNode node, RefactorAction action)? onRefactor;
+
   const RichTextEditor({
     super.key,
     required this.node,
@@ -46,6 +50,7 @@ class RichTextEditor extends StatefulWidget {
     this.onContentChanged,
     this.onNavigateToNote,
     this.autofocus = false,
+    this.onRefactor,
   });
 
   @override
@@ -136,6 +141,28 @@ class RichTextEditorState extends State<RichTextEditor> {
     super.dispose();
   }
 
+  /// The reorganising entries of a block's context menu. The first block is
+  /// the title of the note: it has none.
+  List<ContextMenuButtonItem> _contextMenuItems(EditorBlock block) {
+    final onRefactor = widget.onRefactor;
+    if (onRefactor == null || isTitleBlock(block.node)) return const [];
+    final l10n = AppLocalizations.of(context);
+    ContextMenuButtonItem item(String label, RefactorAction action) =>
+        ContextMenuButtonItem(
+          type: ContextMenuButtonType.custom,
+          label: label,
+          onPressed: () {
+            ContextMenuController.removeAny();
+            onRefactor(block.node, action);
+          },
+        );
+    return [
+      item(l10n.promoteBlockAction, RefactorAction.promoteBlock),
+      item(l10n.moveBlockAction, RefactorAction.moveBlock),
+      item(l10n.splitNoteAction, RefactorAction.splitNote),
+    ];
+  }
+
   EditorBlock _makeEditorBlock(BlockNode node) {
     late final EditorBlock block;
     block = EditorBlock(
@@ -146,6 +173,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       onStyleChanged: _onStyleChanged,
       onBecameBookmark: _onBecameBookmark,
       onContentChanged: _onContentChanged,
+      onContextMenuItems: _contextMenuItems,
       onTagSearchStarted: _onTagSearchStarted,
       onTagSearchEnded: _onTagSearchEnded,
       isTitle:
@@ -172,6 +200,9 @@ class RichTextEditorState extends State<RichTextEditor> {
       if (block.focusNode.hasFocus) {
         final index = editorBlocks.indexOf(block);
         if (index != -1) setState(() => focusedBlockIndex = index);
+      } else {
+        // A click elsewhere: the menus belong to the block being typed in.
+        _closeOverlaysOf(block);
       }
     });
     return block;
@@ -357,20 +388,22 @@ class RichTextEditorState extends State<RichTextEditor> {
     final block = _slashBlock;
     if (block == null) return const SizedBox.shrink();
 
-    return CompositedTransformFollower(
-      link: block.layerLink,
-      showWhenUnlinked: false,
-      targetAnchor: Alignment.bottomLeft,
-      followerAnchor: Alignment.topLeft,
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: SlashMenuOverlay(
-          commands: SlashCommand.filter(
-            _slashQuery,
-            AppLocalizations.of(context),
+    return TextFieldTapRegion(
+      child: CompositedTransformFollower(
+        link: block.layerLink,
+        showWhenUnlinked: false,
+        targetAnchor: Alignment.bottomLeft,
+        followerAnchor: Alignment.topLeft,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SlashMenuOverlay(
+            commands: SlashCommand.filter(
+              _slashQuery,
+              AppLocalizations.of(context),
+            ),
+            selected: _slashIndex,
+            onSelect: _applySlash,
           ),
-          selected: _slashIndex,
-          onSelect: _applySlash,
         ),
       ),
     );
@@ -621,20 +654,22 @@ class RichTextEditorState extends State<RichTextEditor> {
     final block = _activeRefBlock;
     if (block == null) return const SizedBox.shrink();
 
-    return CompositedTransformFollower(
-      link: block.layerLink,
-      showWhenUnlinked: false,
-      targetAnchor: Alignment.bottomLeft,
-      followerAnchor: Alignment.topLeft,
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: BlockSearchOverlay(
-          query: _refQuery,
-          excludeBlockId: block.node.id,
-          onSelect: (blockId) {
-            block.insertBlockRef(blockId, _activeRefOffset);
-            _closeRefOverlay();
-          },
+    return TextFieldTapRegion(
+      child: CompositedTransformFollower(
+        link: block.layerLink,
+        showWhenUnlinked: false,
+        targetAnchor: Alignment.bottomLeft,
+        followerAnchor: Alignment.topLeft,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: BlockSearchOverlay(
+            query: _refQuery,
+            excludeBlockId: block.node.id,
+            onSelect: (blockId) {
+              block.insertBlockRef(blockId, _activeRefOffset);
+              _closeRefOverlay();
+            },
+          ),
         ),
       ),
     );
@@ -676,21 +711,23 @@ class RichTextEditorState extends State<RichTextEditor> {
     final block = _activeLinkBlock;
     if (block == null) return const SizedBox.shrink();
 
-    return CompositedTransformFollower(
-      link: block.layerLink,
-      showWhenUnlinked: false,
-      targetAnchor: Alignment.bottomLeft,
-      followerAnchor: Alignment.topLeft,
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: LinkSearchOverlay(
-          query: _linkSearchQuery,
-          excludeNoteId: widget.node.id,
-          onSelect: (noteTitle) {
-            block.insertLink(noteTitle, _activeLinkBracketOffset);
-            _closeLinkOverlay();
-          },
-          onDismiss: _closeLinkOverlay,
+    return TextFieldTapRegion(
+      child: CompositedTransformFollower(
+        link: block.layerLink,
+        showWhenUnlinked: false,
+        targetAnchor: Alignment.bottomLeft,
+        followerAnchor: Alignment.topLeft,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: LinkSearchOverlay(
+            query: _linkSearchQuery,
+            excludeNoteId: widget.node.id,
+            onSelect: (noteTitle) {
+              block.insertLink(noteTitle, _activeLinkBracketOffset);
+              _closeLinkOverlay();
+            },
+            onDismiss: _closeLinkOverlay,
+          ),
         ),
       ),
     );
@@ -723,6 +760,16 @@ class RichTextEditorState extends State<RichTextEditor> {
     _closeSlashOverlay();
   }
 
+  /// Closes the autocomplete overlays opened from [block], once it has lost
+  /// the focus. The overlays sit inside a [TextFieldTapRegion], so clicking
+  /// one of their entries does not take the focus away first.
+  void _closeOverlaysOf(EditorBlock block) {
+    if (_activeLinkBlock == block) _closeLinkOverlay();
+    if (_activeTagBlock == block) _closeTagOverlay();
+    if (_activeRefBlock == block) _closeRefOverlay();
+    if (_slashBlock == block) _closeSlashOverlay();
+  }
+
   void _closeTagOverlay() {
     _tagOverlayEntry?.remove();
     _tagOverlayEntry = null;
@@ -734,19 +781,21 @@ class RichTextEditorState extends State<RichTextEditor> {
     final block = _activeTagBlock;
     if (block == null) return const SizedBox.shrink();
 
-    return CompositedTransformFollower(
-      link: block.layerLink,
-      showWhenUnlinked: false,
-      targetAnchor: Alignment.bottomLeft,
-      followerAnchor: Alignment.topLeft,
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: TagSearchOverlay(
-          query: _tagQuery,
-          onSelect: (tag) {
-            block.insertTag(tag, _activeTagOffset);
-            _closeTagOverlay();
-          },
+    return TextFieldTapRegion(
+      child: CompositedTransformFollower(
+        link: block.layerLink,
+        showWhenUnlinked: false,
+        targetAnchor: Alignment.bottomLeft,
+        followerAnchor: Alignment.topLeft,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: TagSearchOverlay(
+            query: _tagQuery,
+            onSelect: (tag) {
+              block.insertTag(tag, _activeTagOffset);
+              _closeTagOverlay();
+            },
+          ),
         ),
       ),
     );

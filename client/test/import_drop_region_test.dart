@@ -34,8 +34,14 @@ void main() {
     // The scaffold body starts under the app bar.
     final origin = tester.getTopLeft(find.byType(SizedBox).first);
 
-    expect(registry.resolve(origin + const Offset(10, 10)), (found: true, folderId: 'inner'));
-    expect(registry.resolve(origin + const Offset(200, 200)), (found: true, folderId: 'outer'));
+    expect(registry.resolve(origin + const Offset(10, 10)), (
+      found: true,
+      folderId: 'inner',
+    ));
+    expect(registry.resolve(origin + const Offset(200, 200)), (
+      found: true,
+      folderId: 'outer',
+    ));
     expect(registry.resolve(origin + const Offset(400, 400)).found, false);
   });
 
@@ -45,7 +51,9 @@ void main() {
     expect(registry.resolve(at), (found: true, folderId: null));
   });
 
-  testWidgets('the region under the pointer is lit up, then cleared', (tester) async {
+  testWidgets('the region under the pointer is lit up, then cleared', (
+    tester,
+  ) async {
     await tester.pumpWidget(app(box('a', 100, 40)));
     final at = tester.getCenter(find.byType(SizedBox).first);
 
@@ -64,7 +72,9 @@ void main() {
     expect(registry.hovered.value, isNull);
   });
 
-  testWidgets('regions leave the registry when their widget goes', (tester) async {
+  testWidgets('regions leave the registry when their widget goes', (
+    tester,
+  ) async {
     await tester.pumpWidget(app(box('a', 100, 40)));
     expect(registry.regionCount, 1);
     registry.hover(tester.getCenter(find.byType(SizedBox).first));
@@ -74,45 +84,62 @@ void main() {
     expect(registry.hovered.value, isNull);
   });
 
-  testWidgets('a tile half scrolled away does not claim what is outside the list', (tester) async {
-    // A 100-high list holding a 300-high folder: below the list there is
-    // another widget; a drop there is not on the folder.
-    await tester.pumpWidget(
-      app(
-        Column(
-          children: [
-            SizedBox(
-              height: 100,
-              width: 200,
-              child: ListView(children: [box('tall', 200, 300)]),
-            ),
-            const SizedBox(key: Key('below'), height: 100, width: 200),
-          ],
+  testWidgets(
+    'a tile half scrolled away does not claim what is outside the list',
+    (tester) async {
+      // A 100-high list holding a 300-high folder: below the list there is
+      // another widget; a drop there is not on the folder.
+      await tester.pumpWidget(
+        app(
+          Column(
+            children: [
+              SizedBox(
+                height: 100,
+                width: 200,
+                child: ListView(children: [box('tall', 200, 300)]),
+              ),
+              const SizedBox(key: Key('below'), height: 100, width: 200),
+            ],
+          ),
         ),
-      ),
-    );
-    final below = tester.getCenter(find.byKey(const Key('below')));
-    final inside = tester.getTopLeft(find.byType(ListView)) + const Offset(10, 10);
+      );
+      final below = tester.getCenter(find.byKey(const Key('below')));
+      final inside =
+          tester.getTopLeft(find.byType(ListView)) + const Offset(10, 10);
 
-    expect(registry.resolve(below).found, false);
-    expect(registry.resolve(inside), (found: true, folderId: 'tall'));
-  });
+      expect(registry.resolve(below).found, false);
+      expect(registry.resolve(inside), (found: true, folderId: 'tall'));
+    },
+  );
 
-  testWidgets('breadcrumb items stand for their folder; the last one does not', (tester) async {
-    await tester.pumpWidget(
-      app(
-        Breadcrumb(
-          items: const ['Notes', 'Work', 'Projects'],
-          onTap: (_) {},
-          folderIdAt: (i) => i == 0 ? null : ['work-id', 'projects-id'][i - 1],
+  testWidgets(
+    'breadcrumb items stand for their folder; the last one does not',
+    (tester) async {
+      await tester.pumpWidget(
+        app(
+          Breadcrumb(
+            items: const ['Notes', 'Work', 'Projects'],
+            onTap: (_) {},
+            folderIdAt:
+                (i) => i == 0 ? null : ['work-id', 'projects-id'][i - 1],
+          ),
         ),
-      ),
-    );
+      );
 
-    expect(registry.regionCount, 2);
-    expect(registry.resolve(tester.getCenter(find.text('Notes'))), (found: true, folderId: null));
-    expect(registry.resolve(tester.getCenter(find.text('Work'))), (found: true, folderId: 'work-id'));
-    // The folder being shown is the default target: no region of its own.
-    expect(registry.resolve(tester.getCenter(find.text('Projects'))).found, false);
-  });
+      expect(registry.regionCount, 2);
+      expect(registry.resolve(tester.getCenter(find.text('Notes'))), (
+        found: true,
+        folderId: null,
+      ));
+      expect(registry.resolve(tester.getCenter(find.text('Work'))), (
+        found: true,
+        folderId: 'work-id',
+      ));
+      // The folder being shown is the default target: no region of its own.
+      expect(
+        registry.resolve(tester.getCenter(find.text('Projects'))).found,
+        false,
+      );
+    },
+  );
 }

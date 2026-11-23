@@ -49,7 +49,9 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
                 },
                 folderIdAt:
                     (index) =>
-                        index == 0 ? null : stateManager.currentPathIds[index - 1],
+                        index == 0
+                            ? null
+                            : stateManager.currentPathIds[index - 1],
                 onDrop: (index, node) {
                   // index 0 = Notes (root) → parentId null
                   // index N > 0 → folder at currentPathIds[N - 1]
@@ -112,10 +114,7 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
           },
           itemBuilder:
               (_) => [
-                PopupMenuItem(
-                  value: 'create',
-                  child: Text(l10n.backupCreate),
-                ),
+                PopupMenuItem(value: 'create', child: Text(l10n.backupCreate)),
                 PopupMenuItem(
                   value: 'restore',
                   child: Text(l10n.backupRestore),

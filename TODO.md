@@ -148,12 +148,12 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 9. Refactoring (spec 10)
 
-The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on the block the caret was last in. `RefactoringService` does the work in one SQLite transaction each and returns an `undo`; blocks keep their id, so references, tags and the links written in them follow. `RefactoringEvents` tells the open editors (including the ones lower in the navigation stack) to reload, or to close when their note is gone, so a stale editor never saves over a refactoring.
+The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on the block the caret was last in; right click (desktop) or long press (phone) on a text block adds the same entries (Turn block into a note, Move block to, Split note here) after Cut / Copy / Paste (`contextMenuBuilder` in `blocks/text.dart`). Image, PDF, bookmark and reference blocks have no such menu yet. `RefactoringService` does the work in one SQLite transaction each and returns an `undo`; blocks keep their id, so references, tags and the links written in them follow. `RefactoringEvents` tells the open editors (including the ones lower in the navigation stack) to reload, or to close when their note is gone, so a stale editor never saves over a refactoring.
 
 - [x] FR-10.1 Promote block to note: asks for a title (suggested from the block's text), creates the note in the same folder, moves the block in under a new title block and leaves a paragraph `[[Title]]` where it was
 - [x] FR-10.2 Split note at the cursor: the blocks from the one the caret is in to the end move to a new note; a `[[link]]` to it is left in their place. The first block (the title) cannot be a split point
 - [x] FR-10.3 Merge notes: "Merge a note into this one" picks a note by search, asks to confirm, appends its blocks, rewrites `[[Source]]` to `[[Target]]` in every block (text, full-text index, `links` table) and deletes the source note. Merging the open note into another one is not offered
-- [x] FR-10.4 Move block between notes with "Move block to…" (note picker with search). Moves one block at a time; **no drag-and-drop between notes** (FR-3.4) and no multi-block selection yet
+- [x] FR-10.4 Move block between notes with "Move block to…" (note picker with search), from the tree button or from the block's context menu. Moves one block at a time; **no drag-and-drop between notes** (FR-3.4) and no multi-block selection yet
 - [x] FR-10.5 Rename note (see FR-5.5)
 - [x] FR-10.6 Undo: a message with an Undo button for 10 s after each operation. It is meant to be used right away: text typed in a note created by the operation goes with that note when undone, and a rewritten link is restored only in the blocks the merge changed. Undo is not kept across restarts and there is no redo
 - [ ] Blocks that are inside a block (nesting) are not a thing yet, so every refactoring works on a flat list of blocks
@@ -206,7 +206,7 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 304 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard, backup and restore, Markdown import, refactoring); the data layer is tested against an in-memory SQLite
+- [x] Tests: 309 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard, backup and restore, Markdown import, refactoring); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code

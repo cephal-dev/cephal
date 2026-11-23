@@ -58,6 +58,13 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
               editorBlock.formatter,
             ],
     maxLines: null,
+    contextMenuBuilder: (context, state) {
+      final extra = editorBlock.onContextMenuItems?.call(editorBlock) ?? [];
+      return AdaptiveTextSelectionToolbar.buttonItems(
+        anchors: state.contextMenuAnchors,
+        buttonItems: [...state.contextMenuButtonItems, ...extra],
+      );
+    },
     decoration: InputDecoration(
       border: InputBorder.none,
       isCollapsed: true,

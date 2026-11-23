@@ -135,7 +135,9 @@ class MarkdownImporter {
 
     final entries =
         await dir.list(followLinks: false).toList()
-          ..sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
+          ..sort(
+            (a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()),
+          );
     for (final entry in entries) {
       final name = p.basename(entry.path);
       if (name.startsWith('.')) continue; // .git, .obsidian, ...

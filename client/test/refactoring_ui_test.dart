@@ -1,10 +1,12 @@
 import 'package:Cephal/editor/editor.dart';
+import 'package:Cephal/editor/widgets/link_search_overlay.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/refactoring_events.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -73,9 +75,9 @@ Future<BlockNode> _savedNote(String id, String title, List<String> text) async {
   return note;
 }
 
-Future<void> _settle(WidgetTester tester) async {
+Future<void> _settle(WidgetTester tester, {int rounds = 20}) async {
   // Real database I/O: let it finish, then paint.
-  for (var i = 0; i < 20; i++) {
+  for (var i = 0; i < rounds; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 25)),
     );
@@ -102,6 +104,13 @@ Future<void> _chooseFromMenu(WidgetTester tester, String label) async {
   await _settle(tester);
 }
 
+/// Takes the page down (which stops its autosave timer) and lets database
+/// work still in flight finish, so closing the database cannot wait on it.
+Future<void> _finish(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await _settle(tester, rounds: 8);
+}
+
 Future<List<String>> _texts(String noteId) async {
   final rows = await db.rawQuery(
     '''SELECT bc.content AS content FROM block b
@@ -111,6 +120,8 @@ Future<List<String>> _texts(String noteId) async {
   );
   return [for (final r in rows) r['content'] as String? ?? ''];
 }
+
+final linux = TargetPlatformVariant.only(TargetPlatform.linux);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -252,4 +263,114 @@ void main() {
       expect(find.text('one'), findsNothing);
     },
   );
+
+  group('menus of a block', () {
+    testWidgets('a right click offers to turn the block into a note', (
+      tester,
+    ) async {
+      late BlockNode node;
+      await tester.runAsync(() async {
+        node = await _savedNote('a', 'Alpha', ['first', 'second idea']);
+      });
+      await _open(tester, node);
+
+      await tester.tap(
+        find.text('second idea'),
+        buttons: kSecondaryMouseButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await _settle(tester);
+
+      // The usual entries are still there, ours come after them.
+      expect(find.text('Select all'), findsOneWidget);
+      expect(find.text('Turn block into a note…'), findsOneWidget);
+      expect(find.text('Move block to…'), findsOneWidget);
+      expect(find.text('Split note here…'), findsOneWidget);
+
+      await tester.tap(find.text('Turn block into a note…'));
+      await _settle(tester);
+      expect(find.text('Turn into a note'), findsOneWidget);
+    }, variant: linux);
+
+    testWidgets('the title has no reorganising entries', (tester) async {
+      late BlockNode node;
+      await tester.runAsync(() async {
+        node = await _savedNote('a', 'Alpha', ['first']);
+      });
+      await _open(tester, node);
+
+      await tester.tap(
+        find.text('Alpha').first,
+        buttons: kSecondaryMouseButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await _settle(tester);
+
+      expect(find.text('Select all'), findsOneWidget);
+      expect(find.text('Turn block into a note…'), findsNothing);
+    }, variant: linux);
+  });
+
+  group('autocomplete menus', () {
+    Future<void> type(WidgetTester tester, String text, int cursor) async {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: cursor),
+        ),
+      );
+      await _settle(tester, rounds: 8);
+    }
+
+    late BlockNode node;
+
+    Future<void> openNote(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        node = await _savedNote('a', 'Alpha', ['first', 'second']);
+        await _savedNote('b', 'Beta', []);
+      });
+      await _open(tester, node);
+      await tester.tap(find.text('first'));
+      await _settle(tester, rounds: 8);
+    }
+
+    testWidgets('the link menu goes away when you click elsewhere', (
+      tester,
+    ) async {
+      await openNote(tester);
+      await type(tester, 'first [[', 8);
+      expect(find.byType(LinkSearchOverlay), findsOneWidget);
+
+      await tester.tap(find.text('second'));
+      await _settle(tester, rounds: 8);
+
+      expect(find.byType(LinkSearchOverlay), findsNothing);
+    }, variant: linux);
+
+    testWidgets('clicking a suggestion inserts the link', (tester) async {
+      await openNote(tester);
+      await type(tester, 'first [[', 8);
+
+      await tester.tap(find.text('Beta'));
+      await _settle(tester, rounds: 8);
+
+      expect(find.byType(LinkSearchOverlay), findsNothing);
+      expect(find.textContaining('first [[Beta]]'), findsOneWidget);
+      await _finish(tester);
+    }, variant: linux);
+
+    testWidgets('a link edited in the middle is replaced whole', (
+      tester,
+    ) async {
+      await openNote(tester);
+      // The cursor is after "[[Be" in a link that already reads [[Beta]].
+      await type(tester, 'see [[Beta]] now', 8);
+
+      await tester.tap(find.text('Beta'));
+      await _settle(tester, rounds: 8);
+
+      expect(find.textContaining('see [[Beta]] now'), findsOneWidget);
+      await _finish(tester);
+    }, variant: linux);
+  });
 }

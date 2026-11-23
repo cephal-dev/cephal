@@ -86,9 +86,15 @@ void main() {
       await File(p.join(dir.path, 'attachments/a1/scan.pdf')).readAsString(),
       'PDFDATA',
     );
-    expect(File(p.join(dir.path, 'attachments/a2/other.png')).existsSync(), false);
+    expect(
+      File(p.join(dir.path, 'attachments/a2/other.png')).existsSync(),
+      false,
+    );
     // Nothing left behind.
-    expect(Directory(p.join(dir.path, '.restore-rollback')).existsSync(), false);
+    expect(
+      Directory(p.join(dir.path, '.restore-rollback')).existsSync(),
+      false,
+    );
     expect(Directory(p.join(dir.path, '.restore-staging')).existsSync(), false);
   });
 
