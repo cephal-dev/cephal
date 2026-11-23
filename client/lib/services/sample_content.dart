@@ -287,6 +287,29 @@ class SampleContent {
               'que terminer la sélection.',
         ),
       ),
+      (
+        BlockType.heading2,
+        t('Backup and Markdown', 'Sauvegarde et Markdown'),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'The backup button in the home bar saves everything in one zip: the '
+              'database, a JSON copy of the tree, and a readable notes folder '
+              'with one Markdown file per note. Restore brings it all back. '
+              'Pasting Markdown into a note turns it into blocks, and on '
+              'desktop you can drop Markdown files or folders on the home '
+              'screen, on a folder or on a breadcrumb to import them as notes.',
+          'Le bouton de sauvegarde de la barre d\'accueil enregistre tout dans '
+              'un seul zip : la base de données, une copie JSON de l\'arbre et '
+              'un dossier de notes lisibles avec un fichier Markdown par note. '
+              'La restauration remet tout en place. Coller du Markdown dans une '
+              'note le transforme en blocs, et sur ordinateur tu peux déposer '
+              'des fichiers ou dossiers Markdown sur l\'écran d\'accueil, sur '
+              'un dossier ou sur le fil d\'Ariane pour les importer comme '
+              'notes.',
+        ),
+      ),
       (BlockType.heading2, t('Where to go next', 'Pour aller plus loin')),
       (
         BlockType.paragraph,

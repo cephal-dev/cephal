@@ -5,6 +5,7 @@ import 'package:Cephal/editor/formatters/block_kind.dart';
 import 'package:Cephal/editor/formatters/enterkey.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/formatters/list.dart';
+import 'package:Cephal/editor/formatters/paste.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/utils/block_parser.dart';
@@ -25,6 +26,7 @@ class EditorBlock {
   late EnterKeyFormatter formatter;
   late HFormatter hformatter;
   late ListFormatter lformatter;
+  late PasteFormatter pasteFormatter;
   final AtomDeleteFormatter atomFormatter = AtomDeleteFormatter();
 
   /// Used to position the [[ autocomplete overlay relative to this block.
@@ -120,6 +122,17 @@ class EditorBlock {
   final bool Function(EditorBlock self, LogicalKeyboardKey key, bool command)?
   onCommandKey;
 
+  /// Called when Markdown was pasted into this block (FR-11.3): the text
+  /// before and after the selection that was replaced, and the pasted text.
+  /// The block itself was left unchanged; the editor decides what to insert.
+  final void Function(
+    EditorBlock self,
+    String before,
+    String pasted,
+    String after,
+  )?
+  onMarkdownPaste;
+
   /// Whether this block is the note title (first block of the note).
   final bool Function()? isTitle;
 
@@ -151,6 +164,7 @@ class EditorBlock {
     this.onSlashSearchStarted,
     this.onSlashSearchEnded,
     this.onRemove,
+    this.onMarkdownPaste,
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
     this.onBackSpaceOrDelete = onBackSpaceOrDelete;
@@ -378,6 +392,15 @@ class EditorBlock {
       },
     );
 
+    pasteFormatter = PasteFormatter(
+      disabled: () => isCode,
+      // After the edit is over: the editor changes the controller and the
+      // list of blocks, which a formatter must not do while it runs.
+      onPaste:
+          (before, pasted, after) => Future.microtask(
+            () => onMarkdownPaste?.call(this, before, pasted, after),
+          ),
+    );
     formatter = EnterKeyFormatter(
       onEnter: (before, after) {
         this.node.blockContent.content = before;

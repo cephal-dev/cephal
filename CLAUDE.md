@@ -82,6 +82,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `sample_content.dart` — the "Getting started" folder and two example notes created on the first launch (new database only); update its text when a user-facing feature changes
   - `capture_service.dart` — Inbox folder, notes/bookmarks/media created from shared or captured content
   - `backup_service.dart` — full backup / restore as one hybrid zip (FR-11.4: `README.txt`, `manifest.json`, `pkm_database.db`, `cephal.json`, `notes/*.md` with YAML front matter, `attachments/`); restore validates aside, falls back to `cephal.json` when the database is unusable, swaps files, rolls back on failure; the readable layers are built in `services/export/` (`workspace_snapshot.dart` reads the tree, `cephal_tree.dart` is the JSON, `markdown_files.dart` the notes, `archive_readme.dart` the README); UI in `components/backup_actions.dart` (home bar menu)
+  - `markdown_importer.dart` — Markdown files and folders to notes and folders (FR-11.3); the Markdown is read by `utils/markdown_parser.dart` (one line = one block, YAML front matter, title rules); the home screen's single `DropTarget` finds the folder dropped on through the `ImportDropRegion` registry (`components/import_drop_region.dart`)
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
 - **`client/lib/repositories/block_repository.dart`** — database abstraction used by the home screen
@@ -95,6 +96,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - Ctrl/Cmd+A (twice: text, then every block) and Ctrl/Cmd+C copy the note as Markdown; the key hook is `EditorBlock.onCommandKey`, handled in `RichTextEditor`, text built by `utils/markdown_exporter.dart`
   - `controllers/custom_text_controller.dart` — `TextEditingController` with header state and link styling
   - `slash_commands.dart` + `widgets/slash_menu_overlay.dart` — the `/` menu; `formatters/block_kind.dart` — `> `, `1. ` and three-backtick shortcuts (`KindState`). `EditorBlock.setType` changes a block's type and keeps the header / list / kind states in step. Code blocks switch every other shortcut and the tag / link / reference indexing off
+  - `formatters/paste.dart` — `PasteFormatter` spots pasted Markdown (two or more characters at once that parse as more than a plain paragraph) and calls `EditorBlock.onMarkdownPaste`; `RichTextEditorState._pasteMarkdown` turns it into blocks
   - `formatters/` — `atom_delete.dart` (Backspace/Delete removes a link or reference as a unit), `header.dart` (`# `, `## `, `### `), `list.dart` (`- `), `enterkey.dart` (Enter creates a block)
 
 - **`client/lib/components/`** — Shared UI widgets
@@ -121,6 +123,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `uuid` — UUID v4 generation
 - `any_link_preview` — web bookmark preview
 - `url_launcher` — open links in the browser
+- `desktop_drop` — drop Markdown files on the home screen (desktop)
 - `file_picker` — image and PDF picking
 - `syncfusion_flutter_pdfviewer` — in-app PDF viewer
 - `share_handler` — receive shared content from the OS (Android; iOS needs a Share Extension)

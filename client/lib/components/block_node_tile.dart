@@ -2,6 +2,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
+import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 
@@ -268,7 +269,11 @@ class BlockNodeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (node.type) {
       case BlockType.folder:
-        return _buildFolder(context);
+        // Markdown files dropped from the desktop land in this folder.
+        return ImportDropRegion(
+          folderId: node.id,
+          child: _buildFolder(context),
+        );
       case BlockType.note:
         return _buildNote(context);
       case BlockType.webbookmark:
