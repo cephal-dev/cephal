@@ -291,13 +291,18 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'The backup button in the home bar saves everything in one zip: the '
+          'A backup is made for you every day (backup button, Automatic backup: '
+              'choose its folder, say how many to keep). The backup button in '
+              'the home bar also saves everything in one zip: the '
               'database, a JSON copy of the tree, and a readable notes folder '
               'with one Markdown file per note. Restore brings it all back. '
               'Pasting Markdown into a note turns it into blocks, and on '
               'desktop you can drop Markdown files or folders on the home '
               'screen, on a folder or on a breadcrumb to import them as notes.',
-          'Le bouton de sauvegarde de la barre d\'accueil enregistre tout dans '
+          'Une sauvegarde est faite pour toi chaque jour (bouton de sauvegarde, '
+              'Sauvegarde automatique : choisis son dossier et le nombre à '
+              'garder). Le bouton de sauvegarde de la barre d\'accueil '
+              'enregistre aussi tout dans '
               'un seul zip : la base de données, une copie JSON de l\'arbre et '
               'un dossier de notes lisibles avec un fichier Markdown par note. '
               'La restauration remet tout en place. Coller du Markdown dans une '

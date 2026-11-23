@@ -4,6 +4,7 @@ import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/auto_backup_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
@@ -37,11 +38,17 @@ Future<void> main() async {
       });
   final localeProvider = LocaleProvider();
   await localeProvider.load();
+  // The daily backup (FR-11.8): settings now, first check a few seconds after
+  // the home screen is up.
+  final autoBackup = AutoBackupService.forApp();
+  await autoBackup.load();
+  autoBackup.start();
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (context) => ThemeProvider()),
         ChangeNotifierProvider.value(value: localeProvider),
+        ChangeNotifierProvider.value(value: autoBackup),
       ],
       child: const Cephal(),
     ),

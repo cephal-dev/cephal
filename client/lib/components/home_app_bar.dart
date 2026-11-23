@@ -1,4 +1,5 @@
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
@@ -108,6 +109,8 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
           onSelected: (action) {
             if (action == 'create') {
               BackupActions.create(context);
+            } else if (action == 'auto') {
+              AutoBackupSettings.show(context);
             } else {
               BackupActions.restore(context, stateManager);
             }
@@ -115,6 +118,7 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
           itemBuilder:
               (_) => [
                 PopupMenuItem(value: 'create', child: Text(l10n.backupCreate)),
+                PopupMenuItem(value: 'auto', child: Text(l10n.autoBackupMenu)),
                 PopupMenuItem(
                   value: 'restore',
                   child: Text(l10n.backupRestore),

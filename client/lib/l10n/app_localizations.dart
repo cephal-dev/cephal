@@ -883,6 +883,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Merge'**
   String get mergeAction;
+
+  /// No description provided for @autoBackupMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backup…'**
+  String get autoBackupMenu;
+
+  /// No description provided for @autoBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backup'**
+  String get autoBackupTitle;
+
+  /// No description provided for @autoBackupSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up every day'**
+  String get autoBackupSwitch;
+
+  /// No description provided for @autoBackupSwitchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One backup a day when the app is open, the last few kept.'**
+  String get autoBackupSwitchHint;
+
+  /// No description provided for @autoBackupFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder'**
+  String get autoBackupFolder;
+
+  /// No description provided for @autoBackupFolderDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'App storage (the default)'**
+  String get autoBackupFolderDefault;
+
+  /// No description provided for @autoBackupFolderChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose…'**
+  String get autoBackupFolderChoose;
+
+  /// No description provided for @autoBackupFolderReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the default'**
+  String get autoBackupFolderReset;
+
+  /// No description provided for @autoBackupFolderNotWritable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal cannot write in this folder'**
+  String get autoBackupFolderNotWritable;
+
+  /// No description provided for @autoBackupKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the last backups'**
+  String get autoBackupKeep;
+
+  /// No description provided for @autoBackupKeepCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} backups'**
+  String autoBackupKeepCount(int count);
+
+  /// No description provided for @autoBackupLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup: {date}'**
+  String autoBackupLast(String date);
+
+  /// No description provided for @autoBackupNever.
+  ///
+  /// In en, this message translates to:
+  /// **'No backup made yet'**
+  String get autoBackupNever;
+
+  /// No description provided for @autoBackupNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up now'**
+  String get autoBackupNow;
+
+  /// No description provided for @autoBackupRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing up…'**
+  String get autoBackupRunning;
+
+  /// No description provided for @autoBackupNowDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup made'**
+  String get autoBackupNowDone;
+
+  /// No description provided for @autoBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The automatic backup failed'**
+  String get autoBackupFailed;
+
+  /// No description provided for @autoBackupFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The automatic backup failed: {reason}'**
+  String autoBackupFailedDetail(String reason);
+
+  /// No description provided for @autoBackupSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get autoBackupSettings;
+
+  /// No description provided for @dismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get dismiss;
+
+  /// No description provided for @autoBackupSameDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups in the app\'s own storage protect against a mistake, not against losing the device. Choose another folder (a synced one, an external drive) for that.'**
+  String get autoBackupSameDevice;
 }
 
 class _AppLocalizationsDelegate

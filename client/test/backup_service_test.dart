@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/auto_backup_service.dart';
 import 'package:Cephal/services/backup_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:archive/archive_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -63,6 +65,45 @@ void main() {
   tearDown(() async {
     await BlockDatabase.instance.close();
     await dir.delete(recursive: true);
+  });
+
+  test('the daily backup writes a real archive that restores', () async {
+    SharedPreferences.setMockInitialValues({});
+    await addNote('n1', 'Alpha');
+    await writeAttachment('attachments/a1/scan.pdf', 'PDFDATA');
+    final folder = p.join(dir.path, 'backups');
+    final auto = AutoBackupService(
+      create: service.create,
+      defaultFolder: folder,
+      clock: () => DateTime(2026, 11, 23, 9),
+    );
+    await auto.load();
+
+    expect(await auto.runIfDue(), isTrue);
+    expect(auto.lastError, isNull);
+
+    // Just the backup: no partial file, and the backups folder is not
+    // swallowed into the next archive.
+    final names = [
+      for (final f in Directory(folder).listSync()) p.basename(f.path),
+    ];
+    expect(names, ['cephal-backup-2026-11-23.zip']);
+    final zip = p.join(folder, names.single);
+    final archive = ZipDecoder().decodeBytes(File(zip).readAsBytesSync());
+    expect(
+      archive.files.map((f) => f.name),
+      containsAll([
+        'manifest.json',
+        BlockDatabase.fileName,
+        'cephal.json',
+        'attachments/a1/scan.pdf',
+      ]),
+    );
+    expect(archive.files.where((f) => f.name.startsWith('backups/')), isEmpty);
+
+    await addNote('n2', 'Beta');
+    await service.restore(zip);
+    expect(await titles(), ['Alpha']);
   });
 
   test('backup then restore brings back notes and attachments', () async {

@@ -529,4 +529,76 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mergeAction => 'Fusionner';
+
+  @override
+  String get autoBackupMenu => 'Sauvegarde automatique…';
+
+  @override
+  String get autoBackupTitle => 'Sauvegarde automatique';
+
+  @override
+  String get autoBackupSwitch => 'Sauvegarder chaque jour';
+
+  @override
+  String get autoBackupSwitchHint =>
+      'Une sauvegarde par jour quand l\'app est ouverte, les dernières sont conservées.';
+
+  @override
+  String get autoBackupFolder => 'Dossier des sauvegardes';
+
+  @override
+  String get autoBackupFolderDefault => 'Stockage de l\'app (par défaut)';
+
+  @override
+  String get autoBackupFolderChoose => 'Choisir…';
+
+  @override
+  String get autoBackupFolderReset => 'Revenir au dossier par défaut';
+
+  @override
+  String get autoBackupFolderNotWritable =>
+      'Cephal ne peut pas écrire dans ce dossier';
+
+  @override
+  String get autoBackupKeep => 'Sauvegardes conservées';
+
+  @override
+  String autoBackupKeepCount(int count) {
+    return '$count sauvegardes';
+  }
+
+  @override
+  String autoBackupLast(String date) {
+    return 'Dernière sauvegarde : $date';
+  }
+
+  @override
+  String get autoBackupNever => 'Aucune sauvegarde pour l\'instant';
+
+  @override
+  String get autoBackupNow => 'Sauvegarder maintenant';
+
+  @override
+  String get autoBackupRunning => 'Sauvegarde en cours…';
+
+  @override
+  String get autoBackupNowDone => 'Sauvegarde faite';
+
+  @override
+  String get autoBackupFailed => 'La sauvegarde automatique a échoué';
+
+  @override
+  String autoBackupFailedDetail(String reason) {
+    return 'La sauvegarde automatique a échoué : $reason';
+  }
+
+  @override
+  String get autoBackupSettings => 'Réglages';
+
+  @override
+  String get dismiss => 'Fermer';
+
+  @override
+  String get autoBackupSameDevice =>
+      'Les sauvegardes dans le stockage de l\'app protègent d\'une erreur, pas de la perte de l\'appareil. Choisis un autre dossier (synchronisé, disque externe) pour cela.';
 }
