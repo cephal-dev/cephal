@@ -2,7 +2,7 @@
 
 A local-first, block-based personal knowledge management (PKM) app.
 
-- **Document status:** v2, restructured. Supersedes the previous free-form specification.
+- **Document status:** v2.1. Supersedes the previous free-form specification; completed on 2026-11-23 with the safety, tasks, comfort and protection requirements (FR-2.13, FR-2.14, FR-3.20 to FR-3.24, FR-4.10, FR-4.11, FR-6.8, FR-9.8, FR-11.8 to FR-11.11) and the decisions of §17.
 - **Companion documents:** `TODO.md` (implementation status and remaining work), `CLAUDE.md` (code architecture).
 - **Status legend:** [x] implemented · [~] partial · [ ] not started. Status reflects `main` at the time of writing.
 
@@ -36,6 +36,7 @@ Cephal is a personal tool for capturing, connecting and retrieving knowledge. Ev
 4. **Frictionless capture.** Writing is never blocked by structure or by a slow UI.
 5. **Data ownership.** Transparent storage, lossless export, no vendor lock-in.
 6. **Explainable assistance.** Intelligence is optional, local, and never opaque.
+7. **Safe by default.** One mistake never loses what the user wrote: deletions can be undone, older versions can be restored, and backups do not depend on remembering them.
 
 ### 1.5 Non-goals
 
@@ -68,13 +69,14 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 | paragraph          | Plain text                             | [x]                                     |
 | heading 1/2/3      | Section titles                         | [x]                                     |
 | list item          | Bulleted item (`- `)                   | [x]                                     |
-| numbered list item | Ordered item                           | [ ]                                     |
-| quote              | Quoted text (`> `)                     | [ ] (type exists, no UI)                |
-| code               | Fenced, monospace, syntax highlighted  | [ ] (type exists, no UI)                |
+| numbered list item | Ordered item                           | [x]                                     |
+| quote              | Quoted text (`> `)                     | [x]                                     |
+| code               | Fenced, monospace, syntax highlighted  | [~] no syntax highlighting yet          |
 | math               | LaTeX expression, inline and block     | [ ]                                     |
-| image              | Local image, with optional OCR text    | [~] renders; OCR not wired              |
-| document           | PDF, opens in the in-app viewer        | [~] renders and opens; text not indexed |
+| image              | Local image, with optional OCR text    | [x]                                     |
+| document           | PDF, opens in the in-app viewer        | [x]                                     |
 | web bookmark       | URL with link preview                  | [x]                                     |
+| to-do item         | Checkbox item (`- [ ]` / `- [x]`), see §3.6 | [ ]                                |
 
 ### 2.2 Hierarchy
 
@@ -82,7 +84,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-2.4** A folder cannot be moved into itself or into one of its descendants.
 
-**FR-2.5** Deleting a folder or note deletes all its descendants, after confirmation.
+**FR-2.5** Deleting a folder or note deletes all its descendants, after confirmation. The deleted items go to the trash (FR-2.13) rather than being erased.
 
 ### 2.3 Titles
 
@@ -102,7 +104,13 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-2.11** Images and PDFs are **copied into the app's own storage** when added. The block references the copy, not the original path. [x]
 
-**FR-2.12** Deleting a block removes its attachment if no other block uses it. [x]
+**FR-2.12** An attachment is removed once no block uses it any more. With the trash (FR-2.13), that happens when the last block using it is purged, not when it is deleted. [x] *(today at deletion, to be moved to the purge with FR-2.13)*
+
+### 2.6 Deletion and history
+
+**FR-2.13** **Trash.** Deleting a block, a note or a folder (from inside a note or from the home screen) moves it, with everything under it, to a **trash**. Nothing is erased at once. The trash lists the deleted items with their date and where they were; an item can be **restored** to its place (or to the root if that place is gone) with its ID, links, tags and references intact. Items are purged automatically **30 days** after deletion, or by emptying the trash; a purge is permanent, asks for confirmation when done by hand, and removes the attachments no block uses any more (FR-2.12). Deleted items do not appear in search, backlinks, tag pages or graphs. References to a trashed block read "Deleted block" until it is restored (FR-5.14). [ ]
+
+**FR-2.14** **Version history.** A note keeps **snapshots** of itself: one is taken when the note has changed and a few minutes have passed since the last (and when it is left), and they are kept for **30 days**. The user can list a note's versions with their date, see what differs from the current text, and **restore** one; restoring first takes a snapshot of the current state, so it can itself be undone. Restoring never changes block IDs of blocks that still exist. Snapshots are not synchronised (FR-12) and are not part of the Markdown export; they are in the backup (FR-11.4). [ ]
 
 ---
 
@@ -148,6 +156,18 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-3.19** Desktop: all core actions (new note, search, switch note, split/merge block, indent, move block up/down) have keyboard shortcuts. [ ]
 
+### 3.6 Tasks, find and later blocks
+
+**FR-3.20** **To-do item:** `- [ ] ` at the start of a block makes an unchecked checkbox item, `- [x] ` a checked one; a click on the box toggles it, Enter continues the list as for bullets. It exists in the slash menu and in Markdown import and export (`- [ ]` / `- [x]`). The checked state belongs to the block. [ ]
+
+**FR-3.21** **Open tasks view:** a page lists every unchecked to-do item of every note, **grouped by note** (the note title as a heading, the items under it; tapping an item opens its note), with a switch to show checked items too and a filter on the tag of the item. Items of notes in the trash are left out. [ ]
+
+**FR-3.22** **Due date and reminder:** a to-do item can have a due date (and optionally a time), set from its menu or typed (`@2026-12-01`). The tasks view shows it and orders the items of each note by it, overdue ones highlighted. The user can ask for a **local notification** at the due date and time (or a set time before); it is scheduled on the device, works offline, needs the system's notification permission (the app asks only when the first reminder is created) and is cancelled when the item is checked, deleted or its date removed. Tapping the notification opens the note. Reminders are not synchronised in v1. [ ]
+
+**FR-3.23** **Find and replace in the open note** (Ctrl/Cmd+F on desktop, a button on mobile): a bar searches the text of the note's blocks as the user types, highlights every occurrence, jumps to the next and previous one (Enter, Shift+Enter), shows the count, and has an optional case-sensitivity switch. A *Replace* field replaces the current occurrence or all of them in one step, as one undoable action (FR-3.6 when available; until then through the version history, FR-2.14). Code blocks are searched too; links and tags are replaced like any text and re-indexed when the note is saved. [ ]
+
+**FR-3.24** **Richer blocks.** Collapsible blocks (a heading or block folded with what follows or what it contains), tables and callouts are **not in v1**. [ ] **Later**
+
 ---
 
 ## 4. Organisation and navigation
@@ -169,6 +189,10 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 **FR-4.8** A **quick-capture inbox**: one action creates a note in an "Inbox" and puts the cursor in it, from anywhere. Content received via the system share sheet also lands in the Inbox. [x] *(button, app-icon shortcut and Ctrl/Cmd+N on the home screen)*
 
 **FR-4.9** The home list stays responsive with thousands of root-level items (virtualised rendering). [ ]
+
+**FR-4.10** **Pinned notes and folders:** any note or folder can be pinned; pinned items are listed in a section at the top of the home screen (in the order the user gives them) and stay reachable whatever folder is shown. Pinning is stored with the item, is not a copy, and a pinned item that goes to the trash (FR-2.13) leaves the section and comes back with it when restored. [ ]
+
+**FR-4.11** **Daily note:** one action (a home button and a shortcut, Ctrl/Cmd+D on desktop) opens the note for **today**, creating it if it does not exist. It is titled with the date (`2026-11-23`; the format follows a setting), lives in a `Journal` folder created on first use, and is filled from an optional template (FR-6.7), by default one empty paragraph. It is an ordinary note: it can be renamed, linked and moved. Opening it never creates a second note for the same day. [ ]
 
 ---
 
@@ -226,6 +250,8 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-6.7** Note types (fleeting, literature, permanent, project) are an ordinary property, not a rigid schema. Templates can pre-fill a new note's blocks and properties. [ ]
 
+**FR-6.8** **Aliases:** a note can have other names, kept in an `aliases` property (FR-2.9). `[[Alias]]` is a link to that note: it resolves, opens the note, is listed with its note in the `[[` autocomplete (showing "alias of Title"), and is counted by the note's backlinks and unlinked mentions (FR-5.8, FR-5.9). An alias is unique like a title: it cannot equal the title or the alias of another note (case-insensitive, FR-2.6) and the user is told when it does. Renaming a note does not touch its aliases; deleting an alias leaves the links written with it unresolved (FR-5.7); renaming an alias rewrites the `[[links]]` written with it, as FR-5.5 does for a title. Aliases are exported in the front matter (`aliases`) and in `cephal.json`, and read back on import. [ ]
+
 ---
 
 ## 7. Search
@@ -244,7 +270,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 ### 7.2 Semantic search (v1, local)
 
-**FR-7.8** Each block has a text embedding computed **on the device** with a bundled model. No text leaves the device. [ ] *(prototype in `ia/`, not integrated)*
+**FR-7.8** Each block has a text embedding computed **on the device**. The model is **bge-micro**, **downloaded the first time the user turns the semantic features on** (they are off by default, FR-7.13): it is not in the app package and not in the repository. The download is the only network use, it asks first and states the size, and everything works offline afterwards. No text leaves the device. [ ] *(prototype in `ia/`, not integrated)*
 
 **FR-7.9** Search can be switched to include semantic results, merged with keyword results; each semantic result says it is a semantic match. [ ]
 
@@ -264,7 +290,9 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-8.1** **Local graph:** for the current note, show linked notes (outgoing and incoming) as an interactive graph; tapping a node opens it. [ ]
 
-**FR-8.2** **Global graph:** all notes and links, filterable by tag, link type (link, block reference, tag) and time range. [ ]
+**FR-8.2** **Global graph:** all notes and links, filterable by tag, link type (link, block reference, tag) and time range. Above **about 500 nodes** the graph is **sampled** (the most linked notes, or those the filters keep) and says so, with the count shown out of the total; the local graph (FR-8.1) is never sampled. [ ]
+
+**FR-8.5** The graph is **drawn by the app itself** (a custom painter with a force-directed layout, no graph library), runs its layout off the UI thread, and stays interactive (pan, zoom, tap) at the sampled size. [ ]
 
 **FR-8.3** The graph is a navigation tool: selecting a node can centre on it, open it, or show its neighbours. [ ]
 
@@ -288,6 +316,8 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-9.7** Audio notes and transcription. [ ] **Later**
 
+**FR-9.8** **Web page capture** (as the old Evernote web clipper did): for a link pasted or shared, keep the page's **readable text** (article extraction) in a note, indexed by search and usable offline, and optionally archive the **whole page** (HTML and images) as an attachment. In v1 a link stays a **web bookmark with a preview** (FR-3.12). [ ] **Later**
+
 ---
 
 ## 10. Refactoring
@@ -308,11 +338,11 @@ All operations keep block IDs and links valid.
 
 ---
 
-## 11. Storage, export and ownership
+## 11. Storage, export, ownership and protection
 
 **FR-11.1** All data is stored locally in SQLite; the database is the source of truth. [x]
 
-**FR-11.2** **Export to Markdown:** a note, a folder, or the whole workspace. Headings, lists, quotes, code, `[[links]]`, `#tags` and images are preserved; block references are written in a documented form. The result is readable and re-importable without Cephal. [~] *(a single note can be copied to the clipboard as Markdown with Ctrl/Cmd+A twice then Ctrl/Cmd+C; the whole workspace is also written as Markdown files, one per note with a YAML front matter, in the `notes/` folder of the backup archive; exporting a single note or folder to a file on its own is not available yet)*
+**FR-11.2** **Export to Markdown:** a note, a folder, or the whole workspace. Headings, lists, quotes, code, `[[links]]`, `#tags` and images are preserved; a block reference is written as **the text of the block it points to**, so the file reads everywhere (the identifier stays in `cephal.json`, FR-11.5). The result is readable and re-importable without Cephal. [~] *(a single note can be copied to the clipboard as Markdown with Ctrl/Cmd+A twice then Ctrl/Cmd+C; the whole workspace is also written as Markdown files, one per note with a YAML front matter, in the `notes/` folder of the backup archive; exporting a single note or folder to a file on its own is not available yet)*
 
 **FR-11.3** **Import Markdown:** Markdown comes in through two paths, and both read it into the blocks of Cephal rather than keeping it as text. [x]
 
@@ -328,6 +358,14 @@ All operations keep block IDs and links valid.
 **FR-11.6** Schema changes are additive migrations; an upgrade never loses user data. [x]
 
 **FR-11.7** Notes remain readable for 10+ years: formats are documented and non-proprietary. [~] *(every backup archive carries a `README.txt` describing its parts and the `cephal.json` format; a standalone format document is still to write)*
+
+**FR-11.8** **Automatic backup:** once a day (when the app is open, or at the first opening after a missed day) the app writes a full backup (FR-11.4) to a **folder the user chooses**, named with the date, and keeps the latest **N** (7 by default, adjustable); older ones are deleted. A failure (full disk, folder gone) is shown, not silent, and the last good backup is never deleted before a new one is complete. On mobile, where an arbitrary folder may not be writable, the backups go to the app's own storage and the user can share them out. Can be switched off. [ ]
+
+**FR-11.9** **Password-protected backup (optional):** when making a backup the user can set a password, off by default so the archive stays readable without the app. The archive is then a **standard encrypted ZIP (AES-256, "WinZip AES")**, which 7-Zip, WinRAR and Keka open with the password; Windows Explorer and the macOS Archive Utility do not read AES ZIPs, and the app says so when the option is turned on. Restore asks for the password and a wrong one changes nothing. A lost password cannot be recovered. Only offered if the encryption can be done with a standard, documented format; otherwise the requirement is dropped rather than using a private format. Applies to the automatic backup (FR-11.8) only if the user chooses to store the password, which is not the default. [ ]
+
+**FR-11.10** Nothing in the trash (FR-2.13) or the version history (FR-2.14) is lost by a backup and restore: both are in the archive. [ ]
+
+**FR-11.11** **App lock:** the user can require a code or the device's biometrics to open the app, and again when it comes back after being away for a chosen time (immediately, 1 minute, 5 minutes). The lock keeps others from reading the notes on screen; it **does not encrypt the data** on disk, which relies on the device's own disk encryption (a stated choice, not an oversight, see §17). After a number of wrong codes the app waits before accepting another. The code is stored only as a salted hash in the platform's secure storage; a forgotten code is recovered by restoring a backup, which says so when the lock is set. The lock covers the app switcher (the screen is hidden there). [ ]
 
 ---
 
@@ -345,7 +383,7 @@ All operations keep block IDs and links valid.
 
 **FR-12.5** **Conflict resolution uses a CRDT**, so concurrent edits to the same block on two devices merge automatically without data loss and without asking the user. [ ]
 
-**FR-12.6** Deletions propagate and can be reconciled with concurrent edits (a block edited on one device and deleted on another is not silently lost). [ ]
+**FR-12.6** Deletions propagate and can be reconciled with concurrent edits (a block edited on one device and deleted on another is not silently lost). Decision: **the CRDT covers the text of each block only**. For everything else the last change wins (a move, a rename, a type change); a deletion made while another device edited the block loses to that edit (the block is kept, and comes back from the trash, FR-2.13). Moves across folders are not merged, which is what keeps the design simple. [ ]
 
 **FR-12.7** The user can see last-sync time per device and any sync error. [ ]
 
@@ -416,19 +454,38 @@ Status: functional, not yet measured or hardened. [ ]
 | Semantic search | Local, in v1, optional and explainable |
 | Backlinks, block references, graph, refactoring | In v1 |
 | Language | Spec and code in English; UI in French and English |
+| Deletion | Trash for 30 days, restorable; purge automatic or manual (FR-2.13) |
+| History | Per-note snapshots kept 30 days, restorable (FR-2.14) |
+| Backup | Manual plus a daily automatic one to a chosen folder, 7 kept (FR-11.8); optional standard AES-256 ZIP password (FR-11.9) |
+| Tasks | To-do blocks, an open-tasks view grouped by note, due dates and local notifications in v1 (FR-3.20 to FR-3.22) |
+| Comfort | Daily note, find and replace in a note, pinned items, aliases in v1 (FR-3.23, FR-4.10, FR-4.11, FR-6.8) |
+| Not planned | Recent-notes list, command palette, HTML or PDF export, printing: not in v1 and not in the vision for now |
+| Protection | App lock (code or biometrics) in v1; no encryption of the database (relies on device disk encryption); optional encrypted backup |
+| Richer blocks | Collapsible blocks, tables, callouts: Later (FR-3.24) |
+| Web capture | v1 keeps the bookmark with a preview; readable text and page archive are Later (FR-9.8) |
+| CRDT scope | Text of each block only; moves, renames and deletes: last change wins, an edit beats a concurrent delete (FR-12.6) |
+| Embedding model | bge-micro, downloaded on first use of the (optional) feature, never bundled (FR-7.8) |
+| Block reference in Markdown export | The text of the referenced block (FR-11.2) |
+| Graph | Drawn by the app, global graph sampled above about 500 nodes (FR-8.2, FR-8.5) |
+| Mobile and desktop reminders | Local notifications only, no push, no server |
 
 ## 18. Success criteria
 
 - Capturing a thought takes seconds and never waits on the UI.
 - Following links and backlinks is how the user moves around their knowledge.
 - Refactoring never breaks a link or loses a block.
+- A deleted note or an overwritten text can always be brought back for 30 days, and a recent backup exists without the user having to think about it.
 - Searching finds what the user meant, not only what they typed.
 - Data survives app changes: a full export can be read, and re-imported, without Cephal.
 - The user trusts the system with their notes long-term.
 
 ## 19. Open questions
 
-- **CRDT scope:** per-block text only (simplest), or the whole tree including moves and reparenting? Moves across folders are the hardest case.
-- **Embedding model:** MiniLM (larger, better) or bge-micro (smaller, faster) for mobile; and whether models ship in the app or download on first use (current files add about 160 MB to the repository).
-- **Block-reference export:** the Markdown syntax used for `((block-id))` when exporting.
-- **Graph rendering:** library choice and the size at which the global graph must be sampled or clustered.
+The earlier questions (CRDT scope, embedding model, block-reference export, graph rendering) were decided and moved to §17. Still open:
+
+- **Encrypted backup library (FR-11.9):** whether the Dart ZIP library in use can write standard AES-256 ZIP files; if not, a different library or dropping FR-11.9.
+- **Trash and sync (FR-2.13, FR-12):** whether the trash and the version history of one device are shared with the others (v1 answer: no, only the live blocks sync, so a deletion on one device reaches the trash of the others as a deletion).
+- **Reminders on mobile (FR-3.22):** exact-time notifications need a permission on recent Android versions and may be delayed by battery saving; to check on devices and decide what the app says when they are not exact.
+- **Automatic backup on mobile (FR-11.8):** which folders an Android or iOS app can write to without the user picking one each time.
+- **Snapshot size (FR-2.14):** how snapshots are stored (whole note or differences) so 30 days of history stays small with 50 000 notes (FR-15.3).
+- **Aliases and links (FR-6.8):** whether a link written with an alias should be offered to be rewritten to the title.

@@ -154,7 +154,7 @@ Migrations are additive.
 
 ## Roadmap
 
-See `TODO.md` for the full, requirement-by-requirement status. Suggested order: foundations (unique note titles, `BlockParser`, attachment copy, autosave), backlinks and rename propagation, tags, shared content / OCR / PDF text, export, block references, refactoring tools, semantic search, graph views, CRDT then P2P sync.
+See `TODO.md` for the full, requirement-by-requirement status. Order decided on 2026-11-23: data safety (trash, automatic backup, version history), tasks, comfort (find and replace, pins, daily note, aliases), protection (app lock), finish export / import, graph views, semantic search, CRDT then P2P sync.
 
 ## Important Conventions
 
