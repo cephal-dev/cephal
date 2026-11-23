@@ -821,6 +821,18 @@ class RichTextEditorState extends State<RichTextEditor> {
     });
   }
 
+  /// The block the caret was last in: the one a refactoring acts on (FR-10.x).
+  /// Null when the note has no block.
+  BlockNode? get focusedNode =>
+      editorBlocks.isEmpty
+          ? null
+          : editorBlocks[focusedBlockIndex.clamp(0, editorBlocks.length - 1)]
+              .node;
+
+  /// True when [node] is the first block, which holds the note's title.
+  bool isTitleBlock(BlockNode node) =>
+      editorBlocks.isNotEmpty && editorBlocks.first.node.id == node.id;
+
   void focusFirstBlock() {
     if (editorBlocks.isEmpty) return;
     editorBlocks[0].focusNode.requestFocus();
@@ -972,10 +984,9 @@ class RichTextEditorState extends State<RichTextEditor> {
       } else {
         caretBlock = block;
       }
-      focusedBlockIndex = editorBlocks.indexOf(caretBlock!).clamp(
-        0,
-        editorBlocks.length - 1,
-      );
+      focusedBlockIndex = editorBlocks
+          .indexOf(caretBlock!)
+          .clamp(0, editorBlocks.length - 1);
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {

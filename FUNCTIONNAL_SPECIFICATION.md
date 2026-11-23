@@ -294,17 +294,17 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 All operations keep block IDs and links valid.
 
-**FR-10.1** **Promote block → note:** the block (and optionally its following siblings) becomes a new note; the original place is replaced by a `[[link]]` to it. [ ]
+**FR-10.1** **Promote block → note:** the block (and optionally its following siblings) becomes a new note; the original place is replaced by a `[[link]]` to it. [x]
 
-**FR-10.2** **Split note:** the blocks from the cursor onward move to a new note. [ ]
+**FR-10.2** **Split note:** the blocks from the cursor onward move to a new note. [x]
 
-**FR-10.3** **Merge notes:** all blocks of one note are appended to another; links to the merged note are redirected. [ ]
+**FR-10.3** **Merge notes:** all blocks of one note are appended to another; links to the merged note are redirected. [x]
 
-**FR-10.4** **Move block between notes** by drag-and-drop or a "move to…" action. [ ]
+**FR-10.4** **Move block between notes** by drag-and-drop or a "move to…" action. [x]
 
 **FR-10.5** **Rename note** (see FR-5.5). [x]
 
-**FR-10.6** Each refactoring is undoable. [ ]
+**FR-10.6** Each refactoring is undoable. [x]
 
 ---
 
