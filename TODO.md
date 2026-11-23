@@ -1,6 +1,6 @@
 # Cephal — TODO
 
-Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (f38204d, after PR #62).4).
+Implementation status against `FUNCTIONNAL_SPECIFICATION.md`. Each item cites the requirement it implements (FR-x.y). Status was checked against the code on `main` (f38204d, after PR #62).
 
 Legend: `[x]` done · `[~]` partial (details inline) · `[ ]` not started
 
