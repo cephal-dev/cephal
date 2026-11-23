@@ -47,6 +47,9 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
                     }
                   }
                 },
+                folderIdAt:
+                    (index) =>
+                        index == 0 ? null : stateManager.currentPathIds[index - 1],
                 onDrop: (index, node) {
                   // index 0 = Notes (root) → parentId null
                   // index N > 0 → folder at currentPathIds[N - 1]

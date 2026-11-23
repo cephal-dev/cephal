@@ -4,6 +4,7 @@ import 'package:Cephal/components/drop_zone.dart';
 import 'package:Cephal/components/fab.dart';
 import 'package:Cephal/components/folder_creation_dialog.dart';
 import 'package:Cephal/components/home_app_bar.dart';
+import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/components/search_bar.dart';
 import 'package:Cephal/components/search_results.dart';
 import 'package:Cephal/components/tag_suggestions.dart';
@@ -11,12 +12,14 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/markdown_importer.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:share_handler/share_handler.dart';
 import 'dart:io';
 
@@ -45,6 +48,41 @@ class _HomePageState extends State<HomePage> {
     // Ctrl/Cmd+N works from anywhere on desktop, whatever has the focus.
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
       _quickNoteShortcut = QuickNoteShortcut(_quickNote)..attach();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Markdown files dropped from the desktop (FR-11.3)
+  // ---------------------------------------------------------------------------
+
+  static final bool _canDropFiles =
+      Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+
+  /// Imports what was dropped: onto a folder or a breadcrumb item it goes in
+  /// that folder, anywhere else in the folder being shown.
+  Future<void> _onFilesDropped(DropDoneDetails details) async {
+    final registry = ImportDropRegistry.instance;
+    registry.hover(null);
+    final target = registry.resolve(details.globalPosition);
+    final parentId = target.found ? target.folderId : stateManager.currentFolderId;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final result = await MarkdownImporter().importPaths([
+        for (final file in details.files) file.path,
+      ], parentId: parentId);
+      await stateManager.refreshCurrentView();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.importDone(result.notes, result.folders, result.skipped),
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Import failed: $e');
+      messenger.showSnackBar(SnackBar(content: Text(l10n.importFailed)));
     }
   }
 
@@ -175,7 +213,7 @@ class _HomePageState extends State<HomePage> {
       create: (_) => stateManager,
       child: Consumer<HomeStateManager>(
         builder: (context, stateManager, child) {
-          return Scaffold(
+          final scaffold = Scaffold(
             appBar: CephalAppBar(
               stateManager: stateManager,
               onCreateFolder: () => _showCreateFolderDialog(context),
@@ -278,6 +316,18 @@ class _HomePageState extends State<HomePage> {
                 }
               },
             ),
+          );
+          if (!_canDropFiles) return scaffold;
+          return DropTarget(
+            // A page on top of this one must not take the drops meant for it.
+            enable: ModalRoute.of(context)?.isCurrent ?? true,
+            onDragEntered:
+                (d) => ImportDropRegistry.instance.hover(d.globalPosition),
+            onDragUpdated:
+                (d) => ImportDropRegistry.instance.hover(d.globalPosition),
+            onDragExited: (_) => ImportDropRegistry.instance.hover(null),
+            onDragDone: _onFilesDropped,
+            child: scaffold,
           );
         },
       ),

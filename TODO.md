@@ -15,7 +15,7 @@ Everything is in scope for v1 unless marked **Later**.
 3. ~~Tags~~ (done except FR-6.7, branch `feat/tags`)
 4. ~~Process shared content, wire OCR and PDF text extraction~~ (done except iOS share extension, branch `feat/capture`)
 5. ~~Home-list tag filter (finishes FR-6.5)~~ (done)
-6. Markdown / JSON export, import, backup (next: Markdown export to files, then import and JSON; backup and restore done, FR-11.4; one note can be copied to the clipboard as Markdown, FR-11.2; files export, import and JSON still to do)
+6. Markdown / JSON export, import, backup (hybrid backup archive done: database + `cephal.json` + Markdown files with front matter; Markdown import done, FR-11.3; next: an import action for mobile, and exporting one note or folder on its own; backup and restore done, FR-11.4; one note can be copied to the clipboard as Markdown, FR-11.2; files export, import and JSON still to do)
 7. ~~Block references and transclusion~~ (done except a reference inside a sentence being transcluded, FR-5.11, and scrolling to the block, FR-5.13)
 8. Refactoring tools
 9. Semantic search
@@ -158,11 +158,15 @@ Everything is in scope for v1 unless marked **Later**.
 ## 10. Storage, export, ownership (spec 11)
 
 - [x] FR-11.1 Local SQLite as source of truth
-- [~] FR-11.2 Markdown export: **one note to the clipboard is done** (`MarkdownExporter`: Ctrl/Cmd+A twice, then Ctrl/Cmd+C; links and tags kept as typed, references replaced by the text they point to, images and PDFs as relative links; no escaping of Markdown characters in the text). Still to do: write to files, folders, whole workspace, bundle the attachments, document the format (FR-11.7). Original scope: (note, folder, workspace; links, tags, images, block references in a documented form)
-- [ ] FR-11.3 Markdown import (files and folders to notes and folders)
-- [x] FR-11.4 Full backup and restore: the backup button in the home bar writes one zip (`manifest.json`, the checkpointed `pkm_database.db`, `attachments/`); restore checks the archive aside (manifest, schema version not newer, `integrity_check`, no path leaving the folder), asks for confirmation, swaps the files and reopens (older schemas migrate), and puts the previous data back if that fails (`BackupService`, `BackupActions`). **Not tested on a device** (mobile save goes through `FilePicker.saveFile` with bytes, held in memory)
-- [ ] FR-11.5 JSON export of the full block tree
-- [ ] FR-11.7 Document the export formats
+- [~] FR-11.2 Markdown export: the whole workspace is written as Markdown files in the `notes/` folder of the backup archive (`MarkdownFiles`): folders become directories, one `.md` per note with a YAML front matter (`id`, `type`, `title`, `created`, `updated`, `tags`), `[[links]]` and `#tags` as typed, block references replaced by the text they point to, images and PDFs as relative links to `attachments/`, file names made safe and unique (`Title-<id>.md` on a clash). One note can also be copied to the clipboard (Ctrl/Cmd+A twice, then Ctrl/Cmd+C). Still to do: export one note or one folder to a file on its own; no escaping of Markdown characters in the text; empty folders are not written (they are in `cephal.json`)
+- [x] FR-11.3 Markdown import, two paths (`MarkdownParser`, `MarkdownImporter`):
+  - **Paste** (Ctrl/Cmd+V, mobile paste menu) into a note is parsed into blocks (`PasteFormatter` spots it in the input formatters, `RichTextEditorState._pasteMarkdown` inserts); a word, a sentence or a URL still pastes as text.
+  - **Drag and drop on desktop** (`desktop_drop`): `.md` files and folders of them create notes and folders in the folder dropped on (folder tile, breadcrumb item) or in the folder being shown (`ImportDropRegion` registry, one `DropTarget` on the home screen).
+  - Reads headings, lists, numbered items, quotes, fenced code, bookmarks, images and PDFs (relative files are copied), YAML front matter (`title`, `tags`, `created`, `updated`); a title already used gets `(2)`; links resolved after the whole batch. Tests cover the parser, the importer (incl. the `notes/` folder of a backup coming back as the same notes), the paste in a real editor and the drop regions. **The drop itself is not tested with a real file manager** (the OS drag cannot be simulated): only what happens once the paths are known
+  - Not done: one line is one block (a hard-wrapped paragraph becomes several blocks); nesting is flattened; inline styles, tables, callouts and Obsidian `![[embeds]]` / `[[a|alias]]` are kept as text; no import action on mobile (no drag and drop there) and Markdown files shared to the app are skipped; dropping on an open note does nothing; no undo of a paste or an import
+- [x] FR-11.4 Full backup and restore: the backup button in the home bar writes one hybrid zip (`README.txt`, `manifest.json` v2, the checkpointed `pkm_database.db`, `cephal.json`, `notes/*.md`, `attachments/`); a v1 archive still restores; if the database in the archive is missing or damaged the workspace is rebuilt from `cephal.json` (the user is told); restore checks the archive aside (manifest, schema version not newer, `integrity_check`, no path leaving the folder), asks for confirmation, swaps the files and reopens (older schemas migrate), and puts the previous data back if that fails (`BackupService`, `BackupActions`). **Not tested on a device** (mobile save goes through `FilePicker.saveFile` with bytes, held in memory)
+- [x] FR-11.5 JSON export of the full block tree: `cephal.json` in the backup archive (`CephalTree`: nested blocks with id, type, order, dates, text, properties, tags, links, references); a test deletes a whole workspace and rebuilds it from the JSON identically. No separate "export JSON" action
+- [~] FR-11.7 Document the export formats: the archive's own `README.txt` describes every part and the `cephal.json` format; still to do: a standalone document in the repo
 
 ## 11. Synchronisation (spec 12)
 
@@ -198,13 +202,13 @@ Everything is in scope for v1 unless marked **Later**.
 
 ## 15. Quality and housekeeping
 
-- [x] Tests: 212 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard, backup and restore); the data layer is tested against an in-memory SQLite
+- [x] Tests: 288 tests in `client/test/` (models and formatters, editor blocks and slash menu, translations, example notes, `BlockParser`, note titles, attachments, links and backlinks, tags, capture and media indexing, FAB folding, Ctrl+N, one-at-a-time guard, backup and restore); the data layer is tested against an in-memory SQLite
 - [x] CI: `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test`
 - [x] `README.md` and `client/README.md` written
 - [x] `CLAUDE.md` updated to match the current code
 - [x] `plan.md`, `client/CODE_IMPROVEMENTS_SUMMARY.md` and the empty `client/TODO.md` removed (merged here and into the spec)
 - [x] Unused dependencies `english_words` and `image_picker` removed
-- [ ] Mention backup and restore in the "Getting started" example notes (`sample_content.dart`, English and French)
+- [x] Backup and restore (and the readable `notes/` folder of the archive), pasting Markdown and dropping Markdown files are in the "Getting started" example notes (`sample_content.dart`, English and French)
 - [ ] More tests: the backup menu (widget test), `BlockRepository`, search ranking, the editor and home screens (widget tests need the database singleton, see `BlockDatabase.useDatabaseForTesting`), navigation
 - [x] First launch creates a "Getting started" folder with two example notes that explain and use every feature (`SampleContent`, only on a brand-new database, never again once deleted; written in the system language, English or French, FR-14.1). Keep it in sync when a feature lands
 - [ ] Clean up the branches `41-extract-text-from-pdf-automatically`, `ai-dev` and `local-p2p-sync` once their work is merged or abandoned

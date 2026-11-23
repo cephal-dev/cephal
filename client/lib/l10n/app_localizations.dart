@@ -698,6 +698,24 @@ abstract class AppLocalizations {
   /// **'Backup restored'**
   String get restoreDone;
 
+  /// No description provided for @restoreDoneFromTree.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored from cephal.json (the database in the archive was unusable)'**
+  String get restoreDoneFromTree;
+
+  /// No description provided for @importDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{notes, plural, =0{Nothing imported} =1{1 note imported} other{{notes} notes imported}}{folders, plural, =0{} =1{ in 1 new folder} other{ in {folders} new folders}}{skipped, plural, =0{} =1{ (1 file that is not Markdown skipped)} other{ ({skipped} files that are not Markdown skipped)}}'**
+  String importDone(int notes, int folders, int skipped);
+
+  /// No description provided for @importFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The import failed'**
+  String get importFailed;
+
   /// No description provided for @restoreNotABackup.
   ///
   /// In en, this message translates to:

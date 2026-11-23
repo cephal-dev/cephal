@@ -5,6 +5,7 @@ import 'package:Cephal/editor/widgets/slash_menu_overlay.dart';
 import 'package:Cephal/editor/widgets/tag_search_overlay.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/utils/markdown_exporter.dart';
+import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/formatters/header.dart';
@@ -156,6 +157,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       onSlashSearchStarted: _onSlashSearchStarted,
       onSlashSearchEnded: _onSlashSearchEnded,
       onRemove: _removeBlock,
+      onMarkdownPaste: _pasteMarkdown,
       onRefSearchStarted: _onRefSearchStarted,
       onRefSearchEnded: _onRefSearchEnded,
       findBlock: _findEditorBlock,
@@ -862,6 +864,134 @@ class RichTextEditorState extends State<RichTextEditor> {
   void setFirstBlockText(String text) {
     if (editorBlocks.isEmpty) return;
     editorBlocks[0].controller.text = text;
+  }
+
+  /// Markdown pasted into [block] becomes blocks (FR-11.3).
+  ///
+  /// [before] and [after] are the text on each side of what the paste
+  /// replaced. In the title, the first pasted line goes into the title. In
+  /// another block, the text before stays where it is and the blocks follow it;
+  /// when nothing but blanks came before, the blocks take the block's place.
+  /// Text that came after the cursor goes into a last paragraph.
+  void _pasteMarkdown(
+    EditorBlock block,
+    String before,
+    String pasted,
+    String after,
+  ) {
+    if (!mounted) return;
+    final index = editorBlocks.indexOf(block);
+    if (index == -1) return;
+    final items = MarkdownParser.parse(pasted).pasteBlocks;
+    if (items.isEmpty) return;
+    _closeOverlays();
+
+    var inserted = <ParsedBlock>[...items];
+    final tail = after.trim().isEmpty ? null : after;
+    var at = index + 1;
+
+    final children = widget.node.children!;
+    BlockNode nodeFor(ParsedBlock item) {
+      final id = IdFactory.generate();
+      return BlockNode(
+        id: id,
+        parentId: widget.node.id,
+        type: item.type,
+        order: 0,
+        blockContent: BlockContentFactory.create(
+          blockId: id,
+          content: item.text,
+        ),
+        children: [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+    }
+
+    String oneLine(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+    EditorBlock? caretBlock;
+    var caretAtStart = false;
+
+    setState(() {
+      if (index == 0) {
+        // The title is one line: the first pasted line goes in it, unless the
+        // text opens with code, which cannot.
+        final first = inserted.first;
+        if (first.type != BlockType.code) {
+          final title = oneLine('$before${first.text}');
+          block.controller.value = TextEditingValue(
+            text: title,
+            selection: TextSelection.collapsed(offset: title.length),
+          );
+          inserted = inserted.sublist(1);
+        } else {
+          block.controller.value = TextEditingValue(
+            text: before,
+            selection: TextSelection.collapsed(offset: before.length),
+          );
+        }
+      } else if (before.trim().isEmpty) {
+        children.removeAt(index);
+        editorBlocks.removeAt(index);
+        at = index;
+      } else {
+        block.controller.value = TextEditingValue(
+          text: before,
+          selection: TextSelection.collapsed(offset: before.length),
+        );
+      }
+
+      final fresh = [
+        for (final item in inserted) nodeFor(item),
+        if (tail != null) nodeFor(ParsedBlock(BlockType.paragraph, tail)),
+      ];
+      for (var k = 0; k < fresh.length; k++) {
+        children.insert(at + k, fresh[k]);
+        editorBlocks.insert(at + k, _makeEditorBlock(fresh[k]));
+      }
+
+      // A note must not end on a bookmark: keep a line to carry on writing.
+      if (editorBlocks.isNotEmpty &&
+          editorBlocks.last.node.type == BlockType.webbookmark) {
+        final next = nodeFor(ParsedBlock(BlockType.paragraph, ''));
+        children.add(next);
+        editorBlocks.add(_makeEditorBlock(next));
+      }
+      for (var i = 0; i < children.length; i++) {
+        children[i].order = i.toDouble();
+      }
+
+      if (tail != null) {
+        caretBlock = editorBlocks[at + fresh.length - 1];
+        caretAtStart = true;
+      } else if (fresh.isNotEmpty) {
+        caretBlock = editorBlocks.lastWhere(
+          (b) => fresh.any((n) => n.id == b.node.id),
+        );
+      } else {
+        caretBlock = block;
+      }
+      focusedBlockIndex = editorBlocks.indexOf(caretBlock!).clamp(
+        0,
+        editorBlocks.length - 1,
+      );
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = caretBlock;
+      if (!mounted || target == null) return;
+      target.focusNode.requestFocus();
+      target.controller.selection = TextSelection.collapsed(
+        offset: caretAtStart ? 0 : target.controller.text.length,
+      );
+      // A caret that lands right after a pasted `#tag` or `[[` must not open
+      // the suggestions: nothing was typed.
+      _closeOverlays();
+    });
+
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(children));
   }
 
   void _addBlockAfter(EditorBlock editorBlock, String textAfterCursor) {

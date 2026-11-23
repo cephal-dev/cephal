@@ -388,6 +388,39 @@ class AppLocalizationsFr extends AppLocalizations {
   String get restoreDone => 'Sauvegarde restaurée';
 
   @override
+  String get restoreDoneFromTree =>
+      'Sauvegarde restaurée depuis cephal.json (la base de données de l\'archive était inutilisable)';
+
+  @override
+  String importDone(int notes, int folders, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      notes,
+      locale: localeName,
+      other: '$notes notes importées',
+      one: '1 note importée',
+      zero: 'Rien n\'a été importé',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: ' dans $folders nouveaux dossiers',
+      one: ' dans 1 nouveau dossier',
+      zero: '',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: ' ($skipped fichiers non Markdown ignorés)',
+      one: ' (1 fichier non Markdown ignoré)',
+      zero: '',
+    );
+    return '$_temp0$_temp1$_temp2';
+  }
+
+  @override
+  String get importFailed => 'L\'import a échoué';
+
+  @override
   String get restoreNotABackup => 'Ce fichier n\'est pas une sauvegarde Cephal';
 
   @override

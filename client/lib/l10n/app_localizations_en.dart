@@ -386,6 +386,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreDone => 'Backup restored';
 
   @override
+  String get restoreDoneFromTree =>
+      'Backup restored from cephal.json (the database in the archive was unusable)';
+
+  @override
+  String importDone(int notes, int folders, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      notes,
+      locale: localeName,
+      other: '$notes notes imported',
+      one: '1 note imported',
+      zero: 'Nothing imported',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: ' in $folders new folders',
+      one: ' in 1 new folder',
+      zero: '',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: ' ($skipped files that are not Markdown skipped)',
+      one: ' (1 file that is not Markdown skipped)',
+      zero: '',
+    );
+    return '$_temp0$_temp1$_temp2';
+  }
+
+  @override
+  String get importFailed => 'The import failed';
+
+  @override
   String get restoreNotABackup => 'This file is not a Cephal backup';
 
   @override

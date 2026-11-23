@@ -50,6 +50,7 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
         editorBlock.isCode
             ? const []
             : [
+              editorBlock.pasteFormatter,
               editorBlock.atomFormatter,
               editorBlock.hformatter,
               editorBlock.lformatter,
