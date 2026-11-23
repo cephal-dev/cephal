@@ -4,6 +4,8 @@ import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/local_notifications_backend.dart';
+import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/trash_service.dart';
@@ -52,6 +54,17 @@ Future<void> main() async {
   await localeProvider.load();
   // The daily backup (FR-11.8): settings now, first check a few seconds after
   // the home screen is up.
+  // The local notifications of the due dates of tasks (FR-3.22).
+  final reminders = TaskReminders(
+    backend: LocalNotificationsBackend(
+      locale: () => currentLocale(localeProvider),
+    ),
+    locale: () => currentLocale(localeProvider),
+  );
+  await reminders.load();
+  TaskReminders.current = reminders;
+  reminders.start();
+
   final autoBackup = AutoBackupService.forApp();
   await autoBackup.load();
   autoBackup.start();
@@ -61,10 +74,23 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (context) => ThemeProvider()),
         ChangeNotifierProvider.value(value: localeProvider),
         ChangeNotifierProvider.value(value: autoBackup),
+        ChangeNotifierProvider.value(value: reminders),
       ],
       child: const Cephal(),
     ),
   );
+}
+
+/// The language in use: the one the user chose, else the system's.
+Locale currentLocale(LocaleProvider provider) {
+  final chosen = provider.locale;
+  if (chosen != null) return chosen;
+  final system = WidgetsBinding.instance.platformDispatcher.locale;
+  return AppLocalizations.supportedLocales.any(
+        (l) => l.languageCode == system.languageCode,
+      )
+      ? Locale(system.languageCode)
+      : const Locale('en');
 }
 
 class Cephal extends StatelessWidget {

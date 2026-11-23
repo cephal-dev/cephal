@@ -1327,6 +1327,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 task} other{{count} tasks}}'**
   String tasksCount(int count);
+
+  /// No description provided for @reminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Task due'**
+  String get reminderTitle;
+
+  /// No description provided for @remindersSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me of due tasks'**
+  String get remindersSwitch;
+
+  /// No description provided for @remindersSwitchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A notification at the due time, or at 9:00 for a date alone.'**
+  String get remindersSwitchHint;
+
+  /// No description provided for @remindersDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked for Cephal: allow them in the system settings, then tap here.'**
+  String get remindersDenied;
+
+  /// No description provided for @remindersChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Task reminders'**
+  String get remindersChannelName;
+
+  /// No description provided for @remindersChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications for the due dates of your tasks'**
+  String get remindersChannelDescription;
 }
 
 class _AppLocalizationsDelegate

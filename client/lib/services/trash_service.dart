@@ -12,6 +12,7 @@ import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/refactoring_events.dart';
+import 'package:Cephal/services/task_reminders.dart';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -129,7 +130,12 @@ class TrashService {
   /// Moves [blockId] and everything under it to the trash.
   Future<TrashItem> moveToTrash(String blockId, {DateTime? now}) async {
     final db = await _db;
-    return db.transaction((txn) => moveToTrashIn(txn, blockId, now: now));
+    final item = await db.transaction(
+      (txn) => moveToTrashIn(txn, blockId, now: now),
+    );
+    // Tasks in what was deleted are no longer reminded of (FR-3.22).
+    TaskReminders.requestResync();
+    return item;
   }
 
   /// Same, inside the transaction of the caller (a note being saved).
@@ -465,6 +471,7 @@ class TrashService {
         inNewNote: inNewNote,
       );
     });
+    TaskReminders.requestResync();
     // An open editor of the note the block came back to shows it.
     if (result.parentId != null) {
       RefactoringEvents.emit(NotesRefactored(changed: {result.parentId!}));

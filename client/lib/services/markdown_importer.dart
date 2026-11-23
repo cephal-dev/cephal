@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -72,6 +73,8 @@ class MarkdownImporter {
     }
     await _resolveLinks(batch);
     batch.startIndexing(indexMedia);
+    // Imported tasks may have due dates (FR-3.22).
+    TaskReminders.requestResync();
     return result;
   }
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/backup_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/task_reminders.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -96,6 +97,8 @@ class BackupActions {
       final source = await BackupService.forApp().restore(path);
       stateManager.clearSearch();
       await stateManager.loadBlocks();
+      // The restored notes hold other tasks: plan the reminders again.
+      TaskReminders.requestResync();
       messenger.showSnackBar(
         SnackBar(
           content: Text(
