@@ -7,6 +7,7 @@ import 'package:Cephal/editor/widgets/slash_menu_overlay.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -343,66 +344,79 @@ void main() {
       expect(refs, isEmpty);
     });
 
-    testWidgets('removing an image deletes its file with its last block', (
-      tester,
-    ) async {
-      final source = File(p.join(tmp.path, 'photo.png'))
-        ..writeAsBytesSync([1, 2, 3]);
-      final reference = await tester.runAsync(
-        () => AttachmentStore.instance.import(source.path),
-      );
-      final file = File(AttachmentStore.instance.resolve(reference!));
-      expect(file.existsSync(), isTrue);
+    testWidgets(
+      'removing an image keeps its file in the trash until it is purged',
+      (tester) async {
+        final source = File(p.join(tmp.path, 'photo.png'))
+          ..writeAsBytesSync([1, 2, 3]);
+        final reference = await tester.runAsync(
+          () => AttachmentStore.instance.import(source.path),
+        );
+        final file = File(AttachmentStore.instance.resolve(reference!));
+        expect(file.existsSync(), isTrue);
 
-      final note = _note([
-        (BlockType.image, reference),
-        (BlockType.paragraph, 'after'),
-      ]);
-      // The note already exists in the database, with its image.
-      await tester.runAsync(() async {
-        for (final n in [note, ...note.children!]) {
-          await db.insert('block', {
-            'id': n.id,
-            'parent_id': n.id == note.id ? null : note.id,
-            'type': n.type.name,
-            'order': n.order,
-            'created_at': 1,
-            'updated_at': 1,
-          });
-          await db.insert('block_content', {
-            'id': 'c-${n.id}',
-            'block_id': n.id,
-            'content': n.id == note.id ? 'Title' : n.blockContent.content,
-            'created_at': 1,
-            'updated_at': 1,
-          });
-        }
-      });
+        final note = _note([
+          (BlockType.image, reference),
+          (BlockType.paragraph, 'after'),
+        ]);
+        // The note already exists in the database, with its image.
+        await tester.runAsync(() async {
+          for (final n in [note, ...note.children!]) {
+            await db.insert('block', {
+              'id': n.id,
+              'parent_id': n.id == note.id ? null : note.id,
+              'type': n.type.name,
+              'order': n.order,
+              'created_at': 1,
+              'updated_at': 1,
+            });
+            await db.insert('block_content', {
+              'id': 'c-${n.id}',
+              'block_id': n.id,
+              'content': n.id == note.id ? 'Title' : n.blockContent.content,
+              'created_at': 1,
+              'updated_at': 1,
+            });
+          }
+        });
 
-      await tester.runAsync(() async {
-        await _openRoute(tester, note);
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-        await tester.pump();
-        await tester.tap(find.byTooltip('Remove'));
-        await tester.pump();
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-        await tester.pump();
-      });
-      expect(note.children!.map((c) => c.type), [
-        BlockType.heading1,
-        BlockType.paragraph,
-      ]);
+        await tester.runAsync(() async {
+          await _openRoute(tester, note);
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+          await tester.pump();
+          await tester.tap(find.byTooltip('Remove'));
+          await tester.pump();
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+          await tester.pump();
+        });
+        expect(note.children!.map((c) => c.type), [
+          BlockType.heading1,
+          BlockType.paragraph,
+        ]);
 
-      await tester.runAsync(() => _back(tester));
+        await tester.runAsync(() => _back(tester));
 
-      expect(file.existsSync(), isFalse);
-      final left = await tester.runAsync(
-        () async => Sqflite.firstIntValue(
-          await db.rawQuery("SELECT COUNT(*) FROM block WHERE type = 'image'"),
-        ),
-      );
-      expect(left, 0);
-    });
+        // The block is out of the note, but the image waits in the trash
+        // (FR-2.13), so the file is still there.
+        expect(file.existsSync(), isTrue);
+        final left = await tester.runAsync(
+          () async => Sqflite.firstIntValue(
+            await db.rawQuery(
+              "SELECT COUNT(*) FROM block WHERE type = 'image'",
+            ),
+          ),
+        );
+        expect(left, 0);
+        final items = await tester.runAsync(TrashService.instance.list);
+        expect(items!.map((i) => i.type), [BlockType.image]);
+
+        // Purging it is what deletes the file.
+        await tester.runAsync(
+          () => TrashService.instance.purge(items.single.id),
+        );
+        expect(file.existsSync(), isFalse);
+      },
+    );
   });
 }
 

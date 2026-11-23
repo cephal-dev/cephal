@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/search_result.dart';
-import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/utils/search_tokens.dart';
 
@@ -173,14 +173,12 @@ class HomeStateManager with ChangeNotifier {
     }
   }
 
-  Future<void> deleteNode(BlockNode node) async {
-    final db = await BlockDatabase.instance.database;
-    final references = await AttachmentStore.referencesInSubtree(db, node.id);
-    await BlockDatabase.instance.deleteBlockWithChildren(node.id);
-    for (final reference in references) {
-      await AttachmentStore.instance.deleteIfUnreferenced(db, reference);
-    }
+  /// Moves [node] and everything under it to the trash (FR-2.13); the files
+  /// of images and PDFs stay until the trash is purged.
+  Future<TrashItem> deleteNode(BlockNode node) async {
+    final item = await TrashService.instance.moveToTrash(node.id);
     await refreshCurrentView();
+    return item;
   }
 
   Future<void> onDroppedOntoFolder(BlockNode dropped, BlockNode target) async {
