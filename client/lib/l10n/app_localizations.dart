@@ -1130,6 +1130,126 @@ abstract class AppLocalizations {
   /// **'Backups in the app\'s own storage protect against a mistake, not against losing the device. Choose another folder (a synced one, an external drive) for that.'**
   String get autoBackupSameDevice;
 
+  /// No description provided for @historyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTitle;
+
+  /// No description provided for @historyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Version history'**
+  String get historyTooltip;
+
+  /// No description provided for @historyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No earlier version yet'**
+  String get historyEmpty;
+
+  /// No description provided for @historyEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A note keeps its earlier versions for 30 days, once you have changed it.'**
+  String get historyEmptyHint;
+
+  /// No description provided for @historyBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 block} other{{count} blocks}}'**
+  String historyBlocks(int count);
+
+  /// No description provided for @historyBeforeRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a restore'**
+  String get historyBeforeRestore;
+
+  /// No description provided for @historyVersionOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Version of {date}'**
+  String historyVersionOf(String date);
+
+  /// No description provided for @historyNoChange.
+  ///
+  /// In en, this message translates to:
+  /// **'This version is the same as the note now.'**
+  String get historyNoChange;
+
+  /// No description provided for @historyShowSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Show unchanged blocks'**
+  String get historyShowSame;
+
+  /// No description provided for @historyHiddenSame.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unchanged block hidden} other{{count} unchanged blocks hidden}}'**
+  String historyHiddenSame(int count);
+
+  /// No description provided for @historyThen.
+  ///
+  /// In en, this message translates to:
+  /// **'Then'**
+  String get historyThen;
+
+  /// No description provided for @historyNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get historyNow;
+
+  /// No description provided for @historyChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed: the old text comes back'**
+  String get historyChanged;
+
+  /// No description provided for @historyComesBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Comes back'**
+  String get historyComesBack;
+
+  /// No description provided for @historyRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed (it stays in the version kept before the restore)'**
+  String get historyRemoved;
+
+  /// No description provided for @historyRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this version'**
+  String get historyRestore;
+
+  /// No description provided for @historyRestoreConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this version?'**
+  String get historyRestoreConfirmTitle;
+
+  /// No description provided for @historyRestoreConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The note goes back to its state of {date}. Its present state is kept in the history first, so you can come back to it.'**
+  String historyRestoreConfirmBody(String date);
+
+  /// No description provided for @historyRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored the version of {date}'**
+  String historyRestored(String date);
+
+  /// No description provided for @historyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The version could not be restored, nothing was changed'**
+  String get historyFailed;
+
   /// No description provided for @slashTodo.
   ///
   /// In en, this message translates to:

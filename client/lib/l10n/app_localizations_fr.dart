@@ -701,6 +701,92 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les sauvegardes dans le stockage de l\'app protègent d\'une erreur, pas de la perte de l\'appareil. Choisis un autre dossier (synchronisé, disque externe) pour cela.';
 
   @override
+  String get historyTitle => 'Historique';
+
+  @override
+  String get historyTooltip => 'Historique des versions';
+
+  @override
+  String get historyEmpty => 'Aucune version antérieure pour l\'instant';
+
+  @override
+  String get historyEmptyHint =>
+      'Une note garde ses versions antérieures 30 jours, une fois que tu l\'as modifiée.';
+
+  @override
+  String historyBlocks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocs',
+      one: '1 bloc',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyBeforeRestore => 'Avant une restauration';
+
+  @override
+  String historyVersionOf(String date) {
+    return 'Version du $date';
+  }
+
+  @override
+  String get historyNoChange =>
+      'Cette version est identique à la note actuelle.';
+
+  @override
+  String get historyShowSame => 'Afficher les blocs inchangés';
+
+  @override
+  String historyHiddenSame(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocs inchangés masqués',
+      one: '1 bloc inchangé masqué',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyThen => 'Avant';
+
+  @override
+  String get historyNow => 'Maintenant';
+
+  @override
+  String get historyChanged => 'Modifié : l\'ancien texte revient';
+
+  @override
+  String get historyComesBack => 'Revient';
+
+  @override
+  String get historyRemoved =>
+      'Retiré (il reste dans la version gardée avant la restauration)';
+
+  @override
+  String get historyRestore => 'Restaurer cette version';
+
+  @override
+  String get historyRestoreConfirmTitle => 'Restaurer cette version ?';
+
+  @override
+  String historyRestoreConfirmBody(String date) {
+    return 'La note revient à son état du $date. Son état actuel est d\'abord gardé dans l\'historique, tu pourras donc y revenir.';
+  }
+
+  @override
+  String historyRestored(String date) {
+    return 'Version du $date restaurée';
+  }
+
+  @override
+  String get historyFailed =>
+      'La version n\'a pas pu être restaurée, rien n\'a été changé';
+
+  @override
   String get slashTodo => 'Tâche';
 
   @override

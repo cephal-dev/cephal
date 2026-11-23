@@ -2,6 +2,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
+import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
@@ -20,7 +21,7 @@ class BlockDatabase {
   static Database? _database;
 
   /// Current schema version; a backup made by a newer one cannot be restored.
-  static const schemaVersion = 9;
+  static const schemaVersion = 10;
 
   /// File name of the database inside the databases folder.
   static const fileName = 'pkm_database.db';
@@ -148,6 +149,10 @@ class BlockDatabase {
       // The trash (FR-2.13).
       await TrashService.onCreate(db, newVersion);
     }
+    if (oldVersion < 10) {
+      // Version history of notes (FR-2.14).
+      await NoteVersions.onCreate(db, newVersion);
+    }
     if (oldVersion < 6) {
       // Tags (FR-6.x): index the tags already typed in existing blocks.
       await TagDatabase.onCreate(db, newVersion);
@@ -181,6 +186,7 @@ class BlockDatabase {
     await BlockPropertyDatabase.onCreate(db, version);
     await BlockReferenceDatabase.onCreate(db, version);
     await TrashService.onCreate(db, version);
+    await NoteVersions.onCreate(db, version);
 
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_block_content_block_id ON block_content(block_id)',
