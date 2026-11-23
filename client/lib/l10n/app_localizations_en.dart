@@ -696,4 +696,89 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get autoBackupSameDevice =>
       'Backups in the app\'s own storage protect against a mistake, not against losing the device. Choose another folder (a synced one, an external drive) for that.';
+
+  @override
+  String get historyTitle => 'History';
+
+  @override
+  String get historyTooltip => 'Version history';
+
+  @override
+  String get historyEmpty => 'No earlier version yet';
+
+  @override
+  String get historyEmptyHint =>
+      'A note keeps its earlier versions for 30 days, once you have changed it.';
+
+  @override
+  String historyBlocks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocks',
+      one: '1 block',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyBeforeRestore => 'Before a restore';
+
+  @override
+  String historyVersionOf(String date) {
+    return 'Version of $date';
+  }
+
+  @override
+  String get historyNoChange => 'This version is the same as the note now.';
+
+  @override
+  String get historyShowSame => 'Show unchanged blocks';
+
+  @override
+  String historyHiddenSame(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unchanged blocks hidden',
+      one: '1 unchanged block hidden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyThen => 'Then';
+
+  @override
+  String get historyNow => 'Now';
+
+  @override
+  String get historyChanged => 'Changed: the old text comes back';
+
+  @override
+  String get historyComesBack => 'Comes back';
+
+  @override
+  String get historyRemoved =>
+      'Removed (it stays in the version kept before the restore)';
+
+  @override
+  String get historyRestore => 'Restore this version';
+
+  @override
+  String get historyRestoreConfirmTitle => 'Restore this version?';
+
+  @override
+  String historyRestoreConfirmBody(String date) {
+    return 'The note goes back to its state of $date. Its present state is kept in the history first, so you can come back to it.';
+  }
+
+  @override
+  String historyRestored(String date) {
+    return 'Restored the version of $date';
+  }
+
+  @override
+  String get historyFailed =>
+      'The version could not be restored, nothing was changed';
 }

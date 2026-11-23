@@ -458,13 +458,17 @@ class SampleContent {
               'turn it into a note of its own (a link takes its place), split '
               'the note from that block on, or merge another note into this '
               'one. Links, tags and block references follow, and a message '
-              'right after lets you undo.',
+              'right after lets you undo. The clock button keeps the earlier '
+              'versions of the note for 30 days: pick one, see what differs, '
+              'and restore it.',
           'Le bouton en arbre en haut d\'une note réorganise sans rien casser '
               ': déplace le bloc où tu es vers une autre note, transforme-le '
               'en note à part entière (un lien prend sa place), scinde la '
               'note à partir de ce bloc, ou fusionne une autre note dans '
               'celle-ci. Les liens, les tags et les références de blocs '
-              'suivent, et un message juste après permet d\'annuler.',
+              'suivent, et un message juste après permet d\'annuler. Le bouton '
+              'horloge garde les versions précédentes de la note 30 jours : '
+              'choisis-en une, vois ce qui diffère, et restaure-la.',
         ),
       ),
       (

@@ -10,6 +10,7 @@ import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
+import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/refactoring_events.dart';
 
 import 'package:sqflite/sqflite.dart';
@@ -499,16 +500,22 @@ class TrashService {
     final references = <String>{};
     late int removed;
     await db.transaction((txn) async {
-      final ids = [
-        for (final r in await txn.query(
-          'trash_item',
-          columns: ['id'],
-          where: where,
-          whereArgs: args,
-        ))
-          r['id'] as String,
-      ];
+      final rows = await txn.query(
+        'trash_item',
+        columns: ['id', 'payload'],
+        where: where,
+        whereArgs: args,
+      );
+      final ids = [for (final r in rows) r['id'] as String];
       removed = ids.length;
+      // The notes erased for good take their version history with them.
+      final notes = <String>[
+        for (final r in rows)
+          for (final b
+              in (jsonDecode(r['payload'] as String) as Map)['blocks'] as List)
+            if (b['type'] == BlockType.note.name) b['id'] as String,
+      ];
+      await NoteVersions.instance.deleteForNotes(txn, notes);
       for (final chunk in _chunks(ids)) {
         final marks = List.filled(chunk.length, '?').join(',');
         for (final r in await txn.rawQuery(
