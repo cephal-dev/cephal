@@ -5,6 +5,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
+import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
@@ -37,12 +38,15 @@ Future<void> main() async {
         debugPrint('Attachment migration failed: $e');
         return 0;
       });
-  // Erase what has been in the trash for 30 days (FR-2.13); no need to wait.
+  // Erase what has been in the trash, and the versions kept, for 30 days
+  // (FR-2.13, FR-2.14); no need to wait.
   BlockDatabase.instance.database
-      .then((_) => TrashService.instance.purgeExpired())
+      .then((_) async {
+        await TrashService.instance.purgeExpired();
+        await NoteVersions.instance.purgeExpired();
+      })
       .catchError((Object e) {
-        debugPrint('Trash purge failed: $e');
-        return 0;
+        debugPrint('Trash and history purge failed: $e');
       });
   final localeProvider = LocaleProvider();
   await localeProvider.load();

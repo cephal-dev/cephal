@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
+import 'package:Cephal/components/version_history_page.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/editor/widgets/refactoring_dialogs.dart';
@@ -13,6 +14,7 @@ import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/note_rename_events.dart';
+import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/services/trash_service.dart';
@@ -51,6 +53,9 @@ class _EditorState extends State<Editor> {
 
   /// The note was deleted by a refactoring (a merge): never save it again.
   bool _deleted = false;
+
+  /// A version of the note was kept at the first save of this session.
+  bool _versionedThisSession = false;
 
   /// Bumped to rebuild the backlinks panel when coming back from another note.
   int _backlinksVersion = 0;
@@ -101,7 +106,18 @@ class _EditorState extends State<Editor> {
             : null;
 
     final removedFiles = <String>[];
+    var tookVersion = false;
     await db.transaction((txn) async {
+      // 0. Keep the note as it is in the database before this save changes it
+      // (FR-2.14): always at the first save of this editing session, then at
+      // most every few minutes. A note not saved before has nothing to keep.
+      await NoteVersions.instance.snapshotIfDue(
+        txn,
+        widget.node.id,
+        force: !_versionedThisSession,
+      );
+      tookVersion = true;
+
       // 1. Upsert root note block + its content (the title).
       final noteBlock = widget.node.toBlock(parentId: widget.node.parentId);
       await BlockDatabase.instance.upsertBlock(noteBlock, txn: txn);
@@ -167,6 +183,8 @@ class _EditorState extends State<Editor> {
         ..clear()
         ..addAll(currentIds);
     });
+
+    if (tookVersion) _versionedThisSession = true;
 
     // FR-2.12: a file nobody uses any more is deleted with its last block.
     for (final reference in removedFiles) {
@@ -560,6 +578,16 @@ class _EditorState extends State<Editor> {
     }
   }
 
+  /// Saves the note, so that the history compares with what is on screen, and
+  /// shows its earlier versions (FR-2.14). A restore reloads this editor
+  /// through the event of the service.
+  Future<void> _openHistory() async {
+    if (!await _ensureUniqueTitle()) return;
+    await _save();
+    if (!mounted) return;
+    await VersionHistoryPage.open(context, widget.node.id);
+  }
+
   Widget _refactorMenu() {
     final l10n = AppLocalizations.of(context);
     return PopupMenuButton<VoidCallback>(
@@ -601,7 +629,17 @@ class _EditorState extends State<Editor> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(actions: [_refactorMenu()]),
+        appBar: AppBar(
+          actions: [
+            IconButton(
+              key: const ValueKey('open-history'),
+              icon: const Icon(Icons.history),
+              tooltip: AppLocalizations.of(context).historyTooltip,
+              onPressed: _openHistory,
+            ),
+            _refactorMenu(),
+          ],
+        ),
         /*
 
           title: Row(
