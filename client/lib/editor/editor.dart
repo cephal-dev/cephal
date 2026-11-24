@@ -3,6 +3,7 @@ import 'package:Cephal/components/backlinks_panel.dart';
 import 'package:Cephal/components/version_history_page.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
+import 'package:Cephal/editor/widgets/find_replace_bar.dart';
 import 'package:Cephal/editor/widgets/refactoring_dialogs.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
@@ -24,6 +25,7 @@ import 'package:Cephal/utils/block_parser.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class Editor extends StatefulWidget {
   final BlockNode node;
@@ -60,6 +62,10 @@ class _EditorState extends State<Editor> {
 
   /// Bumped to rebuild the backlinks panel when coming back from another note.
   int _backlinksVersion = 0;
+
+  /// The find and replace bar is open (FR-3.23).
+  bool _findOpen = false;
+  final _findKey = GlobalKey<FindReplaceBarState>();
 
   /// Serialises saves so autosave and navigation never write concurrently.
   Future<void> _saveQueue = Future.value();
@@ -251,21 +257,31 @@ class _EditorState extends State<Editor> {
     _autosaveTimer = Timer(_autosaveDelay, _autosave);
   }
 
+  /// The text of a block changed.
+  void _onContentChanged() {
+    _scheduleAutosave();
+    _findKey.currentState?.refresh();
+  }
+
+  /// Whether the title was changed to one another note has. Only a changed
+  /// title can newly collide.
+  Future<bool> _titleNewlyTaken() async {
+    final title = _title;
+    if (title.isEmpty || title == _savedTitle) return false;
+    final db = await BlockDatabase.instance.database;
+    final conflict = await NoteTitles.findNoteByTitle(
+      db,
+      title,
+      excludeId: widget.node.id,
+    );
+    return conflict != null;
+  }
+
   /// Saves silently. A title that duplicates another note is not saved here:
   /// the user is asked about it when leaving the note.
   Future<void> _autosave() async {
     if (!mounted) return;
-    final title = _title;
-    // Only a changed title can newly collide with another note.
-    if (title.isNotEmpty && title != _savedTitle) {
-      final db = await BlockDatabase.instance.database;
-      final conflict = await NoteTitles.findNoteByTitle(
-        db,
-        title,
-        excludeId: widget.node.id,
-      );
-      if (conflict != null) return;
-    }
+    if (await _titleNewlyTaken()) return;
     try {
       await _save();
     } catch (e) {
@@ -593,6 +609,49 @@ class _EditorState extends State<Editor> {
     await VersionHistoryPage.open(context, widget.node.id);
   }
 
+  // ---------------------------------------------------------------------------
+  // Find and replace (FR-3.23)
+  // ---------------------------------------------------------------------------
+
+  /// Opens the find bar, or puts the focus back in it, with the text selected
+  /// in the note as what to search.
+  void _openFind() {
+    final selected = _editorKey.currentState?.selectedText;
+    if (_findOpen) {
+      _findKey.currentState?.focusQuery(text: selected);
+      return;
+    }
+    setState(() => _findOpen = true);
+    if (selected != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _findKey.currentState?.focusQuery(text: selected);
+      });
+    }
+  }
+
+  /// Saves the note and keeps it as a version, so that a replace all can be
+  /// undone from the history too (FR-2.14).
+  Future<void> _versionBeforeReplace() async {
+    _autosaveTimer?.cancel();
+    try {
+      if (!await _titleNewlyTaken()) await _save();
+      if (await BlockDatabase.instance.getBlockById(widget.node.id) == null) {
+        return;
+      }
+      final db = await BlockDatabase.instance.database;
+      final kept = await NoteVersions.instance.snapshotIfDue(
+        db,
+        widget.node.id,
+        force: true,
+        reason: NoteVersions.reasonBeforeReplace,
+      );
+      if (kept) _versionedThisSession = true;
+    } catch (e) {
+      // The replace can still be undone from the bar's message.
+      debugPrint('Version before replace failed: $e');
+    }
+  }
+
   Widget _refactorMenu() {
     final l10n = AppLocalizations.of(context);
     return PopupMenuButton<VoidCallback>(
@@ -633,19 +692,31 @@ class _EditorState extends State<Editor> {
           Navigator.pop(context, widget.node);
         }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          actions: [
-            IconButton(
-              key: const ValueKey('open-history'),
-              icon: const Icon(Icons.history),
-              tooltip: AppLocalizations.of(context).historyTooltip,
-              onPressed: _openHistory,
-            ),
-            _refactorMenu(),
-          ],
-        ),
-        /*
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+              _openFind,
+          const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _openFind,
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            actions: [
+              IconButton(
+                key: const ValueKey('open-find'),
+                icon: const Icon(Icons.search),
+                tooltip: AppLocalizations.of(context).findTooltip,
+                onPressed: _openFind,
+              ),
+              IconButton(
+                key: const ValueKey('open-history'),
+                icon: const Icon(Icons.history),
+                tooltip: AppLocalizations.of(context).historyTooltip,
+                onPressed: _openHistory,
+              ),
+              _refactorMenu(),
+            ],
+          ),
+          /*
 
           title: Row(
             children: [
@@ -669,30 +740,37 @@ class _EditorState extends State<Editor> {
           ),
         ),
         */
-        body: Column(
-          children: [
-            //const Divider(height: 1),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: RichTextEditor(
-                  key: _editorKey,
-                  node: widget.node,
-                  onNodesUpdated: _onNodesUpdated,
-                  onContentChanged: _scheduleAutosave,
-                  onNavigateToNote: _onNavigateToNote,
-                  onRefactor: _onRefactorRequested,
-                  autofocus: widget.node.blockContent.content == null,
+          body: Column(
+            children: [
+              if (_findOpen)
+                FindReplaceBar(
+                  key: _findKey,
+                  editor: () => _editorKey.currentState,
+                  onClose: () => setState(() => _findOpen = false),
+                  beforeReplaceAll: _versionBeforeReplace,
+                ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: RichTextEditor(
+                    key: _editorKey,
+                    node: widget.node,
+                    onNodesUpdated: _onNodesUpdated,
+                    onContentChanged: _onContentChanged,
+                    onNavigateToNote: _onNavigateToNote,
+                    onRefactor: _onRefactorRequested,
+                    autofocus: widget.node.blockContent.content == null,
+                  ),
                 ),
               ),
-            ),
-            BacklinksPanel(
-              key: ValueKey('backlinks-${widget.node.id}-$_backlinksVersion'),
-              noteId: widget.node.id,
-              noteTitle: _savedTitle,
-              onOpenNote: _onNavigateToNote,
-            ),
-          ],
+              BacklinksPanel(
+                key: ValueKey('backlinks-${widget.node.id}-$_backlinksVersion'),
+                noteId: widget.node.id,
+                noteTitle: _savedTitle,
+                onOpenNote: _onNavigateToNote,
+              ),
+            ],
+          ),
         ),
       ),
     );

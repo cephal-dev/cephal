@@ -291,6 +291,23 @@ class SampleContent {
               'que terminer la sélection.',
         ),
       ),
+      (BlockType.heading2, t('Find and replace', 'Rechercher et remplacer')),
+      (
+        BlockType.paragraph,
+        t(
+          'The magnifier of a note (Ctrl/Cmd+F) searches its blocks as you '
+              'type and highlights what it finds; Enter and Shift+Enter go to '
+              'the next and previous one. The arrow at the left of the bar '
+              'opens Replace: one occurrence, or all of them at once (Undo in '
+              'the message, and a version in the history).',
+          'La loupe d\'une note (Ctrl/Cmd+F) cherche dans ses blocs pendant '
+              'que tu tapes et surligne ce qu\'elle trouve ; Entrée et '
+              'Maj+Entrée vont au suivant et au précédent. La flèche à gauche '
+              'de la barre ouvre Remplacer : une occurrence, ou toutes d\'un '
+              'coup (Annuler dans le message, et une version dans '
+              'l\'historique).',
+        ),
+      ),
       (BlockType.heading2, t('Backup and Markdown', 'Sauvegarde et Markdown')),
       (
         BlockType.paragraph,

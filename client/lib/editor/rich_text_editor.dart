@@ -9,6 +9,7 @@ import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/refactor_action.dart';
+import 'package:Cephal/editor/find_replace.dart';
 import 'package:Cephal/utils/task_due.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
@@ -107,6 +108,12 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   StreamSubscription<BlockTextChanged>? _textEvents;
 
+  /// Scrolls the blocks; used to bring a found occurrence into view.
+  final ScrollController _scroll = ScrollController();
+
+  /// The blocks searched by the last [find], in its order (FR-3.23).
+  List<EditorBlock> _findTargets = const [];
+
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------
@@ -135,6 +142,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   void dispose() {
     _linkStatusTimer?.cancel();
     _textEvents?.cancel();
+    _scroll.dispose();
     _closeLinkOverlay();
     _closeTagOverlay();
     _closeRefOverlay();
@@ -978,6 +986,172 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Find and replace (FR-3.23)
+  // ---------------------------------------------------------------------------
+
+  /// Whether the text of [block] is searched: not an image, a PDF or a
+  /// bookmark (their text is a file or a URL), not a transcluded block (its
+  /// text is only an id). Code blocks are searched.
+  bool _isSearchable(EditorBlock block) {
+    final type = block.node.type;
+    return type != BlockType.image &&
+        type != BlockType.document &&
+        type != BlockType.webbookmark &&
+        block.referenceId == null;
+  }
+
+  /// Every occurrence of [query] in the searchable blocks. The [FindMatch]
+  /// indexes are good until the next call.
+  List<FindMatch> find(String query, {bool caseSensitive = false}) {
+    _findTargets = [
+      for (final b in editorBlocks)
+        if (_isSearchable(b)) b,
+    ];
+    return FindReplace.find(
+      [for (final b in _findTargets) b.controller.text],
+      query,
+      caseSensitive: caseSensitive,
+    );
+  }
+
+  /// Draws [matches] in their blocks, [current] (an index in [matches], or
+  /// -1) apart from the others.
+  void showFound(List<FindMatch> matches, int current) {
+    final byBlock = <EditorBlock, List<(int, int)>>{};
+    final currentOf = <EditorBlock, int>{};
+    for (var i = 0; i < matches.length; i++) {
+      final m = matches[i];
+      if (m.block >= _findTargets.length) continue;
+      final block = _findTargets[m.block];
+      final ranges = byBlock.putIfAbsent(block, () => []);
+      if (i == current) currentOf[block] = ranges.length;
+      ranges.add((m.start, m.end));
+    }
+    for (final b in editorBlocks) {
+      b.controller.setHighlights(byBlock[b] ?? const [], currentOf[b] ?? -1);
+    }
+  }
+
+  /// The text selected in the block the caret is in, when it is on one line:
+  /// what Ctrl/Cmd+F searches first.
+  String? get selectedText {
+    if (editorBlocks.isEmpty) return null;
+    final block =
+        editorBlocks[focusedBlockIndex.clamp(0, editorBlocks.length - 1)];
+    if (!block.focusNode.hasFocus) return null;
+    final selection = block.controller.selection;
+    if (!selection.isValid || selection.isCollapsed) return null;
+    final text = selection.textInside(block.controller.text);
+    return text.contains('\n') ? null : text;
+  }
+
+  /// Removes every highlight.
+  void clearFound() => showFound(const [], -1);
+
+  EditorBlock? _targetOf(FindMatch match) =>
+      match.block < _findTargets.length ? _findTargets[match.block] : null;
+
+  /// Scrolls until the block holding [match] is on screen. A block far away
+  /// is not built yet: jump close to where it should be first.
+  Future<void> revealFound(FindMatch match) async {
+    final block = _targetOf(match);
+    if (block == null) return;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      final context = block.focusNode.context;
+      if (context != null && context.mounted) {
+        await Scrollable.ensureVisible(
+          context,
+          alignment: 0.3,
+          duration: const Duration(milliseconds: 150),
+        );
+        return;
+      }
+      if (!_scroll.hasClients || editorBlocks.length < 2) return;
+      final index = editorBlocks.indexOf(block);
+      if (index == -1) return;
+      final position = _scroll.position;
+      _scroll.jumpTo(
+        (position.maxScrollExtent * index / (editorBlocks.length - 1)).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+  }
+
+  /// Puts the caret on [match] (selected) in its block, when the find bar
+  /// closes.
+  void focusFound(FindMatch match) {
+    final block = _targetOf(match);
+    if (block == null) return;
+    final length = block.controller.text.length;
+    block.controller.selection = TextSelection(
+      baseOffset: match.start.clamp(0, length),
+      extentOffset: match.end.clamp(0, length),
+    );
+    block.focusNode.requestFocus();
+  }
+
+  void _setText(EditorBlock block, String text) {
+    final offset = block.controller.selection.baseOffset.clamp(0, text.length);
+    block.controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+
+  /// Replaces the occurrence [match] by [replacement].
+  void replaceFound(FindMatch match, String replacement) {
+    final block = _targetOf(match);
+    if (block == null) return;
+    final text = block.controller.text;
+    if (match.end > text.length) return;
+    _setText(block, FindReplace.replaceOne(text, match, replacement));
+  }
+
+  /// Replaces every occurrence of [query] in the note in one step. Returns
+  /// what [undoReplaceAll] needs: for each changed block, its text before and
+  /// after.
+  Map<String, (String, String)> replaceAllFound(
+    String query,
+    String replacement, {
+    bool caseSensitive = false,
+  }) {
+    final changed = <String, (String, String)>{};
+    for (final block in [
+      for (final b in editorBlocks)
+        if (_isSearchable(b)) b,
+    ]) {
+      final before = block.controller.text;
+      final after = FindReplace.replaceAll(
+        before,
+        query,
+        replacement,
+        caseSensitive: caseSensitive,
+      );
+      if (after == before) continue;
+      changed[block.node.id] = (before, after);
+      _setText(block, after);
+    }
+    return changed;
+  }
+
+  /// Puts back the text of the blocks [replaceAllFound] changed, leaving
+  /// alone a block typed in since. Returns how many came back.
+  int undoReplaceAll(Map<String, (String, String)> changed) {
+    var restored = 0;
+    for (final MapEntry(key: id, value: (before, after)) in changed.entries) {
+      final block = _findEditorBlock(id);
+      if (block == null || block.controller.text != after) continue;
+      _setText(block, before);
+      restored++;
+    }
+    return restored;
+  }
+
   /// Replaces the text of the first block (the note title).
   void setFirstBlockText(String text) {
     if (editorBlocks.isEmpty) return;
@@ -1360,6 +1534,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   Widget build(BuildContext context) {
     _numberListItems();
     return ReorderableListView.builder(
+      scrollController: _scroll,
       itemCount: editorBlocks.length,
       onReorderItem: _onReorder,
       itemBuilder: (context, index) {

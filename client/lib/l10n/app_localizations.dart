@@ -1363,6 +1363,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notifications for the due dates of your tasks'**
   String get remindersChannelDescription;
+
+  /// No description provided for @findTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Find and replace'**
+  String get findTooltip;
+
+  /// No description provided for @findHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in the note'**
+  String get findHint;
+
+  /// No description provided for @replaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with'**
+  String get replaceHint;
+
+  /// No description provided for @findNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get findNoResults;
+
+  /// No description provided for @findCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total}'**
+  String findCount(int current, int total);
+
+  /// No description provided for @findPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous (Shift+Enter)'**
+  String get findPrevious;
+
+  /// No description provided for @findNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next (Enter)'**
+  String get findNext;
+
+  /// No description provided for @findMatchCase.
+  ///
+  /// In en, this message translates to:
+  /// **'Match case'**
+  String get findMatchCase;
+
+  /// No description provided for @findToggleReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get findToggleReplace;
+
+  /// No description provided for @findClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close (Escape)'**
+  String get findClose;
+
+  /// No description provided for @replaceOneAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get replaceOneAction;
+
+  /// No description provided for @replaceAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace all'**
+  String get replaceAllAction;
+
+  /// No description provided for @replacedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 occurrence replaced} other{{count} occurrences replaced}}'**
+  String replacedCount(int count);
+
+  /// No description provided for @historyBeforeReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'before a replace all'**
+  String get historyBeforeReplace;
 }
 
 class _AppLocalizationsDelegate

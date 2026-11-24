@@ -854,4 +854,56 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get remindersChannelDescription =>
       'Notifications pour les échéances de tes tâches';
+
+  @override
+  String get findTooltip => 'Rechercher et remplacer';
+
+  @override
+  String get findHint => 'Rechercher dans la note';
+
+  @override
+  String get replaceHint => 'Remplacer par';
+
+  @override
+  String get findNoResults => 'Aucun résultat';
+
+  @override
+  String findCount(int current, int total) {
+    return '$current sur $total';
+  }
+
+  @override
+  String get findPrevious => 'Précédent (Maj+Entrée)';
+
+  @override
+  String get findNext => 'Suivant (Entrée)';
+
+  @override
+  String get findMatchCase => 'Respecter la casse';
+
+  @override
+  String get findToggleReplace => 'Remplacer';
+
+  @override
+  String get findClose => 'Fermer (Échap)';
+
+  @override
+  String get replaceOneAction => 'Remplacer';
+
+  @override
+  String get replaceAllAction => 'Tout remplacer';
+
+  @override
+  String replacedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count occurrences remplacées',
+      one: '1 occurrence remplacée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyBeforeReplace => 'avant un « Tout remplacer »';
 }

@@ -210,5 +210,19 @@
   "remindersSwitchHint": "Une notification à l'heure prévue, ou à 9 h pour une date seule.",
   "remindersDenied": "Les notifications sont bloquées pour Cephal : autorise-les dans les réglages du système, puis touche ici.",
   "remindersChannelName": "Rappels de tâches",
-  "remindersChannelDescription": "Notifications pour les échéances de tes tâches"
+  "remindersChannelDescription": "Notifications pour les échéances de tes tâches",
+  "findTooltip": "Rechercher et remplacer",
+  "findHint": "Rechercher dans la note",
+  "replaceHint": "Remplacer par",
+  "findNoResults": "Aucun résultat",
+  "findCount": "{current} sur {total}",
+  "findPrevious": "Précédent (Maj+Entrée)",
+  "findNext": "Suivant (Entrée)",
+  "findMatchCase": "Respecter la casse",
+  "findToggleReplace": "Remplacer",
+  "findClose": "Fermer (Échap)",
+  "replaceOneAction": "Remplacer",
+  "replaceAllAction": "Tout remplacer",
+  "replacedCount": "{count, plural, =1{1 occurrence remplacée} other{{count} occurrences remplacées}}",
+  "historyBeforeReplace": "Avant un « Tout remplacer »"
 }
