@@ -1004,4 +1004,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get propertyKeyTaken => 'This name is already used.';
+
+  @override
+  String get newFromTemplate => 'New note from a template';
+
+  @override
+  String get templatePickTitle => 'New note from a template';
+
+  @override
+  String get templatesEmpty =>
+      'No template yet. A template is a note of the Templates folder: write one there, then pick it here.';
+
+  @override
+  String get templatesOpenFolder => 'Templates folder';
+
+  @override
+  String templatesPlaceholders(String placeholders) {
+    return 'In a template, $placeholders are filled in.';
+  }
+
+  @override
+  String get dailyTemplateMenu => 'Daily note template…';
+
+  @override
+  String get dailyTemplateTitle => 'Template of the daily note';
+
+  @override
+  String get dailyTemplateNone => 'None (one empty paragraph)';
+
+  @override
+  String get dailyTemplateHint =>
+      'Used for the next days; the notes already made stay as they are.';
 }

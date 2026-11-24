@@ -1,3 +1,5 @@
+import 'package:Cephal/components/template_picker.dart';
+import 'package:Cephal/services/template_service.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/block_list_view.dart';
@@ -246,6 +248,27 @@ class _HomePageState extends State<HomePage> {
   // Pinned items (FR-4.10)
   // ---------------------------------------------------------------------------
 
+  /// Makes a note from a template in the folder showing (FR-6.7), or shows
+  /// the Templates folder.
+  Future<void> _newFromTemplate() async {
+    final choice = await TemplatePicker.pick(context);
+    if (!mounted) return;
+    switch (choice) {
+      case UseTemplate(:final templateId):
+        final id = await TemplateService.instance.createNote(
+          templateId,
+          parentId: stateManager.currentFolderId,
+        );
+        if (!mounted) return;
+        await navigationService.openNoteById(context, id);
+      case OpenTemplatesFolder():
+        final folder = await TemplateService.instance.ensureFolder();
+        await stateManager.openFolderById(folder);
+      case null:
+        return;
+    }
+  }
+
   Future<void> _openPinned(PinnedItem item) async {
     if (item.isFolder) {
       await stateManager.openFolderById(item.id);
@@ -386,6 +409,7 @@ class _HomePageState extends State<HomePage> {
                     stateManager.nodes.length,
                   ),
               onQuickNote: _quickNote,
+              onFromTemplate: _newFromTemplate,
               onPickImage: () async {
                 final path = await mediaPickerService.pickImage();
                 if (path != null) {

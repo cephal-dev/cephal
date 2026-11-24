@@ -256,5 +256,14 @@
   "propertyKey": "Nom",
   "propertyValue": "Valeur",
   "propertyKeyEmpty": "Donne un nom à la propriété.",
-  "propertyKeyTaken": "Ce nom est déjà utilisé."
+  "propertyKeyTaken": "Ce nom est déjà utilisé.",
+  "newFromTemplate": "Nouvelle note depuis un modèle",
+  "templatePickTitle": "Nouvelle note depuis un modèle",
+  "templatesEmpty": "Pas encore de modèle. Un modèle est une note du dossier Templates : écris-en un là-bas, puis choisis-le ici.",
+  "templatesOpenFolder": "Dossier Templates",
+  "templatesPlaceholders": "Dans un modèle, {placeholders} sont remplis.",
+  "dailyTemplateMenu": "Modèle de la note du jour…",
+  "dailyTemplateTitle": "Modèle de la note du jour",
+  "dailyTemplateNone": "Aucun (un paragraphe vide)",
+  "dailyTemplateHint": "Utilisé pour les jours suivants ; les notes déjà créées restent telles quelles."
 }

@@ -315,6 +315,22 @@ class SampleContent {
               'propriétés à toi.',
         ),
       ),
+      (BlockType.heading2, t('Templates', 'Modèles')),
+      (
+        BlockType.paragraph,
+        t(
+          'A template is a note of the Templates folder. The page button of '
+              'the + menu makes a new note from one: its blocks and properties '
+              'are copied, and {{date}}, {{time}} and {{title}} are filled in. '
+              'The settings menu can also choose the template of the daily '
+              'note.',
+          'Un modèle est une note du dossier Templates. Le bouton page du menu '
+              '+ crée une note à partir d\'un modèle : ses blocs et ses '
+              'propriétés sont copiés, et {{date}}, {{time}} et {{title}} sont '
+              'remplis. Le menu des réglages peut aussi choisir le modèle de la '
+              'note du jour.',
+        ),
+      ),
       (BlockType.heading2, t('Find and replace', 'Rechercher et remplacer')),
       (
         BlockType.paragraph,

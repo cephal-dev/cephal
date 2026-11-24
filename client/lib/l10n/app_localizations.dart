@@ -1639,6 +1639,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This name is already used.'**
   String get propertyKeyTaken;
+
+  /// No description provided for @newFromTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'New note from a template'**
+  String get newFromTemplate;
+
+  /// No description provided for @templatePickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New note from a template'**
+  String get templatePickTitle;
+
+  /// No description provided for @templatesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No template yet. A template is a note of the Templates folder: write one there, then pick it here.'**
+  String get templatesEmpty;
+
+  /// No description provided for @templatesOpenFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates folder'**
+  String get templatesOpenFolder;
+
+  /// No description provided for @templatesPlaceholders.
+  ///
+  /// In en, this message translates to:
+  /// **'In a template, {placeholders} are filled in.'**
+  String templatesPlaceholders(String placeholders);
+
+  /// No description provided for @dailyTemplateMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily note template…'**
+  String get dailyTemplateMenu;
+
+  /// No description provided for @dailyTemplateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Template of the daily note'**
+  String get dailyTemplateTitle;
+
+  /// No description provided for @dailyTemplateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None (one empty paragraph)'**
+  String get dailyTemplateNone;
+
+  /// No description provided for @dailyTemplateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Used for the next days; the notes already made stay as they are.'**
+  String get dailyTemplateHint;
 }
 
 class _AppLocalizationsDelegate

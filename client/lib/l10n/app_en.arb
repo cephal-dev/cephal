@@ -395,5 +395,19 @@
   "propertyKey": "Name",
   "propertyValue": "Value",
   "propertyKeyEmpty": "Give the property a name.",
-  "propertyKeyTaken": "This name is already used."
+  "propertyKeyTaken": "This name is already used.",
+  "newFromTemplate": "New note from a template",
+  "templatePickTitle": "New note from a template",
+  "templatesEmpty": "No template yet. A template is a note of the Templates folder: write one there, then pick it here.",
+  "templatesOpenFolder": "Templates folder",
+  "templatesPlaceholders": "In a template, {placeholders} are filled in.",
+  "@templatesPlaceholders": {
+    "placeholders": {
+      "placeholders": {"type": "String"}
+    }
+  },
+  "dailyTemplateMenu": "Daily note template…",
+  "dailyTemplateTitle": "Template of the daily note",
+  "dailyTemplateNone": "None (one empty paragraph)",
+  "dailyTemplateHint": "Used for the next days; the notes already made stay as they are."
 }
