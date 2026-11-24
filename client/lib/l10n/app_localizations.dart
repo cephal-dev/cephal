@@ -1712,6 +1712,36 @@ abstract class AppLocalizations {
   /// **'Today\'s note'**
   String get sidebarToday;
 
+  /// No description provided for @sortMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get sortMenu;
+
+  /// No description provided for @sortManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual order'**
+  String get sortManual;
+
+  /// No description provided for @sortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title (A to Z)'**
+  String get sortTitle;
+
+  /// No description provided for @sortCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first'**
+  String get sortCreated;
+
+  /// No description provided for @sortModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Last modified'**
+  String get sortModified;
+
   /// No description provided for @viewAsList.
   ///
   /// In en, this message translates to:

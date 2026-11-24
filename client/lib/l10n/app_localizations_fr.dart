@@ -1051,6 +1051,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sidebarToday => 'Note du jour';
 
   @override
+  String get sortMenu => 'Trier';
+
+  @override
+  String get sortManual => 'Ordre manuel';
+
+  @override
+  String get sortTitle => 'Titre (A à Z)';
+
+  @override
+  String get sortCreated => 'Plus récentes';
+
+  @override
+  String get sortModified => 'Dernière modification';
+
+  @override
   String get viewAsList => 'Affichage en liste';
 
   @override

@@ -406,6 +406,37 @@ class BlockDatabase {
     );
   }
 
+  /// The last change under each of [ids]: the latest `updated_at` of the
+  /// blocks right under it and of their text (FR-4.7). Typing in a note
+  /// changes its blocks, not the row of the note. Ids with no child are left
+  /// out.
+  Future<Map<String, DateTime>> lastChildChanges(List<String> ids) async {
+    final db = await database;
+    final result = <String, DateTime>{};
+    // SQLite caps the number of parameters of a query.
+    const chunk = 500;
+    for (var i = 0; i < ids.length; i += chunk) {
+      final part = ids.sublist(i, (i + chunk).clamp(0, ids.length));
+      final marks = List.filled(part.length, '?').join(', ');
+      final rows = await db.rawQuery('''
+        SELECT b.parent_id AS id,
+               MAX(MAX(b.updated_at, COALESCE(bc.updated_at, 0))) AS changed
+        FROM block b
+        LEFT JOIN block_content bc ON bc.block_id = b.id
+        WHERE b.parent_id IN ($marks)
+        GROUP BY b.parent_id
+      ''', part);
+      for (final row in rows) {
+        final changed = row['changed'] as int?;
+        if (changed == null) continue;
+        result[row['id'] as String] = DateTime.fromMillisecondsSinceEpoch(
+          changed,
+        );
+      }
+    }
+    return result;
+  }
+
   /// Moves [blockId] under [newParentId] (null = root) and places it at the
   /// end of the destination's children by assigning a new order value.
   Future<void> updateBlockParent(String blockId, String? newParentId) async {

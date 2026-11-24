@@ -55,7 +55,7 @@ class LocalNotificationsBackend implements ReminderBackend {
       requestSoundPermission: false,
     );
     await _plugin.initialize(
-      const InitializationSettings(
+      settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/launcher_icon'),
         iOS: darwin,
         macOS: darwin,
@@ -153,11 +153,11 @@ class LocalNotificationsBackend implements ReminderBackend {
       final exact = await android?.canScheduleExactNotifications() ?? true;
       for (final r in reminders) {
         await _plugin.zonedSchedule(
-          r.id,
-          r.title,
-          r.body,
-          tz.TZDateTime.from(r.at, tz.local),
-          _details(),
+          id: r.id,
+          title: r.title,
+          body: r.body,
+          scheduledDate: tz.TZDateTime.from(r.at, tz.local),
+          notificationDetails: _details(),
           androidScheduleMode:
               exact
                   ? AndroidScheduleMode.exactAllowWhileIdle
@@ -175,7 +175,13 @@ class LocalNotificationsBackend implements ReminderBackend {
       if (wait.isNegative) continue;
       _timers[r.id] = Timer(wait, () {
         _timers.remove(r.id);
-        _plugin.show(r.id, r.title, r.body, _details(), payload: r.noteId);
+        _plugin.show(
+          id: r.id,
+          title: r.title,
+          body: r.body,
+          notificationDetails: _details(),
+          payload: r.noteId,
+        );
       });
     }
   }

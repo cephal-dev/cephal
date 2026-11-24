@@ -7,6 +7,7 @@ import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
+import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -100,6 +101,40 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     }
   }
 
+  static String sortLabel(AppLocalizations l10n, HomeSort sort) =>
+      switch (sort) {
+        HomeSort.manual => l10n.sortManual,
+        HomeSort.title => l10n.sortTitle,
+        HomeSort.created => l10n.sortCreated,
+        HomeSort.modified => l10n.sortModified,
+      };
+
+  /// The items of the sort menu (FR-4.7), shared with the sidebar; the one in
+  /// use is ticked.
+  static List<PopupMenuEntry<String>> sortMenuItems(
+    AppLocalizations l10n,
+    HomeSort current,
+  ) => [
+    for (final sort in HomeSort.values)
+      PopupMenuItem(
+        key: ValueKey('sort-${sort.name}'),
+        value: sort.name,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 28,
+              child: sort == current ? const Icon(Icons.check, size: 18) : null,
+            ),
+            Text(sortLabel(l10n, sort)),
+          ],
+        ),
+      ),
+  ];
+
+  static void onSortSelected(HomeStateManager stateManager, String value) =>
+      stateManager.setSort(HomeSort.fromName(value));
+
   /// The items of the settings menu, shared with the sidebar.
   static List<PopupMenuEntry<String>> settingsMenuItems(
     AppLocalizations l10n,
@@ -158,6 +193,7 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
         for (final item in items)
           if (item is PopupMenuItem<String>)
             MenuItemButton(
+              key: item.key,
               onPressed:
                   item.enabled && item.value != null
                       ? () => onSelected(item.value!)
@@ -209,6 +245,13 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
             stateManager.isGridView ? Icons.view_list : Icons.grid_view,
             stateManager.isGridView ? l10n.viewAsList : l10n.viewAsGrid,
             stateManager.toggleViewMode,
+          ),
+          submenu(
+            Icons.sort,
+            l10n.sortMenu,
+            sortMenuItems(l10n, stateManager.sort),
+            (value) => onSortSelected(stateManager, value),
+            key: const ValueKey('sort-menu'),
           ),
           entry(
             themeProvider.isDarkMode
