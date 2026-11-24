@@ -68,7 +68,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `Block` + `BlockType` enum (note, folder, paragraph, heading1-3, listItem, numberedItem, quote, code, todoItem, todoDone, image, webbookmark, document)
   - `BlockNode` — tree wrapper; `BlockNode.buildRootNodes()` converts flat DB list → tree; factories `NoteFromScratch`, `paragraphFromScratch`, `heading1FromScratch`
   - `BlockContent` — text content of a block (separate table for FTS support)
-  - `BlockProperty` — key-value metadata (model + DB exist, nothing reads/writes)
+  - `BlockProperty` — key-value metadata; app keys in `BlockPropertyDatabase` (`system`, `extracted_text`, `pinned`, `daily`, `aliases`, see `internalKeys`), the user's own shown in the property panel
   - `NoteLinkSuggestion`, `SearchResult` — result models for link autocomplete and search
   - `tree_node.dart` — generic tree node with child unloading; `node.dart` and `workspace.dart` are empty placeholders
 
@@ -86,6 +86,9 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `note_versions.dart` — version history (FR-2.14): `snapshotIfDue` (called in the editor's save transaction, before the overwrite), `list`, `blocksOf`, `diff`, `restore` (takes a `before-restore` version first); UI in `components/version_history_page.dart` (history list and comparison / restore page), opened by the clock button of the editor
   - `trash_service.dart` — move to the trash / restore / purge (FR-2.13); `home_state_manager.deleteNode` and the editor's save (images and PDFs taken out of a note) go through it; `AttachmentStore.deleteIfUnreferenced` also looks at `trash_attachment`; `components/trash_page.dart` is the UI
   - `refactoring_service.dart` — move blocks to another note, promote blocks to a note, split a note, merge notes (FR-10.1 to FR-10.4), each one transaction returning an `undo` (FR-10.6); blocks keep their ids; `refactoring_events.dart` tells open editors to reload or close; UI: the tree button in `editor.dart`, the block context menu (`EditorBlock.onContextMenuItems`, `editor/refactor_action.dart`) and `editor/widgets/refactoring_dialogs.dart`
+  - `pin_service.dart` — pinned notes and folders (FR-4.10), the `pinned` property; UI `components/pinned_section.dart` (row at the top of the home screen) and the pin button of `block_node_tile.dart`
+  - `daily_note_service.dart` — the note of today (FR-4.11) in the `Journal` folder, title format in `shared_preferences` (settings menu of `home_app_bar.dart`), Ctrl/Cmd+D through `QuickNoteShortcut`
+  - `database/note_aliases.dart` — aliases (FR-6.8): `NoteTitles.findNoteByTitle` and `LinkDatabase.getNoteIdsByTitles` resolve them, so titles and aliases share one name space; UI `components/note_properties_sheet.dart` (sliders button of the editor), which also edits the user's properties (FR-2.9)
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
 - **`client/lib/repositories/block_repository.dart`** — database abstraction used by the home screen
@@ -154,7 +157,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `block_references` (source_block_id, target_block_id) — index of the `((block-id))` in each block; rebuilt on save, no foreign key on the target so a reference outlives it (shown as "Deleted block")
 - `trash_item` (id, block_id, parent_id, parent_type, block_order, type, title, place, block_count, deleted_at, payload JSON) and `trash_attachment` (item_id, reference) — the trash (FR-2.13): deleting writes the subtree into `payload` and removes it from the live tables, so no other query knows about the trash; restore writes it back; items are erased after 30 days
 - `note_version` (id, note_id, created_at, title, block_count, reason, content_hash, payload gzip JSON) — version history of notes (FR-2.14): the editor's save stores the note as it was before the save, throttled to 5 minutes; kept 30 days, at most 200 per note
-- `block_property` (id, block_id, key, value, timestamps) — internal use: `system = inbox` marks the Inbox folder, `extracted_text` holds OCR / PDF text. No user-facing UI yet
+- `block_property` (id, block_id, key, value, timestamps) — `system = inbox` / `journal` marks the Inbox and Journal folders, `extracted_text` holds OCR / PDF text, `pinned` the place of a pinned item (FR-4.10), `daily` the day of a daily note (FR-4.11), `aliases` a JSON list of a note's other names (FR-6.8); other keys are the user's, edited in the property panel (FR-2.9). Properties travel with the trash and `cephal.json`
 
 Migrations are additive.
 

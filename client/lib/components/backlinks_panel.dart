@@ -45,6 +45,7 @@ class _BacklinksPanelState extends State<BacklinksPanel> {
     await LinkDatabase.instance.linkMention(
       mention.sourceBlockId,
       widget.noteTitle,
+      noteId: widget.noteId,
     );
     if (!mounted) return;
     setState(() {

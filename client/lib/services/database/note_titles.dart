@@ -1,3 +1,4 @@
+import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Note title uniqueness (FR-2.6). A note's title is the content of its
@@ -9,12 +10,14 @@ class NoteTitles {
 
   static String normalize(String title) => title.trim().toLowerCase();
 
-  /// The id of a note (other than [excludeId]) whose title equals [title], or
-  /// null. Empty titles never conflict.
+  /// The id of a note (other than [excludeId]) whose title, or one of whose
+  /// aliases (FR-6.8, unless [aliases] is false), equals [title], or null.
+  /// Titles and aliases share one name space. Empty titles never conflict.
   static Future<String?> findNoteByTitle(
     DatabaseExecutor db,
     String title, {
     String? excludeId,
+    bool aliases = true,
   }) async {
     final wanted = normalize(title);
     if (wanted.isEmpty) return null;
@@ -30,7 +33,8 @@ class NoteTitles {
         return row['id'] as String;
       }
     }
-    return null;
+    if (!aliases) return null;
+    return NoteAliases.findNoteByAlias(db, title, excludeId: excludeId);
   }
 
   /// [title] if free, otherwise `title (2)`, `title (3)`... the first free one.

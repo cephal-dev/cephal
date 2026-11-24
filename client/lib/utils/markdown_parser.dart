@@ -85,6 +85,25 @@ class ParsedMarkdown {
     ];
   }
 
+  /// Other names of the note (`aliases: [a, b]`, a YAML list, or one name),
+  /// as written, without `[` and `]` (FR-6.8).
+  List<String> get aliases {
+    final raw = frontMatter['aliases'] ?? frontMatter['alias'];
+    final items =
+        raw is List
+            ? raw.map((e) => '$e')
+            : raw is String
+            ? [raw]
+            : const <String>[];
+    final seen = <String>{};
+    return [
+      for (final item in items)
+        if (item.replaceAll(RegExp(r'[\[\]\r\n]'), '').trim() case final a
+            when a.isNotEmpty && seen.add(a.toLowerCase()))
+          a,
+    ];
+  }
+
   static String? _tag(String item) {
     final t = item.trim().replaceFirst(RegExp(r'^#+'), '').toLowerCase();
     if (t.isEmpty) return null;

@@ -9,6 +9,7 @@ import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
@@ -277,6 +278,29 @@ class MarkdownImporter {
         for (final (child, text) in children)
           child.id: BlockParser.extractBlockRefIds(indexed(child, text)),
       });
+      // Aliases of the front matter (FR-6.8); one another note already has
+      // as a title or an alias is left out.
+      final aliases = <String>[];
+      for (final alias in parsed.aliases) {
+        if (NoteTitles.normalize(alias) == NoteTitles.normalize(title)) {
+          continue;
+        }
+        if (aliases.any(
+          (a) => NoteTitles.normalize(a) == NoteTitles.normalize(alias),
+        )) {
+          continue;
+        }
+        if (await NoteTitles.findNoteByTitle(txn, alias) != null) continue;
+        aliases.add(alias);
+      }
+      if (aliases.isNotEmpty) {
+        await BlockPropertyDatabase.setValue(
+          txn,
+          note.id,
+          BlockPropertyDatabase.keyAliases,
+          jsonEncode(aliases),
+        );
+      }
     });
 
     batch.linkable.addAll([

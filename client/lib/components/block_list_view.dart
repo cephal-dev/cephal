@@ -14,6 +14,10 @@ class BlockListView extends StatelessWidget {
   final Future<void> Function(BlockNode dropped) onDroppedToRoot;
   final Future<void> Function(BlockNode folder)? onFolderTap;
 
+  /// Ids of the pinned items, and the action of their pin button (FR-4.10).
+  final Set<String> pinnedIds;
+  final Future<void> Function(BlockNode node)? onTogglePin;
+
   const BlockListView({
     super.key,
     required this.nodes,
@@ -23,6 +27,8 @@ class BlockListView extends StatelessWidget {
     required this.onDroppedOntoFolder,
     required this.onDroppedToRoot,
     this.onFolderTap,
+    this.pinnedIds = const {},
+    this.onTogglePin,
   });
 
   @override
@@ -53,6 +59,8 @@ class BlockListView extends StatelessWidget {
               onDelete: onDelete,
               onDroppedOntoFolder: onDroppedOntoFolder,
               onDroppedToRoot: onDroppedToRoot,
+              isPinned: pinnedIds.contains(node.id),
+              onTogglePin: onTogglePin,
             );
           },
         )
@@ -71,6 +79,8 @@ class BlockListView extends StatelessWidget {
               onDelete: onDelete,
               onDroppedOntoFolder: onDroppedOntoFolder,
               onDroppedToRoot: onDroppedToRoot,
+              isPinned: pinnedIds.contains(node.id),
+              onTogglePin: onTogglePin,
             );
           },
         );

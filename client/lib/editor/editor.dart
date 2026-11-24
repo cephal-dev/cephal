@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
+import 'package:Cephal/components/note_properties_sheet.dart';
 import 'package:Cephal/components/version_history_page.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
@@ -652,6 +653,26 @@ class _EditorState extends State<Editor> {
     }
   }
 
+  /// Saves the note and shows its aliases and properties (FR-2.9, FR-6.8).
+  /// A note never saved (nothing typed yet) has nowhere to keep them.
+  Future<void> _openProperties() async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await _ensureUniqueTitle()) return;
+    await _save();
+    if (!mounted) return;
+    if (await BlockDatabase.instance.getBlockById(widget.node.id) == null) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.propertiesNeedText)));
+      return;
+    }
+    if (!mounted) return;
+    await NotePropertiesSheet.show(context, widget.node.id);
+    if (!mounted) return;
+    // An alias added or removed changes which links resolve and the mentions.
+    _editorKey.currentState?.refreshLinkStatus();
+    setState(() => _backlinksVersion++);
+  }
+
   Widget _refactorMenu() {
     final l10n = AppLocalizations.of(context);
     return PopupMenuButton<VoidCallback>(
@@ -706,6 +727,12 @@ class _EditorState extends State<Editor> {
                 icon: const Icon(Icons.search),
                 tooltip: AppLocalizations.of(context).findTooltip,
                 onPressed: _openFind,
+              ),
+              IconButton(
+                key: const ValueKey('open-properties'),
+                icon: const Icon(Icons.tune),
+                tooltip: AppLocalizations.of(context).propertiesTooltip,
+                onPressed: _openProperties,
               ),
               IconButton(
                 key: const ValueKey('open-history'),

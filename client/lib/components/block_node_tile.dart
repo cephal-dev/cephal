@@ -21,6 +21,12 @@ class BlockNodeTile extends StatelessWidget {
   onDroppedOntoFolder;
   final Future<void> Function(BlockNode dropped) onDroppedToRoot;
 
+  /// Whether this note or folder is in the pinned section (FR-4.10).
+  final bool isPinned;
+
+  /// Pins or unpins this note or folder; null hides the pin button.
+  final Future<void> Function(BlockNode node)? onTogglePin;
+
   const BlockNodeTile({
     super.key,
     required this.node,
@@ -30,7 +36,65 @@ class BlockNodeTile extends StatelessWidget {
     required this.isGridView,
     required this.onDroppedOntoFolder,
     required this.onDroppedToRoot,
+    this.isPinned = false,
+    this.onTogglePin,
   });
+
+  bool get _canPin =>
+      onTogglePin != null &&
+      (node.type == BlockType.note || node.type == BlockType.folder);
+
+  /// The pin button of a grid card (top right, left of the bin).
+  Widget _gridPinButton(BuildContext context) => SizedBox(
+    width: 32,
+    height: 32,
+    child: Material(
+      color: Colors.transparent,
+      child: Tooltip(
+        message:
+            isPinned
+                ? AppLocalizations.of(context).unpin
+                : AppLocalizations.of(context).pin,
+        child: InkWell(
+          key: ValueKey('pin-${node.id}'),
+          borderRadius: BorderRadius.circular(4),
+          onTap: () => onTogglePin!(node),
+          child: Icon(
+            isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+            size: 18,
+            color: isPinned ? Theme.of(context).colorScheme.primary : null,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// The trailing buttons of a list row: pin (notes and folders), delete.
+  Widget _listTrailing(BuildContext context) {
+    final delete = IconButton(
+      icon: const Icon(Icons.delete),
+      onPressed: () => onDelete(node),
+    );
+    if (!_canPin) return delete;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: ValueKey('pin-${node.id}'),
+          tooltip:
+              isPinned
+                  ? AppLocalizations.of(context).unpin
+                  : AppLocalizations.of(context).pin,
+          icon: Icon(
+            isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+            color: isPinned ? Theme.of(context).colorScheme.primary : null,
+          ),
+          onPressed: () => onTogglePin!(node),
+        ),
+        delete,
+      ],
+    );
+  }
 
   bool _isDescendant(BlockNode root, BlockNode needle) {
     for (final child in root.children ?? []) {
@@ -105,17 +169,23 @@ class BlockNodeTile extends StatelessWidget {
           Positioned(
             top: 4,
             right: 4,
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(4),
-                  onTap: () => onDelete(node),
-                  child: const Icon(Icons.delete, size: 18),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_canPin) _gridPinButton(context),
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(4),
+                      onTap: () => onDelete(node),
+                      child: const Icon(Icons.delete, size: 18),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],
@@ -244,17 +314,23 @@ class BlockNodeTile extends StatelessWidget {
                 Positioned(
                   top: 4,
                   right: 4,
-                  child: SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(4),
-                        onTap: () => onDelete(node),
-                        child: const Icon(Icons.delete, size: 18),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_canPin) _gridPinButton(context),
+                      SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(4),
+                            onTap: () => onDelete(node),
+                            child: const Icon(Icons.delete, size: 18),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ],
@@ -309,10 +385,7 @@ class BlockNodeTile extends StatelessWidget {
         ),
       ),
       onTap: () => onTap(context, order, node: node),
-      trailing: IconButton(
-        icon: const Icon(Icons.delete),
-        onPressed: () => onDelete(node),
-      ),
+      trailing: _listTrailing(context),
     );
 
     return Draggable<BlockNode>(
@@ -402,10 +475,7 @@ class BlockNodeTile extends StatelessWidget {
                       : null,
             ),
             title: Text(node.blockContent.content ?? ''),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete),
-              onPressed: () => onDelete(node),
-            ),
+            trailing: _listTrailing(context),
             onTap: () => onTap(context, order, node: node),
           ),
         );

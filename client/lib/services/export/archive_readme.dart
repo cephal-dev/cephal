@@ -16,8 +16,8 @@ manifest.json
 
 notes/
     Every note as a Markdown file, in the same folders as in Cephal. Each file
-    starts with a YAML front matter (id, type, title, created, updated, tags)
-    between two "---" lines, then the text. [[Note]] is a link to a note and
+    starts with a YAML front matter (id, type, title, created, updated, tags,
+    aliases) between two "---" lines, then the text. [[Note]] is a link to a note and
     #tag a tag (the same syntax as Obsidian, Logseq and Foam). A block that
     quotes another block with ((id)) is written as the quoted text. Images and
     PDFs are links to the attachments/ folder. This folder is a readable copy:

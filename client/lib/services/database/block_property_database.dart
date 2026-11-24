@@ -31,6 +31,18 @@ class BlockPropertyDatabase {
   /// Property keys used by the app.
   static const keySystem = 'system'; // e.g. 'inbox' on the Inbox folder
   static const keyExtractedText = 'extracted_text'; // OCR / PDF text
+  static const keyPinned = 'pinned'; // place in the pinned section (FR-4.10)
+  static const keyDaily = 'daily'; // the day of a daily note, 2026-11-24
+  static const keyAliases = 'aliases'; // JSON list of a note's other names
+
+  /// Keys the app sets itself: not shown or edited in the property panel.
+  static const internalKeys = {
+    keySystem,
+    keyExtractedText,
+    keyPinned,
+    keyDaily,
+    keyAliases,
+  };
 
   /// Sets [key] on [blockId], replacing any previous value.
   static Future<void> setValue(
@@ -70,6 +82,37 @@ class BlockPropertyDatabase {
       limit: 1,
     );
     return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+
+  /// Removes [key] from [blockId].
+  static Future<void> deleteValue(
+    DatabaseExecutor db,
+    String blockId,
+    String key,
+  ) => db.delete(
+    'block_property',
+    where: 'block_id = ? AND key = ?',
+    whereArgs: [blockId, key],
+  );
+
+  /// The properties of [blockId] the user gave it (FR-2.9), by key; the keys
+  /// the app sets itself are left out.
+  static Future<Map<String, String>> userValues(
+    DatabaseExecutor db,
+    String blockId,
+  ) async {
+    final rows = await db.query(
+      'block_property',
+      columns: ['key', 'value'],
+      where: 'block_id = ?',
+      whereArgs: [blockId],
+      orderBy: 'key COLLATE NOCASE',
+    );
+    return {
+      for (final r in rows)
+        if (!internalKeys.contains(r['key']))
+          r['key'] as String: r['value'] as String,
+    };
   }
 
   /// The id of a block that has [key] = [value], or null.

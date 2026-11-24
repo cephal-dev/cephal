@@ -1,3 +1,5 @@
+import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/note_aliases.dart';
 import 'dart:convert';
 
 import 'package:Cephal/models/block.dart';
@@ -121,13 +123,17 @@ class MarkdownFiles {
     if (body.isEmpty) body = title.isEmpty ? '' : '# $title\n';
 
     final sortedTags = tags.toList()..sort();
-    return '${_frontMatter(note, title: title, tags: sortedTags)}\n$body';
+    final aliases = NoteAliases.decode(
+      note.properties[BlockPropertyDatabase.keyAliases],
+    );
+    return '${_frontMatter(note, title: title, tags: sortedTags, aliases: aliases)}\n$body';
   }
 
   static String _frontMatter(
     SnapshotBlock block, {
     required String title,
     required List<String> tags,
+    List<String> aliases = const [],
   }) {
     // JSON strings are valid YAML double-quoted strings, so they escape
     // quotes, colons and line breaks safely.
@@ -140,6 +146,7 @@ class MarkdownFiles {
       'created: ${block.createdAt.toUtc().toIso8601String()}',
       'updated: ${block.updatedAt.toUtc().toIso8601String()}',
       if (tags.isNotEmpty) 'tags: [${tags.map(q).join(', ')}]',
+      if (aliases.isNotEmpty) 'aliases: [${aliases.map(q).join(', ')}]',
       '---',
     ].join('\n');
   }

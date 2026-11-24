@@ -6,6 +6,7 @@ import 'package:Cephal/components/trash_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
+import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/theme/theme_provider.dart';
@@ -17,11 +18,59 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
   final HomeStateManager stateManager;
   final VoidCallback onCreateFolder;
 
+  /// Opens the note of today (FR-4.11).
+  final VoidCallback? onOpenToday;
+
   const CephalAppBar({
     super.key,
     required this.stateManager,
     required this.onCreateFolder,
+    this.onOpenToday,
   });
+
+  /// Lets the user pick how the title of the next daily notes is written.
+  static Future<void> _pickDailyFormat(BuildContext context) async {
+    final service = DailyNoteService.instance;
+    final current = await service.format();
+    if (!context.mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final example = DateTime.now();
+    final picked = await showDialog<DailyTitleFormat>(
+      context: context,
+      builder:
+          (context) => SimpleDialog(
+            title: Text(l10n.dailyFormatTitle),
+            children: [
+              for (final format in DailyTitleFormat.values)
+                SimpleDialogOption(
+                  key: ValueKey('daily-format-${format.name}'),
+                  onPressed: () => Navigator.pop(context, format),
+                  child: Row(
+                    children: [
+                      Icon(
+                        format == current
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(format.title(example, locale))),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                child: Text(
+                  l10n.dailyFormatHint,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+    );
+    if (picked != null && picked != current) await service.setFormat(picked);
+  }
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -74,6 +123,13 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
               )
               : null,
       actions: [
+        if (onOpenToday != null)
+          IconButton(
+            key: const ValueKey('open-today'),
+            icon: const Icon(Icons.today),
+            onPressed: onOpenToday,
+            tooltip: l10n.todayNote,
+          ),
         IconButton(
           key: const ValueKey('open-tasks'),
           icon: const Icon(Icons.checklist),
@@ -141,17 +197,33 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
               ],
         ),
         PopupMenuButton<String>(
-          icon: const Icon(Icons.language),
-          tooltip: l10n.language,
-          onSelected:
-              (code) => context.read<LocaleProvider>().setLocale(
-                code.isEmpty ? null : Locale(code),
-              ),
+          key: const ValueKey('settings-menu'),
+          icon: const Icon(Icons.settings_outlined),
+          tooltip: l10n.settingsMenu,
+          onSelected: (value) {
+            if (value == 'daily-format') {
+              _pickDailyFormat(context);
+              return;
+            }
+            context.read<LocaleProvider>().setLocale(
+              value.isEmpty ? null : Locale(value),
+            );
+          },
           itemBuilder:
               (_) => [
+                PopupMenuItem(
+                  enabled: false,
+                  height: 32,
+                  child: Text(l10n.language),
+                ),
                 PopupMenuItem(value: '', child: Text(l10n.languageSystem)),
                 const PopupMenuItem(value: 'en', child: Text('English')),
                 const PopupMenuItem(value: 'fr', child: Text('Français')),
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'daily-format',
+                  child: Text(l10n.dailyFormatMenu),
+                ),
               ],
         ),
       ],
