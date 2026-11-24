@@ -30,6 +30,7 @@ import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
 import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/utils/one_at_a_time.dart';
+import 'package:Cephal/services/app_lock_service.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:share_handler/share_handler.dart';
@@ -57,6 +58,13 @@ class _HomePageState extends State<HomePage> {
     shareHandlerService = context.read<ShareHandlerService>();
     shareHandlerService.initAndListen(_onShared);
     _initQuickActions();
+
+    // A backup restored from the lock screen (forgotten code, FR-11.11)
+    // replaced the notes: show the new ones.
+    AppLockService.current?.onDataReplaced = () {
+      stateManager.clearSearch();
+      stateManager.loadBlocks();
+    };
 
     // Tapping a task reminder opens its note (FR-3.22). A reminder that
     // launched the app is held by the service until this is set.
@@ -531,6 +539,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     TaskReminders.current?.onOpenNote = null;
+    AppLockService.current?.onDataReplaced = null;
     _quickNoteShortcut?.detach();
     _dailyNoteShortcut?.detach();
     _switcherShortcut?.detach();

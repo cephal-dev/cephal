@@ -2611,6 +2611,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting for sync'**
   String get attachmentWaitingForSync;
+
+  /// No description provided for @lockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal is locked'**
+  String get lockTitle;
+
+  /// No description provided for @lockEnterCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your code'**
+  String get lockEnterCode;
+
+  /// No description provided for @lockUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get lockUnlock;
+
+  /// No description provided for @lockWrongCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong code'**
+  String get lockWrongCode;
+
+  /// No description provided for @lockWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong codes. Try again in {time}.'**
+  String lockWait(String time);
+
+  /// No description provided for @lockUseBiometrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Use biometrics'**
+  String get lockUseBiometrics;
+
+  /// No description provided for @lockBiometricReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Cephal'**
+  String get lockBiometricReason;
+
+  /// No description provided for @lockForgot.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot the code?'**
+  String get lockForgot;
+
+  /// No description provided for @lockForgotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgotten code'**
+  String get lockForgotTitle;
+
+  /// No description provided for @lockForgotBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The code cannot be recovered. Restoring a backup opens the app again: it replaces every note of this device with the notes of the backup, and removes the lock.'**
+  String get lockForgotBody;
+
+  /// No description provided for @lockRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a backup'**
+  String get lockRestore;
+
+  /// No description provided for @lockMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'App lock'**
+  String get lockMenu;
+
+  /// No description provided for @lockSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock with a code'**
+  String get lockSwitch;
+
+  /// No description provided for @lockSwitchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked when the app opens and when it comes back'**
+  String get lockSwitchHint;
+
+  /// No description provided for @lockNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The lock keeps others from reading your notes on this screen; it does not encrypt them on the disk. A forgotten code cannot be recovered: only restoring a backup opens the app again, so keep a recent one.'**
+  String get lockNotice;
+
+  /// No description provided for @lockChooseCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a code'**
+  String get lockChooseCode;
+
+  /// No description provided for @lockCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{min} to {max} digits'**
+  String lockCodeHint(int min, int max);
+
+  /// No description provided for @lockCodeAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Type it again'**
+  String get lockCodeAgain;
+
+  /// No description provided for @lockCodesDiffer.
+  ///
+  /// In en, this message translates to:
+  /// **'The two codes differ'**
+  String get lockCodesDiffer;
+
+  /// No description provided for @lockCodeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {min} to {max} digits'**
+  String lockCodeInvalid(int min, int max);
+
+  /// No description provided for @lockCurrentCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Current code'**
+  String get lockCurrentCode;
+
+  /// No description provided for @lockChangeCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the code'**
+  String get lockChangeCode;
+
+  /// No description provided for @lockDelayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock again after the app is left'**
+  String get lockDelayTitle;
+
+  /// No description provided for @lockDelayImmediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately'**
+  String get lockDelayImmediately;
+
+  /// No description provided for @lockDelayOneMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'1 minute'**
+  String get lockDelayOneMinute;
+
+  /// No description provided for @lockDelayFiveMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'5 minutes'**
+  String get lockDelayFiveMinutes;
+
+  /// No description provided for @lockBiometrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with biometrics'**
+  String get lockBiometrics;
+
+  /// No description provided for @lockBiometricsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No biometrics on this device'**
+  String get lockBiometricsUnavailable;
+
+  /// No description provided for @lockEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'App lock on'**
+  String get lockEnabled;
+
+  /// No description provided for @lockDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'App lock off'**
+  String get lockDisabled;
+
+  /// No description provided for @lockCodeChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Code changed'**
+  String get lockCodeChanged;
+
+  /// No description provided for @lockNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get lockNext;
 }
 
 class _AppLocalizationsDelegate

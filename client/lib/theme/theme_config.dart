@@ -103,7 +103,6 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 16,
-        titleTextStyle: text.titleLarge?.copyWith(color: scheme.onSurface),
         iconTheme: IconThemeData(color: scheme.onSurfaceVariant),
         actionsIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
         shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
@@ -133,9 +132,6 @@ class AppTheme {
         textColor: scheme.onSurface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         horizontalTitleGap: 12,
-        subtitleTextStyle: text.bodySmall?.copyWith(
-          color: scheme.onSurfaceVariant,
-        ),
       ),
 
       cardTheme: CardThemeData(
@@ -156,7 +152,6 @@ class AppTheme {
         backgroundColor: scheme.surfaceContainerLow,
         side: BorderSide(color: scheme.outlineVariant),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        labelStyle: text.labelLarge?.copyWith(color: scheme.onSurface),
         iconTheme: IconThemeData(color: scheme.onSurfaceVariant, size: 18),
       ),
 
@@ -200,7 +195,9 @@ class AppTheme {
           color: scheme.inverseSurface,
           borderRadius: BorderRadius.circular(8),
         ),
-        textStyle: text.bodySmall?.copyWith(color: scheme.onInverseSurface),
+        // Sizes are given here: ThemeData's text theme gets its sizes only
+        // when the theme is localized, which component themes miss.
+        textStyle: TextStyle(fontSize: 12, color: scheme.onInverseSurface),
       ),
 
       snackBarTheme: SnackBarThemeData(
