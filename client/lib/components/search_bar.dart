@@ -60,59 +60,71 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
     final hasInput = widget.query.isNotEmpty || widget.tags.isNotEmpty;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(28),
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: scheme.outlineVariant),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Same 48 px height as a line of the field, so they line up.
-            const SizedBox(
-              height: 48,
-              child: Center(child: Icon(Icons.search)),
+            SizedBox(
+              height: 46,
+              child: Center(
+                child: Icon(Icons.search, color: scheme.onSurfaceVariant),
+              ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
-              child: Wrap(
-                spacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final tag in widget.tags)
-                    InputChip(
-                      label: Text('#$tag'),
-                      visualDensity: VisualDensity.compact,
-                      onDeleted: () => widget.onRemoveTag(tag),
-                      deleteButtonTooltipMessage: AppLocalizations.of(
-                        context,
-                      ).removeTagFilter(tag),
+              child: LayoutBuilder(
+                builder:
+                    (context, constraints) => Wrap(
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        for (final tag in widget.tags)
+                          InputChip(
+                            label: Text('#$tag'),
+                            visualDensity: VisualDensity.compact,
+                            onDeleted: () => widget.onRemoveTag(tag),
+                            deleteButtonTooltipMessage: AppLocalizations.of(
+                              context,
+                            ).removeTagFilter(tag),
+                          ),
+                        SizedBox(
+                          // The whole bar is the field until tags take room.
+                          width:
+                              widget.tags.isEmpty ? constraints.maxWidth : 200,
+                          height: 46,
+                          child: TextField(
+                            expands: true,
+                            maxLines: null,
+                            minLines: null,
+                            textAlignVertical: TextAlignVertical.center,
+                            controller: _controller,
+                            focusNode: _focus,
+                            onChanged: widget.onChanged,
+                            onSubmitted: (_) {
+                              widget.onSubmitted();
+                              _focus.requestFocus();
+                            },
+                            decoration: InputDecoration(
+                              hintText: AppLocalizations.of(context).search,
+                              isDense: true,
+                              filled: false,
+                              border: InputBorder.none,
+                              hintStyle: TextStyle(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  SizedBox(
-                    width: 200,
-                    height: 48,
-                    child: TextField(
-                      expands: true,
-                      maxLines: null,
-                      minLines: null,
-                      textAlignVertical: TextAlignVertical.center,
-                      controller: _controller,
-                      focusNode: _focus,
-                      onChanged: widget.onChanged,
-                      onSubmitted: (_) {
-                        widget.onSubmitted();
-                        _focus.requestFocus();
-                      },
-                      decoration: InputDecoration(
-                        hintText: AppLocalizations.of(context).search,
-                        isDense: true,
-                        border: InputBorder.none,
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
             if (hasInput)

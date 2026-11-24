@@ -28,7 +28,7 @@ class HomeSidebar extends StatefulWidget {
   /// Windows at least this wide show the sidebar instead of the bar's icons.
   static const minWidth = 840.0;
 
-  static const expandedWidth = 232.0;
+  static const expandedWidth = 256.0;
   static const foldedWidth = 64.0;
 
   static bool fits(BuildContext context) =>
@@ -96,7 +96,10 @@ class _HomeSidebarState extends State<HomeSidebar> {
                     icon: _folded ? Icons.menu : Icons.menu_open,
                     label: 'Cephal',
                     tooltip: _folded ? l10n.sidebarExpand : l10n.sidebarFold,
-                    labelStyle: theme.textTheme.titleMedium,
+                    labelStyle: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    ),
                     onTap: _toggle,
                   ),
                 ),
@@ -208,18 +211,25 @@ class _ItemContent extends StatelessWidget {
       height: 44,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final theme = Theme.of(context);
+          final scheme = theme.colorScheme;
           final showLabel = constraints.maxWidth > 120;
           return Row(
             children: [
               SizedBox(
                 width: HomeSidebar.foldedWidth - 16,
-                child: Icon(icon, size: 22),
+                child: Icon(icon, size: 22, color: scheme.onSurfaceVariant),
               ),
               if (showLabel)
                 Expanded(
                   child: Text(
                     label,
-                    style: style,
+                    style:
+                        style ??
+                        theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w500,
+                        ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     softWrap: false,

@@ -212,8 +212,8 @@ class ActionButton extends StatelessWidget {
     return Material(
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
-      color: theme.colorScheme.secondary,
-      elevation: 4,
+      color: theme.colorScheme.primaryContainer,
+      elevation: 3,
       child: IconButton(
         // Choosing an action folds the FAB back, so it is closed when the user
         // returns from the note or the picker it opened.
@@ -226,7 +226,7 @@ class ActionButton extends StatelessWidget {
                 },
         icon: icon,
         tooltip: tooltip,
-        color: theme.colorScheme.onSecondary,
+        color: theme.colorScheme.onPrimaryContainer,
       ),
     );
   }

@@ -1735,6 +1735,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Light theme'**
   String get themeLight;
+
+  /// No description provided for @breadcrumbMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Other folders of the path'**
+  String get breadcrumbMore;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get moreActions;
+
+  /// No description provided for @emptyFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet'**
+  String get emptyFolder;
+
+  /// No description provided for @emptyFolderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a note with the button at the bottom right, or drag notes and folders here.'**
+  String get emptyFolderHint;
 }
 
 class _AppLocalizationsDelegate

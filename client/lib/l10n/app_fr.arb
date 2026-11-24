@@ -272,5 +272,9 @@
   "viewAsList": "Affichage en liste",
   "viewAsGrid": "Affichage en grille",
   "themeDark": "Thème sombre",
-  "themeLight": "Thème clair"
+  "themeLight": "Thème clair",
+  "breadcrumbMore": "Autres dossiers du chemin",
+  "moreActions": "Plus",
+  "emptyFolder": "Rien ici pour l'instant",
+  "emptyFolderHint": "Crée une note avec le bouton en bas à droite, ou glisse ici des notes et des dossiers."
 }

@@ -416,5 +416,9 @@
   "viewAsList": "List view",
   "viewAsGrid": "Grid view",
   "themeDark": "Dark theme",
-  "themeLight": "Light theme"
+  "themeLight": "Light theme",
+  "breadcrumbMore": "Other folders of the path",
+  "moreActions": "More",
+  "emptyFolder": "Nothing here yet",
+  "emptyFolderHint": "Create a note with the button at the bottom right, or drag notes and folders here."
 }
