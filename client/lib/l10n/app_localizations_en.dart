@@ -1046,6 +1046,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sidebarToday => 'Today\'s note';
 
   @override
+  String get sortMenu => 'Sort';
+
+  @override
+  String get sortManual => 'Manual order';
+
+  @override
+  String get sortTitle => 'Title (A to Z)';
+
+  @override
+  String get sortCreated => 'Newest first';
+
+  @override
+  String get sortModified => 'Last modified';
+
+  @override
   String get viewAsList => 'List view';
 
   @override

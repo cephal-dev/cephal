@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/models/property_filter.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
@@ -13,6 +14,7 @@ import 'package:Cephal/utils/search_tokens.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FolderEntry {
   final String id;
@@ -34,6 +36,9 @@ class HomeStateManager with ChangeNotifier {
   final List<PropertyFilter> _activeProperties = [];
   List<PropertyFilter> _propertySuggestions = [];
   List<PinnedItem> _pinned = [];
+  HomeSort _sort = HomeSort.manual;
+
+  static const _sortKey = 'home.sort';
 
   // GETTERS
   List<BlockNode> get nodes => _nodes;
@@ -61,6 +66,9 @@ class HomeStateManager with ChangeNotifier {
 
   /// The pinned notes and folders, in the order of their section (FR-4.10).
   List<PinnedItem> get pinned => _pinned;
+
+  /// How the home list is ordered (FR-4.7), kept between launches.
+  HomeSort get sort => _sort;
   bool isPinned(String id) => _pinned.any((p) => p.id == id);
 
   /// Words to search for, once the `#tag` words are left out.
@@ -79,7 +87,53 @@ class HomeStateManager with ChangeNotifier {
   }
 
   HomeStateManager() {
-    loadBlocks();
+    _start();
+  }
+
+  Future<void> _start() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _sort = HomeSort.fromName(prefs.getString(_sortKey));
+    } catch (e) {
+      debugPrint('Could not read the sort of the home list: $e');
+    }
+    await loadBlocks();
+  }
+
+  /// Orders the home list by [sort] and remembers the choice.
+  Future<void> setSort(HomeSort sort) async {
+    if (sort == _sort) return;
+    _sort = sort;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_sortKey, sort.name);
+    } catch (e) {
+      debugPrint('Could not save the sort of the home list: $e');
+    }
+    // Read again: back to manual needs the order of the database.
+    await refreshCurrentView();
+  }
+
+  /// [nodes] in the order chosen for the home list.
+  Future<List<BlockNode>> _sorted(List<BlockNode> nodes) async {
+    if (_sort != HomeSort.modified) return _sort.apply(nodes);
+    final ids = <String>[];
+    void collect(List<BlockNode> list) {
+      for (final n in list) {
+        ids.add(n.id);
+        collect(n.children ?? const []);
+      }
+    }
+
+    collect(nodes);
+    Map<String, DateTime> changes = const {};
+    try {
+      changes = await BlockDatabase.instance.lastChildChanges(ids);
+    } catch (e) {
+      debugPrint('Could not read when the notes changed: $e');
+    }
+    return _sort.apply(nodes, modifiedAt: changes);
   }
 
   Future<void> loadBlocks() async {
@@ -87,7 +141,7 @@ class HomeStateManager with ChangeNotifier {
     final blocks = await BlockDatabase.instance.listHomeBlocks();
     final blockContents = await BlockContentDatabase.instance
         .selectListBlockContent(blocks);
-    _nodes = BlockNode.buildRootNodes(blocks, blockContents);
+    _nodes = await _sorted(BlockNode.buildRootNodes(blocks, blockContents));
     await _loadPins();
     notifyListeners();
   }
@@ -111,10 +165,8 @@ class HomeStateManager with ChangeNotifier {
     final blocks = await BlockDatabase.instance.listFolderHomeBlocks(folderId);
     final blockContents = await BlockContentDatabase.instance
         .selectListBlockContent(blocks);
-    _nodes = BlockNode.buildRootNodes(
-      blocks,
-      blockContents,
-      rootParentId: folderId,
+    _nodes = await _sorted(
+      BlockNode.buildRootNodes(blocks, blockContents, rootParentId: folderId),
     );
     await _loadPins();
     notifyListeners();
@@ -213,10 +265,10 @@ class HomeStateManager with ChangeNotifier {
       blocks,
     );
     final byBlock = {for (final c in contents) c.blockId: c};
-    _nodes = [
+    _nodes = await _sorted([
       for (final block in blocks)
         BlockNode.fromBlockAndContent(block, byBlock[block.id]!),
-    ];
+    ]);
     await _loadPins();
     notifyListeners();
   }
@@ -232,7 +284,7 @@ class HomeStateManager with ChangeNotifier {
       debugPrint('Loaded ${blocks.length} blocks from home');
       final blockContents = await BlockContentDatabase.instance
           .selectListBlockContent(blocks);
-      _nodes = BlockNode.buildRootNodes(blocks, blockContents);
+      _nodes = await _sorted(BlockNode.buildRootNodes(blocks, blockContents));
       debugPrint('Built ${_nodes.length} root nodes');
       await _loadPins();
       notifyListeners();

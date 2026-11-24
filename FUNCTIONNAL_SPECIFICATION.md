@@ -137,7 +137,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 | FR-3.10 | `> ` at block start | Quote | [x] |
 | FR-3.11 | ` ``` ` at block start | Code block | [~] *(monospace and multi-line done; syntax highlighting not yet)* |
 | FR-3.12 | A bare http(s) URL | Web bookmark with preview | [x] |
-| FR-3.13 | `**bold**`, `*italic*`, `` `code` `` inline | Styled inline text | [ ] |
+| FR-3.13 | `**bold**`, `*italic*`, `` `code` `` inline | Styled inline text | [x] *(the markers stay in the text, drawn faint; Ctrl/Cmd+B, I, E put them around the selection or take them away; never in code blocks; the title can show styles but the shortcuts do not apply there)* |
 | FR-3.14 | `$...$` / `$$...$$` | Math | [ ] |
 
 ### 3.3 Insertion
@@ -186,7 +186,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.6** Light and dark themes (Material 3). [x]
 
-**FR-4.7** The user can sort the home list (manual, title, created, modified). [ ]
+**FR-4.7** The user can sort the home list (manual, title, created, modified). [x] *(a Sort menu in the home bar and the side menu; apart from manual, folders come first; title ignores case and accents; created and modified are newest first, a note counting as modified when one of its blocks is; the choice is kept between launches)*
 
 **FR-4.8** A **quick-capture inbox**: one action creates a note in an "Inbox" and puts the cursor in it, from anywhere. Content received via the system share sheet also lands in the Inbox. [x] *(button, app-icon shortcut and Ctrl/Cmd+N on the home screen)*
 
@@ -350,7 +350,7 @@ All operations keep block IDs and links valid.
 
 - *Paste.* Pasting Markdown into a note (Ctrl/Cmd+V on desktop, the paste action of the text menu on mobile) is parsed into blocks. A paste that is only a word, a sentence or a URL is inserted as text as before; a single line is read as a block only when it is a block of its own (`## Title`, `- item`, `> quote`) pasted into an empty block. Text before the cursor stays in its block, the new blocks follow it, and text that came after the cursor goes into a last paragraph. Pasted into an empty block, the new blocks take its place. In the title, the first line becomes the title. An image or PDF link is kept as text, since a pasted path cannot be resolved to a file. A front matter is not shown; the tags it declares are added at the end if the text does not hold them.
 - *Drag and drop (desktop).* Dropping Markdown files, or folders of them, on the home screen creates a note per file. Dropped on a folder, or on a folder of the breadcrumb (including the root), the notes go in that folder; anywhere else, in the folder being shown. A dropped folder becomes a folder holding its notes and sub-folders; folders with no Markdown in them, and hidden ones (`.git`, `.obsidian`), are left out. Other files are skipped and counted in the confirmation message. An image or PDF that a note links to by a relative path is copied into the app when the file is found next to it.
-- *How Markdown is read.* One line is one block: `#` to `###` headings (deeper levels become level 3), `-` `*` `+` items, `1.` items, `>` quotes, fenced code, a URL alone on a line (a bookmark), an image or PDF alone on a line. Nesting is flattened. Bold, italic and inline code are kept as typed (there are no inline styles yet, FR-3.13). `[[links]]`, `#tags` and `((references))` are kept as typed and indexed like text typed in the editor, and links are resolved once the whole drop is imported, so a note may link to one imported after it. Tables stay as lines of text.
+- *How Markdown is read.* One line is one block: `#` to `###` headings (deeper levels become level 3), `-` `*` `+` items, `1.` items, `>` quotes, fenced code, a URL alone on a line (a bookmark), an image or PDF alone on a line. Nesting is flattened. Bold, italic and inline code are kept as typed, and the editor draws them (FR-3.13). `[[links]]`, `#tags` and `((references))` are kept as typed and indexed like text typed in the editor, and links are resolved once the whole drop is imported, so a note may link to one imported after it. Tables stay as lines of text.
 - *Titles and front matter.* The title of an imported file is its front matter `title`, else its first `# heading`, else the file name; a title already used gets a `(2)` (FR-2.6). The front matter `created` and `updated` dates, when present, are kept; the `id` is not (identifiers are never reused). The `notes/` folder of a backup archive (FR-11.4) imports back as it was written.
 
 **FR-11.4** **Full backup and restore:** database and attachments as a single archive. [x] *(hybrid zip: the SQLite database for an exact restore, `cephal.json`, Markdown copies of the notes, the attachments and a `README.txt`; if the database is damaged the workspace is rebuilt from `cephal.json`)*

@@ -1,6 +1,7 @@
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/utils/block_parser.dart';
+import 'package:Cephal/utils/inline_styles.dart';
 import 'package:Cephal/utils/task_due.dart';
 
 import 'package:flutter/material.dart';
@@ -162,6 +163,20 @@ class CustomTextController extends TextEditingController {
     TextStyle? style,
   ) {
     if (_plain) return [(0, text.length, style)];
+    return _withInlineStyles(
+      context,
+      text,
+      _tokenSegments(context, text, style),
+      style,
+    );
+  }
+
+  /// The links, tags, references and due date of [text], each with its style.
+  List<(int, int, TextStyle?)> _tokenSegments(
+    BuildContext context,
+    String text,
+    TextStyle? style,
+  ) {
     final links = BlockParser.parseLinks(text);
     final tags = BlockParser.parseTags(text);
     final refs = BlockParser.parseBlockRefs(text);
@@ -229,5 +244,72 @@ class CustomTextController extends TextEditingController {
 
     if (lastEnd < text.length) segments.add((lastEnd, text.length, style));
     return segments;
+  }
+
+  /// [segments] cut again at the edges of the bold, italic and code runs
+  /// (FR-3.13), which add their style over the link or tag style. Markers are
+  /// kept and drawn faint. Inside code, links and tags are plain text.
+  List<(int, int, TextStyle?)> _withInlineStyles(
+    BuildContext context,
+    String text,
+    List<(int, int, TextStyle?)> segments,
+    TextStyle? style,
+  ) {
+    final spans = InlineStyles.parse(text);
+    if (spans.isEmpty) return segments;
+    final scheme = Theme.of(context).colorScheme;
+
+    final cuts = <int>{0, text.length};
+    for (final (start, end, _) in segments) {
+      cuts
+        ..add(start)
+        ..add(end);
+    }
+    for (final s in spans) {
+      cuts.addAll([s.start, s.contentStart, s.contentEnd, s.end]);
+    }
+    final sorted =
+        cuts.where((c) => c >= 0 && c <= text.length).toList()..sort();
+
+    TextStyle? tokenStyleAt(int offset) {
+      for (final (start, end, s) in segments) {
+        if (offset >= start && offset < end) return s;
+      }
+      return style;
+    }
+
+    final result = <(int, int, TextStyle?)>[];
+    for (var i = 0; i + 1 < sorted.length; i++) {
+      final start = sorted[i];
+      final end = sorted[i + 1];
+      if (end <= start) continue;
+
+      var marker = false;
+      var bold = false;
+      var italic = false;
+      var code = false;
+      for (final s in spans) {
+        if (s.isMarker(start)) marker = true;
+        if (s.isContent(start)) {
+          bold |= s.bold;
+          italic |= s.italic;
+          code |= s.code;
+        }
+      }
+
+      var s = (code ? style : tokenStyleAt(start)) ?? const TextStyle();
+      if (bold) s = s.copyWith(fontWeight: FontWeight.w700);
+      if (italic) s = s.copyWith(fontStyle: FontStyle.italic);
+      if (code) {
+        s = s.copyWith(
+          fontFamily: 'monospace',
+          fontFamilyFallback: const ['Menlo', 'Consolas', 'Courier'],
+          backgroundColor: scheme.surfaceContainerHighest,
+        );
+      }
+      if (marker) s = s.copyWith(color: scheme.outline);
+      result.add((start, end, s));
+    }
+    return result;
   }
 }

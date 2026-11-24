@@ -272,6 +272,36 @@ class SampleContent {
               'notes qui les portent tous. Essaie avec le tag ci-dessous.',
         ),
       ),
+      (BlockType.heading2, t('Bold, italic, code', 'Gras, italique, code')),
+      (
+        BlockType.paragraph,
+        t(
+          'Type **bold**, *italic* or `code` around words, or select them and '
+              'press Ctrl/Cmd+B, I or E (press again to take the style away). '
+              'The stars and backticks stay in the text, drawn faint, so the '
+              'note is still plain Markdown.',
+          'Tape **gras**, *italique* ou `code` autour des mots, ou '
+              'sélectionne-les et appuie sur Ctrl/Cmd+B, I ou E (appuie de '
+              'nouveau pour retirer le style). Les étoiles et les accents graves '
+              'restent dans le texte, en pâle, si bien que la note reste du '
+              'Markdown ordinaire.',
+        ),
+      ),
+      (
+        BlockType.heading2,
+        t('Sort the home list', 'Trier la liste d\'accueil'),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'The Sort menu of the home bar orders notes and folders by hand, by '
+              'title, by creation or by last change; folders come first. The '
+              'choice is kept.',
+          'Le menu Trier de la barre d\'accueil range les notes et les dossiers '
+              'à la main, par titre, par création ou par dernière modification ; '
+              'les dossiers viennent en premier. Le choix est conservé.',
+        ),
+      ),
       (BlockType.heading2, t('Select and copy', 'Sélectionner et copier')),
       (
         BlockType.paragraph,

@@ -84,6 +84,19 @@ Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
   }
 }
 
+/// Settles until [done] holds, for at most [maxRounds]. The database work
+/// behind a tap is a chain of real I/O whose length grows with the features
+/// saved alongside a note, so a fixed number of rounds is not enough.
+Future<void> _settleUntil(
+  WidgetTester tester,
+  bool Function() done, {
+  int maxRounds = 200,
+}) async {
+  for (var i = 0; i < maxRounds && !done(); i++) {
+    await _settle(tester, rounds: 1);
+  }
+}
+
 Widget _app(Widget home) => MaterialApp(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
@@ -320,7 +333,17 @@ void main() {
     });
 
     await tester.tap(find.byKey(const ValueKey('open-history')));
-    await _settle(tester);
+    await _settleUntil(
+      tester,
+      () =>
+          find
+              .descendant(
+                of: find.byType(VersionHistoryPage),
+                matching: find.byType(ListTile),
+              )
+              .evaluate()
+              .isNotEmpty,
+    );
     expect(find.byType(VersionHistoryPage), findsOneWidget);
     await tester.tap(find.byType(ListTile));
     await _settle(tester);
@@ -329,7 +352,11 @@ void main() {
     await tester.tap(
       find.widgetWithText(FilledButton, 'Restore this version').last,
     );
-    await _settle(tester, rounds: 30);
+    await _settleUntil(
+      tester,
+      () => find.text('first text').evaluate().isNotEmpty,
+    );
+    await _settle(tester);
 
     // Back in the editor, which shows the old text again.
     await tester.runAsync(() async => expect(await _text('n-1'), 'first text'));

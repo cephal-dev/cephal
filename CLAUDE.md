@@ -69,6 +69,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `BlockNode` — tree wrapper; `BlockNode.buildRootNodes()` converts flat DB list → tree; factories `NoteFromScratch`, `paragraphFromScratch`, `heading1FromScratch`
   - `BlockContent` — text content of a block (separate table for FTS support)
   - `BlockProperty` — key-value metadata; app keys in `BlockPropertyDatabase` (`system`, `extracted_text`, `pinned`, `daily`, `aliases`, see `internalKeys`), the user's own shown in the property panel
+  - `HomeSort` (`home_sort.dart`) — order of the home list (FR-4.7), applied by `HomeStateManager` after each load
   - `NoteLinkSuggestion`, `SearchResult` — result models for link autocomplete and search
   - `tree_node.dart` — generic tree node with child unloading; `node.dart` and `workspace.dart` are empty placeholders
 
@@ -107,6 +108,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `controllers/custom_text_controller.dart` — `TextEditingController` with header state and link styling
   - `slash_commands.dart` + `widgets/slash_menu_overlay.dart` — the `/` menu; `formatters/block_kind.dart` — `> `, `1. ` and three-backtick shortcuts (`KindState`). `EditorBlock.setType` changes a block's type and keeps the header / list / kind states in step. Code blocks switch every other shortcut and the tag / link / reference indexing off
   - `formatters/paste.dart` — `PasteFormatter` spots pasted Markdown (two or more characters at once that parse as more than a plain paragraph) and calls `EditorBlock.onMarkdownPaste`; `RichTextEditorState._pasteMarkdown` turns it into blocks
+  - Inline styles (FR-3.13): `utils/inline_styles.dart` reads `**bold**`, `*italic*` and `` `code` `` (markers kept in the text, drawn faint by `CustomTextController`) and toggles them for Ctrl/Cmd+B / I / E (handled in `RichTextEditor._onCommandKey`)
   - `formatters/` — `atom_delete.dart` (Backspace/Delete removes a link or reference as a unit), `header.dart` (`# `, `## `, `### `), `list.dart` (`- `), `enterkey.dart` (Enter creates a block)
 
 - **`client/lib/components/`** — Shared UI widgets

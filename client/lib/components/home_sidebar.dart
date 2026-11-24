@@ -155,6 +155,15 @@ class _HomeSidebarState extends State<HomeSidebar> {
                           : l10n.viewAsGrid,
                   onTap: stateManager.toggleViewMode,
                 ),
+                _SidebarMenu(
+                  key: const ValueKey('sort-menu'),
+                  icon: Icons.sort,
+                  label: l10n.sortMenu,
+                  items: CephalAppBar.sortMenuItems(l10n, stateManager.sort),
+                  onSelected:
+                      (value) =>
+                          CephalAppBar.onSortSelected(stateManager, value),
+                ),
                 _SidebarItem(
                   icon:
                       themeProvider.isDarkMode

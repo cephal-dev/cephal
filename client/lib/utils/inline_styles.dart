@@ -1,0 +1,178 @@
+import 'package:flutter/services.dart';
+
+/// A run of styled text: `**bold**`, `*italic*`, `***both***` or `` `code` ``
+/// (FR-3.13). [start] and [end] cover the markers too; the text between
+/// [contentStart] and [contentEnd] is the styled part.
+class InlineStyleSpan {
+  const InlineStyleSpan({
+    required this.start,
+    required this.end,
+    required this.markerLength,
+    this.bold = false,
+    this.italic = false,
+    this.code = false,
+  });
+
+  final int start;
+  final int end;
+
+  /// How many characters each marker takes (1 for `*` and `` ` ``, 2 for
+  /// `**`, 3 for `***`).
+  final int markerLength;
+
+  final bool bold;
+  final bool italic;
+  final bool code;
+
+  int get contentStart => start + markerLength;
+  int get contentEnd => end - markerLength;
+
+  /// Whether [offset] is in one of the two markers.
+  bool isMarker(int offset) =>
+      (offset >= start && offset < contentStart) ||
+      (offset >= contentEnd && offset < end);
+
+  /// Whether [offset] is in the styled text between the markers.
+  bool isContent(int offset) => offset >= contentStart && offset < contentEnd;
+
+  @override
+  String toString() =>
+      'InlineStyleSpan($start, $end, '
+      '${[if (bold) 'bold', if (italic) 'italic', if (code) 'code'].join('+')})';
+}
+
+/// The inline Markdown styles of a block (FR-3.13). The text stays as typed:
+/// the markers are kept, so export, copy and import need nothing, and the
+/// editor only draws them.
+class InlineStyles {
+  InlineStyles._();
+
+  /// Stands for characters already taken by a code span or by markers, so the
+  /// next pass neither matches them nor stops on them. Not a space, not `*`.
+  static const _taken = '\u0001';
+
+  static final _code = RegExp(r'`([^`\n]+)`');
+  static final _boldItalic = RegExp(r'\*\*\*(?![\s*])(.+?)(?<![\s*])\*\*\*');
+  static final _bold = RegExp(r'\*\*(?!\s)(.+?)(?<!\s)\*\*');
+  // A single star touching a letter on its outer side is not a marker, so
+  // `2*3*4` or `file*name*` stay as typed.
+  static final _italic = RegExp(
+    r'(?<![*\p{L}\p{N}])\*(?![\s*])(.+?)(?<![\s*])\*(?![*\p{L}\p{N}])',
+    unicode: true,
+  );
+
+  /// The styled runs of [text], in the order they start. Code comes first and
+  /// nothing inside it is styled; bold and italic can nest.
+  static List<InlineStyleSpan> parse(String text) {
+    if (!text.contains('*') && !text.contains('`')) return const [];
+    final spans = <InlineStyleSpan>[];
+    var masked = text;
+
+    String mask(String s, int start, int end) =>
+        s.replaceRange(start, end, _taken * (end - start));
+
+    for (final m in _code.allMatches(masked)) {
+      spans.add(
+        InlineStyleSpan(
+          start: m.start,
+          end: m.end,
+          markerLength: 1,
+          code: true,
+        ),
+      );
+    }
+    for (final s in spans) {
+      masked = mask(masked, s.start, s.end);
+    }
+
+    void pass(
+      RegExp pattern,
+      int marker, {
+      bool bold = false,
+      bool italic = false,
+    }) {
+      final found = [
+        for (final m in pattern.allMatches(masked))
+          InlineStyleSpan(
+            start: m.start,
+            end: m.end,
+            markerLength: marker,
+            bold: bold,
+            italic: italic,
+          ),
+      ];
+      // Only the markers are taken: a style can sit inside another.
+      for (final s in found) {
+        masked = mask(masked, s.start, s.contentStart);
+        masked = mask(masked, s.contentEnd, s.end);
+      }
+      spans.addAll(found);
+    }
+
+    pass(_boldItalic, 3, bold: true, italic: true);
+    pass(_bold, 2, bold: true);
+    pass(_italic, 1, italic: true);
+
+    spans.sort((a, b) => a.start.compareTo(b.start));
+    return spans;
+  }
+
+  static const bold = '**';
+  static const italic = '*';
+  static const code = '`';
+
+  /// Puts [marker] around the selection of [value], or takes it away when the
+  /// selection is already inside that style. With no selection, a pair of
+  /// markers is inserted and the caret goes between them.
+  static TextEditingValue toggle(TextEditingValue value, String marker) {
+    final text = value.text;
+    final selection = value.selection;
+    if (!selection.isValid) return value;
+    final start = selection.start;
+    final end = selection.end;
+    final m = marker.length;
+
+    if (_isWrapped(text, start, end, marker)) {
+      final unwrapped = text
+          .replaceRange(end, end + m, '')
+          .replaceRange(start - m, start, '');
+      return TextEditingValue(
+        text: unwrapped,
+        selection: TextSelection(baseOffset: start - m, extentOffset: end - m),
+      );
+    }
+
+    final wrapped = text.replaceRange(
+      start,
+      end,
+      '$marker${text.substring(start, end)}$marker',
+    );
+    return TextEditingValue(
+      text: wrapped,
+      selection: TextSelection(baseOffset: start + m, extentOffset: end + m),
+    );
+  }
+
+  /// Whether the text from [start] to [end] sits right between two [marker].
+  /// Stars are counted as a run, so that italic inside `**bold**` is not read
+  /// as a match: a run of 1 or 3 holds italic, a run of 2 or 3 holds bold.
+  static bool _isWrapped(String text, int start, int end, String marker) {
+    if (marker == code) {
+      return start >= 1 &&
+          end + 1 <= text.length &&
+          text[start - 1] == code &&
+          text[end] == code &&
+          end > start;
+    }
+    var before = 0;
+    while (start - before - 1 >= 0 && text[start - before - 1] == '*') {
+      before++;
+    }
+    var after = 0;
+    while (end + after < text.length && text[end + after] == '*') {
+      after++;
+    }
+    final run = before < after ? before : after;
+    return marker == bold ? run == 2 || run == 3 : run == 1 || run == 3;
+  }
+}

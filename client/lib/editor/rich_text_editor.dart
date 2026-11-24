@@ -4,6 +4,7 @@ import 'package:Cephal/editor/widgets/block_search_overlay.dart';
 import 'package:Cephal/editor/widgets/slash_menu_overlay.dart';
 import 'package:Cephal/editor/widgets/tag_search_overlay.dart';
 import 'package:Cephal/utils/block_parser.dart';
+import 'package:Cephal/utils/inline_styles.dart';
 import 'package:Cephal/utils/markdown_exporter.dart';
 import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
@@ -345,6 +346,26 @@ class RichTextEditorState extends State<RichTextEditor> {
         _closeSlashOverlay();
         return true;
       }
+    }
+
+    // Bold, italic and inline code around the selection (FR-3.13). Not in
+    // code blocks, shown as typed, nor in the title, which links point to.
+    final marker =
+        command
+            ? switch (key) {
+              LogicalKeyboardKey.keyB => InlineStyles.bold,
+              LogicalKeyboardKey.keyI => InlineStyles.italic,
+              LogicalKeyboardKey.keyE => InlineStyles.code,
+              _ => null,
+            }
+            : null;
+    if (marker != null && !_allSelected) {
+      if (block.isCode || isTitleBlock(block.node)) return false;
+      block.controller.value = InlineStyles.toggle(
+        block.controller.value,
+        marker,
+      );
+      return true;
     }
 
     if (command && key == LogicalKeyboardKey.keyA) {

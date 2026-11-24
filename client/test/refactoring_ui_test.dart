@@ -85,6 +85,19 @@ Future<void> _settle(WidgetTester tester, {int rounds = 20}) async {
   }
 }
 
+/// Settles until [done] holds, for at most [maxRounds]. The database work
+/// behind a tap is a chain of real I/O whose length grows with the features
+/// saved alongside a note, so a fixed number of rounds is not enough.
+Future<void> _settleUntil(
+  WidgetTester tester,
+  bool Function() done, {
+  int maxRounds = 200,
+}) async {
+  for (var i = 0; i < maxRounds && !done(); i++) {
+    await _settle(tester, rounds: 1);
+  }
+}
+
 Future<void> _open(WidgetTester tester, BlockNode node) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -169,6 +182,10 @@ void main() {
     );
 
     await tester.tap(find.text('Create'));
+    await _settleUntil(
+      tester,
+      () => find.textContaining('Created the note').evaluate().isNotEmpty,
+    );
     await _settle(tester);
 
     // The editor now shows the link in place of the block.
@@ -179,7 +196,10 @@ void main() {
     });
 
     await tester.tap(find.text('Undo'));
-    await _settle(tester);
+    await _settleUntil(
+      tester,
+      () => find.text('second idea').evaluate().isNotEmpty,
+    );
     await tester.runAsync(() async {
       expect(await _texts('a'), ['Alpha', 'first', 'second idea', 'third']);
     });
