@@ -346,5 +346,21 @@
   "remindersSwitchHint": "A notification at the due time, or at 9:00 for a date alone.",
   "remindersDenied": "Notifications are blocked for Cephal: allow them in the system settings, then tap here.",
   "remindersChannelName": "Task reminders",
-  "remindersChannelDescription": "Notifications for the due dates of your tasks"
+  "remindersChannelDescription": "Notifications for the due dates of your tasks",
+  "findTooltip": "Find and replace",
+  "findHint": "Find in the note",
+  "replaceHint": "Replace with",
+  "findNoResults": "No results",
+  "findCount": "{current} of {total}",
+  "@findCount": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
+  "findPrevious": "Previous (Shift+Enter)",
+  "findNext": "Next (Enter)",
+  "findMatchCase": "Match case",
+  "findToggleReplace": "Replace",
+  "findClose": "Close (Escape)",
+  "replaceOneAction": "Replace",
+  "replaceAllAction": "Replace all",
+  "replacedCount": "{count, plural, =1{1 occurrence replaced} other{{count} occurrences replaced}}",
+  "@replacedCount": {"placeholders": {"count": {"type": "int"}}},
+  "historyBeforeReplace": "Before a replace all"
 }

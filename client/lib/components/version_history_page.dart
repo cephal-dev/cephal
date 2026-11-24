@@ -79,11 +79,15 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
                   final v = versions[index];
                   final beforeRestore =
                       v.reason == NoteVersions.reasonBeforeRestore;
+                  final beforeReplace =
+                      v.reason == NoteVersions.reasonBeforeReplace;
                   return ListTile(
                     key: ValueKey('version-${v.id}'),
                     leading: Icon(
                       beforeRestore
                           ? Icons.settings_backup_restore
+                          : beforeReplace
+                          ? Icons.find_replace
                           : Icons.history,
                     ),
                     title: Text(_when(context, v.createdAt)),
@@ -92,6 +96,7 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
                         if (v.title.isNotEmpty) v.title,
                         l10n.historyBlocks(v.blockCount),
                         if (beforeRestore) l10n.historyBeforeRestore,
+                        if (beforeReplace) l10n.historyBeforeReplace,
                       ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

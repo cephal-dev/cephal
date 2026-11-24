@@ -47,6 +47,26 @@ class CustomTextController extends TextEditingController {
     notifyListeners();
   }
 
+  /// Occurrences of the text searched in the note (FR-3.23), drawn with a
+  /// background; [_currentHighlight] is the one the find bar is on.
+  List<(int, int)> _highlights = const [];
+  int _currentHighlight = -1;
+
+  /// Shows [ranges] (start, end) as found text, [current] (an index in
+  /// [ranges], or -1) as the occurrence the find bar is on.
+  void setHighlights(List<(int, int)> ranges, int current) {
+    if (current == _currentHighlight &&
+        ranges.length == _highlights.length &&
+        Iterable.generate(
+          ranges.length,
+        ).every((i) => ranges[i] == _highlights[i])) {
+      return;
+    }
+    _highlights = ranges;
+    _currentHighlight = current;
+    notifyListeners();
+  }
+
   /// Returns the note title if [offset] falls inside a [[...]] span, else null.
   String? linkTitleAtOffset(int offset) {
     return BlockParser.linkTitleAtOffset(text, offset)?.trim();
@@ -59,7 +79,89 @@ class CustomTextController extends TextEditingController {
     required bool withComposing,
   }) {
     final text = this.text;
-    if (_plain) return TextSpan(text: text, style: style);
+    final segments = _styledSegments(context, text, style);
+    if (_highlights.isEmpty) {
+      if (segments.length == 1) return TextSpan(text: text, style: style);
+      return TextSpan(
+        style: style,
+        children: [
+          for (final (start, end, s) in segments)
+            TextSpan(text: text.substring(start, end), style: s),
+        ],
+      );
+    }
+    return TextSpan(
+      style: style,
+      children: _highlighted(context, text, segments, style),
+    );
+  }
+
+  /// [segments] cut again at the edges of the found text, which gets a
+  /// background over its own style (a found link stays a link).
+  List<InlineSpan> _highlighted(
+    BuildContext context,
+    String text,
+    List<(int, int, TextStyle?)> segments,
+    TextStyle? style,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final cuts = <int>{0, text.length};
+    for (final (start, end, _) in segments) {
+      cuts
+        ..add(start)
+        ..add(end);
+    }
+    for (final (start, end) in _highlights) {
+      cuts
+        ..add(start.clamp(0, text.length))
+        ..add(end.clamp(0, text.length));
+    }
+    final sorted = cuts.toList()..sort();
+
+    // The highlight index covering [offset], or -1.
+    int highlightAt(int offset) {
+      for (var i = 0; i < _highlights.length; i++) {
+        final (start, end) = _highlights[i];
+        if (offset >= start && offset < end) return i;
+      }
+      return -1;
+    }
+
+    TextStyle? styleAt(int offset) {
+      for (final (start, end, s) in segments) {
+        if (offset >= start && offset < end) return s;
+      }
+      return style;
+    }
+
+    final spans = <InlineSpan>[];
+    for (var i = 0; i + 1 < sorted.length; i++) {
+      final start = sorted[i];
+      final end = sorted[i + 1];
+      if (end <= start) continue;
+      var s = styleAt(start);
+      final h = highlightAt(start);
+      if (h != -1) {
+        final current = h == _currentHighlight;
+        s = (s ?? const TextStyle()).copyWith(
+          backgroundColor: current ? scheme.primary : scheme.tertiaryContainer,
+          color: current ? scheme.onPrimary : scheme.onTertiaryContainer,
+        );
+      }
+      spans.add(TextSpan(text: text.substring(start, end), style: s));
+    }
+    return spans;
+  }
+
+  /// The text cut into pieces (start, end, style) that cover all of it:
+  /// links, tags, references and the due date of a to-do item get their own
+  /// style.
+  List<(int, int, TextStyle?)> _styledSegments(
+    BuildContext context,
+    String text,
+    TextStyle? style,
+  ) {
+    if (_plain) return [(0, text.length, style)];
     final links = BlockParser.parseLinks(text);
     final tags = BlockParser.parseTags(text);
     final refs = BlockParser.parseBlockRefs(text);
@@ -67,7 +169,7 @@ class CustomTextController extends TextEditingController {
     final due = _styleDue ? TaskDue.parse(text) : null;
 
     if (links.isEmpty && tags.isEmpty && refs.isEmpty && due == null) {
-      return TextSpan(text: text, style: style);
+      return [(0, text.length, style)];
     }
 
     // Recognizers are NOT used here — editable TextFields assert that
@@ -116,28 +218,16 @@ class CustomTextController extends TextEditingController {
         ),
     ]..sort((a, b) => a.$1.start.compareTo(b.$1.start));
 
-    final spans = <InlineSpan>[];
+    final segments = <(int, int, TextStyle?)>[];
     int lastEnd = 0;
 
     for (final (token, tokenStyle) in styled) {
-      if (token.start > lastEnd) {
-        spans.add(
-          TextSpan(text: text.substring(lastEnd, token.start), style: style),
-        );
-      }
-      spans.add(
-        TextSpan(
-          text: text.substring(token.start, token.end),
-          style: tokenStyle,
-        ),
-      );
+      if (token.start > lastEnd) segments.add((lastEnd, token.start, style));
+      segments.add((token.start, token.end, tokenStyle));
       lastEnd = token.end;
     }
 
-    if (lastEnd < text.length) {
-      spans.add(TextSpan(text: text.substring(lastEnd), style: style));
-    }
-
-    return TextSpan(children: spans, style: style);
+    if (lastEnd < text.length) segments.add((lastEnd, text.length, style));
+    return segments;
   }
 }
