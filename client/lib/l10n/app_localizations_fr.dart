@@ -1009,4 +1009,35 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get propertyKeyTaken => 'Ce nom est déjà utilisé.';
+
+  @override
+  String get newFromTemplate => 'Nouvelle note depuis un modèle';
+
+  @override
+  String get templatePickTitle => 'Nouvelle note depuis un modèle';
+
+  @override
+  String get templatesEmpty =>
+      'Pas encore de modèle. Un modèle est une note du dossier Templates : écris-en un là-bas, puis choisis-le ici.';
+
+  @override
+  String get templatesOpenFolder => 'Dossier Templates';
+
+  @override
+  String templatesPlaceholders(String placeholders) {
+    return 'Dans un modèle, $placeholders sont remplis.';
+  }
+
+  @override
+  String get dailyTemplateMenu => 'Modèle de la note du jour…';
+
+  @override
+  String get dailyTemplateTitle => 'Modèle de la note du jour';
+
+  @override
+  String get dailyTemplateNone => 'Aucun (un paragraphe vide)';
+
+  @override
+  String get dailyTemplateHint =>
+      'Utilisé pour les jours suivants ; les notes déjà créées restent telles quelles.';
 }

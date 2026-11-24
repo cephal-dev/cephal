@@ -5,6 +5,7 @@ import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
+import 'package:Cephal/services/template_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -111,13 +112,15 @@ class DailyNoteService {
   }
 
   /// The id of the note of [now]'s day, made if it does not exist yet: titled
-  /// with the date (a title taken by another note gets `(2)`), one empty
-  /// paragraph under it.
+  /// with the date (a title taken by another note gets `(2)`), filled from the
+  /// daily template when one is chosen, else one empty paragraph.
   Future<String> today({DateTime? now, String locale = 'en'}) async {
     final day = now ?? DateTime.now();
     final key = dayKey(day);
     final format = await this.format();
     final db = await BlockDatabase.instance.database;
+    // Read before the transaction: a query outside it would wait for it.
+    final template = await TemplateService.instance.dailyTemplate();
 
     return db.transaction((txn) async {
       final rows = await txn.rawQuery(
@@ -150,22 +153,37 @@ class DailyNoteService {
         parent: note.id,
         order: 0,
       );
-      final paragraph = BlockFactory.create(
-        type: BlockType.paragraph,
-        parent: note.id,
-        order: 1,
-      );
       await BlockDatabase.instance.insertBlock(note, txn: txn);
       await BlockContentDatabase.instance.insertBlockContent(
         BlockContentFactory.create(blockId: note.id, content: title),
         note,
         txn: txn,
       );
-      for (final (block, text) in [(heading, title), (paragraph, '')]) {
-        await BlockDatabase.instance.insertBlock(block, txn: txn);
+      await BlockDatabase.instance.insertBlock(heading, txn: txn);
+      await BlockContentDatabase.instance.insertBlockContent(
+        BlockContentFactory.create(blockId: heading.id, content: title),
+        heading,
+        txn: txn,
+      );
+      // The template's blocks, or one empty paragraph (FR-6.7).
+      if (template != null) {
+        await TemplateService.instance.applyIn(
+          txn,
+          templateId: template,
+          noteId: note.id,
+          now: day,
+          title: title,
+        );
+      } else {
+        final paragraph = BlockFactory.create(
+          type: BlockType.paragraph,
+          parent: note.id,
+          order: 1,
+        );
+        await BlockDatabase.instance.insertBlock(paragraph, txn: txn);
         await BlockContentDatabase.instance.insertBlockContent(
-          BlockContentFactory.create(blockId: block.id, content: text),
-          block,
+          BlockContentFactory.create(blockId: paragraph.id, content: ''),
+          paragraph,
           txn: txn,
         );
       }

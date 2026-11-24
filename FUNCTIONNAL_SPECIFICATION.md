@@ -194,7 +194,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.10** **Pinned notes and folders:** any note or folder can be pinned; pinned items are listed in a section at the top of the home screen (in the order the user gives them) and stay reachable whatever folder is shown. Pinning is stored with the item, is not a copy, and a pinned item that goes to the trash (FR-2.13) leaves the section and comes back with it when restored. [x]
 
-**FR-4.11** **Daily note:** one action (a home button and a shortcut, Ctrl/Cmd+D on desktop) opens the note for **today**, creating it if it does not exist. It is titled with the date (`2026-11-23`; the format follows a setting), lives in a `Journal` folder created on first use, and is filled from an optional template (FR-6.7), by default one empty paragraph. It is an ordinary note: it can be renamed, linked and moved. Opening it never creates a second note for the same day. [x] *(the template is FR-6.7)*
+**FR-4.11** **Daily note:** one action (a home button and a shortcut, Ctrl/Cmd+D on desktop) opens the note for **today**, creating it if it does not exist. It is titled with the date (`2026-11-23`; the format follows a setting), lives in a `Journal` folder created on first use, and is filled from an optional template (FR-6.7), by default one empty paragraph. It is an ordinary note: it can be renamed, linked and moved. Opening it never creates a second note for the same day. [x]
 
 ---
 
@@ -250,7 +250,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-6.6** Renaming a tag rewrites it everywhere; deleting a tag removes it from all blocks after confirmation. [x]
 
-**FR-6.7** Note types (fleeting, literature, permanent, project) are an ordinary property, not a rigid schema. Templates can pre-fill a new note's blocks and properties. [ ]
+**FR-6.7** Note types (fleeting, literature, permanent, project) are an ordinary property, not a rigid schema. Templates can pre-fill a new note's blocks and properties. [x] *(a template is a note of the `Templates` folder; `{{date}}`, `{{time}}` and `{{title}}` are filled in)*
 
 **FR-6.8** **Aliases:** a note can have other names, kept in an `aliases` property (FR-2.9). `[[Alias]]` is a link to that note: it resolves, opens the note, is listed with its note in the `[[` autocomplete (showing "alias of Title"), and is counted by the note's backlinks and unlinked mentions (FR-5.8, FR-5.9). An alias is unique like a title: it cannot equal the title or the alias of another note (case-insensitive, FR-2.6) and the user is told when it does. Renaming a note does not touch its aliases; deleting an alias leaves the links written with it unresolved (FR-5.7); renaming an alias rewrites the `[[links]]` written with it, as FR-5.5 does for a title. Aliases are exported in the front matter (`aliases`) and in `cephal.json`, and read back on import. [x]
 

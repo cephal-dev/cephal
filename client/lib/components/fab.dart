@@ -7,6 +7,7 @@ class CephalFab extends StatelessWidget {
   final bool isVisible;
   final VoidCallback onAddNote;
   final VoidCallback onQuickNote;
+  final VoidCallback onFromTemplate;
   final VoidCallback onPickImage;
   final VoidCallback onPickPdf;
 
@@ -15,6 +16,7 @@ class CephalFab extends StatelessWidget {
     required this.isVisible,
     required this.onAddNote,
     required this.onQuickNote,
+    required this.onFromTemplate,
     required this.onPickImage,
     required this.onPickPdf,
   });
@@ -35,6 +37,12 @@ class CephalFab extends StatelessWidget {
           icon: const Icon(Icons.bolt),
           onPressed: onQuickNote,
           tooltip: AppLocalizations.of(context).quickNoteInbox,
+        ),
+        ActionButton(
+          key: const ValueKey('fab-template'),
+          icon: const Icon(Icons.description_outlined),
+          onPressed: onFromTemplate,
+          tooltip: AppLocalizations.of(context).newFromTemplate,
         ),
         ActionButton(
           icon: const Icon(Icons.image_outlined),

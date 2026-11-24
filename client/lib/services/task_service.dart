@@ -2,6 +2,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/task_reminders.dart';
+import 'package:Cephal/services/template_service.dart';
 import 'package:Cephal/utils/task_due.dart';
 
 import 'package:sqflite/sqflite.dart';
@@ -66,7 +67,9 @@ class TaskService {
       BlockType.todoItem.name,
       if (includeDone) BlockType.todoDone.name,
     ];
+    // The to-do items of templates are not tasks (FR-6.7).
     final rows = await db.rawQuery('''
+      WITH RECURSIVE ${TemplateService.templateTreeSql}
       SELECT b.id AS id, b.type AS type, b."order" AS ord,
              bc.content AS text, nb.id AS note_id, nbc.content AS note_title
       FROM block b
@@ -74,6 +77,7 @@ class TaskService {
       JOIN block nb ON nb.id = b.parent_id AND nb.type = 'note'
       LEFT JOIN block_content nbc ON nbc.block_id = nb.id
       WHERE b.type IN (${List.filled(types.length, '?').join(',')})
+        AND nb.id NOT IN (SELECT id FROM template_tree)
     ''', types);
 
     final tagsOf = <String, List<String>>{};

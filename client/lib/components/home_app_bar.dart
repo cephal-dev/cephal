@@ -5,6 +5,7 @@ import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
+import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
@@ -205,6 +206,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
               _pickDailyFormat(context);
               return;
             }
+            if (value == 'daily-template') {
+              TemplatePicker.pickDaily(context);
+              return;
+            }
             context.read<LocaleProvider>().setLocale(
               value.isEmpty ? null : Locale(value),
             );
@@ -223,6 +228,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
                 PopupMenuItem(
                   value: 'daily-format',
                   child: Text(l10n.dailyFormatMenu),
+                ),
+                PopupMenuItem(
+                  value: 'daily-template',
+                  child: Text(l10n.dailyTemplateMenu),
                 ),
               ],
         ),
