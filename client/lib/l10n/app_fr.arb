@@ -265,5 +265,16 @@
   "dailyTemplateMenu": "Modèle de la note du jour…",
   "dailyTemplateTitle": "Modèle de la note du jour",
   "dailyTemplateNone": "Aucun (un paragraphe vide)",
-  "dailyTemplateHint": "Utilisé pour les jours suivants ; les notes déjà créées restent telles quelles."
+  "dailyTemplateHint": "Utilisé pour les jours suivants ; les notes déjà créées restent telles quelles.",
+  "sidebarFold": "Replier le menu",
+  "sidebarExpand": "Déplier le menu",
+  "sidebarToday": "Note du jour",
+  "viewAsList": "Affichage en liste",
+  "viewAsGrid": "Affichage en grille",
+  "themeDark": "Thème sombre",
+  "themeLight": "Thème clair",
+  "breadcrumbMore": "Autres dossiers du chemin",
+  "moreActions": "Plus",
+  "emptyFolder": "Rien ici pour l'instant",
+  "emptyFolderHint": "Crée une note avec le bouton en bas à droite, ou glisse ici des notes et des dossiers."
 }

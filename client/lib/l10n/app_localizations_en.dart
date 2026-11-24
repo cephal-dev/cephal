@@ -1035,4 +1035,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dailyTemplateHint =>
       'Used for the next days; the notes already made stay as they are.';
+
+  @override
+  String get sidebarFold => 'Fold the menu';
+
+  @override
+  String get sidebarExpand => 'Unfold the menu';
+
+  @override
+  String get sidebarToday => 'Today\'s note';
+
+  @override
+  String get viewAsList => 'List view';
+
+  @override
+  String get viewAsGrid => 'Grid view';
+
+  @override
+  String get themeDark => 'Dark theme';
+
+  @override
+  String get themeLight => 'Light theme';
+
+  @override
+  String get breadcrumbMore => 'Other folders of the path';
+
+  @override
+  String get moreActions => 'More';
+
+  @override
+  String get emptyFolder => 'Nothing here yet';
+
+  @override
+  String get emptyFolderHint =>
+      'Create a note with the button at the bottom right, or drag notes and folders here.';
 }

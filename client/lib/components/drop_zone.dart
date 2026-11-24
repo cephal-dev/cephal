@@ -25,13 +25,13 @@ class DropZone extends StatelessWidget {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           height: isHovered ? 48 : 6,
-          margin: const EdgeInsets.symmetric(horizontal: 8),
+          margin: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             color:
                 isHovered
                     ? Theme.of(context).colorScheme.secondaryContainer
                     : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(12),
           ),
           alignment: Alignment.center,
           child:

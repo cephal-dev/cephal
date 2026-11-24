@@ -7,6 +7,7 @@ import 'package:Cephal/components/drop_zone.dart';
 import 'package:Cephal/components/fab.dart';
 import 'package:Cephal/components/folder_creation_dialog.dart';
 import 'package:Cephal/components/home_app_bar.dart';
+import 'package:Cephal/components/home_sidebar.dart';
 import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/components/pinned_section.dart';
 import 'package:Cephal/components/search_bar.dart';
@@ -307,11 +308,15 @@ class _HomePageState extends State<HomePage> {
       create: (_) => stateManager,
       child: Consumer<HomeStateManager>(
         builder: (context, stateManager, child) {
-          final scaffold = Scaffold(
+          // Wide windows (desktop) have the actions in a sidebar at the left
+          // instead of icons in the bar.
+          final wide = HomeSidebar.fits(context);
+          final page = Scaffold(
             appBar: CephalAppBar(
               stateManager: stateManager,
               onCreateFolder: () => _showCreateFolderDialog(context),
               onOpenToday: () => navigationService.openDailyNote(context),
+              showActions: !wide,
             ),
             body: Column(
               children: [
@@ -427,6 +432,21 @@ class _HomePageState extends State<HomePage> {
               },
             ),
           );
+          final scaffold =
+              wide
+                  ? Row(
+                    children: [
+                      HomeSidebar(
+                        stateManager: stateManager,
+                        onCreateFolder: () => _showCreateFolderDialog(context),
+                        onOpenToday:
+                            () => navigationService.openDailyNote(context),
+                      ),
+                      const VerticalDivider(width: 1, thickness: 1),
+                      Expanded(child: page),
+                    ],
+                  )
+                  : page;
           if (!_canDropFiles) return scaffold;
           return DropTarget(
             // A page on top of this one must not take the drops meant for it.

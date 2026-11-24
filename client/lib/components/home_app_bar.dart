@@ -27,10 +27,15 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.stateManager,
     required this.onCreateFolder,
     this.onOpenToday,
+    this.showActions = true,
   });
 
+  /// False when the sidebar holds the actions (wide windows): the bar then
+  /// shows the breadcrumb only.
+  final bool showActions;
+
   /// Lets the user pick how the title of the next daily notes is written.
-  static Future<void> _pickDailyFormat(BuildContext context) async {
+  static Future<void> pickDailyFormat(BuildContext context) async {
     final service = DailyNoteService.instance;
     final current = await service.format();
     if (!context.mounted) return;
@@ -73,169 +78,210 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     if (picked != null && picked != current) await service.setFormat(picked);
   }
 
+  /// The items of the backup menu, shared with the sidebar.
+  static List<PopupMenuEntry<String>> backupMenuItems(AppLocalizations l10n) =>
+      [
+        PopupMenuItem(value: 'create', child: Text(l10n.backupCreate)),
+        PopupMenuItem(value: 'auto', child: Text(l10n.autoBackupMenu)),
+        PopupMenuItem(value: 'restore', child: Text(l10n.backupRestore)),
+      ];
+
+  static void onBackupSelected(
+    BuildContext context,
+    HomeStateManager stateManager,
+    String action,
+  ) {
+    if (action == 'create') {
+      BackupActions.create(context);
+    } else if (action == 'auto') {
+      AutoBackupSettings.show(context);
+    } else {
+      BackupActions.restore(context, stateManager);
+    }
+  }
+
+  /// The items of the settings menu, shared with the sidebar.
+  static List<PopupMenuEntry<String>> settingsMenuItems(
+    AppLocalizations l10n,
+  ) => [
+    PopupMenuItem(enabled: false, height: 32, child: Text(l10n.language)),
+    PopupMenuItem(value: '', child: Text(l10n.languageSystem)),
+    const PopupMenuItem(value: 'en', child: Text('English')),
+    const PopupMenuItem(value: 'fr', child: Text('Français')),
+    const PopupMenuDivider(),
+    PopupMenuItem(value: 'daily-format', child: Text(l10n.dailyFormatMenu)),
+    PopupMenuItem(value: 'daily-template', child: Text(l10n.dailyTemplateMenu)),
+  ];
+
+  static void onSettingsSelected(BuildContext context, String value) {
+    if (value == 'daily-format') {
+      pickDailyFormat(context);
+      return;
+    }
+    if (value == 'daily-template') {
+      TemplatePicker.pickDaily(context);
+      return;
+    }
+    context.read<LocaleProvider>().setLocale(
+      value.isEmpty ? null : Locale(value),
+    );
+  }
+
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  /// The bar's actions on narrow windows: the note of today and the tasks
+  /// stay in sight, the rest goes in a "More" menu.
+  List<Widget> _actions(BuildContext context, AppLocalizations l10n) {
+    final themeProvider = context.watch<ThemeProvider>();
+    MenuItemButton entry(
+      IconData icon,
+      String label,
+      VoidCallback onPressed, {
+      Key? key,
+    }) => MenuItemButton(
+      key: key,
+      leadingIcon: Icon(icon, size: 20),
+      onPressed: onPressed,
+      child: Text(label),
+    );
+    Widget submenu(
+      IconData icon,
+      String label,
+      List<PopupMenuEntry<String>> items,
+      void Function(String) onSelected, {
+      Key? key,
+    }) => SubmenuButton(
+      key: key,
+      leadingIcon: Icon(icon, size: 20),
+      menuChildren: [
+        for (final item in items)
+          if (item is PopupMenuItem<String>)
+            MenuItemButton(
+              onPressed:
+                  item.enabled && item.value != null
+                      ? () => onSelected(item.value!)
+                      : null,
+              child: item.child,
+            )
+          else
+            const Divider(height: 8),
+      ],
+      child: Text(label),
+    );
+
+    return [
+      if (onOpenToday != null)
+        IconButton(
+          key: const ValueKey('open-today'),
+          icon: const Icon(Icons.today),
+          onPressed: onOpenToday,
+          tooltip: l10n.todayNote,
+        ),
+      IconButton(
+        key: const ValueKey('open-tasks'),
+        icon: const Icon(Icons.checklist),
+        onPressed:
+            () => TasksPage.open(context, context.read<NavigationService>()),
+        tooltip: l10n.tasksTitle,
+      ),
+      MenuAnchor(
+        alignmentOffset: const Offset(-180, 0),
+        menuChildren: [
+          entry(
+            Icons.sell_outlined,
+            l10n.tags,
+            () => TagsPage.open(context, context.read<NavigationService>()),
+          ),
+          entry(
+            Icons.delete_outline,
+            l10n.trashTitle,
+            () => TrashPage.open(context, stateManager),
+            key: const ValueKey('open-trash'),
+          ),
+          entry(
+            Icons.create_new_folder_outlined,
+            l10n.createFolder,
+            onCreateFolder,
+          ),
+          const Divider(height: 8),
+          entry(
+            stateManager.isGridView ? Icons.view_list : Icons.grid_view,
+            stateManager.isGridView ? l10n.viewAsList : l10n.viewAsGrid,
+            stateManager.toggleViewMode,
+          ),
+          entry(
+            themeProvider.isDarkMode
+                ? Icons.light_mode_outlined
+                : Icons.dark_mode_outlined,
+            themeProvider.isDarkMode ? l10n.themeLight : l10n.themeDark,
+            themeProvider.toggleTheme,
+          ),
+          submenu(
+            Icons.backup_outlined,
+            l10n.backupMenu,
+            backupMenuItems(l10n),
+            (action) => onBackupSelected(context, stateManager, action),
+          ),
+          submenu(
+            Icons.settings_outlined,
+            l10n.settingsMenu,
+            settingsMenuItems(l10n),
+            (value) => onSettingsSelected(context, value),
+            key: const ValueKey('settings-menu'),
+          ),
+        ],
+        builder:
+            (context, controller, _) => IconButton(
+              key: const ValueKey('more-actions'),
+              icon: const Icon(Icons.more_vert),
+              tooltip: l10n.moreActions,
+              onPressed:
+                  () =>
+                      controller.isOpen
+                          ? controller.close()
+                          : controller.open(),
+            ),
+      ),
+      const SizedBox(width: 4),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final path = stateManager.currentPath;
     return AppBar(
-      title:
-          stateManager.currentPath.isEmpty
-              ? Text(l10n.notes)
-              : Breadcrumb(
-                items: [l10n.notes, ...stateManager.currentPath],
-                onTap: (index) {
-                  // index 0 = Notes (root)
-                  if (index == 0) {
-                    while (stateManager.currentPath.isNotEmpty) {
-                      stateManager.navigateBack();
-                    }
-                  } else {
-                    final stepsToGoBack =
-                        stateManager.currentPath.length - index;
-
-                    for (int i = 0; i < stepsToGoBack; i++) {
-                      stateManager.navigateBack();
-                    }
-                  }
-                },
-                folderIdAt:
-                    (index) =>
-                        index == 0
-                            ? null
-                            : stateManager.currentPathIds[index - 1],
-                onDrop: (index, node) {
-                  // index 0 = Notes (root) → parentId null
-                  // index N > 0 → folder at currentPathIds[N - 1]
-                  final targetId =
-                      index == 0
-                          ? null
-                          : stateManager.currentPathIds[index - 1];
-                  return stateManager.moveNodeToParent(node, targetId);
-                },
-              ),
+      titleSpacing: path.isEmpty ? 10 : 0,
+      title: Breadcrumb(
+        items: [l10n.notes, ...path],
+        onTap: (index) {
+          // index 0 = Notes (root)
+          final stepsToGoBack = path.length - index;
+          for (int i = 0; i < stepsToGoBack; i++) {
+            stateManager.navigateBack();
+          }
+        },
+        folderIdAt:
+            (index) =>
+                index == 0 ? null : stateManager.currentPathIds[index - 1],
+        onDrop: (index, node) {
+          // index 0 = Notes (root) → parentId null
+          // index N > 0 → folder at currentPathIds[N - 1]
+          final targetId =
+              index == 0 ? null : stateManager.currentPathIds[index - 1];
+          return stateManager.moveNodeToParent(node, targetId);
+        },
+      ),
       leading:
-          stateManager.currentPath.isNotEmpty
+          path.isNotEmpty
               ? IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: stateManager.navigateBack,
                 tooltip: l10n.back,
               )
               : null,
-      actions: [
-        if (onOpenToday != null)
-          IconButton(
-            key: const ValueKey('open-today'),
-            icon: const Icon(Icons.today),
-            onPressed: onOpenToday,
-            tooltip: l10n.todayNote,
-          ),
-        IconButton(
-          key: const ValueKey('open-tasks'),
-          icon: const Icon(Icons.checklist),
-          onPressed:
-              () => TasksPage.open(context, context.read<NavigationService>()),
-          tooltip: l10n.tasksTitle,
-        ),
-        IconButton(
-          icon: const Icon(Icons.sell_outlined),
-          onPressed:
-              () => TagsPage.open(context, context.read<NavigationService>()),
-          tooltip: l10n.tags,
-        ),
-        IconButton(
-          key: const ValueKey('open-trash'),
-          icon: const Icon(Icons.delete_outline),
-          onPressed: () => TrashPage.open(context, stateManager),
-          tooltip: l10n.trashTitle,
-        ),
-        IconButton(
-          icon: const Icon(Icons.create_new_folder),
-          onPressed: onCreateFolder,
-          tooltip: l10n.createFolder,
-        ),
-        Consumer<ThemeProvider>(
-          builder: (context, themeProvider, child) {
-            return IconButton(
-              icon: Icon(
-                themeProvider.isDarkMode
-                    ? Icons.brightness_7
-                    : Icons.brightness_4,
-              ),
-              onPressed: themeProvider.toggleTheme,
-              tooltip: l10n.toggleTheme,
-            );
-          },
-        ),
-        IconButton(
-          icon: Icon(
-            stateManager.isGridView ? Icons.view_list : Icons.grid_view,
-          ),
-          onPressed: stateManager.toggleViewMode,
-          tooltip: l10n.toggleView,
-        ),
-        PopupMenuButton<String>(
-          icon: const Icon(Icons.backup_outlined),
-          tooltip: l10n.backupMenu,
-          onSelected: (action) {
-            if (action == 'create') {
-              BackupActions.create(context);
-            } else if (action == 'auto') {
-              AutoBackupSettings.show(context);
-            } else {
-              BackupActions.restore(context, stateManager);
-            }
-          },
-          itemBuilder:
-              (_) => [
-                PopupMenuItem(value: 'create', child: Text(l10n.backupCreate)),
-                PopupMenuItem(value: 'auto', child: Text(l10n.autoBackupMenu)),
-                PopupMenuItem(
-                  value: 'restore',
-                  child: Text(l10n.backupRestore),
-                ),
-              ],
-        ),
-        PopupMenuButton<String>(
-          key: const ValueKey('settings-menu'),
-          icon: const Icon(Icons.settings_outlined),
-          tooltip: l10n.settingsMenu,
-          onSelected: (value) {
-            if (value == 'daily-format') {
-              _pickDailyFormat(context);
-              return;
-            }
-            if (value == 'daily-template') {
-              TemplatePicker.pickDaily(context);
-              return;
-            }
-            context.read<LocaleProvider>().setLocale(
-              value.isEmpty ? null : Locale(value),
-            );
-          },
-          itemBuilder:
-              (_) => [
-                PopupMenuItem(
-                  enabled: false,
-                  height: 32,
-                  child: Text(l10n.language),
-                ),
-                PopupMenuItem(value: '', child: Text(l10n.languageSystem)),
-                const PopupMenuItem(value: 'en', child: Text('English')),
-                const PopupMenuItem(value: 'fr', child: Text('Français')),
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  value: 'daily-format',
-                  child: Text(l10n.dailyFormatMenu),
-                ),
-                PopupMenuItem(
-                  value: 'daily-template',
-                  child: Text(l10n.dailyTemplateMenu),
-                ),
-              ],
-        ),
-      ],
+      actions: showActions ? _actions(context, l10n) : null,
     );
   }
 }

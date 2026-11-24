@@ -1,4 +1,5 @@
 import 'package:Cephal/components/block_node_tile.dart';
+import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 
@@ -31,58 +32,93 @@ class BlockListView extends StatelessWidget {
     this.onTogglePin,
   });
 
+  Widget _tile(BlockNode node, int index) => BlockNodeTile(
+    node: node,
+    isGridView: isGridView,
+    onTap:
+        node.type == BlockType.folder && onFolderTap != null
+            ? (context, order, {node}) => onFolderTap!(node!)
+            : onTap,
+    order: index,
+    onDelete: onDelete,
+    onDroppedOntoFolder: onDroppedOntoFolder,
+    onDroppedToRoot: onDroppedToRoot,
+    isPinned: pinnedIds.contains(node.id),
+    onTogglePin: onTogglePin,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final columnCount = (screenWidth / 180).floor().clamp(2, 6);
-
+    if (nodes.isEmpty) return const _EmptyFolder();
+    // Room at the bottom so the last items clear the add button.
     return isGridView
         ? GridView.builder(
-          padding: const EdgeInsets.all(8.0),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columnCount,
-            childAspectRatio: 1.5,
-            crossAxisSpacing: 8.0,
-            mainAxisSpacing: 8.0,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 240,
+            mainAxisExtent: 124,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
           ),
           itemCount: nodes.length,
-          itemBuilder: (context, index) {
-            final node = nodes[index];
-            return BlockNodeTile(
-              node: node,
-              isGridView: true,
-              onTap:
-                  node.type == BlockType.folder && onFolderTap != null
-                      ? (context, order, {node}) => onFolderTap!(node!)
-                      : onTap,
-              order: index,
-              onDelete: onDelete,
-              onDroppedOntoFolder: onDroppedOntoFolder,
-              onDroppedToRoot: onDroppedToRoot,
-              isPinned: pinnedIds.contains(node.id),
-              onTogglePin: onTogglePin,
-            );
-          },
+          itemBuilder: (context, index) => _tile(nodes[index], index),
         )
         : ListView.builder(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
           itemCount: nodes.length,
-          itemBuilder: (context, index) {
-            final node = nodes[index];
-            return BlockNodeTile(
-              node: node,
-              isGridView: false,
-              onTap:
-                  node.type == BlockType.folder && onFolderTap != null
-                      ? (context, order, {node}) => onFolderTap!(node!)
-                      : onTap,
-              order: index,
-              onDelete: onDelete,
-              onDroppedOntoFolder: onDroppedOntoFolder,
-              onDroppedToRoot: onDroppedToRoot,
-              isPinned: pinnedIds.contains(node.id),
-              onTogglePin: onTogglePin,
-            );
-          },
+          itemBuilder: (context, index) => _tile(nodes[index], index),
         );
+  }
+}
+
+/// What an empty folder shows.
+class _EmptyFolder extends StatelessWidget {
+  const _EmptyFolder();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 0, 32, 64),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Icon(
+                  Icons.inventory_2_outlined,
+                  size: 30,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.emptyFolder,
+                style: theme.textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.emptyFolderHint,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

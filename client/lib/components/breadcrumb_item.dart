@@ -4,17 +4,25 @@ import 'package:Cephal/services/home_state_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+/// One folder of the breadcrumb. The last one is the folder being shown:
+/// plain, bolder text. The others open their folder on a tap and, with
+/// [onDrop], take the notes and folders dragged onto them.
 class BreadcrumbItem extends StatefulWidget {
   final String label;
   final bool isLast;
   final VoidCallback? onTap;
   final Future<void> Function(BlockNode)? onDrop;
 
+  /// Shown before the label (the root has a home icon).
+  final IconData? icon;
+
   const BreadcrumbItem({
+    super.key,
     required this.label,
     required this.isLast,
     this.onTap,
     this.onDrop,
+    this.icon,
   });
 
   @override
@@ -24,117 +32,112 @@ class BreadcrumbItem extends StatefulWidget {
 class BreadcrumbItemState extends State<BreadcrumbItem> {
   bool _hover = false;
 
+  Widget _content(ThemeData theme, Color color) {
+    final style =
+        widget.isLast
+            ? theme.textTheme.titleMedium?.copyWith(color: color, fontSize: 17)
+            : theme.textTheme.bodyLarge?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w500,
+              fontSize: 15,
+            );
+    final text = Text(
+      widget.label,
+      style: style,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    if (widget.icon == null) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(widget.icon, size: 19, color: color),
+        const SizedBox(width: 6),
+        Flexible(child: text),
+      ],
+    );
+  }
+
+  Widget _box({
+    required ThemeData theme,
+    required Color background,
+    required Color foreground,
+    Border? border,
+  }) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      constraints: const BoxConstraints(maxWidth: 240),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+        border: border ?? Border.all(color: Colors.transparent, width: 1.5),
+      ),
+      child: _content(theme, foreground),
+    );
+  }
+
+  Widget _interactive(Widget child) => MouseRegion(
+    onEnter: (_) => setState(() => _hover = true),
+    onExit: (_) => setState(() => _hover = false),
+    cursor: SystemMouseCursors.click,
+    child: GestureDetector(onTap: widget.onTap, child: child),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final textColor =
-        widget.isLast
-            ? theme.colorScheme.surfaceContainerHighest
-            : theme.colorScheme.secondary;
+    final scheme = theme.colorScheme;
 
-    // Last item: no interactions, plain text
+    // The folder being shown: no interactions.
     if (widget.isLast) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Text(
-          widget.label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: textColor,
-          ),
-        ),
+      return _box(
+        theme: theme,
+        background: Colors.transparent,
+        foreground: scheme.onSurface,
       );
     }
 
-    // Non-last without drop: simple tappable chip
+    final idle = _hover ? scheme.surfaceContainerHigh : Colors.transparent;
+    final idleText = _hover ? scheme.onSurface : scheme.onSurfaceVariant;
+
     if (widget.onDrop == null) {
-      return MouseRegion(
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color:
-                  _hover
-                      ? theme.colorScheme.primary.withValues(alpha: 0.08)
-                      : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              widget.label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: textColor,
-              ),
-            ),
-          ),
-        ),
+      return _interactive(
+        _box(theme: theme, background: idle, foreground: idleText),
       );
     }
 
-    // Drop-enabled item: single container managed by DragTarget builder
     final isDragging = context.watch<HomeStateManager>().isDragging;
-
     return DragTarget<BlockNode>(
       onWillAcceptWithDetails: (_) => true,
       onAcceptWithDetails: (details) => widget.onDrop!(details.data),
       builder: (ctx, candidateData, _) {
         final isDragHovered = candidateData.isNotEmpty;
-
-        final Color bgColor;
-        final Border? border;
-        final Color resolvedTextColor;
-
         if (isDragHovered) {
-          bgColor = theme.colorScheme.secondary.withValues(alpha: 0.22);
-          border = Border.all(color: theme.colorScheme.primary, width: 2);
-          resolvedTextColor = theme.colorScheme.secondary;
-        } else if (isDragging) {
-          bgColor = theme.colorScheme.primaryContainer.withValues(alpha: 0.45);
-          border = null;
-          resolvedTextColor = theme.colorScheme.secondary.withValues(
-            alpha: 0.8,
+          return _interactive(
+            _box(
+              theme: theme,
+              background: scheme.primaryContainer,
+              foreground: scheme.onPrimaryContainer,
+              border: Border.all(color: scheme.primary, width: 1.5),
+            ),
           );
-        } else if (_hover) {
-          bgColor = theme.colorScheme.secondary.withValues(alpha: 0.08);
-          border = null;
-          resolvedTextColor = textColor;
-        } else {
-          bgColor = Colors.transparent;
-          border = null;
-          resolvedTextColor = textColor;
         }
-
-        return MouseRegion(
-          onEnter: (_) => setState(() => _hover = true),
-          onExit: (_) => setState(() => _hover = false),
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(6),
-                border: border,
-              ),
-              child: Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: resolvedTextColor,
-                ),
+        if (isDragging) {
+          return _interactive(
+            _box(
+              theme: theme,
+              background: scheme.primaryContainer.withValues(alpha: 0.4),
+              foreground: scheme.onSurface,
+              border: Border.all(
+                color: scheme.primary.withValues(alpha: 0.35),
+                width: 1.5,
               ),
             ),
-          ),
+          );
+        }
+        return _interactive(
+          _box(theme: theme, background: idle, foreground: idleText),
         );
       },
     );

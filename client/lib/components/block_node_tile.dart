@@ -7,9 +7,84 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 
 import 'package:any_link_preview/any_link_preview.dart';
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
+
+/// What a tile stands for, which sets the color of its icon badge.
+enum TileKind { note, folder, pdf }
+
+/// The icon of a note, folder or PDF in a small tinted square: amber for
+/// folders, red for PDFs, neutral for notes.
+class TileBadge extends StatelessWidget {
+  const TileBadge({
+    super.key,
+    required this.kind,
+    this.open = false,
+    this.size = 36,
+  });
+
+  final TileKind kind;
+
+  /// A folder something is dragged over shows itself open.
+  final bool open;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (IconData icon, Color bg, Color fg) = switch (kind) {
+      TileKind.folder => (
+        open ? Icons.folder_open : Icons.folder,
+        scheme.secondaryContainer,
+        scheme.secondary,
+      ),
+      TileKind.pdf => (
+        Icons.picture_as_pdf_outlined,
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+      ),
+      TileKind.note => (
+        Icons.article_outlined,
+        scheme.surfaceContainerHigh,
+        scheme.onSurfaceVariant,
+      ),
+    };
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: Icon(icon, size: size * 0.56, color: fg),
+    );
+  }
+}
+
+/// Builds its child with whether the pointer is over it. On phones and
+/// tablets, with no pointer, it always says yes, so actions stay reachable.
+class _Hover extends StatefulWidget {
+  const _Hover({required this.builder});
+  final Widget Function(bool hovered) builder;
+
+  @override
+  State<_Hover> createState() => _HoverState();
+}
+
+class _HoverState extends State<_Hover> {
+  static final bool _touch = Platform.isAndroid || Platform.isIOS;
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _hovered = true),
+    onExit: (_) => setState(() => _hovered = false),
+    child: widget.builder(_touch || _hovered),
+  );
+}
 
 class BlockNodeTile extends StatelessWidget {
   final BlockNode node;
@@ -44,57 +119,11 @@ class BlockNodeTile extends StatelessWidget {
       onTogglePin != null &&
       (node.type == BlockType.note || node.type == BlockType.folder);
 
-  /// The pin button of a grid card (top right, left of the bin).
-  Widget _gridPinButton(BuildContext context) => SizedBox(
-    width: 32,
-    height: 32,
-    child: Material(
-      color: Colors.transparent,
-      child: Tooltip(
-        message:
-            isPinned
-                ? AppLocalizations.of(context).unpin
-                : AppLocalizations.of(context).pin,
-        child: InkWell(
-          key: ValueKey('pin-${node.id}'),
-          borderRadius: BorderRadius.circular(4),
-          onTap: () => onTogglePin!(node),
-          child: Icon(
-            isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-            size: 18,
-            color: isPinned ? Theme.of(context).colorScheme.primary : null,
-          ),
-        ),
-      ),
-    ),
-  );
+  String get _title => node.blockContent.content ?? '';
 
-  /// The trailing buttons of a list row: pin (notes and folders), delete.
-  Widget _listTrailing(BuildContext context) {
-    final delete = IconButton(
-      icon: const Icon(Icons.delete),
-      onPressed: () => onDelete(node),
-    );
-    if (!_canPin) return delete;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          key: ValueKey('pin-${node.id}'),
-          tooltip:
-              isPinned
-                  ? AppLocalizations.of(context).unpin
-                  : AppLocalizations.of(context).pin,
-          icon: Icon(
-            isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-            color: isPinned ? Theme.of(context).colorScheme.primary : null,
-          ),
-          onPressed: () => onTogglePin!(node),
-        ),
-        delete,
-      ],
-    );
-  }
+  String _date(BuildContext context) => DateFormat.yMMMd(
+    Localizations.localeOf(context).toString(),
+  ).format(node.updatedAt);
 
   bool _isDescendant(BlockNode root, BlockNode needle) {
     for (final child in root.children ?? []) {
@@ -104,240 +133,239 @@ class BlockNodeTile extends StatelessWidget {
     return false;
   }
 
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
+  void _setDragging(BuildContext context, bool value) =>
+      context.read<HomeStateManager>().setDragging(value);
+
+  // ---------------------------------------------------------------------------
+  // Actions: pin (notes and folders) and delete. They show when the pointer
+  // is over the tile; a pinned item always shows its pin.
+  // ---------------------------------------------------------------------------
+
+  Widget _actions(BuildContext context, {required bool hovered}) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    Widget button({
+      Key? key,
+      required IconData icon,
+      required String tooltip,
+      required VoidCallback onPressed,
+      Color? color,
+      required bool visible,
+    }) => AnimatedOpacity(
+      opacity: visible ? 1 : 0,
+      duration: const Duration(milliseconds: 120),
+      child: IconButton(
+        key: key,
+        icon: Icon(icon, size: 19, color: color ?? scheme.onSurfaceVariant),
+        tooltip: tooltip,
+        onPressed: onPressed,
+        visualDensity: VisualDensity.compact,
+        style: IconButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      ),
+    );
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_canPin)
+          button(
+            key: ValueKey('pin-${node.id}'),
+            icon: isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+            tooltip: isPinned ? l10n.unpin : l10n.pin,
+            color: isPinned ? scheme.primary : null,
+            onPressed: () => onTogglePin!(node),
+            visible: hovered || isPinned,
+          ),
+        button(
+          icon: Icons.delete_outline,
+          tooltip: l10n.delete,
+          onPressed: () => onDelete(node),
+          visible: hovered,
+        ),
+      ],
+    );
   }
 
-  Widget _buildGridCard(
+  // ---------------------------------------------------------------------------
+  // Shapes shared by notes, folders and PDFs
+  // ---------------------------------------------------------------------------
+
+  /// A card of the grid. [highlight] is 1 while something is dragged, 2
+  /// while it is dragged over this folder.
+  Widget _gridCard(
     BuildContext context, {
-    required IconData icon,
+    required TileKind kind,
     required String title,
     required String subtitle,
-
-    /// What a tap does. Defaults to opening the note editor, which is only
-    /// right for notes: media must pass their own action.
-    VoidCallback? onTapOverride,
+    required VoidCallback onTap,
+    int highlight = 0,
   }) {
-    final tile = Card(
-      clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.all(4),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTapOverride ?? () => onTap(context, order, node: node),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.max,
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final side = switch (highlight) {
+      2 => BorderSide(color: scheme.primary, width: 1.5),
+      1 => BorderSide(color: scheme.primary.withValues(alpha: 0.4)),
+      _ => BorderSide(color: scheme.outlineVariant),
+    };
+    return _Hover(
+      builder:
+          (hovered) => AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                if (hovered && highlight == 0)
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: 0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+              ],
+            ),
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              color:
+                  highlight == 2
+                      ? scheme.primaryContainer.withValues(alpha: 0.6)
+                      : null,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: side,
+              ),
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Icon(icon, size: 32),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          title.isEmpty
-                              ? AppLocalizations.of(context).untitled
-                              : title,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w500),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          subtitle,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.outline,
+                  InkWell(
+                    onTap: onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TileBadge(kind: kind, open: highlight == 2),
+                          const Spacer(),
+                          Text(
+                            title.isEmpty
+                                ? AppLocalizations.of(context).untitled
+                                : title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: scheme.onSurface,
+                              height: 1.25,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
                     ),
+                  ),
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: _actions(context, hovered: hovered),
                   ),
                 ],
               ),
             ),
           ),
-          Positioned(
-            top: 4,
-            right: 4,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_canPin) _gridPinButton(context),
-                SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(4),
-                      onTap: () => onDelete(node),
-                      child: const Icon(Icons.delete, size: 18),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return LongPressDraggable<BlockNode>(
-      delay: const Duration(milliseconds: 100),
-      data: node,
-      feedback: _DragFeedback(title: title, icon: icon),
-      onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
-      onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled:
-          (_, __) => context.read<HomeStateManager>().setDragging(false),
-      childWhenDragging: Opacity(opacity: 0.3, child: tile),
-      child: tile,
     );
   }
 
-  Widget _buildGridFolder(BuildContext context) {
-    return LongPressDraggable<BlockNode>(
-      data: node,
-      feedback: _DragFeedback(
-        title: node.blockContent.content ?? '',
-        icon: Icons.folder,
-      ),
-      onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
-      onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled:
-          (_, __) => context.read<HomeStateManager>().setDragging(false),
-      childWhenDragging: Opacity(
-        opacity: 0.3,
-        child: _gridFolderDropTarget(context, isDragging: false),
-      ),
-      child: _gridFolderDropTarget(
-        context,
-        isDragging: context.watch<HomeStateManager>().isDragging,
-      ),
-    );
-  }
-
-  Widget _gridFolderDropTarget(
+  /// A row of the list.
+  Widget _listRow(
     BuildContext context, {
-    required bool isDragging,
+    required TileKind kind,
+    required String title,
+    String? subtitle,
+    required VoidCallback onTap,
+    int highlight = 0,
+    bool withActions = true,
   }) {
     final theme = Theme.of(context);
-    return DragTarget<BlockNode>(
-      onWillAcceptWithDetails: (details) {
-        final dropped = details.data;
-        return dropped.id != node.id && !_isDescendant(dropped, node);
-      },
-      onAcceptWithDetails: (details) => onDroppedOntoFolder(details.data, node),
-      builder: (context, candidateData, _) {
-        final isHovered = candidateData.isNotEmpty;
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          margin: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color:
-                isHovered
-                    ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
-                    : isDragging
-                    ? theme.colorScheme.primaryContainer.withValues(alpha: 0.15)
-                    : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            border:
-                isHovered
-                    ? Border.all(color: theme.colorScheme.primary, width: 1.5)
-                    : isDragging
-                    ? Border.all(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                      width: 1,
-                    )
-                    : null,
-          ),
-          child: Card(
-            clipBehavior: Clip.antiAlias,
-            margin: EdgeInsets.zero,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onTap(context, order, node: node),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.max,
-                      children: [
-                        Icon(
-                          isHovered ? Icons.folder_open : Icons.folder,
-                          size: 32,
-                          color: isHovered ? theme.colorScheme.primary : null,
-                        ),
-                        const SizedBox(height: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                node.blockContent.content ??
-                                    AppLocalizations.of(context).untitled,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                _formatDate(node.updatedAt),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.outline,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+    final scheme = theme.colorScheme;
+    return _Hover(
+      builder:
+          (hovered) => AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            margin: const EdgeInsets.symmetric(vertical: 1),
+            decoration: BoxDecoration(
+              color: switch (highlight) {
+                2 => scheme.primaryContainer.withValues(alpha: 0.6),
+                1 => scheme.primaryContainer.withValues(alpha: 0.2),
+                _ => Colors.transparent,
+              },
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: switch (highlight) {
+                  2 => scheme.primary,
+                  1 => scheme.primary.withValues(alpha: 0.3),
+                  _ => Colors.transparent,
+                },
+                width: highlight == 2 ? 1.5 : 1,
+              ),
+            ),
+            child: ListTile(
+              leading: TileBadge(kind: kind, open: highlight == 2),
+              title: Text(
+                title.isEmpty ? AppLocalizations.of(context).untitled : title,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurface,
                 ),
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_canPin) _gridPinButton(context),
-                      SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(4),
-                            onTap: () => onDelete(node),
-                            child: const Icon(Icons.delete, size: 18),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: subtitle == null ? null : Text(subtitle),
+              hoverColor: scheme.surfaceContainerHigh.withValues(alpha: 0.6),
+              trailing:
+                  withActions ? _actions(context, hovered: hovered) : null,
+              onTap: onTap,
             ),
           ),
-        );
-      },
+    );
+  }
+
+  Widget _draggable(
+    BuildContext context, {
+    required Widget child,
+    required Widget dragging,
+    required String title,
+    required IconData icon,
+    bool longPress = false,
+    Duration delay = kLongPressTimeout,
+  }) {
+    final feedback = _DragFeedback(title: title, icon: icon);
+    if (longPress) {
+      return LongPressDraggable<BlockNode>(
+        delay: delay,
+        data: node,
+        feedback: feedback,
+        onDragStarted: () => _setDragging(context, true),
+        onDragEnd: (_) => _setDragging(context, false),
+        onDraggableCanceled: (_, __) => _setDragging(context, false),
+        childWhenDragging: Opacity(opacity: 0.3, child: dragging),
+        child: child,
+      );
+    }
+    return Draggable<BlockNode>(
+      data: node,
+      feedback: feedback,
+      onDragStarted: () => _setDragging(context, true),
+      onDragEnd: (_) => _setDragging(context, false),
+      onDraggableCanceled: (_, __) => _setDragging(context, false),
+      childWhenDragging: Opacity(opacity: 0.3, child: dragging),
+      child: child,
     );
   }
 
@@ -368,38 +396,31 @@ class BlockNodeTile extends StatelessWidget {
   // ---------------------------------------------------------------------------
 
   Widget _buildNote(BuildContext context) {
-    if (isGridView) {
-      return _buildGridCard(
-        context,
-        icon: Icons.article_outlined,
-        title: node.blockContent.content ?? '',
-        subtitle: _formatDate(node.updatedAt),
-      );
-    }
-
-    final tile = ListTile(
-      title: Text(node.blockContent.content ?? ''),
-      subtitle: Text(
-        AppLocalizations.of(context).updatedOn(
-          '${node.updatedAt.day}/${node.updatedAt.month}/${node.updatedAt.year}',
-        ),
-      ),
-      onTap: () => onTap(context, order, node: node),
-      trailing: _listTrailing(context),
-    );
-
-    return Draggable<BlockNode>(
-      data: node,
-      feedback: _DragFeedback(
-        title: node.blockContent.content ?? '',
-        icon: Icons.article_outlined,
-      ),
-      onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
-      onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled:
-          (_, __) => context.read<HomeStateManager>().setDragging(false),
-      childWhenDragging: Opacity(opacity: 0.3, child: tile),
+    void open() => onTap(context, order, node: node);
+    final tile =
+        isGridView
+            ? _gridCard(
+              context,
+              kind: TileKind.note,
+              title: _title,
+              subtitle: _date(context),
+              onTap: open,
+            )
+            : _listRow(
+              context,
+              kind: TileKind.note,
+              title: _title,
+              subtitle: AppLocalizations.of(context).updatedOn(_date(context)),
+              onTap: open,
+            );
+    return _draggable(
+      context,
       child: tile,
+      dragging: tile,
+      title: _title,
+      icon: Icons.article_outlined,
+      longPress: isGridView,
+      delay: const Duration(milliseconds: 100),
     );
   }
 
@@ -408,33 +429,20 @@ class BlockNodeTile extends StatelessWidget {
   // ---------------------------------------------------------------------------
 
   Widget _buildFolder(BuildContext context) {
-    if (isGridView) {
-      return _buildGridFolder(context);
-    }
-
-    return Draggable<BlockNode>(
-      data: node,
-      feedback: _DragFeedback(
-        title: node.blockContent.content ?? '',
-        icon: Icons.folder,
-      ),
-      onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
-      onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled:
-          (_, __) => context.read<HomeStateManager>().setDragging(false),
-      childWhenDragging: Opacity(
-        opacity: 0.3,
-        child: _folderDropTarget(context, isDragging: false),
-      ),
+    return _draggable(
+      context,
       child: _folderDropTarget(
         context,
         isDragging: context.watch<HomeStateManager>().isDragging,
       ),
+      dragging: _folderDropTarget(context, isDragging: false),
+      title: _title,
+      icon: Icons.folder,
+      longPress: isGridView,
     );
   }
 
   Widget _folderDropTarget(BuildContext context, {required bool isDragging}) {
-    final theme = Theme.of(context);
     return DragTarget<BlockNode>(
       onWillAcceptWithDetails: (details) {
         final dropped = details.data;
@@ -442,43 +450,29 @@ class BlockNodeTile extends StatelessWidget {
       },
       onAcceptWithDetails: (details) => onDroppedOntoFolder(details.data, node),
       builder: (context, candidateData, _) {
-        final isHovered = candidateData.isNotEmpty;
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          margin: const EdgeInsets.symmetric(vertical: 2),
-          decoration: BoxDecoration(
-            color:
-                isHovered
-                    ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
-                    : isDragging
-                    ? theme.colorScheme.primaryContainer.withValues(alpha: 0.15)
-                    : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            border:
-                isHovered
-                    ? Border.all(color: theme.colorScheme.primary, width: 1.5)
-                    : isDragging
-                    ? Border.all(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                      width: 1,
-                    )
-                    : null,
-          ),
-          child: ListTile(
-            leading: Icon(
-              isHovered ? Icons.folder_open : Icons.folder,
-              color:
-                  isHovered
-                      ? theme.colorScheme.primary
-                      : isDragging
-                      ? theme.colorScheme.primary.withValues(alpha: 0.6)
-                      : null,
-            ),
-            title: Text(node.blockContent.content ?? ''),
-            trailing: _listTrailing(context),
-            onTap: () => onTap(context, order, node: node),
-          ),
-        );
+        final highlight =
+            candidateData.isNotEmpty
+                ? 2
+                : isDragging
+                ? 1
+                : 0;
+        void open() => onTap(context, order, node: node);
+        return isGridView
+            ? _gridCard(
+              context,
+              kind: TileKind.folder,
+              title: _title,
+              subtitle: _date(context),
+              onTap: open,
+              highlight: highlight,
+            )
+            : _listRow(
+              context,
+              kind: TileKind.folder,
+              title: _title,
+              onTap: open,
+              highlight: highlight,
+            );
       },
     );
   }
@@ -490,89 +484,104 @@ class BlockNodeTile extends StatelessWidget {
   Widget _buildImage(BuildContext context) {
     final path = node.blockContent.content ?? '';
     final fileName = path.split('/').last;
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
 
-    final tile = Card(
-      clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.all(4),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (path.isNotEmpty)
-            Image.file(
-              File(AttachmentStore.instance.resolve(path)),
-              fit: BoxFit.cover,
-              errorBuilder:
-                  (_, __, ___) =>
-                      const Center(child: Icon(Icons.broken_image, size: 40)),
-            )
-          else
-            const Center(child: Icon(Icons.image, size: 40)),
-          // Bottom info (filename + date)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              color: Colors.black54,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    fileName,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
+    final tile = _Hover(
+      builder:
+          (hovered) => Card(
+            clipBehavior: Clip.antiAlias,
+            margin: isGridView ? EdgeInsets.zero : const EdgeInsets.all(4),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (path.isNotEmpty)
+                  Image.file(
+                    File(AttachmentStore.instance.resolve(path)),
+                    fit: BoxFit.cover,
+                    errorBuilder:
+                        (_, __, ___) => Center(
+                          child: Icon(
+                            Icons.broken_image_outlined,
+                            size: 40,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                  )
+                else
+                  Center(
+                    child: Icon(
+                      Icons.image_outlined,
+                      size: 40,
+                      color: scheme.onSurfaceVariant,
                     ),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
                   ),
-                  Text(
-                    _formatDate(node.updatedAt),
-                    style: const TextStyle(color: Colors.white70, fontSize: 10),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // Delete button
-          Positioned(
-            top: 4,
-            right: 4,
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: Material(
-                color: Colors.black38,
-                borderRadius: BorderRadius.circular(4),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(4),
-                  onTap: () => onDelete(node),
-                  child: const Icon(
-                    Icons.delete,
-                    color: Colors.white,
-                    size: 16,
+                // File name and date over a fade to dark, readable on any
+                // picture.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x00000000), Color(0xB3000000)],
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          fileName,
+                          style: const TextStyle(
+                            color: Color(0xFFFFFFFF),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                        Text(
+                          _date(context),
+                          style: const TextStyle(
+                            color: Color(0xCCFFFFFF),
+                            fontSize: 11,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: AnimatedOpacity(
+                    opacity: hovered ? 1 : 0,
+                    duration: const Duration(milliseconds: 120),
+                    child: IconButton.filledTonal(
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      tooltip: l10n.delete,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => onDelete(node),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
     );
 
-    return Draggable<BlockNode>(
-      data: node,
-      feedback: _DragFeedback(title: fileName, icon: Icons.image),
-      onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
-      onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled:
-          (_, __) => context.read<HomeStateManager>().setDragging(false),
-      childWhenDragging: Opacity(opacity: 0.3, child: tile),
+    return _draggable(
+      context,
       child: tile,
+      dragging: tile,
+      title: fileName,
+      icon: Icons.image_outlined,
     );
   }
 
@@ -583,52 +592,35 @@ class BlockNodeTile extends StatelessWidget {
   Widget _buildDocument(BuildContext context) {
     final path = node.blockContent.content ?? '';
     final fileName = path.split('/').last;
-
-    if (isGridView) {
-      return _buildGridCard(
-        context,
-        icon: Icons.picture_as_pdf,
-        title: fileName,
-        subtitle: _formatDate(node.updatedAt),
-        onTapOverride:
-            () => PdfViewerPage.open(
-              context,
-              AttachmentStore.instance.resolve(path),
-              fileName,
-            ),
-      );
-    }
-
-    final tile = ListTile(
-      leading: Icon(Icons.picture_as_pdf, color: Colors.red.shade700, size: 28),
-      title: Text(fileName, overflow: TextOverflow.ellipsis, maxLines: 1),
-      subtitle: Text(
-        AppLocalizations.of(context).pdfTapToOpen,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      ),
-      trailing: IconButton(
-        icon: const Icon(Icons.delete),
-        onPressed: () => onDelete(node),
-      ),
-      onTap:
-          () => PdfViewerPage.open(
-            context,
-            AttachmentStore.instance.resolve(path),
-            fileName,
-          ),
+    void open() => PdfViewerPage.open(
+      context,
+      AttachmentStore.instance.resolve(path),
+      fileName,
     );
 
-    return Draggable<BlockNode>(
-      data: node,
-      feedback: _DragFeedback(title: fileName, icon: Icons.picture_as_pdf),
-      onDragStarted: () => context.read<HomeStateManager>().setDragging(true),
-      onDragEnd: (_) => context.read<HomeStateManager>().setDragging(false),
-      onDraggableCanceled:
-          (_, __) => context.read<HomeStateManager>().setDragging(false),
-      childWhenDragging: Opacity(opacity: 0.3, child: tile),
+    final tile =
+        isGridView
+            ? _gridCard(
+              context,
+              kind: TileKind.pdf,
+              title: fileName,
+              subtitle: _date(context),
+              onTap: open,
+            )
+            : _listRow(
+              context,
+              kind: TileKind.pdf,
+              title: fileName,
+              subtitle: AppLocalizations.of(context).pdfTapToOpen,
+              onTap: open,
+            );
+
+    return _draggable(
+      context,
       child: tile,
+      dragging: tile,
+      title: fileName,
+      icon: Icons.picture_as_pdf_outlined,
     );
   }
 
@@ -637,30 +629,34 @@ class BlockNodeTile extends StatelessWidget {
   // ---------------------------------------------------------------------------
 
   Widget _buildBookmark(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     return AnyLinkPreview(
       link: node.blockContent.content!,
       displayDirection: UIDirection.uiDirectionHorizontal,
       showMultimedia: true,
       bodyMaxLines: 10,
       bodyTextOverflow: TextOverflow.ellipsis,
-      titleStyle: const TextStyle(
-        color: Colors.black,
-        fontWeight: FontWeight.bold,
-        fontSize: 15,
+      titleStyle: theme.textTheme.titleSmall?.copyWith(color: scheme.onSurface),
+      bodyStyle: theme.textTheme.bodySmall?.copyWith(
+        color: scheme.onSurfaceVariant,
       ),
-      bodyStyle: const TextStyle(color: Colors.grey, fontSize: 12),
-      errorBody: AppLocalizations.of(context).previewUnavailable,
-      errorTitle: AppLocalizations.of(context).previewUnavailable,
+      errorBody: l10n.previewUnavailable,
+      errorTitle: l10n.previewUnavailable,
       errorWidget: Container(
-        color: Colors.grey[300],
-        child: Text(AppLocalizations.of(context).previewError),
+        color: scheme.surfaceContainerHigh,
+        padding: const EdgeInsets.all(12),
+        child: Text(
+          l10n.previewError,
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
       ),
       errorImage: "https://google.com/",
       cache: const Duration(days: 7),
-      backgroundColor: Colors.grey[300],
-      borderRadius: 12,
-      removeElevation: false,
-      boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.grey)],
+      backgroundColor: scheme.surfaceContainerLow,
+      borderRadius: 14,
+      removeElevation: true,
       onTap: () {},
     );
   }
@@ -678,20 +674,22 @@ class _DragFeedback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Material(
       elevation: 6,
-      borderRadius: BorderRadius.circular(8),
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(12),
       child: Container(
         constraints: const BoxConstraints(maxWidth: 280),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: scheme.outlineVariant),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18),
+            Icon(icon, size: 18, color: scheme.onSurfaceVariant),
             const SizedBox(width: 10),
             Flexible(
               child: Text(
