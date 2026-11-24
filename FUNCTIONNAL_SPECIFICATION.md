@@ -166,6 +166,8 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-3.23** **Find and replace in the open note** (Ctrl/Cmd+F on desktop, a button on mobile): a bar searches the text of the note's blocks as the user types, highlights every occurrence, jumps to the next and previous one (Enter, Shift+Enter), shows the count, and has an optional case-sensitivity switch. A *Replace* field replaces the current occurrence or all of them in one step, as one undoable action (FR-3.6 when available; until then through the version history, FR-2.14). Code blocks are searched too; links and tags are replaced like any text and re-indexed when the note is saved. [x]
 
+**FR-3.23b** **Regular expressions and whole words in find and replace**: a switch makes the query a regular expression (an invalid one is shown as such, `$1`-style groups can be used in the replacement), another one matches whole words only. Off by default, the query is plain text. [ ]
+
 **FR-3.24** **Richer blocks.** Collapsible blocks (a heading or block folded with what follows or what it contains), tables and callouts are **not in v1**. [ ] **Later**
 
 ---
