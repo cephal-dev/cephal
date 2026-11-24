@@ -96,7 +96,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-2.8** Each block records creation and modification dates, visible on demand. [x] *(stored; no UI)*
 
-**FR-2.9** A block can carry optional custom properties (key/value). Properties are searchable and shown in a note's property panel. [~] *(property panel done; not searchable yet)*
+**FR-2.9** A block can carry optional custom properties (key/value). Properties are searchable and shown in a note's property panel. In the home search bar, `key:value` (or `key:"two words"`) followed by a space becomes a removable filter chip when a note uses that key: it keeps the notes whose property value contains the text (case ignored, key case ignored too); `key:` alone keeps the notes that have the property. After `key:` the values in use are suggested. Filters combine with each other and with tag filters (AND), limit the text search, and without text show the matching notes from every folder. The keys the app sets itself and the notes of the Templates folder are not searched. A `key:` whose key no note uses stays plain text. [x] *(properties are set on notes only; values are plain text)*
 
 **FR-2.10** Media blocks and notes can record a **source reference** (original URL or file name, and import date). [ ]
 

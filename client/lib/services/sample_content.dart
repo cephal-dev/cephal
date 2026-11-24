@@ -316,7 +316,10 @@ class SampleContent {
               'note of today in the Journal folder, made the first time; its '
               'title format is in the settings menu. The sliders button of a '
               'note gives it aliases, other names a link can use, and '
-              'properties of your own.',
+              'properties of your own. In the home search, type key:value and '
+              'a space (for example type:book or status:"in progress") to keep '
+              'only the notes with that property; key: alone keeps those that '
+              'have it, whatever its value.',
           'L\'épingle d\'une note ou d\'un dossier le met dans une rangée en haut '
               'de l\'accueil, quel que soit le dossier affiché ; fais glisser les '
               'éléments épinglés pour les ordonner. Le bouton calendrier de la '
@@ -324,7 +327,11 @@ class SampleContent {
               'Journal, créée la première fois ; le format de son titre est dans '
               'le menu des réglages. Le bouton à curseurs d\'une note lui donne '
               'des alias, d\'autres noms utilisables dans un lien, et des '
-              'propriétés à toi.',
+              'propriétés à toi. Dans la recherche de l\'accueil, tape '
+              'clé:valeur suivi d\'un espace (par exemple type:livre ou '
+              'statut:"en cours") pour ne garder que les notes qui ont cette '
+              'propriété ; clé: seul garde celles qui l\'ont, quelle que soit '
+              'sa valeur.',
         ),
       ),
       (BlockType.heading2, t('Templates', 'Modèles')),

@@ -1,14 +1,18 @@
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/models/property_filter.dart';
 import 'package:flutter/material.dart';
 
-/// Search field where tag filters sit as removable chips in front of the text
-/// (FR-6.5). Typing `#` suggests tags, see `TagSuggestions`.
+/// Search field where tag filters (FR-6.5) and property filters (FR-2.9)
+/// sit as removable chips in front of the text. Typing `#` suggests tags and
+/// `key:` suggests values, see `TagSuggestions`.
 class CephalSearchBar extends StatefulWidget {
   final String query;
   final List<String> tags;
   final ValueChanged<String> onChanged;
   final VoidCallback onSubmitted;
   final void Function(String tag) onRemoveTag;
+  final List<PropertyFilter> properties;
+  final void Function(PropertyFilter filter)? onRemoveProperty;
   final VoidCallback onClear;
 
   const CephalSearchBar({
@@ -18,6 +22,8 @@ class CephalSearchBar extends StatefulWidget {
     required this.onChanged,
     required this.onSubmitted,
     required this.onRemoveTag,
+    this.properties = const [],
+    this.onRemoveProperty,
     required this.onClear,
   });
 
@@ -57,7 +63,8 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final hasInput = widget.query.isNotEmpty || widget.tags.isNotEmpty;
+    final hasChips = widget.tags.isNotEmpty || widget.properties.isNotEmpty;
+    final hasInput = widget.query.isNotEmpty || hasChips;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -95,10 +102,25 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
                               context,
                             ).removeTagFilter(tag),
                           ),
+                        for (final filter in widget.properties)
+                          InputChip(
+                            key: ValueKey('property-chip-${filter.label}'),
+                            avatar: Icon(
+                              Icons.tune,
+                              size: 16,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            label: Text(filter.label),
+                            visualDensity: VisualDensity.compact,
+                            onDeleted:
+                                () => widget.onRemoveProperty?.call(filter),
+                            deleteButtonTooltipMessage: AppLocalizations.of(
+                              context,
+                            ).removePropertyFilter(filter.label),
+                          ),
                         SizedBox(
-                          // The whole bar is the field until tags take room.
-                          width:
-                              widget.tags.isEmpty ? constraints.maxWidth : 200,
+                          // The whole bar is the field until chips take room.
+                          width: hasChips ? 200 : constraints.maxWidth,
                           height: 46,
                           child: TextField(
                             expands: true,

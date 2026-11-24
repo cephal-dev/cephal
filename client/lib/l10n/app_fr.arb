@@ -276,5 +276,6 @@
   "breadcrumbMore": "Autres dossiers du chemin",
   "moreActions": "Plus",
   "emptyFolder": "Rien ici pour l'instant",
-  "emptyFolderHint": "Crée une note avec le bouton en bas à droite, ou glisse ici des notes et des dossiers."
+  "emptyFolderHint": "Crée une note avec le bouton en bas à droite, ou glisse ici des notes et des dossiers.",
+  "removePropertyFilter": "Retirer le filtre {filter}"
 }
