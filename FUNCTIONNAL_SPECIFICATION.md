@@ -416,6 +416,8 @@ Applies to every assistive feature (§7.2 and any later feature):
 
 **FR-14.3** Text scales with the system font size; colour contrast meets WCAG AA in both themes; interactive elements have accessible labels. [ ]
 
+**FR-14.4** **Side menu on wide windows:** on a window at least 840 logical pixels wide (desktop), the actions of the home screen (today's note, tasks, tags, trash, new folder, view, theme, backup, settings) are in a menu at the left, each with its name, instead of icons in the top bar, which keeps the folder path. The menu folds to a column of icons (names as tooltips) and unfolds from its top button; the choice is remembered. Narrow windows (phones) keep the icons in the top bar. [x]
+
 ---
 
 ## 15. Performance and scale

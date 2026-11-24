@@ -1693,6 +1693,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Used for the next days; the notes already made stay as they are.'**
   String get dailyTemplateHint;
+
+  /// No description provided for @sidebarFold.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold the menu'**
+  String get sidebarFold;
+
+  /// No description provided for @sidebarExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfold the menu'**
+  String get sidebarExpand;
+
+  /// No description provided for @sidebarToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s note'**
+  String get sidebarToday;
+
+  /// No description provided for @viewAsList.
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get viewAsList;
+
+  /// No description provided for @viewAsGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get viewAsGrid;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark theme'**
+  String get themeDark;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light theme'**
+  String get themeLight;
 }
 
 class _AppLocalizationsDelegate

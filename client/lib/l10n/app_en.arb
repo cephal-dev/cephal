@@ -409,5 +409,12 @@
   "dailyTemplateMenu": "Daily note template…",
   "dailyTemplateTitle": "Template of the daily note",
   "dailyTemplateNone": "None (one empty paragraph)",
-  "dailyTemplateHint": "Used for the next days; the notes already made stay as they are."
+  "dailyTemplateHint": "Used for the next days; the notes already made stay as they are.",
+  "sidebarFold": "Fold the menu",
+  "sidebarExpand": "Unfold the menu",
+  "sidebarToday": "Today's note",
+  "viewAsList": "List view",
+  "viewAsGrid": "Grid view",
+  "themeDark": "Dark theme",
+  "themeLight": "Light theme"
 }

@@ -291,6 +291,18 @@ class SampleContent {
               'que terminer la sélection.',
         ),
       ),
+      (BlockType.heading2, t('Side menu', 'Menu latéral')),
+      (
+        BlockType.paragraph,
+        t(
+          'On a wide window (desktop), the buttons of the home bar named in '
+              'these notes are in the menu at the left, with their names. Its '
+              'top button folds it to a column of icons.',
+          'Sur une fenêtre large (ordinateur), les boutons de la barre '
+              'd\'accueil cités dans ces notes sont dans le menu à gauche, avec '
+              'leur nom. Son bouton du haut le replie en une colonne d\'icônes.',
+        ),
+      ),
       (
         BlockType.heading2,
         t('Pins, daily note, aliases', 'Épingles, note du jour, alias'),

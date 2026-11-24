@@ -109,7 +109,8 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `formatters/` — `atom_delete.dart` (Backspace/Delete removes a link or reference as a unit), `header.dart` (`# `, `## `, `### `), `list.dart` (`- `), `enterkey.dart` (Enter creates a block)
 
 - **`client/lib/components/`** — Shared UI widgets
-  - `home_app_bar.dart`, `breadcrumb.dart`, `breadcrumb_item.dart` — app bar and folder breadcrumbs (drop targets)
+  - `home_app_bar.dart`, `breadcrumb.dart`, `breadcrumb_item.dart` — app bar and folder breadcrumbs (drop targets); `showActions: false` leaves the bar with the breadcrumb only
+  - `home_sidebar.dart` — the foldable menu at the left of the home screen on windows at least `HomeSidebar.minWidth` (840) wide (FR-14.4); it holds the bar's actions, `home.dart` picks one or the other with `HomeSidebar.fits`
   - `block_list_view.dart`, `block_node_tile.dart` — home list; folder → `ExpansionTile`, note → draggable tile, bookmark → `AnyLinkPreview`
   - `drop_zone.dart` — drop area for moving items to the root
   - `search_bar.dart`, `search_results.dart`, `search_result_tile.dart` — full-text search UI

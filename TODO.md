@@ -205,6 +205,7 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 ## 12. Internationalisation and accessibility (spec 14)
 
 - [x] FR-14.1 French and English UI: ARB files in `client/lib/l10n/` (`app_en.arb` is the template, `app_fr.arb`), generated `AppLocalizations`, system language with a manual override (language button in the home bar, saved with `shared_preferences`). Every new user-facing string goes in both ARB files (`test/l10n_test.dart` checks they match). Left in English on purpose: text stored as data (the `Inbox` folder, `Untitled` titles given to captured notes), the Markdown export and debug messages
+- [x] FR-14.4 Side menu on wide windows (`components/home_sidebar.dart`): from 840 px wide the home actions move from the bar to a menu at the left (names shown, folded to icons by its top button, state in `shared_preferences` as `sidebar_folded`); the bar keeps the breadcrumb and the back button; the backup and settings menus are shared with the bar (`CephalAppBar.backupMenuItems` / `settingsMenuItems`). **Not done:** the pinned items and the folder tree are not in the menu yet; the editor keeps its own bar
 - [ ] FR-14.3 Font scaling, WCAG AA contrast in both themes, accessible labels
 
 ## 13. Performance (spec 15)
