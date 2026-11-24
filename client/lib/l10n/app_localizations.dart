@@ -1445,8 +1445,200 @@ abstract class AppLocalizations {
   /// No description provided for @historyBeforeReplace.
   ///
   /// In en, this message translates to:
-  /// **'before a replace all'**
+  /// **'Before a replace all'**
   String get historyBeforeReplace;
+
+  /// No description provided for @pin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to the top'**
+  String get pin;
+
+  /// No description provided for @unpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get unpin;
+
+  /// No description provided for @pinnedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned (drag to reorder)'**
+  String get pinnedSection;
+
+  /// No description provided for @todayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s note (Ctrl/Cmd+D)'**
+  String get todayNote;
+
+  /// No description provided for @settingsMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsMenu;
+
+  /// No description provided for @dailyFormatMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Title of the daily note…'**
+  String get dailyFormatMenu;
+
+  /// No description provided for @dailyFormatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title of the daily note'**
+  String get dailyFormatTitle;
+
+  /// No description provided for @dailyFormatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Used for the next days; the notes already made keep their title.'**
+  String get dailyFormatHint;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @propertiesTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Aliases and properties'**
+  String get propertiesTooltip;
+
+  /// No description provided for @propertiesNeedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Type something in the note first: an empty note is not kept.'**
+  String get propertiesNeedText;
+
+  /// No description provided for @aliasesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Aliases'**
+  String get aliasesTitle;
+
+  /// No description provided for @aliasesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Other names of this note: [[an alias]] is a link to it.'**
+  String get aliasesHint;
+
+  /// No description provided for @aliasAddHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an alias'**
+  String get aliasAddHint;
+
+  /// No description provided for @aliasAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get aliasAdd;
+
+  /// No description provided for @aliasRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this alias (its links become unresolved)'**
+  String get aliasRemove;
+
+  /// No description provided for @aliasRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename the alias'**
+  String get aliasRenameTitle;
+
+  /// No description provided for @aliasRenameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The links written with it are rewritten.'**
+  String get aliasRenameHint;
+
+  /// No description provided for @aliasEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'An alias cannot be empty.'**
+  String get aliasEmpty;
+
+  /// No description provided for @aliasInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'An alias cannot hold [ or ].'**
+  String get aliasInvalid;
+
+  /// No description provided for @aliasAlreadyThisNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This is already the title or an alias of this note.'**
+  String get aliasAlreadyThisNote;
+
+  /// No description provided for @aliasTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Another note already has this title or alias.'**
+  String get aliasTaken;
+
+  /// No description provided for @aliasOf.
+  ///
+  /// In en, this message translates to:
+  /// **'alias of {title}'**
+  String aliasOf(String title);
+
+  /// No description provided for @propertiesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties'**
+  String get propertiesTitle;
+
+  /// No description provided for @propertiesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No property yet.'**
+  String get propertiesEmpty;
+
+  /// No description provided for @propertyAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a property'**
+  String get propertyAdd;
+
+  /// No description provided for @propertyEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the property'**
+  String get propertyEdit;
+
+  /// No description provided for @propertyDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the property'**
+  String get propertyDelete;
+
+  /// No description provided for @propertyKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get propertyKey;
+
+  /// No description provided for @propertyValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get propertyValue;
+
+  /// No description provided for @propertyKeyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the property a name.'**
+  String get propertyKeyEmpty;
+
+  /// No description provided for @propertyKeyTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This name is already used.'**
+  String get propertyKeyTaken;
 }
 
 class _AppLocalizationsDelegate

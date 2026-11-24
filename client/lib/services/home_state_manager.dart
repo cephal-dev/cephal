@@ -4,6 +4,7 @@ import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/pin_service.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/utils/search_tokens.dart';
@@ -28,6 +29,7 @@ class HomeStateManager with ChangeNotifier {
   Timer? _searchDebounce;
   final List<String> _activeTags = [];
   List<String> _tagSuggestions = [];
+  List<PinnedItem> _pinned = [];
 
   // GETTERS
   List<BlockNode> get nodes => _nodes;
@@ -42,6 +44,10 @@ class HomeStateManager with ChangeNotifier {
   bool get isDragging => _isDragging;
   List<String> get activeTags => List.unmodifiable(_activeTags);
   List<String> get tagSuggestions => _tagSuggestions;
+
+  /// The pinned notes and folders, in the order of their section (FR-4.10).
+  List<PinnedItem> get pinned => _pinned;
+  bool isPinned(String id) => _pinned.any((p) => p.id == id);
 
   /// Words to search for, once the `#tag` words are left out.
   String get searchText => SearchTokens.text(_searchQuery);
@@ -68,6 +74,7 @@ class HomeStateManager with ChangeNotifier {
     final blockContents = await BlockContentDatabase.instance
         .selectListBlockContent(blocks);
     _nodes = BlockNode.buildRootNodes(blocks, blockContents);
+    await _loadPins();
     notifyListeners();
   }
 
@@ -95,6 +102,7 @@ class HomeStateManager with ChangeNotifier {
       blockContents,
       rootParentId: folderId,
     );
+    await _loadPins();
     notifyListeners();
   }
 
@@ -151,6 +159,7 @@ class HomeStateManager with ChangeNotifier {
       for (final block in blocks)
         BlockNode.fromBlockAndContent(block, byBlock[block.id]!),
     ];
+    await _loadPins();
     notifyListeners();
   }
 
@@ -167,10 +176,67 @@ class HomeStateManager with ChangeNotifier {
           .selectListBlockContent(blocks);
       _nodes = BlockNode.buildRootNodes(blocks, blockContents);
       debugPrint('Built ${_nodes.length} root nodes');
+      await _loadPins();
       notifyListeners();
     } else {
       await _refreshFolder(_folderStack.last.id);
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pinned items (FR-4.10)
+  // ---------------------------------------------------------------------------
+
+  Future<void> _loadPins() async {
+    try {
+      _pinned = await PinService.instance.list();
+    } catch (e) {
+      debugPrint('Loading the pinned items failed: $e');
+    }
+  }
+
+  /// Pins [id] at the end of the section, or takes its pin away.
+  Future<void> togglePin(String id) async {
+    if (isPinned(id)) {
+      await PinService.instance.unpin(id);
+    } else {
+      await PinService.instance.pin(id);
+    }
+    await _loadPins();
+    notifyListeners();
+  }
+
+  /// Moves the pinned item at [oldIndex] to [newIndex] (indexes as given by
+  /// `onReorderItem`: [newIndex] is already where it lands).
+  Future<void> reorderPins(int oldIndex, int newIndex) async {
+    if (oldIndex == newIndex) return;
+    final items = List<PinnedItem>.of(_pinned);
+    final moved = items.removeAt(oldIndex);
+    items.insert(newIndex.clamp(0, items.length), moved);
+    _pinned = items;
+    notifyListeners();
+    await PinService.instance.reorder([for (final p in items) p.id]);
+    await _loadPins();
+    notifyListeners();
+  }
+
+  /// Shows the folder [folderId], with its parents in the breadcrumb, from
+  /// wherever the home screen is (a pinned folder, the Journal).
+  Future<void> openFolderById(String folderId) async {
+    final chain = <BlockNode>[];
+    String? id = folderId;
+    while (id != null) {
+      final block = await BlockDatabase.instance.getBlockById(id);
+      if (block == null || block.type.name != 'folder') break;
+      final content = await BlockContentDatabase.instance.selectBlockContent(
+        id,
+      );
+      chain.insert(0, BlockNode.fromBlockAndContent(block, content));
+      id = block.parentId;
+    }
+    if (chain.isEmpty) return;
+    if (_activeTags.isNotEmpty || _searchQuery.isNotEmpty) clearSearch();
+    await loadFolderWithChain(chain);
   }
 
   /// Moves [node] and everything under it to the trash (FR-2.13); the files

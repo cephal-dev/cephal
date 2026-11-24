@@ -1,6 +1,7 @@
 import 'package:Cephal/models/backlink.dart';
 import 'package:Cephal/services/block_text_events.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/utils/block_parser.dart';
@@ -219,6 +220,9 @@ class LinkDatabase {
       WHERE b.type = 'note' AND bc.content IS NOT NULL AND bc.content != ''
     ''');
     final idByTitle = {
+      // An alias resolves too (FR-6.8); a title wins over an alias.
+      for (final (id, alias) in await NoteAliases.all(db))
+        NoteTitles.normalize(alias): id,
       for (final row in rows)
         NoteTitles.normalize(row['title'] as String): row['id'] as String,
     };
@@ -268,8 +272,18 @@ class LinkDatabase {
   /// Blocks in other notes that mention [title] as plain text (FR-5.9), with
   /// the same shape as backlinks. The title block of a note is left out:
   /// turning it into a link would rename that note.
-  Future<List<Backlink>> getMentions(String noteId, String title) async =>
-      mentionsFor(await database, noteId, title);
+  Future<List<Backlink>> getMentions(String noteId, String title) async {
+    final db = await database;
+    final seen = <String>{};
+    final all = <Backlink>[];
+    // The note's aliases are mentions of it too (FR-6.8).
+    for (final name in [title, ...await NoteAliases.of(db, noteId)]) {
+      for (final m in await mentionsFor(db, noteId, name)) {
+        if (seen.add(m.sourceBlockId)) all.add(m);
+      }
+    }
+    return all;
+  }
 
   static Future<List<Backlink>> mentionsFor(
     DatabaseExecutor db,
@@ -310,11 +324,27 @@ class LinkDatabase {
   }
 
   /// Links the mentions of [noteTitle] in a block, and tells the open editors.
-  Future<void> linkMention(String blockId, String noteTitle) async {
+  ///
+  /// With [noteId], the mentions of its aliases are linked too, each written
+  /// as it is (`[[Alias]]`); the longest names go first, so that a name
+  /// inside a longer one is not linked on its own.
+  Future<void> linkMention(
+    String blockId,
+    String noteTitle, {
+    String? noteId,
+  }) async {
     final db = await database;
-    final text = await db.transaction(
-      (txn) => linkMentionsInBlock(txn, blockId, noteTitle),
-    );
+    final text = await db.transaction((txn) async {
+      final names = [
+        noteTitle,
+        if (noteId != null) ...await NoteAliases.of(txn, noteId),
+      ]..sort((a, b) => b.length.compareTo(a.length));
+      String? last;
+      for (final name in names) {
+        last = await linkMentionsInBlock(txn, blockId, name) ?? last;
+      }
+      return last;
+    });
     if (text != null) BlockTextEvents.emit(BlockTextChanged(blockId, text));
   }
 }

@@ -291,6 +291,30 @@ class SampleContent {
               'que terminer la sélection.',
         ),
       ),
+      (
+        BlockType.heading2,
+        t('Pins, daily note, aliases', 'Épingles, note du jour, alias'),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'The pin of a note or folder puts it in a row at the top of the home '
+              'screen, whatever folder is shown; drag the pinned items to order '
+              'them. The calendar button of the home bar (Ctrl/Cmd+D) opens the '
+              'note of today in the Journal folder, made the first time; its '
+              'title format is in the settings menu. The sliders button of a '
+              'note gives it aliases, other names a link can use, and '
+              'properties of your own.',
+          'L\'épingle d\'une note ou d\'un dossier le met dans une rangée en haut '
+              'de l\'accueil, quel que soit le dossier affiché ; fais glisser les '
+              'éléments épinglés pour les ordonner. Le bouton calendrier de la '
+              'barre d\'accueil (Ctrl/Cmd+D) ouvre la note du jour dans le dossier '
+              'Journal, créée la première fois ; le format de son titre est dans '
+              'le menu des réglages. Le bouton à curseurs d\'une note lui donne '
+              'des alias, d\'autres noms utilisables dans un lien, et des '
+              'propriétés à toi.',
+        ),
+      ),
       (BlockType.heading2, t('Find and replace', 'Rechercher et remplacer')),
       (
         BlockType.paragraph,

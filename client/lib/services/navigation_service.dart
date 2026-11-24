@@ -5,6 +5,7 @@ import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
+import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
@@ -104,6 +105,17 @@ class NavigationService {
   });
 
   final _quickNote = OneAtATime();
+
+  /// Opens the note of today (FR-4.11), making it (and the Journal folder) the
+  /// first time. Ignored while it is being opened.
+  Future<void> openDailyNote(BuildContext context) => _daily.run(() async {
+    final locale = Localizations.localeOf(context).languageCode;
+    final id = await DailyNoteService.instance.today(locale: locale);
+    if (!context.mounted) return;
+    await openNoteById(context, id);
+  });
+
+  final _daily = OneAtATime();
 
   /// Opens the note [noteId] wherever it lives (any folder).
   Future<void> openNoteById(BuildContext context, String noteId) async {

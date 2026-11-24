@@ -6,6 +6,7 @@ import 'package:Cephal/components/fab.dart';
 import 'package:Cephal/components/folder_creation_dialog.dart';
 import 'package:Cephal/components/home_app_bar.dart';
 import 'package:Cephal/components/import_drop_region.dart';
+import 'package:Cephal/components/pinned_section.dart';
 import 'package:Cephal/components/search_bar.dart';
 import 'package:Cephal/components/search_results.dart';
 import 'package:Cephal/components/tag_suggestions.dart';
@@ -13,6 +14,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/pin_service.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/markdown_importer.dart';
 import 'package:Cephal/services/media_picker_service.dart';
@@ -27,6 +29,7 @@ import 'package:share_handler/share_handler.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:quick_actions/quick_actions.dart';
 
@@ -62,6 +65,11 @@ class _HomePageState extends State<HomePage> {
     // Ctrl/Cmd+N works from anywhere on desktop, whatever has the focus.
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
       _quickNoteShortcut = QuickNoteShortcut(_quickNote)..attach();
+      _dailyNoteShortcut = QuickNoteShortcut(
+        _dailyNote,
+        key: LogicalKeyboardKey.keyD,
+        commandOnlyOnMac: true,
+      )..attach();
     }
   }
 
@@ -108,6 +116,7 @@ class _HomePageState extends State<HomePage> {
   static const _newNoteShortcut = 'new_note';
 
   QuickNoteShortcut? _quickNoteShortcut;
+  QuickNoteShortcut? _dailyNoteShortcut;
 
   /// Long-press on the app icon offers "New note", which opens an empty note
   /// in the Inbox (Android and iOS).
@@ -138,6 +147,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _quickNote() => navigationService.quickNote(context);
+
+  /// Ctrl/Cmd+D: the note of today (FR-4.11), only from the home screen's
+  /// route so that a dialog or an open note keeps the key.
+  Future<void> _dailyNote() async {
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    await navigationService.openDailyNote(context);
+  }
 
   /// Saves content shared from another app into the Inbox (FR-9.2).
   Future<void> _onShared(SharedMedia media) async {
@@ -227,6 +243,18 @@ class _HomePageState extends State<HomePage> {
   }
 
   // ---------------------------------------------------------------------------
+  // Pinned items (FR-4.10)
+  // ---------------------------------------------------------------------------
+
+  Future<void> _openPinned(PinnedItem item) async {
+    if (item.isFolder) {
+      await stateManager.openFolderById(item.id);
+    } else {
+      await navigationService.openNoteById(context, item.id);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Folder creation
   // ---------------------------------------------------------------------------
 
@@ -260,6 +288,7 @@ class _HomePageState extends State<HomePage> {
             appBar: CephalAppBar(
               stateManager: stateManager,
               onCreateFolder: () => _showCreateFolderDialog(context),
+              onOpenToday: () => navigationService.openDailyNote(context),
             ),
             body: Column(
               children: [
@@ -289,6 +318,13 @@ class _HomePageState extends State<HomePage> {
                           )
                           : Column(
                             children: [
+                              PinnedSection(
+                                items: stateManager.pinned,
+                                onOpen: _openPinned,
+                                onUnpin:
+                                    (item) => stateManager.togglePin(item.id),
+                                onReorder: stateManager.reorderPins,
+                              ),
                               DropZone(
                                 nodes: stateManager.nodes,
                                 onDroppedToRoot: stateManager.onDroppedToRoot,
@@ -328,6 +364,12 @@ class _HomePageState extends State<HomePage> {
                                     onFolderTap:
                                         (folder) => navigationService
                                             .navigateToFolder(folder),
+                                    pinnedIds: {
+                                      for (final p in stateManager.pinned) p.id,
+                                    },
+                                    onTogglePin:
+                                        (node) =>
+                                            stateManager.togglePin(node.id),
                                   ),
                                 ),
                               ),
@@ -386,6 +428,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     TaskReminders.current?.onOpenNote = null;
     _quickNoteShortcut?.detach();
+    _dailyNoteShortcut?.detach();
     shareHandlerService.dispose();
     super.dispose();
   }

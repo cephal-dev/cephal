@@ -905,5 +905,108 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get historyBeforeReplace => 'avant un « Tout remplacer »';
+  String get historyBeforeReplace => 'Avant un « Tout remplacer »';
+
+  @override
+  String get pin => 'Épingler en haut';
+
+  @override
+  String get unpin => 'Désépingler';
+
+  @override
+  String get pinnedSection => 'Épinglés (glisser pour réordonner)';
+
+  @override
+  String get todayNote => 'Note du jour (Ctrl/Cmd+D)';
+
+  @override
+  String get settingsMenu => 'Réglages';
+
+  @override
+  String get dailyFormatMenu => 'Titre de la note du jour…';
+
+  @override
+  String get dailyFormatTitle => 'Titre de la note du jour';
+
+  @override
+  String get dailyFormatHint =>
+      'Utilisé pour les jours suivants ; les notes déjà créées gardent leur titre.';
+
+  @override
+  String get save => 'Enregistrer';
+
+  @override
+  String get propertiesTooltip => 'Alias et propriétés';
+
+  @override
+  String get propertiesNeedText =>
+      'Écris d\'abord quelque chose dans la note : une note vide n\'est pas gardée.';
+
+  @override
+  String get aliasesTitle => 'Alias';
+
+  @override
+  String get aliasesHint =>
+      'Autres noms de cette note : [[un alias]] est un lien vers elle.';
+
+  @override
+  String get aliasAddHint => 'Ajouter un alias';
+
+  @override
+  String get aliasAdd => 'Ajouter';
+
+  @override
+  String get aliasRemove =>
+      'Retirer cet alias (ses liens ne mènent plus nulle part)';
+
+  @override
+  String get aliasRenameTitle => 'Renommer l\'alias';
+
+  @override
+  String get aliasRenameHint => 'Les liens écrits avec lui sont réécrits.';
+
+  @override
+  String get aliasEmpty => 'Un alias ne peut pas être vide.';
+
+  @override
+  String get aliasInvalid => 'Un alias ne peut pas contenir [ ou ].';
+
+  @override
+  String get aliasAlreadyThisNote =>
+      'C\'est déjà le titre ou un alias de cette note.';
+
+  @override
+  String get aliasTaken => 'Une autre note a déjà ce titre ou cet alias.';
+
+  @override
+  String aliasOf(String title) {
+    return 'alias de $title';
+  }
+
+  @override
+  String get propertiesTitle => 'Propriétés';
+
+  @override
+  String get propertiesEmpty => 'Aucune propriété pour l\'instant.';
+
+  @override
+  String get propertyAdd => 'Ajouter une propriété';
+
+  @override
+  String get propertyEdit => 'Modifier la propriété';
+
+  @override
+  String get propertyDelete => 'Supprimer la propriété';
+
+  @override
+  String get propertyKey => 'Nom';
+
+  @override
+  String get propertyValue => 'Valeur';
+
+  @override
+  String get propertyKeyEmpty => 'Donne un nom à la propriété.';
+
+  @override
+  String get propertyKeyTaken => 'Ce nom est déjà utilisé.';
 }

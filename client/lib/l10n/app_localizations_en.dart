@@ -901,5 +901,107 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get historyBeforeReplace => 'before a replace all';
+  String get historyBeforeReplace => 'Before a replace all';
+
+  @override
+  String get pin => 'Pin to the top';
+
+  @override
+  String get unpin => 'Unpin';
+
+  @override
+  String get pinnedSection => 'Pinned (drag to reorder)';
+
+  @override
+  String get todayNote => 'Today\'s note (Ctrl/Cmd+D)';
+
+  @override
+  String get settingsMenu => 'Settings';
+
+  @override
+  String get dailyFormatMenu => 'Title of the daily note…';
+
+  @override
+  String get dailyFormatTitle => 'Title of the daily note';
+
+  @override
+  String get dailyFormatHint =>
+      'Used for the next days; the notes already made keep their title.';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get propertiesTooltip => 'Aliases and properties';
+
+  @override
+  String get propertiesNeedText =>
+      'Type something in the note first: an empty note is not kept.';
+
+  @override
+  String get aliasesTitle => 'Aliases';
+
+  @override
+  String get aliasesHint =>
+      'Other names of this note: [[an alias]] is a link to it.';
+
+  @override
+  String get aliasAddHint => 'Add an alias';
+
+  @override
+  String get aliasAdd => 'Add';
+
+  @override
+  String get aliasRemove => 'Remove this alias (its links become unresolved)';
+
+  @override
+  String get aliasRenameTitle => 'Rename the alias';
+
+  @override
+  String get aliasRenameHint => 'The links written with it are rewritten.';
+
+  @override
+  String get aliasEmpty => 'An alias cannot be empty.';
+
+  @override
+  String get aliasInvalid => 'An alias cannot hold [ or ].';
+
+  @override
+  String get aliasAlreadyThisNote =>
+      'This is already the title or an alias of this note.';
+
+  @override
+  String get aliasTaken => 'Another note already has this title or alias.';
+
+  @override
+  String aliasOf(String title) {
+    return 'alias of $title';
+  }
+
+  @override
+  String get propertiesTitle => 'Properties';
+
+  @override
+  String get propertiesEmpty => 'No property yet.';
+
+  @override
+  String get propertyAdd => 'Add a property';
+
+  @override
+  String get propertyEdit => 'Edit the property';
+
+  @override
+  String get propertyDelete => 'Delete the property';
+
+  @override
+  String get propertyKey => 'Name';
+
+  @override
+  String get propertyValue => 'Value';
+
+  @override
+  String get propertyKeyEmpty => 'Give the property a name.';
+
+  @override
+  String get propertyKeyTaken => 'This name is already used.';
 }

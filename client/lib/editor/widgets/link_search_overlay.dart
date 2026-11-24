@@ -71,13 +71,30 @@ class _LinkSearchOverlayState extends State<LinkSearchOverlay> {
                     itemBuilder: (context, index) {
                       final s = _suggestions[index];
                       return ListTile(
-                        leading: const Icon(Icons.article_outlined, size: 18),
+                        leading: Icon(
+                          s.aliasOf != null
+                              ? Icons.alternate_email
+                              : Icons.article_outlined,
+                          size: 18,
+                        ),
                         title: Text(
                           s.noteTitle,
                           style: const TextStyle(fontSize: 14),
                         ),
                         subtitle:
-                            s.snippet != null && s.snippet!.isNotEmpty
+                            s.aliasOf != null
+                                ? Text(
+                                  AppLocalizations.of(
+                                    context,
+                                  ).aliasOf(s.aliasOf!),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey[600],
+                                  ),
+                                )
+                                : s.snippet != null && s.snippet!.isNotEmpty
                                 ? Text(
                                   s.snippet!,
                                   maxLines: 1,

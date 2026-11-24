@@ -5,6 +5,8 @@ import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 
+import 'package:Cephal/services/database/note_aliases.dart';
+import 'package:Cephal/services/database/note_titles.dart';
 import 'package:sqflite/sqflite.dart';
 
 class BlockContentDatabase {
@@ -452,10 +454,43 @@ class BlockContentDatabase {
           .toList();
     }
 
+    // Aliases that hold the query come first, listed with their note.
+    final wanted = NoteTitles.normalize(query);
+    final suggestions = <NoteLinkSuggestion>[];
+    final aliases = [
+      for (final (id, alias) in await NoteAliases.all(db))
+        if (id != excludeNoteId && NoteTitles.normalize(alias).contains(wanted))
+          (id, alias),
+    ]..sort((a, b) {
+      // Those that start with the query before the others.
+      final aStarts = NoteTitles.normalize(a.$2).startsWith(wanted) ? 0 : 1;
+      final bStarts = NoteTitles.normalize(b.$2).startsWith(wanted) ? 0 : 1;
+      return aStarts != bStarts ? aStarts - bStarts : a.$2.compareTo(b.$2);
+    });
+    if (aliases.isNotEmpty) {
+      final titles = {
+        for (final r in await db.query(
+          'block_content',
+          columns: ['block_id', 'content'],
+          where: 'block_id IN (${List.filled(aliases.length, '?').join(', ')})',
+          whereArgs: [for (final (id, _) in aliases) id],
+        ))
+          r['block_id'] as String: (r['content'] as String?) ?? '',
+      };
+      for (final (id, alias) in aliases.take(5)) {
+        suggestions.add(
+          NoteLinkSuggestion(
+            noteId: id,
+            noteTitle: alias,
+            aliasOf: titles[id] ?? '',
+          ),
+        );
+      }
+    }
+
     // Re-use FTS results and deduplicate by note in Dart.
     final ftsResults = await searchBlocks(query);
     final seen = <String>{};
-    final suggestions = <NoteLinkSuggestion>[];
     for (final r in ftsResults) {
       // Only notes can be linked: a file found by its text is not a note.
       if (r.blockType == BlockType.image.name ||
