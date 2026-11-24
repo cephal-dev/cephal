@@ -420,5 +420,7 @@
   "breadcrumbMore": "Other folders of the path",
   "moreActions": "More",
   "emptyFolder": "Nothing here yet",
-  "emptyFolderHint": "Create a note with the button at the bottom right, or drag notes and folders here."
+  "emptyFolderHint": "Create a note with the button at the bottom right, or drag notes and folders here.",
+  "removePropertyFilter": "Remove the filter {filter}",
+  "@removePropertyFilter": {"placeholders": {"filter": {"type": "String"}}}
 }

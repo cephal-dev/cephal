@@ -1074,4 +1074,9 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get emptyFolderHint =>
       'Crée une note avec le bouton en bas à droite, ou glisse ici des notes et des dossiers.';
+
+  @override
+  String removePropertyFilter(String filter) {
+    return 'Retirer le filtre $filter';
+  }
 }

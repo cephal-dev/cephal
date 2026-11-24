@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/models/property_filter.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/property_search.dart';
 import 'package:Cephal/services/pin_service.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/tag_database.dart';
@@ -29,6 +31,8 @@ class HomeStateManager with ChangeNotifier {
   Timer? _searchDebounce;
   final List<String> _activeTags = [];
   List<String> _tagSuggestions = [];
+  final List<PropertyFilter> _activeProperties = [];
+  List<PropertyFilter> _propertySuggestions = [];
   List<PinnedItem> _pinned = [];
 
   // GETTERS
@@ -45,6 +49,16 @@ class HomeStateManager with ChangeNotifier {
   List<String> get activeTags => List.unmodifiable(_activeTags);
   List<String> get tagSuggestions => _tagSuggestions;
 
+  /// The `key:value` filters of the search bar (FR-2.9).
+  List<PropertyFilter> get activeProperties =>
+      List.unmodifiable(_activeProperties);
+
+  /// Filters offered for the `key:` word being typed.
+  List<PropertyFilter> get propertySuggestions => _propertySuggestions;
+
+  bool get _hasFilters =>
+      _activeTags.isNotEmpty || _activeProperties.isNotEmpty;
+
   /// The pinned notes and folders, in the order of their section (FR-4.10).
   List<PinnedItem> get pinned => _pinned;
   bool isPinned(String id) => _pinned.any((p) => p.id == id);
@@ -52,8 +66,8 @@ class HomeStateManager with ChangeNotifier {
   /// Words to search for, once the `#tag` words are left out.
   String get searchText => SearchTokens.text(_searchQuery);
 
-  /// Anything typed or filtered in the search bar (text and/or tags).
-  bool get hasSearchInput => _searchQuery.isNotEmpty || _activeTags.isNotEmpty;
+  /// Anything typed or filtered in the search bar (text, tags, properties).
+  bool get hasSearchInput => _searchQuery.isNotEmpty || _hasFilters;
 
   /// Full-text results are shown (otherwise the home list, tag-filtered or not).
   bool get isTextSearch => searchText.isNotEmpty;
@@ -120,8 +134,43 @@ class HomeStateManager with ChangeNotifier {
     await _filtersChanged();
   }
 
+  /// Adds a property filter (FR-2.9): like tags, several filters must all
+  /// hold, and they limit the text search or, without text, show the
+  /// matching notes from every folder.
+  Future<void> addPropertyFilter(PropertyFilter filter) async {
+    if (_activeProperties.contains(filter)) return;
+    _activeProperties.add(filter);
+    await _filtersChanged();
+  }
+
+  Future<void> removePropertyFilter(PropertyFilter filter) async {
+    if (!_activeProperties.remove(filter)) return;
+    await _filtersChanged();
+  }
+
+  /// A property suggestion was picked: the `key:...` being typed becomes a
+  /// filter.
+  Future<void> selectPropertySuggestion(PropertyFilter filter) async {
+    _searchQuery = SearchTokens.dropProperty(_searchQuery);
+    await addPropertyFilter(filter);
+  }
+
+  /// The ids of the notes passing every tag and property filter.
+  Future<Set<String>> _filteredNoteIds() async {
+    Set<String>? ids;
+    if (_activeTags.isNotEmpty) {
+      ids = await TagDatabase.instance.getNoteIdsForTags(_activeTags);
+    }
+    if (_activeProperties.isNotEmpty && (ids == null || ids.isNotEmpty)) {
+      final byProperty = await PropertySearch.noteIds(_activeProperties);
+      ids = ids == null ? byProperty : ids.intersection(byProperty);
+    }
+    return ids ?? {};
+  }
+
   Future<void> _filtersChanged() async {
     _tagSuggestions = [];
+    _propertySuggestions = [];
     if (isTextSearch) {
       _runSearch(immediately: true);
     } else {
@@ -138,15 +187,24 @@ class HomeStateManager with ChangeNotifier {
     await addTagFilter(tag);
   }
 
-  /// Enter in the search bar accepts the first tag suggestion, if any.
+  /// Enter in the search bar accepts the first suggestion, if any, or turns
+  /// the `key:value` being typed into a filter when the key exists.
   Future<void> submitSearch() async {
     if (_tagSuggestions.isNotEmpty) {
       await selectTagSuggestion(_tagSuggestions.first);
+    } else if (_propertySuggestions.isNotEmpty) {
+      await selectPropertySuggestion(_propertySuggestions.first);
+    } else {
+      final typing = SearchTokens.typingProperty(_searchQuery);
+      if (typing == null) return;
+      final key = await PropertySearch.existingKey(typing.key);
+      if (key == null) return;
+      await selectPropertySuggestion(PropertyFilter(key, typing.value));
     }
   }
 
-  Future<void> _loadTagFiltered() async {
-    final ids = await TagDatabase.instance.getNoteIdsForTags(_activeTags);
+  Future<void> _loadFiltered() async {
+    final ids = await _filteredNoteIds();
     final blocks = [
       for (final block in await BlockDatabase.instance.listHomeBlocks())
         if (ids.contains(block.id)) block,
@@ -164,7 +222,7 @@ class HomeStateManager with ChangeNotifier {
   }
 
   Future<void> refreshCurrentView() async {
-    if (_activeTags.isNotEmpty) return _loadTagFiltered();
+    if (_hasFilters) return _loadFiltered();
     debugPrint(
       'Refreshing current view - folder stack empty: ${_folderStack.isEmpty}',
     );
@@ -235,7 +293,7 @@ class HomeStateManager with ChangeNotifier {
       id = block.parentId;
     }
     if (chain.isEmpty) return;
-    if (_activeTags.isNotEmpty || _searchQuery.isNotEmpty) clearSearch();
+    if (hasSearchInput) clearSearch();
     await loadFolderWithChain(chain);
   }
 
@@ -267,6 +325,7 @@ class HomeStateManager with ChangeNotifier {
     _searchQuery = query;
     _searchDebounce?.cancel();
     _updateTagSuggestions(query);
+    _updatePropertySuggestions(query);
 
     if (!isTextSearch) {
       _searchResults = [];
@@ -284,17 +343,17 @@ class HomeStateManager with ChangeNotifier {
 
     Future<void> search() async {
       final text = searchText;
-      final tags = List<String>.of(_activeTags);
-      final noteIds =
-          tags.isEmpty
-              ? null
-              : await TagDatabase.instance.getNoteIdsForTags(tags);
+      final filters = _activeTags.length + _activeProperties.length;
+      final noteIds = _hasFilters ? await _filteredNoteIds() : null;
       final results = await BlockContentDatabase.instance.searchBlocks(
         text,
         noteIds: noteIds,
       );
       // The input moved on while the query ran: a newer search owns the state.
-      if (text != searchText || tags.length != _activeTags.length) return;
+      if (text != searchText ||
+          filters != _activeTags.length + _activeProperties.length) {
+        return;
+      }
       _searchResults =
           results
               .map(
@@ -351,11 +410,52 @@ class HomeStateManager with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Empties the search bar: text and tag filters.
+  /// Suggests filters for the `key:value` being typed when the key is in
+  /// use, and turns a finished `key:value ` into a filter.
+  Future<void> _updatePropertySuggestions(String query) async {
+    final typing = SearchTokens.typingProperty(query);
+    final finished = SearchTokens.finishedProperty(query);
+    if (typing == null && finished == null) {
+      if (_propertySuggestions.isNotEmpty) {
+        _propertySuggestions = [];
+        notifyListeners();
+      }
+      return;
+    }
+
+    final key = await PropertySearch.existingKey((typing ?? finished)!.key);
+    if (query != _searchQuery) return; // stale
+    if (key == null) {
+      if (_propertySuggestions.isNotEmpty) {
+        _propertySuggestions = [];
+        notifyListeners();
+      }
+      return;
+    }
+
+    if (finished != null) {
+      _searchQuery = SearchTokens.dropProperty(query);
+      await addPropertyFilter(PropertyFilter(key, finished.value));
+      return;
+    }
+
+    final values = await PropertySearch.values(key, typed: typing!.value);
+    if (query != _searchQuery) return; // stale
+    _propertySuggestions =
+        [
+          if (typing.value.isEmpty) PropertyFilter(key),
+          for (final v in values) PropertyFilter(key, v),
+        ].where((f) => !_activeProperties.contains(f)).take(8).toList();
+    notifyListeners();
+  }
+
+  /// Empties the search bar: text, tag and property filters.
   void clearSearch() {
     _searchDebounce?.cancel();
-    final hadTags = _activeTags.isNotEmpty;
+    final hadTags = _hasFilters;
     _activeTags.clear();
+    _activeProperties.clear();
+    _propertySuggestions = [];
     _searchQuery = "";
     _tagSuggestions = [];
     _isSearching = false;

@@ -326,12 +326,16 @@ class _HomePageState extends State<HomePage> {
                   onChanged: stateManager.onSearchChanged,
                   onSubmitted: stateManager.submitSearch,
                   onRemoveTag: stateManager.removeTagFilter,
+                  properties: stateManager.activeProperties,
+                  onRemoveProperty: stateManager.removePropertyFilter,
                   onClear: stateManager.clearSearch,
                 ),
                 const AutoBackupBanner(),
                 TagSuggestions(
                   tags: stateManager.tagSuggestions,
                   onSelected: stateManager.selectTagSuggestion,
+                  properties: stateManager.propertySuggestions,
+                  onPropertySelected: stateManager.selectPropertySuggestion,
                 ),
                 Expanded(
                   child:

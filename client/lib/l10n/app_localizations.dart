@@ -1759,6 +1759,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create a note with the button at the bottom right, or drag notes and folders here.'**
   String get emptyFolderHint;
+
+  /// No description provided for @removePropertyFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the filter {filter}'**
+  String removePropertyFilter(String filter);
 }
 
 class _AppLocalizationsDelegate
