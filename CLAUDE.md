@@ -95,6 +95,10 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `database/note_aliases.dart` — aliases (FR-6.8): `NoteTitles.findNoteByTitle` and `LinkDatabase.getNoteIdsByTitles` resolve them, so titles and aliases share one name space; UI `components/note_properties_sheet.dart` (sliders button of the editor), which also edits the user's properties (FR-2.9)
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
+- **`client/lib/graph/`** — graph views (FR-8.x), drawn by the app, no library
+  - `graph_model.dart` (`NoteGraph`, `GraphNode` note or tag, id `tag:<tag>` for tags; `GraphEdge` link / reference / tag), `graph_service.dart` (`GraphService.local`: links and references walked both ways, one or two levels, tags shown but not walked; `GraphService.global` with `GraphFilter`, sampled above `sampleSize` (500) nodes, templates left out)
+  - `force_layout.dart` — `ForceLayout.run` (Fruchterman–Reingold, deterministic, a fixed centre, starts from the previous places), `compute` runs it in an isolate (FR-8.5); `graph_parts.dart` — `layoutInputFor`, the kind chips and the selection card
+  - `graph_view.dart` — `GraphView` (custom painter, pan / pinch / wheel zoom, tap to select, hover, animated moves; `GraphViewState.screenPositionOf` for tests); `local_graph_page.dart` — `LocalGraphPage`, opened by the hub button of the editor; tests pass `layout:` to run the layout inline
 - **`client/lib/semantic/`** — semantic search (FR-7.8 to FR-7.14), off by default
   - `bert.dart` (bge-micro forward pass in plain Dart, SIMD, checked equal to onnxruntime), `safetensors.dart` (weights, F16 / F32), `wordpiece.dart` (BERT uncased tokenizer), `semantic_text.dart` (text as the model reads it)
   - `embedder.dart` — `LocalEmbedder` (same isolate, tests and tools) and `IsolateEmbedder` (the app: a long-lived background isolate)

@@ -1212,4 +1212,109 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get matchWordsTooltip => 'Trouvée par ses mots';
+
+  @override
+  String get localGraphTooltip => 'Graphe local';
+
+  @override
+  String get localGraphTitle => 'Graphe local';
+
+  @override
+  String get globalGraphTitle => 'Graphe';
+
+  @override
+  String graphDepth(int levels) {
+    String _temp0 = intl.Intl.pluralLogic(
+      levels,
+      locale: localeName,
+      other: '$levels niveaux',
+      one: '1 niveau',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get graphLinks => 'Liens';
+
+  @override
+  String get graphReferences => 'Références';
+
+  @override
+  String get graphTags => 'Tags';
+
+  @override
+  String get graphNoLinks =>
+      'Pas encore de liens : reliez cette note à d\'autres avec [[ ]], ou donnez-lui un tag.';
+
+  @override
+  String get graphOpen => 'Ouvrir';
+
+  @override
+  String get graphCentre => 'Centrer ici';
+
+  @override
+  String get graphNeighbours => 'Voisines';
+
+  @override
+  String graphConnections(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count connexions',
+      one: '1 connexion',
+      zero: 'Aucune connexion',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String graphSemantics(int notes, int edges) {
+    return 'Graphe de $notes notes et $edges connexions';
+  }
+
+  @override
+  String get graphPreviousCentre => 'Centre précédent';
+
+  @override
+  String graphSampled(int shown, int total) {
+    return 'Les $shown notes les plus liées sur $total';
+  }
+
+  @override
+  String graphNoteCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes',
+      one: '1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get graphTimeAny => 'Toutes dates';
+
+  @override
+  String get graphTimeWeek => '7 derniers jours';
+
+  @override
+  String get graphTimeMonth => '30 derniers jours';
+
+  @override
+  String get graphTimeYear => 'Depuis un an';
+
+  @override
+  String get graphTagFilter => 'Tags';
+
+  @override
+  String get graphTagFilterTitle => 'Montrer les notes qui ont ces tags';
+
+  @override
+  String get graphEmpty => 'Aucune note ne correspond à ces filtres.';
+
+  @override
+  String get graphClearFilters => 'Effacer les filtres';
+
+  @override
+  String get graphApply => 'Appliquer';
 }
