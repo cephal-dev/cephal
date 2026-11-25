@@ -1,0 +1,194 @@
+# Cephal file formats
+
+Cephal keeps your notes in open formats so that they stay readable for years, with or without Cephal (FR-11.7). This document describes every file Cephal writes: the Markdown export, the backup archive, `cephal.json` and the SQLite database.
+
+Everything here is plain text, zip, JSON or SQLite 3. Nothing is encrypted or compressed in a format of Cephal's own.
+
+## 1. The Markdown files
+
+Cephal writes the same Markdown in three places:
+- **Export as Markdown** of a note, a folder or everything (section 2);
+- the `notes/` folder of a backup (section 3);
+- **copy as Markdown** of the open note (Ctrl/Cmd+A twice, then Ctrl/Cmd+C), without the front matter.
+
+### 1.1 One file per note
+
+Each note is one UTF-8 `.md` file. Its name is the note title made safe for every system:
+- `\ / : * ? " < > |` and control characters become `_`;
+- runs of spaces become one space, and leading or trailing dots and spaces go;
+- the name stops at 100 characters;
+- Windows device names (`con`, `nul`, `com1`…) get a leading `_`.
+
+When two items in one folder end up with the same name, the second gets the first 8 characters of its id: `Title-3f9c0a1b.md`.
+
+A note with no title is `Untitled.md`, and a folder with no name is `Untitled folder`.
+
+### 1.2 Front matter
+
+The file starts with a YAML front matter between two `---` lines:
+
+```yaml
+---
+id: 3f9c0a1b-5d2e-4b7a-9c1f-0e6d2a8b4c71
+type: note
+title: "My note"
+created: 2026-03-02T09:14:00.000Z
+updated: 2026-11-05T18:02:11.000Z
+tags: ["project/cephal", "idea"]
+aliases: ["Other name"]
+---
+```
+
+| Key | Meaning |
+|---|---|
+| `id` | the note's id (a UUID), the same as in `cephal.json` and the database |
+| `type` | `note` (or `webbookmark` for a bookmark at the folder level) |
+| `title` | the title, as a JSON string, which is valid YAML |
+| `created`, `updated` | dates in ISO 8601, UTC |
+| `tags` | the tags used in the note, lowercase, without `#`; left out when there are none |
+| `aliases` | the note's other names (FR-6.8); left out when there are none |
+
+### 1.3 Body
+
+Then comes the note, one block per paragraph:
+
+| Block | Markdown |
+|---|---|
+| Title (first block) | `# Title` |
+| Headings | `# `, `## `, `### ` |
+| Paragraph | the text as typed |
+| Bulleted list | `- item` |
+| Numbered list | `1. item` (numbered again from 1 after anything else) |
+| To-do | `- [ ] task`, `- [x] done` |
+| Quote | `> text` |
+| Code | a fenced block between three backticks |
+| Bookmark | `<https://example.com>` |
+| Image | `![file.jpg](attachments/<id>/file.jpg)` |
+| PDF | `[file.pdf](attachments/<id>/file.pdf)` |
+
+Inside the text:
+- `[[Title]]` is a link to the note with that title or alias, the same syntax as Obsidian, Logseq and Foam;
+- `#tag` and `#topic/sub` are tags;
+- `**bold**`, `*italic*` and `` `code` `` are kept as typed;
+- a due date of a to-do stays as typed, after the task.
+
+A block that quotes another one with `((block-id))` is written as **the text of the quoted block**, so the file reads everywhere. A quoted block that was deleted is written as `deleted block`. The ids of quoted blocks are only kept in `cephal.json` and in the database.
+
+Image and PDF links are relative paths to the `attachments/` folder of the export or the archive. With `../` they work from a note in a sub-folder.
+
+### 1.4 Import
+
+A folder of such files imports back into Cephal: drop it on the home screen, or use **Import Markdown files** in the backup menu. The title, tags and dates of the front matter are read back, and so are relative images and PDFs. `id` is not reused: an imported note is a new note.
+
+## 2. Export as Markdown
+
+The export is available from the button on a note or folder tile, from the button in the editor bar, and from **Export everything as Markdown** in the backup menu.
+
+| What | File |
+|---|---|
+| A note with no image or PDF | `Title.md` |
+| A note with images or PDFs | `Title.zip`: `Title.md`, `attachments/…`, `README.txt` |
+| A folder | `Folder.zip`: `Folder/` with its notes and sub-folders, `attachments/…`, `README.txt` |
+| Everything | `Cephal.zip`: every top-level note and folder, `attachments/…`, `README.txt` |
+
+An export holds no database and no `cephal.json`: to keep everything, including the trash and the version history, make a backup.
+
+## 3. The backup archive
+
+**Back up everything** writes one zip, `cephal-backup-YYYY-MM-DD.zip`. The automatic daily backup writes the same zip.
+
+```
+README.txt                 what each part is, for whoever opens the zip
+manifest.json              what this archive is
+pkm_database.db            the SQLite database (section 5)
+cephal.json                the whole block tree (section 4)
+notes/…                    every note as Markdown (section 1), in its folders
+attachments/<id>/<name>    every image and PDF
+```
+
+`manifest.json`:
+
+```json
+{
+  "format": "cephal-backup",
+  "formatVersion": 2,
+  "dbVersion": 10,
+  "createdAt": "2026-11-25T08:00:00.000Z"
+}
+```
+
+- `formatVersion` 1 archives (no `cephal.json`, no `notes/`) still restore.
+- `dbVersion` is the schema version of the database. An archive from a newer Cephal is refused.
+
+**Restore** reads `pkm_database.db`. If it is missing or damaged, it rebuilds the workspace from `cephal.json`. In that case the trash and the version history start empty, because only the database holds them. `notes/` is a readable copy and is never read back by a restore: changing a file there changes nothing.
+
+## 4. `cephal.json`
+
+The complete block tree, with nothing left out (FR-11.5). Cephal can rebuild a workspace from this file alone.
+
+```json
+{
+  "format": "cephal-tree",
+  "formatVersion": 1,
+  "dbVersion": 10,
+  "exportedAt": "2026-11-25T08:00:00.000Z",
+  "blocks": [ <block>, ... ]
+}
+```
+
+```json
+block = {
+  "id": "<uuid>",
+  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | quote | code | image | webbookmark | document",
+  "order": 1.5,
+  "createdAt": "<ISO 8601 UTC>",
+  "updatedAt": "<ISO 8601 UTC>",
+  "content": "<text>",
+  "properties": {"key": "value"},
+  "tags": ["topic/sub"],
+  "links": ["<note id>"],
+  "references": ["<block id>"],
+  "children": [ <block>, ... ]
+}
+```
+
+- `blocks` holds the top-level items, in order. `order` is the position among siblings; it is a number with decimals, so that an item can go between two others.
+- `content` holds a different thing for each type:
+  - the title of a note or folder;
+  - the text of a text block;
+  - the URL of a bookmark;
+  - `attachments/<id>/<name>` for an image or PDF.
+- A note's `children` are its blocks, the first one being the title. A folder's `children` are its notes and folders.
+- `properties`, `tags`, `links`, `references` and `children` are left out when empty.
+  - `tags` are lowercase and have no `#`.
+  - `links` are the notes reached with `[[Title]]`.
+  - `references` are the blocks quoted with `((id))`.
+- Property keys that Cephal itself uses:
+
+| Key | Value |
+|---|---|
+| `system` | `inbox`, `journal` or `templates`: Cephal's own folders |
+| `extracted_text` | the text read from an image (OCR) or a PDF |
+| `pinned` | the place of a pinned item |
+| `daily` | the day of a daily note |
+| `aliases` | a JSON list of the note's other names |
+
+  Every other key is a property of the user's own.
+
+## 5. The SQLite database
+
+`pkm_database.db` is a SQLite 3 file, opened in WAL mode by Cephal. It is checkpointed before a backup, so the copy in the archive needs no `-wal` file. Its schema version is in `PRAGMA user_version`.
+
+| Table | What it holds |
+|---|---|
+| `block` | `id`, `parent_id`, `type`, `order`, `created_at`, `updated_at` (milliseconds since 1970, UTC) |
+| `block_content` | `block_id`, `content`: the text of each block |
+| `block_content_fts` | the full-text index of `block_content` (FTS5), rebuilt from it |
+| `block_property` | `block_id`, `key`, `value` (section 4) |
+| `block_tags` | `block_id`, `tag`: the tags found in each block |
+| `links` | the `[[links]]` from a block to a note |
+| `block_references` | `source_block_id`, `target_block_id`: the `((references))` |
+| `trash_item`, `trash_attachment` | the trash: each deleted item with its blocks as JSON in `payload`, kept 30 days |
+| `note_version` | the version history of each note: the blocks as gzipped JSON in `payload`, kept 30 days |
+
+The text of the blocks is the source of truth: `block_tags`, `links`, `block_references` and the full-text index can all be rebuilt from it.

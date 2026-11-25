@@ -304,6 +304,24 @@ class SampleContent {
       ),
       (
         BlockType.heading2,
+        t('Export and import Markdown', 'Exporter et importer du Markdown'),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'The download button of a note or folder saves it as Markdown: '
+              'one .md file, or a .zip when there are images, PDFs or '
+              'sub-folders. The backup menu exports everything the same way, '
+              'and imports Markdown files from your device.',
+          'Le bouton de téléchargement d\'une note ou d\'un dossier '
+              'l\'enregistre en Markdown : un fichier .md, ou un .zip s\'il y a '
+              'des images, des PDF ou des sous-dossiers. Le menu de '
+              'sauvegarde exporte tout de la même façon, et importe des '
+              'fichiers Markdown depuis ton appareil.',
+        ),
+      ),
+      (
+        BlockType.heading2,
         t('Sort the home list', 'Trier la liste d\'accueil'),
       ),
       (

@@ -1,6 +1,7 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
+import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
@@ -85,6 +86,16 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
         PopupMenuItem(value: 'create', child: Text(l10n.backupCreate)),
         PopupMenuItem(value: 'auto', child: Text(l10n.autoBackupMenu)),
         PopupMenuItem(value: 'restore', child: Text(l10n.backupRestore)),
+        PopupMenuItem(
+          key: const ValueKey('import-markdown'),
+          value: 'import',
+          child: Text(l10n.importMarkdown),
+        ),
+        PopupMenuItem(
+          key: const ValueKey('export-everything'),
+          value: 'export',
+          child: Text(l10n.exportEverything),
+        ),
       ];
 
   static void onBackupSelected(
@@ -96,6 +107,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       BackupActions.create(context);
     } else if (action == 'auto') {
       AutoBackupSettings.show(context);
+    } else if (action == 'import') {
+      ExportActions.importMarkdown(context, stateManager);
+    } else if (action == 'export') {
+      ExportActions.exportEverything(context);
     } else {
       BackupActions.restore(context, stateManager);
     }

@@ -37,10 +37,35 @@ class MarkdownFiles {
   /// Returns archive path (`notes/Projects/Cephal.md`) → file content.
   static Map<String, String> build(WorkspaceSnapshot snapshot) {
     final files = <String, String>{};
-    _directory(snapshot, snapshot.roots, [], files);
+    _directory(snapshot, snapshot.roots, [folder], files);
     return files;
   }
 
+  /// The notes of [blocks] (and of the folders among them) as files under
+  /// [dirs] (`['Projects']` → `Projects/Cephal.md`), for an export of one
+  /// folder (FR-11.2). The images and PDFs are linked as `attachments/…` next
+  /// to the top of [dirs], where the export puts them.
+  static Map<String, String> tree(
+    WorkspaceSnapshot snapshot,
+    List<SnapshotBlock> blocks, {
+    List<String> dirs = const [],
+  }) {
+    final files = <String, String>{};
+    _directory(snapshot, blocks, dirs, files);
+    return files;
+  }
+
+  /// The file name of a note or folder, made safe.
+  static String fileName(SnapshotBlock block) => switch (block.type) {
+    BlockType.folder => sanitizeName(
+      block.content,
+      fallback: 'Untitled folder',
+    ),
+    _ => '${sanitizeName(block.content, fallback: 'Untitled')}.md',
+  };
+
+  /// [dirs] is the path from the top of the archive to [blocks]: a note
+  /// there reaches `attachments/` with one `../` per directory.
   static void _directory(
     WorkspaceSnapshot snapshot,
     List<SnapshotBlock> blocks,
@@ -72,10 +97,10 @@ class MarkdownFiles {
             block.id,
             '.md',
           );
-          files[[folder, ...dirs, name].join('/')] = note(
+          files[[...dirs, name].join('/')] = note(
             snapshot,
             block,
-            depth: dirs.length + 1,
+            depth: dirs.length,
           );
         case BlockType.webbookmark:
           final name = unique(
@@ -84,7 +109,7 @@ class MarkdownFiles {
             block.id,
             '.md',
           );
-          files[[folder, ...dirs, name].join('/')] = [
+          files[[...dirs, name].join('/')] = [
             _frontMatter(block, title: block.content, tags: const []),
             '<${block.content}>\n',
           ].join('\n');
@@ -96,7 +121,7 @@ class MarkdownFiles {
   }
 
   /// One note: front matter, then the body. [depth] is how many folders deep
-  /// the file is under `notes/` plus one, to reach `attachments/` with `../`.
+  /// the file is from where `attachments/` is, reached with `../`.
   static String note(
     WorkspaceSnapshot snapshot,
     SnapshotBlock note, {
