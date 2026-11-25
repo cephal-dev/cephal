@@ -87,4 +87,52 @@ void main() {
     );
     expect(BlockType.note.name, 'note');
   });
+
+  test(
+    'a note in a folder is the note of its own title, not the folder',
+    () async {
+      Future<void> row(
+        String id,
+        String? parent,
+        String type,
+        String text,
+      ) async {
+        await db.insert('block', {
+          'id': id,
+          'parent_id': parent,
+          'type': type,
+          'order': 0,
+          'created_at': 1,
+          'updated_at': 1,
+        });
+        await db.insert('block_content', {
+          'id': 'c-$id',
+          'block_id': id,
+          'content': text,
+          'created_at': 1,
+          'updated_at': 1,
+        });
+        await db.rawInsert(
+          'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+          [text, id],
+        );
+      }
+
+      await row('space', null, 'folder', 'Space');
+      await row('saturn', 'space', 'note', 'Saturn');
+      await row('saturn-1', 'saturn', 'paragraph', 'Saturn has rings');
+      final hits = await BlockContentDatabase.instance.searchBlocks('saturn');
+      expect(
+        {for (final h in hits) h.blockId: h.noteId},
+        {'saturn': 'saturn', 'saturn-1': 'saturn'},
+      );
+      expect(hits.firstWhere((h) => h.blockId == 'saturn').noteTitle, 'Saturn');
+      // A filter on the note keeps its title hit.
+      final filtered = await BlockContentDatabase.instance.searchBlocks(
+        'saturn',
+        noteIds: {'saturn'},
+      );
+      expect(filtered.map((h) => h.blockId).toSet(), {'saturn', 'saturn-1'});
+    },
+  );
 }

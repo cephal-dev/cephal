@@ -5,6 +5,7 @@ import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/models/property_filter.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
+import 'package:Cephal/services/hybrid_search.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/property_search.dart';
@@ -29,9 +30,17 @@ class HomeStateManager with ChangeNotifier {
   String _searchQuery = '';
   List<SearchResult> _searchResults = [];
 
-  /// Notes found by meaning, apart from the keyword results (FR-7.9).
-  List<SemanticMatch> _semanticResults = [];
+  /// With semantic search on: the keyword and the semantic results merged,
+  /// one per note (FR-7.9). Null when it is off: [searchResults] alone.
+  List<HybridResult>? _hybridResults;
+
+  /// The semantic part of the search is still running.
   bool _semanticSearching = false;
+
+  /// How long the keyword results wait for the semantic ones before they are
+  /// shown alone. Later semantic results are only added at the end, so that
+  /// nothing moves under the pointer.
+  static const semanticWait = Duration(milliseconds: 400);
   bool _isSearching = false;
   bool _isGridView = true;
   bool _isDragging = false;
@@ -53,7 +62,7 @@ class HomeStateManager with ChangeNotifier {
       _folderStack.isNotEmpty ? _folderStack.last.id : null;
   String get searchQuery => _searchQuery;
   List<SearchResult> get searchResults => _searchResults;
-  List<SemanticMatch> get semanticResults => _semanticResults;
+  List<HybridResult>? get hybridResults => _hybridResults;
   bool get isSemanticSearching => _semanticSearching;
   bool get isSearching => _isSearching;
   bool get isGridView => _isGridView;
@@ -387,7 +396,7 @@ class HomeStateManager with ChangeNotifier {
 
     if (!isTextSearch) {
       _searchResults = [];
-      _semanticResults = [];
+      _hybridResults = null;
       _isSearching = false;
       notifyListeners();
       return;
@@ -413,21 +422,44 @@ class HomeStateManager with ChangeNotifier {
           filters != _activeTags.length + _activeProperties.length) {
         return;
       }
-      _searchResults =
-          results
-              .map(
-                (r) => SearchResult(
-                  blockId: r.blockId,
-                  blockType: r.blockType,
-                  content: r.content,
-                  noteId: r.noteId,
-                  noteTitle: r.noteTitle,
-                ),
-              )
-              .toList();
+      _searchResults = results;
+      final semantic = _semanticSearch(text, noteIds);
+      if (semantic == null) {
+        _hybridResults = null;
+        _isSearching = false;
+        notifyListeners();
+        return;
+      }
+      // Wait a moment for the meaning, so the list is merged once and shown.
+      _semanticSearching = true;
+      final inTime = await semantic.timeout(
+        semanticWait,
+        onTimeout: () => null,
+      );
+      if (text != searchText ||
+          filters != _activeTags.length + _activeProperties.length) {
+        return;
+      }
       _isSearching = false;
+      if (inTime != null) {
+        _hybridResults = HybridSearch.fuse(results, inTime);
+        _semanticSearching = false;
+        notifyListeners();
+        return;
+      }
+      _hybridResults = HybridSearch.wordsOnly(results);
       notifyListeners();
-      await _runSemanticSearch(text, noteIds, filters);
+      final late = await semantic;
+      if (text != searchText ||
+          filters != _activeTags.length + _activeProperties.length) {
+        return;
+      }
+      _hybridResults = HybridSearch.appendLate(
+        _hybridResults ?? const [],
+        late ?? const [],
+      );
+      _semanticSearching = false;
+      notifyListeners();
     }
 
     if (immediately) {
@@ -437,45 +469,30 @@ class HomeStateManager with ChangeNotifier {
     }
   }
 
-  /// The notes close in meaning to [text], once the keyword results are on
-  /// screen (FR-7.9): the model takes longer. Notes already found by their
-  /// words are left out, and so are notes outside the filters.
-  Future<void> _runSemanticSearch(
+  /// The notes close in meaning to [text] (FR-7.9), within the filters;
+  /// null when semantic search is off or [text] says too little. A failure
+  /// gives no semantic results, never a failed search.
+  Future<List<SemanticMatch>?>? _semanticSearch(
     String text,
     Set<String>? noteIds,
-    int filters,
-  ) async {
+  ) {
     final index = SemanticIndex.instance;
-    if (!index.enabled) {
-      _semanticResults = [];
-      return;
-    }
-    _semanticSearching = true;
-    notifyListeners();
-    try {
-      final found = await index.search(
-        text,
-        limit: noteIds == null ? 8 : 30,
-        excludeNoteIds: {for (final r in _searchResults) r.noteId},
-      );
-      if (text != searchText ||
-          filters != _activeTags.length + _activeProperties.length) {
-        return;
+    if (!index.enabled || !SemanticIndex.worthEmbedding(text)) return null;
+    return () async {
+      try {
+        final found = await index.search(
+          text,
+          limit: noteIds == null ? 20 : 60,
+        );
+        return [
+          for (final m in found)
+            if (noteIds == null || noteIds.contains(m.noteId)) m,
+        ].take(20).toList();
+      } catch (e) {
+        debugPrint('Semantic search failed: $e');
+        return const <SemanticMatch>[];
       }
-      _semanticResults =
-          [
-            for (final m in found)
-              if (noteIds == null || noteIds.contains(m.noteId)) m,
-          ].take(8).toList();
-    } catch (e) {
-      debugPrint('Semantic search failed: $e');
-      _semanticResults = [];
-    } finally {
-      if (text == searchText) {
-        _semanticSearching = false;
-        notifyListeners();
-      }
-    }
+    }();
   }
 
   /// Autocompletes the `#word` being typed, and turns a finished `#tag ` that
@@ -561,7 +578,7 @@ class HomeStateManager with ChangeNotifier {
     _tagSuggestions = [];
     _isSearching = false;
     _searchResults = [];
-    _semanticResults = [];
+    _hybridResults = null;
     notifyListeners();
     if (hadTags) refreshCurrentView();
   }

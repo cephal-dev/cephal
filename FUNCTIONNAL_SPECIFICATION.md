@@ -274,7 +274,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-7.8** Each block has a text embedding computed **on the device**. The model is **bge-micro**, **downloaded the first time the user turns the semantic features on** (they are off by default, FR-7.13): it is not in the app package and not in the repository. The download is the only network use, it asks first and states the size, and everything works offline afterwards. No text leaves the device. [x] *(bge-micro-v2 run in plain Dart in a background isolate, its vectors checked equal to onnxruntime; `model.safetensors` and `vocab.txt` (35 MB) fetched from huggingface.co at a pinned commit, checksums checked; one vector per text block, 384 signed bytes)*
 
-**FR-7.9** Search can be switched to include semantic results, merged with keyword results; each semantic result says it is a semantic match. [x] *("Close in meaning" under the keyword results of the home search, notes already found by their words left out, tag and property filters kept)*
+**FR-7.9** Search can be switched to include semantic results, merged with keyword results; each semantic result says it is a semantic match. [x] *(hybrid: one list of notes merging keyword (bm25) and semantic results by reciprocal rank fusion, each labelled "Words", "Meaning · %" or "Words + meaning"; tag and property filters kept; measured on 30 queries at 50 000 notes in `docs/benchmarks/50k-notes.md`: first result right for 80 % of queries, against 53 % for words alone and 70 % for meaning alone)*
 
 **FR-7.10** Each note shows a **"Related notes"** panel ranked by similarity. [x] *(a folded panel under the backlinks of each note, the notes whose mean vector is closest)*
 

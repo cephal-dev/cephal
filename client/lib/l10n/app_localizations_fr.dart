@@ -1198,4 +1198,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get relatedNotes => 'Notes proches';
+
+  @override
+  String get matchWords => 'Mots';
+
+  @override
+  String matchMeaning(int percent) {
+    return 'Sens · $percent %';
+  }
+
+  @override
+  String get matchBoth => 'Mots + sens';
+
+  @override
+  String get matchWordsTooltip => 'Trouvée par ses mots';
 }

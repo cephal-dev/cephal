@@ -1,20 +1,24 @@
-import 'package:Cephal/components/semantic_match_tile.dart';
+import 'package:Cephal/components/hybrid_result_tile.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/components/search_result_tile.dart';
-import 'package:Cephal/semantic/semantic_index.dart';
+import 'package:Cephal/services/hybrid_search.dart';
 
 import 'package:flutter/material.dart';
 
-/// The keyword results, then the notes found by meaning (FR-7.9), in a
-/// section of their own so that each one reads as a semantic match.
+/// The search results: the keyword hits, one per block, or, with semantic
+/// search on, one list of notes found by their words, their meaning or both
+/// (FR-7.9), each saying which.
 class CephalSearchResults extends StatelessWidget {
   final bool isSearching;
   final String query;
   final List<SearchResult> results;
   final void Function(SearchResult result) onTap;
 
-  final List<SemanticMatch> semanticResults;
+  /// The merged results; null when semantic search is off.
+  final List<HybridResult>? hybridResults;
+
+  /// More notes found by meaning may still come at the end of the list.
   final bool isSemanticSearching;
 
   const CephalSearchResults({
@@ -23,7 +27,7 @@ class CephalSearchResults extends StatelessWidget {
     required this.query,
     required this.results,
     required this.onTap,
-    this.semanticResults = const [],
+    this.hybridResults,
     this.isSemanticSearching = false,
   });
 
@@ -32,70 +36,41 @@ class CephalSearchResults extends StatelessWidget {
     if (isSearching) {
       return const Center(child: CircularProgressIndicator());
     }
-    final l10n = AppLocalizations.of(context);
-    final hasSemantic = semanticResults.isNotEmpty || isSemanticSearching;
-
-    if (results.isEmpty && !hasSemantic) {
+    final hybrid = hybridResults;
+    final empty = hybrid == null ? results.isEmpty : hybrid.isEmpty;
+    if (empty && !isSemanticSearching) {
       return Center(
         child: Text(
-          l10n.noResultsFor(query),
+          AppLocalizations.of(context).noResultsFor(query),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       );
     }
-
+    if (hybrid == null) {
+      return ListView.builder(
+        itemCount: results.length,
+        itemBuilder:
+            (context, index) => SearchResultTile(
+              result: results[index],
+              onTap: () => onTap(results[index]),
+            ),
+      );
+    }
     return ListView(
       children: [
-        for (final result in results)
-          SearchResultTile(result: result, onTap: () => onTap(result)),
-        if (results.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Text(
-              l10n.noResultsFor(query),
-              style: Theme.of(context).textTheme.bodyMedium,
+        for (final r in hybrid)
+          HybridResultTile(result: r, onTap: () => onTap(r.target)),
+        if (isSemanticSearching)
+          const Padding(
+            key: ValueKey('semantic-pending'),
+            padding: EdgeInsets.all(12),
+            child: Center(
+              child: SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
             ),
-          ),
-        if (hasSemantic)
-          Padding(
-            key: const ValueKey('semantic-results'),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.auto_awesome_outlined,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.semanticResultsTitle,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                if (isSemanticSearching) ...[
-                  const SizedBox(width: 12),
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        for (final match in semanticResults)
-          SemanticMatchTile(
-            match: match,
-            onTap:
-                () => onTap(
-                  SearchResult(
-                    blockId: match.blockId,
-                    blockType: 'paragraph',
-                    content: match.blockText,
-                    noteId: match.noteId,
-                    noteTitle: match.noteTitle,
-                  ),
-                ),
           ),
       ],
     );

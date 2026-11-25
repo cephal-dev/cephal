@@ -5,6 +5,8 @@ import 'package:Cephal/components/search_results.dart';
 import 'package:Cephal/components/semantic_settings.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/services/hybrid_search.dart';
 import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -81,37 +83,58 @@ void main() {
     await tester.runAsync(() => dir.delete(recursive: true));
   });
 
-  testWidgets('semantic results come after the keyword ones, explained', (
+  testWidgets('one list of notes, each saying how it was found', (
     tester,
   ) async {
+    SearchResult hit(String note, String title, String text) => SearchResult(
+      blockId: '$note-1',
+      blockType: 'paragraph',
+      content: text,
+      noteId: note,
+      noteTitle: title,
+    );
+    SemanticMatch near(String note, String title, String text, double s) =>
+        SemanticMatch(
+          noteId: note,
+          noteTitle: title,
+          blockId: '$note-2',
+          blockText: text,
+          similarity: s,
+        );
+    final fused = HybridSearch.fuse(
+      [hit('a', 'Bread', 'a hot oven'), hit('b', 'Kitchen', 'oven cleaning')],
+      [
+        near('a', 'Bread', 'bake at 250 degrees', 0.81),
+        near('c', 'Pizza', 'wood-fired dough', 0.77),
+      ],
+    );
+    SearchResult? opened;
     await tester.pumpWidget(
       _app(
         CephalSearchResults(
           isSearching: false,
           query: 'oven',
           results: const [],
-          onTap: (_) {},
-          semanticResults: const [
-            SemanticMatch(
-              noteId: 'n',
-              noteTitle: 'Bread',
-              blockId: 'b',
-              blockText: 'The oven must be very hot',
-              similarity: 0.83,
-            ),
-          ],
+          hybridResults: fused,
+          onTap: (r) => opened = r,
         ),
       ),
     );
-    expect(find.text('Close in meaning'), findsOneWidget);
-    expect(find.text('Bread'), findsOneWidget);
-    expect(
-      find.text('Closest passage: The oven must be very hot'),
-      findsOneWidget,
-    );
-    expect(find.text('83 %'), findsOneWidget);
-    // Nothing matched the words: said, and the semantic matches still show.
-    expect(find.textContaining('oven'), findsWidgets);
+    // Found both ways first, then words, then meaning.
+    final titles = [
+      for (final t in tester.widgetList<ListTile>(find.byType(ListTile)))
+        ((t.title as Text).data),
+    ];
+    expect(titles, ['Bread', 'Kitchen', 'Pizza']);
+    expect(find.text('Words + meaning'), findsOneWidget);
+    expect(find.text('Words'), findsOneWidget);
+    expect(find.text('Meaning · 77 %'), findsOneWidget);
+    expect(find.text('a hot oven'), findsOneWidget);
+    expect(find.text('Closest passage: wood-fired dough'), findsOneWidget);
+
+    await tester.tap(find.text('Pizza'));
+    expect(opened!.noteId, 'c');
+    expect(opened!.blockId, 'c-2');
   });
 
   testWidgets('a note shows its related notes once it has a vector', (

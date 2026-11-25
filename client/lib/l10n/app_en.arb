@@ -461,5 +461,10 @@
   "semanticMatchTitle": "Its title is the closest",
   "semanticSimilarity": "Semantic match, {percent} % similar",
   "@semanticSimilarity": {"placeholders": {"percent": {"type": "int"}}},
-  "relatedNotes": "Related notes"
+  "relatedNotes": "Related notes",
+  "matchWords": "Words",
+  "matchMeaning": "Meaning · {percent} %",
+  "@matchMeaning": {"placeholders": {"percent": {"type": "int"}}},
+  "matchBoth": "Words + meaning",
+  "matchWordsTooltip": "Found by its words"
 }

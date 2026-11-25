@@ -1951,6 +1951,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Related notes'**
   String get relatedNotes;
+
+  /// No description provided for @matchWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get matchWords;
+
+  /// No description provided for @matchMeaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Meaning · {percent} %'**
+  String matchMeaning(int percent);
+
+  /// No description provided for @matchBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Words + meaning'**
+  String get matchBoth;
+
+  /// No description provided for @matchWordsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Found by its words'**
+  String get matchWordsTooltip;
 }
 
 class _AppLocalizationsDelegate

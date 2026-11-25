@@ -14,6 +14,7 @@ import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/hybrid_search.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -378,6 +379,129 @@ void main() {
           );
         }
         line('\nRelated notes: median ${_ms(_median(relatedTimes))}.\n');
+
+        // ------------------------------------------------- hybrid search
+        line('## Hybrid search: which finds the right note (FR-7.9)\n');
+        line(
+          '30 queries written by hand, each with the note that answers it. '
+          'Hit@1 and hit@5: share of queries whose note is first, or in the '
+          'first five; MRR: mean of 1 / rank (0 past rank 10).\n',
+        );
+        const evaluation = {
+          'exact name': {
+            'Saturn': 'Saturn',
+            'Damon Albarn': 'Damon Albarn',
+            "Kepler's laws": "Kepler's laws",
+            'Hong Kong flu': 'Hong Kong flu',
+            'malaria': 'Malaria',
+            'calculus': 'Calculus',
+            'glacier': 'Glacier',
+            'penguin': 'Penguin',
+            'Olympic Games': 'Olympic Games',
+            'telephone': 'Telephone',
+          },
+          'rephrased': {
+            'ringed planet sixth from the sun': 'Saturn',
+            'the biggest gas giant': 'Jupiter',
+            'mountain that spits molten rock': 'Volcano',
+            'the 1968 pandemic that started in Asia': 'Hong Kong flu',
+            'disease spread by mosquito bites': 'Malaria',
+            'insects that make honey': 'Bee',
+            'birds that swim but cannot fly': 'Penguin',
+            'the force that makes things fall down': 'Gravity',
+            'study of the mind and behaviour': 'Psychology',
+            'two-wheeled vehicle you pedal': 'Bicycle',
+          },
+          'mixed': {
+            'Albarn English singer': 'Damon Albarn',
+            'Rome capital of Italy': 'Rome',
+            'potato vegetable plant': 'Potato',
+            'Egypt country in Africa': 'Egypt',
+            'tennis racket sport': 'Tennis',
+            'camera taking photographs': 'Camera',
+            'radio signals over long distance': 'Radio',
+            'Islam religion of Muslims': 'Islam',
+            'mathematics numbers and shapes': 'Mathematics',
+            'lake large body of water': 'Lake',
+          },
+        };
+        final idOf = {
+          for (var i = 0; i < notes.length; i++)
+            notes[i]['title'] as String: 'n$i',
+        };
+        int? rankIn(List<String> ids, String target) {
+          final i = ids.indexOf(target);
+          return i == -1 ? null : i + 1;
+        }
+
+        List<String> unique(Iterable<String> ids) => {...ids}.toList();
+        const weights = [0.5, 0.8, 1.0, 1.5];
+        final methods = [
+          'bm25',
+          'semantic',
+          for (final w in weights) 'hybrid $w',
+        ];
+        final ranks = {
+          for (final c in evaluation.keys)
+            c: {for (final m in methods) m: <int?>[]},
+        };
+        final misses = <String>[];
+        for (final MapEntry(key: group, value: queries) in evaluation.entries) {
+          for (final MapEntry(key: q, value: title) in queries.entries) {
+            final target = idOf[title]!;
+            final words = await BlockContentDatabase.instance.searchBlocks(q);
+            final meaning = await engine.search(q, limit: 20);
+            ranks[group]!['bm25']!.add(
+              rankIn(unique(words.map((r) => r.noteId)), target),
+            );
+            ranks[group]!['semantic']!.add(
+              rankIn([for (final m in meaning) m.noteId], target),
+            );
+            for (final w in weights) {
+              final fused = HybridSearch.fuse(words, meaning, meaningWeight: w);
+              ranks[group]!['hybrid $w']!.add(
+                rankIn([for (final r in fused) r.noteId], target),
+              );
+            }
+            final h = rankIn([
+              for (final r in HybridSearch.fuse(words, meaning)) r.noteId,
+            ], target);
+            if (h == null || h > 5)
+              misses.add('"$q" → $title: hybrid rank ${h ?? '–'}');
+          }
+        }
+        String score(List<int?> r) {
+          final n = r.length;
+          final at1 = r.where((x) => x == 1).length / n;
+          final at5 = r.where((x) => x != null && x <= 5).length / n;
+          final mrr =
+              r.fold<double>(
+                0,
+                (a, x) => a + (x != null && x <= 10 ? 1 / x : 0),
+              ) /
+              n;
+          return '${(at1 * 100).round()} % / ${(at5 * 100).round()} % / ${mrr.toStringAsFixed(2)}';
+        }
+
+        line('| method | ${evaluation.keys.join(' | ')} | all |');
+        line('|---|${evaluation.keys.map((_) => '---|').join()}---|');
+        for (final m in methods) {
+          final all = [for (final c in evaluation.keys) ...ranks[c]![m]!];
+          line(
+            '| $m${m == 'hybrid ${HybridSearch.meaningWeight}' ? ' (used)' : ''} | '
+            '${evaluation.keys.map((c) => score(ranks[c]![m]!)).join(' | ')} | ${score(all)} |',
+          );
+        }
+        line(
+          '\nEach cell: hit@1 / hit@5 / MRR. "hybrid w": meaning weighs w, words 1.\n',
+        );
+        if (misses.isNotEmpty) {
+          line('Not in the first five with the hybrid search:\n');
+          for (final m in misses) {
+            line('- $m');
+          }
+          line('');
+        }
 
         // The Dart engine on real blocks: speed, and the same vectors as the
         // ones made by onnxruntime.

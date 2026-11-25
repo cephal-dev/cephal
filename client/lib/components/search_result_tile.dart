@@ -15,7 +15,7 @@ class SearchResultTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = _iconForType(result.blockType);
+    final icon = iconForType(result.blockType);
     final isNoteTitle = result.blockType == 'note';
 
     return ListTile(
@@ -35,7 +35,7 @@ class SearchResultTile extends StatelessWidget {
   }
 
   /// Returns the appropriate icon for the given block type.
-  IconData _iconForType(String type) {
+  static IconData iconForType(String type) {
     switch (type) {
       case 'note':
         return Icons.article_outlined;

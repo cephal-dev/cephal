@@ -308,5 +308,9 @@
   "semanticMatchPassage": "Passage le plus proche : {text}",
   "semanticMatchTitle": "C'est son titre qui est le plus proche",
   "semanticSimilarity": "Correspondance sémantique, similaire à {percent} %",
-  "relatedNotes": "Notes proches"
+  "relatedNotes": "Notes proches",
+  "matchWords": "Mots",
+  "matchMeaning": "Sens · {percent} %",
+  "matchBoth": "Mots + sens",
+  "matchWordsTooltip": "Trouvée par ses mots"
 }
