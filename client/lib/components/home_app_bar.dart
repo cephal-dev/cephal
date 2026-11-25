@@ -8,6 +8,7 @@ import 'package:Cephal/components/trash_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/components/template_picker.dart';
+import 'package:Cephal/graph/global_graph_page.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/services/daily_note_service.dart';
@@ -254,6 +255,15 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
             Icons.sell_outlined,
             l10n.tags,
             () => TagsPage.open(context, context.read<NavigationService>()),
+          ),
+          entry(
+            Icons.hub_outlined,
+            l10n.globalGraphTitle,
+            () => GlobalGraphPage.open(
+              context,
+              context.read<NavigationService>(),
+            ),
+            key: const ValueKey('open-graph'),
           ),
           entry(
             Icons.delete_outline,

@@ -309,12 +309,14 @@ class SampleContent {
           'The graph button at the top of a note draws it with the notes it '
               'links to, the notes that link to it and its tags, one or two '
               'levels out. Tap a note of the graph to open it or to put it in '
-              'the middle; back returns to the previous one.',
+              'the middle; back returns to the previous one. Graph, in the '
+              'menu, draws all your notes, filtered by tag or by date.',
           'Le bouton graphe en haut d\'une note la dessine avec les notes '
               'vers lesquelles elle pointe, celles qui pointent vers elle et '
               'ses tags, sur un ou deux niveaux. Touche une note du graphe '
               'pour l\'ouvrir ou la mettre au centre ; retour revient à la '
-              'précédente.',
+              'précédente. Graphe, dans le menu, dessine toutes tes notes, '
+              'filtrées par tag ou par date.',
         ),
       ),
       (BlockType.heading2, t('Search by meaning', 'Chercher par le sens')),

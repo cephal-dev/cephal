@@ -112,7 +112,7 @@ attachments/<id>/<name>    every image and PDF
 {
   "format": "cephal-backup",
   "formatVersion": 2,
-  "dbVersion": 11,
+  "dbVersion": 12,
   "createdAt": "2026-11-25T08:00:00.000Z"
 }
 ```
@@ -130,7 +130,7 @@ The complete block tree, with nothing left out (FR-11.5). Cephal can rebuild a w
 {
   "format": "cephal-tree",
   "formatVersion": 1,
-  "dbVersion": 11,
+  "dbVersion": 12,
   "exportedAt": "2026-11-25T08:00:00.000Z",
   "blocks": [ <block>, ... ]
 }

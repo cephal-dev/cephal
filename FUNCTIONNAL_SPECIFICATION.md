@@ -292,9 +292,9 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-8.1** **Local graph:** for the current note, show linked notes (outgoing and incoming) as an interactive graph; tapping a node opens it. [x]
 
-**FR-8.2** **Global graph:** all notes and links, filterable by tag, link type (link, block reference, tag) and time range. Above **about 500 nodes** the graph is **sampled** (the most linked notes, or those the filters keep) and says so, with the count shown out of the total; the local graph (FR-8.1) is never sampled. [ ]
+**FR-8.2** **Global graph:** all notes and links, filterable by tag, link type (link, block reference, tag) and time range. Above **about 500 nodes** the graph is **sampled** (the most linked notes, or those the filters keep) and says so, with the count shown out of the total; the local graph (FR-8.1) is never sampled. [x]
 
-**FR-8.5** The graph is **drawn by the app itself** (a custom painter with a force-directed layout, no graph library), runs its layout off the UI thread, and stays interactive (pan, zoom, tap) at the sampled size. [ ]
+**FR-8.5** The graph is **drawn by the app itself** (a custom painter with a force-directed layout, no graph library), runs its layout off the UI thread, and stays interactive (pan, zoom, tap) at the sampled size. [x]
 
 **FR-8.3** The graph is a navigation tool: selecting a node can centre on it, open it, or show its neighbours. [x]
 

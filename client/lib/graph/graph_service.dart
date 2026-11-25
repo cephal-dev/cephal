@@ -1,6 +1,4 @@
 import 'package:Cephal/graph/graph_model.dart';
-import 'package:Cephal/services/database/block_content_database.dart';
-import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/template_service.dart';
 
 import 'package:sqflite/sqflite.dart';
@@ -22,21 +20,16 @@ class GraphFilter {
 
   /// Only the notes changed since then.
   final DateTime? changedSince;
-
-  GraphFilter copyWith({
-    Set<GraphEdgeKind>? kinds,
-    Set<String>? tags,
-    DateTime? Function()? changedSince,
-  }) => GraphFilter(
-    kinds: kinds ?? this.kinds,
-    tags: tags ?? this.tags,
-    changedSince: changedSince == null ? this.changedSince : changedSince(),
-  );
 }
 
 /// Reads the graph of the notes from the database (FR-8.1, FR-8.2): an edge
 /// for each pair of notes joined by `[[links]]` or `((references))` in either
 /// direction, and tag nodes joining the notes that carry a tag.
+///
+/// The walking, counting and sampling happen in SQLite, in temporary tables
+/// (`graph_*`), inside one transaction: only what is drawn comes back to
+/// Dart. On 50 000 notes and 100 000 links, reading every edge into Dart
+/// took seconds.
 class GraphService {
   GraphService._();
 
@@ -54,326 +47,362 @@ class GraphService {
   /// it by links and references (FR-8.1). Tags are not walked through, so a
   /// common tag does not pull in half the workspace: the centre's tags are
   /// shown, and those shared by two notes of the graph. A tag at the centre
-  /// shows the notes that carry it.
+  /// shows the notes that carry it (nested tags too).
   ///
   /// Empty when [centerId] is not a note or a tag.
   static Future<NoteGraph> local(
-    DatabaseExecutor db,
+    Database db,
     String centerId, {
     int depth = 1,
     Set<GraphEdgeKind> kinds = allKinds,
-  }) async {
-    final noteEdges = await _noteEdges(db, kinds);
-    final centerTag =
-        centerId.startsWith(GraphNode.tagPrefix)
-            ? centerId.substring(GraphNode.tagPrefix.length)
-            : null;
+  }) => db.transaction((txn) async {
+    try {
+      await _prepare(txn);
+      final centerTag =
+          centerId.startsWith(GraphNode.tagPrefix)
+              ? centerId.substring(GraphNode.tagPrefix.length)
+              : null;
 
-    final notes = <String>{};
-    final edges = <GraphEdge>[];
-    var frontier = <String>{};
-    if (centerTag != null) {
-      final tagged = await TagDatabase.noteIdsForTags(db, [centerTag]);
-      notes.addAll(tagged);
-      frontier = {...tagged};
-      for (final id in tagged) {
-        edges.add(GraphEdge(id, centerId, GraphEdgeKind.tag));
+      if (centerTag != null) {
+        await txn.rawInsert(
+          '''
+          INSERT OR IGNORE INTO temp.graph_note
+          SELECT nb.id FROM block_tags t
+          JOIN block b ON b.id = t.block_id
+          JOIN block nb ON nb.id = b.parent_id AND nb.type = 'note'
+          WHERE t.tag = ? OR t.tag LIKE ? ESCAPE '\\'
+          ''',
+          [centerTag, '${_escapeLike(centerTag)}/%'],
+        );
+        await txn.rawInsert(
+          '''INSERT INTO temp.graph_edge
+             SELECT id, ?, ${GraphEdgeKind.tag.index}, 1 FROM temp.graph_note''',
+          [centerId],
+        );
+        depth -= 1;
+      } else {
+        final exists = await txn.rawQuery(
+          "SELECT 1 FROM block WHERE id = ? AND type = 'note'",
+          [centerId],
+        );
+        if (exists.isEmpty) return NoteGraph(nodes: const [], edges: const []);
+        await txn.rawInsert('INSERT INTO temp.graph_note VALUES (?)', [
+          centerId,
+        ]);
       }
-      depth -= 1;
-    } else {
-      final exists = await db.rawQuery(
-        "SELECT 1 FROM block WHERE id = ? AND type = 'note'",
-        [centerId],
+      await txn.execute(
+        'INSERT INTO temp.graph_front SELECT id FROM temp.graph_note',
       );
-      if (exists.isEmpty) return NoteGraph(nodes: const [], edges: const []);
-      notes.add(centerId);
-      frontier = {centerId};
-    }
-
-    // Walk the links and references, both ways.
-    final around = <String, List<String>>{};
-    for (final e in noteEdges) {
-      (around[e.source] ??= []).add(e.target);
-      (around[e.target] ??= []).add(e.source);
-    }
-    for (var step = 0; step < depth && frontier.isNotEmpty; step++) {
-      final next = <String>{};
-      for (final id in frontier) {
-        for (final other in around[id] ?? const <String>[]) {
-          if (notes.add(other)) next.add(other);
-        }
+      for (var step = 0; step < depth; step++) {
+        if (!await _walk(txn, kinds)) break;
       }
-      frontier = next;
-    }
-    edges.addAll(
-      noteEdges.where(
-        (e) => notes.contains(e.source) && notes.contains(e.target),
-      ),
-    );
 
-    final titles = await _titles(db, notes);
-    final nodes = <GraphNode>[
-      for (final id in notes)
-        if (titles.containsKey(id))
-          GraphNode(id: id, label: titles[id]!, kind: GraphNodeKind.note),
-    ];
-    if (centerTag != null) {
-      nodes.insert(
-        0,
-        GraphNode(id: centerId, label: centerTag, kind: GraphNodeKind.tag),
+      await _fillEdges(
+        txn,
+        centerTag == null ? kinds : ({...kinds}..remove(GraphEdgeKind.tag)),
+        alsoTagsOf: centerTag == null ? centerId : null,
       );
-    } else if (kinds.contains(GraphEdgeKind.tag)) {
-      final tagsByNote = await _tagsOf(db, notes);
-      final centerTags = tagsByNote[centerId] ?? const <String>{};
-      final carriers = <String, List<String>>{};
-      tagsByNote.forEach((note, tags) {
-        for (final tag in tags) {
-          (carriers[tag] ??= []).add(note);
-        }
-      });
-      carriers.forEach((tag, carriedBy) {
-        if (!centerTags.contains(tag) && carriedBy.length < 2) return;
-        final id = GraphNode.tagId(tag);
-        nodes.add(GraphNode(id: id, label: tag, kind: GraphNodeKind.tag));
-        for (final note in carriedBy) {
-          edges.add(GraphEdge(note, id, GraphEdgeKind.tag));
-        }
-      });
+      await txn.execute('''
+        INSERT OR IGNORE INTO temp.graph_keep
+        SELECT id FROM temp.graph_note
+        UNION SELECT t FROM temp.graph_edge
+        WHERE kind = ${GraphEdgeKind.tag.index}
+      ''');
+      return await _read(txn, centerId: centerId);
+    } finally {
+      await _clear(txn);
     }
-    // The centre first: the layout holds it in the middle.
-    final at = nodes.indexWhere((n) => n.id == centerId);
-    if (at > 0) nodes.insert(0, nodes.removeAt(at));
-
-    final kept = {for (final n in nodes) n.id};
-    return NoteGraph(
-      nodes: nodes,
-      edges: [
-        for (final e in edges)
-          if (kept.contains(e.source) && kept.contains(e.target)) e,
-      ],
-    );
-  }
+  });
 
   /// Every note the [filter] keeps and what joins them (FR-8.2). Above
-  /// [sampleSize] nodes, the most linked are kept; [NoteGraph.totalNotes]
-  /// still counts all the notes the filter keeps. Template notes are left
-  /// out.
+  /// [sampleSize] nodes, the most linked are kept, then by name;
+  /// [NoteGraph.totalNotes] still counts all the notes the filter keeps.
+  /// Template notes are left out.
   static Future<NoteGraph> global(
-    DatabaseExecutor db, {
+    Database db, {
     GraphFilter filter = const GraphFilter(),
     int sampleSize = GraphService.sampleSize,
-  }) async {
-    var titles = await _titles(db, null);
-    if (filter.tags.isNotEmpty) {
-      final tagged = await TagDatabase.noteIdsForTags(db, filter.tags);
-      titles = {
-        for (final e in titles.entries)
-          if (tagged.contains(e.key)) e.key: e.value,
-      };
-    }
-    final since = filter.changedSince;
-    if (since != null) {
-      final changed = await _lastChanges(db);
-      final ms = since.millisecondsSinceEpoch;
-      titles = {
-        for (final e in titles.entries)
-          if ((changed[e.key] ?? 0) >= ms) e.key: e.value,
-      };
-    }
-    final totalNotes = titles.length;
+  }) => db.transaction((txn) async {
+    try {
+      await _prepare(txn);
+      final where = StringBuffer();
+      final args = <Object?>[];
+      for (final tag in filter.tags) {
+        final wanted = tag.toLowerCase();
+        where.write('''
+          AND n.id IN (SELECT b.parent_id FROM block_tags t
+                       JOIN block b ON b.id = t.block_id
+                       WHERE t.tag = ? OR t.tag LIKE ? ESCAPE '\\')
+        ''');
+        args.addAll([wanted, '${_escapeLike(wanted)}/%']);
+      }
+      final since = filter.changedSince;
+      if (since != null) {
+        // Typing changes the blocks of a note and their text, not the
+        // note's own row. Plain scans: no index on the dates, but no
+        // per-note subquery either.
+        where.write('''
+          AND (n.updated_at >= ?
+            OR n.id IN (SELECT parent_id FROM block WHERE updated_at >= ?)
+            OR n.id IN (SELECT c.parent_id FROM block_content cc
+                        JOIN block c ON c.id = cc.block_id
+                        WHERE cc.updated_at >= ?))
+        ''');
+        final ms = since.millisecondsSinceEpoch;
+        args.addAll([ms, ms, ms]);
+      }
+      await txn.rawInsert('''
+        WITH RECURSIVE ${TemplateService.templateTreeSql}
+        INSERT INTO temp.graph_note
+        SELECT n.id FROM block n
+        WHERE n.type = 'note'
+          AND n.id NOT IN (SELECT id FROM template_tree)
+          $where
+      ''', args);
+      final totalNotes =
+          Sqflite.firstIntValue(
+            await txn.rawQuery('SELECT COUNT(*) FROM temp.graph_note'),
+          ) ??
+          0;
 
-    final edges = [
-      for (final e in await _noteEdges(db, filter.kinds))
-        if (titles.containsKey(e.source) && titles.containsKey(e.target)) e,
-    ];
-    final nodes = [
-      for (final e in titles.entries)
-        GraphNode(id: e.key, label: e.value, kind: GraphNodeKind.note),
-    ];
-    if (filter.kinds.contains(GraphEdgeKind.tag)) {
-      final carriers = <String, List<String>>{};
-      (await _tagsOf(db, null)).forEach((note, tags) {
-        if (!titles.containsKey(note)) return;
-        for (final tag in tags) {
-          (carriers[tag] ??= []).add(note);
-        }
-      });
-      carriers.forEach((tag, carriedBy) {
-        // A tag on one note joins nothing.
-        if (carriedBy.length < 2) return;
-        final id = GraphNode.tagId(tag);
-        nodes.add(GraphNode(id: id, label: tag, kind: GraphNodeKind.tag));
-        for (final note in carriedBy) {
-          edges.add(GraphEdge(note, id, GraphEdgeKind.tag));
-        }
-      });
+      await _fillEdges(txn, filter.kinds);
+      await txn.execute('''
+        INSERT INTO temp.graph_degree
+        SELECT id, COUNT(*) FROM (
+          SELECT s AS id FROM temp.graph_edge
+          UNION ALL SELECT t FROM temp.graph_edge
+        ) GROUP BY id
+      ''');
+      // Sampled: the most linked nodes, then by name, so that the same
+      // notes come back each time.
+      await txn.rawInsert(
+        '''
+        WITH nodes(id, label) AS (
+          SELECT g.id, COALESCE(bc.content, '')
+          FROM temp.graph_note g
+          LEFT JOIN block_content bc ON bc.block_id = g.id
+          UNION ALL
+          SELECT DISTINCT t, substr(t, 5) FROM temp.graph_edge WHERE kind = 2
+        )
+        INSERT OR IGNORE INTO temp.graph_keep
+        SELECT n.id FROM nodes n
+        LEFT JOIN temp.graph_degree d ON d.id = n.id
+        ORDER BY COALESCE(d.d, 0) DESC, lower(n.label), n.id
+        LIMIT ?
+        ''',
+        [sampleSize],
+      );
+      return await _read(txn, totalNotes: totalNotes);
+    } finally {
+      await _clear(txn);
     }
+  });
 
-    var graph = NoteGraph(nodes: nodes, edges: edges, totalNotes: totalNotes);
-    if (graph.nodes.length <= sampleSize) return graph;
+  static const _tables = [
+    'graph_note',
+    'graph_front',
+    'graph_next',
+    'graph_keep',
+  ];
 
-    // Sampled: the most linked nodes, then by name so that the same notes
-    // come back each time.
-    final ranked = [...graph.nodes]..sort((a, b) {
-      final c = b.degree.compareTo(a.degree);
-      if (c != 0) return c;
-      return a.label.toLowerCase().compareTo(b.label.toLowerCase());
-    });
-    final kept = ranked.take(sampleSize).toList();
-    final ids = {for (final n in kept) n.id};
-    graph = NoteGraph(
-      nodes: kept,
-      edges: [
-        for (final e in edges)
-          if (ids.contains(e.source) && ids.contains(e.target)) e,
-      ],
-      totalNotes: totalNotes,
+  static Future<void> _prepare(Transaction txn) async {
+    for (final t in _tables) {
+      await txn.execute(
+        'CREATE TEMP TABLE IF NOT EXISTS $t (id TEXT PRIMARY KEY)',
+      );
+    }
+    await txn.execute(
+      'CREATE TEMP TABLE IF NOT EXISTS graph_tag '
+      '(note TEXT NOT NULL, tag TEXT NOT NULL, PRIMARY KEY (note, tag))',
     );
-    return graph;
+    await txn.execute(
+      'CREATE TEMP TABLE IF NOT EXISTS graph_degree '
+      '(id TEXT PRIMARY KEY, d INTEGER NOT NULL)',
+    );
+    await txn.execute('''
+      CREATE TEMP TABLE IF NOT EXISTS graph_edge (
+        s TEXT NOT NULL, t TEXT NOT NULL, kind INTEGER NOT NULL,
+        w INTEGER NOT NULL
+      )
+    ''');
+    await _clear(txn);
   }
 
-  /// The links and references between two different notes, one edge per
-  /// pair and kind.
-  static Future<List<GraphEdge>> _noteEdges(
-    DatabaseExecutor db,
-    Set<GraphEdgeKind> kinds,
-  ) async {
-    final edges = <GraphEdge>[];
+  static Future<void> _clear(Transaction txn) async {
+    for (final t in [..._tables, 'graph_edge', 'graph_degree', 'graph_tag']) {
+      await txn.execute('DELETE FROM temp.$t');
+    }
+  }
+
+  /// One step out from `graph_front`: the notes it links to or is linked
+  /// from, by the walked [kinds], that are not in `graph_note` yet. They
+  /// join `graph_note` and become the next front. False when there are none.
+  static Future<bool> _walk(Transaction txn, Set<GraphEdgeKind> kinds) async {
+    await txn.execute('DELETE FROM temp.graph_next');
+    final steps = <String>[
+      if (kinds.contains(GraphEdgeKind.link)) ...[
+        '''SELECT l.target_note_id FROM temp.graph_front f
+           CROSS JOIN block sb ON sb.parent_id = f.id
+           CROSS JOIN links l ON l.source_block_id = sb.id
+           CROSS JOIN block tb ON tb.id = l.target_note_id
+           WHERE tb.type = 'note' ''',
+        '''SELECT sb.parent_id FROM temp.graph_front f
+           CROSS JOIN links l ON l.target_note_id = f.id
+           CROSS JOIN block sb ON sb.id = l.source_block_id
+           CROSS JOIN block nb ON nb.id = sb.parent_id
+           WHERE nb.type = 'note' ''',
+      ],
+      if (kinds.contains(GraphEdgeKind.reference)) ...[
+        '''SELECT tb.parent_id FROM temp.graph_front f
+           CROSS JOIN block sb ON sb.parent_id = f.id
+           CROSS JOIN block_references r ON r.source_block_id = sb.id
+           CROSS JOIN block tb ON tb.id = r.target_block_id
+           CROSS JOIN block tn ON tn.id = tb.parent_id
+           WHERE tn.type = 'note' ''',
+        '''SELECT sb.parent_id FROM temp.graph_front f
+           CROSS JOIN block tb ON tb.parent_id = f.id
+           CROSS JOIN block_references r ON r.target_block_id = tb.id
+           CROSS JOIN block sb ON sb.id = r.source_block_id
+           CROSS JOIN block nb ON nb.id = sb.parent_id
+           WHERE nb.type = 'note' ''',
+      ],
+    ];
+    for (final sql in steps) {
+      await txn.execute('INSERT OR IGNORE INTO temp.graph_next $sql');
+    }
+    await txn.execute(
+      'DELETE FROM temp.graph_next WHERE id IN (SELECT id FROM temp.graph_note)',
+    );
+    await txn.execute(
+      'INSERT INTO temp.graph_note SELECT id FROM temp.graph_next',
+    );
+    await txn.execute('DELETE FROM temp.graph_front');
+    await txn.execute(
+      'INSERT INTO temp.graph_front SELECT id FROM temp.graph_next',
+    );
+    final count = Sqflite.firstIntValue(
+      await txn.rawQuery('SELECT COUNT(*) FROM temp.graph_next'),
+    );
+    return (count ?? 0) > 0;
+  }
+
+  /// The edges between the notes of `graph_note`, one per pair and kind, and
+  /// the tag edges of the tags two of them carry (or that [alsoTagsOf]
+  /// carries).
+  static Future<void> _fillEdges(
+    Transaction txn,
+    Set<GraphEdgeKind> kinds, {
+    String? alsoTagsOf,
+  }) async {
     if (kinds.contains(GraphEdgeKind.link)) {
-      final rows = await db.rawQuery('''
-        SELECT sb.parent_id AS s, l.target_note_id AS t, COUNT(*) AS w
-        FROM links l
-        JOIN block sb ON sb.id = l.source_block_id
-        JOIN block nb ON nb.id = sb.parent_id AND nb.type = 'note'
-        JOIN block tb ON tb.id = l.target_note_id AND tb.type = 'note'
+      await txn.execute('''
+        INSERT INTO temp.graph_edge
+        SELECT sb.parent_id, l.target_note_id, ${GraphEdgeKind.link.index},
+               COUNT(*)
+        FROM temp.graph_note g
+        CROSS JOIN block sb ON sb.parent_id = g.id
+        CROSS JOIN links l ON l.source_block_id = sb.id
+        CROSS JOIN temp.graph_note g2 ON g2.id = l.target_note_id
         WHERE sb.parent_id != l.target_note_id
         GROUP BY sb.parent_id, l.target_note_id
       ''');
-      for (final r in rows) {
-        edges.add(
-          GraphEdge(
-            r['s'] as String,
-            r['t'] as String,
-            GraphEdgeKind.link,
-            weight: r['w'] as int,
-          ),
-        );
-      }
     }
     if (kinds.contains(GraphEdgeKind.reference)) {
-      final rows = await db.rawQuery('''
-        SELECT sb.parent_id AS s, tb.parent_id AS t, COUNT(*) AS w
-        FROM block_references r
-        JOIN block sb ON sb.id = r.source_block_id
-        JOIN block nb ON nb.id = sb.parent_id AND nb.type = 'note'
-        JOIN block tb ON tb.id = r.target_block_id
-        JOIN block tn ON tn.id = tb.parent_id AND tn.type = 'note'
+      await txn.execute('''
+        INSERT INTO temp.graph_edge
+        SELECT sb.parent_id, tb.parent_id, ${GraphEdgeKind.reference.index},
+               COUNT(*)
+        FROM temp.graph_note g
+        CROSS JOIN block sb ON sb.parent_id = g.id
+        CROSS JOIN block_references r ON r.source_block_id = sb.id
+        CROSS JOIN block tb ON tb.id = r.target_block_id
+        CROSS JOIN temp.graph_note g2 ON g2.id = tb.parent_id
         WHERE sb.parent_id != tb.parent_id
         GROUP BY sb.parent_id, tb.parent_id
       ''');
-      for (final r in rows) {
-        edges.add(
-          GraphEdge(
-            r['s'] as String,
-            r['t'] as String,
-            GraphEdgeKind.reference,
-            weight: r['w'] as int,
-          ),
-        );
-      }
     }
-    return edges;
-  }
-
-  /// Note titles, of [ids] or (null) of every note outside the templates.
-  static Future<Map<String, String>> _titles(
-    DatabaseExecutor db,
-    Set<String>? ids,
-  ) async {
-    final out = <String, String>{};
-    void read(List<Map<String, Object?>> rows) {
-      for (final r in rows) {
-        out[r['id'] as String] = (r['title'] as String?) ?? '';
-      }
-    }
-
-    if (ids == null) {
-      read(
-        await db.rawQuery('''
-          WITH RECURSIVE ${TemplateService.templateTreeSql}
-          SELECT b.id AS id, bc.content AS title
-          FROM block b
-          LEFT JOIN block_content bc ON bc.block_id = b.id
-          WHERE b.type = 'note'
-            AND b.id NOT IN (SELECT id FROM template_tree)
-        '''),
-      );
-      return out;
-    }
-    final list = ids.toList();
-    const chunk = BlockContentDatabase.maxParameters;
-    for (var i = 0; i < list.length; i += chunk) {
-      final part = list.sublist(i, (i + chunk).clamp(0, list.length));
-      final marks = List.filled(part.length, '?').join(', ');
-      read(
-        await db.rawQuery('''
-          SELECT b.id AS id, bc.content AS title
-          FROM block b
-          LEFT JOIN block_content bc ON bc.block_id = b.id
-          WHERE b.type = 'note' AND b.id IN ($marks)
-        ''', part),
+    if (kinds.contains(GraphEdgeKind.tag)) {
+      // Read once into a table: the query below looks at it twice.
+      await txn.execute('''
+        INSERT OR IGNORE INTO temp.graph_tag
+        SELECT b.parent_id, t.tag
+        FROM temp.graph_note g
+        CROSS JOIN block b ON b.parent_id = g.id
+        CROSS JOIN block_tags t ON t.block_id = b.id
+      ''');
+      // A tag on one note joins nothing, unless it is the centre's.
+      await txn.rawInsert(
+        '''
+        INSERT INTO temp.graph_edge
+        SELECT note, '${GraphNode.tagPrefix}' || tag,
+               ${GraphEdgeKind.tag.index}, 1
+        FROM temp.graph_tag
+        WHERE tag IN (SELECT tag FROM temp.graph_tag
+                      GROUP BY tag HAVING COUNT(*) >= 2)
+           OR tag IN (SELECT tag FROM temp.graph_tag WHERE note = ?)
+        ''',
+        [alsoTagsOf],
       );
     }
-    return out;
   }
 
-  /// The tags of each note, of [ids] or (null) of every note.
-  static Future<Map<String, Set<String>>> _tagsOf(
-    DatabaseExecutor db,
-    Set<String>? ids,
-  ) async {
-    final out = <String, Set<String>>{};
-    void read(List<Map<String, Object?>> rows) {
-      for (final r in rows) {
-        (out[r['note'] as String] ??= {}).add(r['tag'] as String);
-      }
-    }
-
-    const select = '''
-      SELECT DISTINCT b.parent_id AS note, t.tag AS tag
-      FROM block_tags t
-      JOIN block b ON b.id = t.block_id
-      JOIN block nb ON nb.id = b.parent_id AND nb.type = 'note'
-    ''';
-    if (ids == null) {
-      read(await db.rawQuery(select));
-      return out;
-    }
-    final list = ids.toList();
-    const chunk = BlockContentDatabase.maxParameters;
-    for (var i = 0; i < list.length; i += chunk) {
-      final part = list.sublist(i, (i + chunk).clamp(0, list.length));
-      final marks = List.filled(part.length, '?').join(', ');
-      read(await db.rawQuery('$select WHERE b.parent_id IN ($marks)', part));
-    }
-    return out;
-  }
-
-  /// The last change of each note: its own row, its blocks and their text
-  /// (typing changes the blocks, not the note's row).
-  static Future<Map<String, int>> _lastChanges(DatabaseExecutor db) async {
-    final rows = await db.rawQuery('''
-      SELECT n.id AS id,
-             MAX(n.updated_at, COALESCE(MAX(MAX(c.updated_at,
-                 COALESCE(cc.updated_at, 0))), 0)) AS changed
-      FROM block n
-      LEFT JOIN block c ON c.parent_id = n.id
-      LEFT JOIN block_content cc ON cc.block_id = c.id
-      WHERE n.type = 'note'
-      GROUP BY n.id
+  /// The nodes of `graph_keep` and the edges between them; [centerId] first,
+  /// then the most linked.
+  static Future<NoteGraph> _read(
+    Transaction txn, {
+    String? centerId,
+    int? totalNotes,
+  }) async {
+    final nodeRows = await txn.rawQuery('''
+      SELECT k.id AS id, bc.content AS label
+      FROM temp.graph_keep k
+      LEFT JOIN block_content bc ON bc.block_id = k.id
     ''');
-    return {
-      for (final r in rows) r['id'] as String: (r['changed'] as int?) ?? 0,
-    };
+    final edgeRows = await txn.rawQuery('''
+      SELECT s, t, kind, w FROM temp.graph_edge
+      WHERE s IN (SELECT id FROM temp.graph_keep)
+        AND t IN (SELECT id FROM temp.graph_keep)
+    ''');
+    final edges = [
+      for (final r in edgeRows)
+        GraphEdge(
+          r['s'] as String,
+          r['t'] as String,
+          GraphEdgeKind.values[r['kind'] as int],
+          weight: r['w'] as int,
+        ),
+    ];
+    final nodes = [
+      for (final r in nodeRows)
+        (r['id'] as String).startsWith(GraphNode.tagPrefix)
+            ? GraphNode(
+              id: r['id'] as String,
+              label: (r['id'] as String).substring(GraphNode.tagPrefix.length),
+              kind: GraphNodeKind.tag,
+            )
+            : GraphNode(
+              id: r['id'] as String,
+              label: (r['label'] as String?) ?? '',
+              kind: GraphNodeKind.note,
+            ),
+    ];
+    final graph = NoteGraph(nodes: nodes, edges: edges, totalNotes: totalNotes);
+    // The centre first (the layout holds it in the middle), then the most
+    // linked: the layout places the first ones inside. The same order each
+    // time, whatever SQLite returns.
+    graph.nodes.sort((a, b) {
+      if (a.id == centerId) return -1;
+      if (b.id == centerId) return 1;
+      final c = b.degree.compareTo(a.degree);
+      if (c != 0) return c;
+      final l = a.label.toLowerCase().compareTo(b.label.toLowerCase());
+      return l != 0 ? l : a.id.compareTo(b.id);
+    });
+    return graph;
   }
+
+  static String _escapeLike(String value) => value
+      .replaceAll('\\', '\\\\')
+      .replaceAll('%', '\\%')
+      .replaceAll('_', '\\_');
 }

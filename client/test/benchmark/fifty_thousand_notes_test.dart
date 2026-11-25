@@ -4,8 +4,12 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:Cephal/graph/force_layout.dart';
+import 'package:Cephal/graph/graph_parts.dart';
+import 'package:Cephal/graph/graph_service.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/semantic/embedder.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
@@ -250,6 +254,93 @@ void main() {
         '- "river" in 25 000 filtered notes (a tag on half of them): '
         '${filtered.length} results, ${_ms(filteredTime)}\n',
       );
+
+      // ------------------------------------------------------------- graph
+      line('## Graph (FR-8.1, FR-8.2, FR-8.5)\n');
+      // The Wikipedia notes have no links: give each two links to other
+      // notes, more often to the first ones (a few hubs, as in real notes),
+      // and one of 200 tags.
+      final random = math.Random(8);
+      await db.transaction((txn) async {
+        final batch = txn.batch();
+        for (var i = 0; i < notes.length; i++) {
+          for (var k = 0; k < 2; k++) {
+            final hub = random.nextDouble() < 0.3;
+            var t = hub ? random.nextInt(200) : random.nextInt(notes.length);
+            if (t == i) t = (t + 1) % notes.length;
+            batch.insert('links', {
+              'id': 'link-$i-$k',
+              'source_block_id': 'n$i-1',
+              'target_note_id': 'n$t',
+              'created_at': now,
+            });
+          }
+          batch.insert('block_tags', {
+            'block_id': 'n$i-1',
+            'tag': 'topic${i % 200}',
+          });
+        }
+        await batch.commit(noResult: true);
+      });
+      line('- ${notes.length * 2} links and one of 200 tags per note, added');
+      await GraphService.global(db);
+      final (global, globalTime) = await _time(() => GraphService.global(db));
+      expect(global.sampled, isTrue);
+      expect(global.nodes.length, lessThanOrEqualTo(GraphService.sampleSize));
+      expect(global.totalNotes, greaterThanOrEqualTo(notes.length));
+      line(
+        '- global graph, sampled: ${global.noteCount} notes and '
+        '${global.nodes.length - global.noteCount} tags of '
+        '${global.totalNotes} notes, ${global.edges.length} edges: '
+        '${_ms(globalTime)}',
+      );
+      final (tagged, taggedTime) = await _time(
+        () => GraphService.global(
+          db,
+          filter: const GraphFilter(tags: {'topic7'}),
+        ),
+      );
+      line(
+        '- filtered on one tag: ${tagged.totalNotes} notes: ${_ms(taggedTime)}',
+      );
+      final (recent, recentTime) = await _time(
+        () => GraphService.global(
+          db,
+          filter: GraphFilter(
+            changedSince: DateTime.now().subtract(const Duration(days: 7)),
+          ),
+        ),
+      );
+      line(
+        '- filtered on the last 7 days (${recent.totalNotes} notes): '
+        '${_ms(recentTime)}',
+      );
+      final layoutInput = layoutInputFor(global);
+      final (_, layoutTime) = await _time(
+        () async => ForceLayout.run(layoutInput),
+      );
+      final (_, isolateTime) = await _time(
+        () => ForceLayout.compute(layoutInput),
+      );
+      line(
+        '- its layout: ${_ms(layoutTime)} (${_ms(isolateTime)} in an isolate, '
+        'off the UI thread)',
+      );
+      for (final (id, depth) in [('n5', 1), ('n5', 2), ('n30000', 2)]) {
+        final (local, localTime) = await _time(
+          () => GraphService.local(db, id, depth: depth),
+        );
+        final (_, localLayout) = await _time(
+          () async => ForceLayout.run(layoutInputFor(local, fixedId: id)),
+        );
+        line(
+          '- local graph of ${id == 'n5' ? 'a hub' : 'an ordinary note'}, '
+          '$depth level${depth > 1 ? 's' : ''}: ${local.noteCount} notes, '
+          '${local.edges.length} edges: ${_ms(localTime)}, '
+          'layout ${_ms(localLayout)}',
+        );
+      }
+      line('');
 
       // ---------------------------------------------------------- semantic
       line('## Semantic index (FR-7.8, FR-7.14)\n');
