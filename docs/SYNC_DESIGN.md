@@ -1,6 +1,6 @@
 # Sync design (FR-12.1 to FR-12.7)
 
-Status: **draft for review**, 2026-11-25. Nothing here is implemented yet.
+Status: **accepted**, 2026-11-25 (decisions in §13). Nothing here is implemented yet.
 
 This document fixes the data model, the merge rules, the migration and the protocol of the local peer-to-peer sync before any code is written. The spec puts the CRDT design first because it changes the data model (FR-12 design note); the transport comes after.
 
@@ -208,7 +208,14 @@ TCP, one connection per pair of devices. Messages are length-prefixed frames enc
 
 When a peer is behind the garbage collection of §4.3 (unseen for over 90 days, or a new device), the session sends a **snapshot** of the whole workspace instead, and the receiver merges it like ordinary batches.
 
-**When sessions run:** at start-up, when a paired device appears on the network, then every 30 seconds after a local change (debounced) while a peer is reachable. They also run from a "Sync now" button. On mobile, only while the app is in the foreground in v1.
+**When sessions run:** at start-up, when a paired device appears on the network, then every 30 seconds after a local change (debounced) while a peer is reachable. They also run from a "Sync now" button.
+
+**In the background on mobile** (decided on 2026-11-25: to try in v1):
+
+- **Android:** a periodic WorkManager task (at least every 15 minutes, on an unmetered network) looks for paired peers and runs one session. Android may space the runs out further when the battery is low.
+- **iOS:** a `BGAppRefreshTask`, which iOS runs when it chooses, often a few times a day, for about 30 seconds. A session that does not finish resumes at the next run (§7.4, step 3). Running mDNS in the background still has to be checked on a device; a known peer can also be tried directly at its last address.
+- Either way, a sync only happens when another device is awake on the same network. A phone in a pocket often meets a computer that is asleep, so the foreground sync stays the main path.
+- The background task uses the same `SyncApplier`. Since it runs with no editor open, it does not depend on §5.7.
 
 ### 7.5 Applying remote changes
 
@@ -289,6 +296,7 @@ Restoring a backup on one device does not erase the other devices. The restore d
 ## 10. Performance
 
 - **Initial sync of a large workspace:** text plus CRDT overhead. Yjs-style run encoding of text typed in order adds a few bytes per run, so 50 000 notes of a few kilobytes should take tens of megabytes plus attachments. That is a few seconds of transfer on a local network. Applying it is the cost to measure, in batches in an isolate.
+- **Background session (mobile):** within iOS's 30 seconds, a normal session fits; a snapshot does not and resumes over several runs.
 - **Normal session:** a few blocks. The cost is the `hello`, then one indexed query per replica on `block_clock.max_stamp`.
 - **Save:** one extra diff and CRDT update per changed block. A paragraph is short, so this costs well under a millisecond.
 
@@ -302,7 +310,8 @@ Each step is one PR, with tests, and leaves the app working with sync off.
 4. **Editor writes its session diff** (§5.7) and reloads on remote changes.
 5. **Transport:** mDNS, Noise handshake, pairing screen with the 6-digit code, sessions and batches. Tested between two processes on one machine, then two devices.
 6. **Attachments** (§7.6).
-7. **Status and settings:** list of paired devices, last sync, last error, "Sync now", "Forget" (FR-12.7). Sample content and the spec updated.
+7. **Background sync on mobile** (§7.4): WorkManager and `BGAppRefreshTask`, checked on devices.
+8. **Status and settings:** list of paired devices, last sync, last error, "Sync now", "Forget" (FR-12.7). Sample content and the spec updated.
 
 The `local-p2p-sync` branch (TCP server, UDP broadcast) is a sketch that step 5 replaces. It can be deleted once this document is accepted.
 
@@ -313,8 +322,10 @@ The `local-p2p-sync` branch (TCP server, UDP broadcast) is a sketch that step 5 
 - **Interrupted sessions:** cut after any batch, resume, check the result is the same.
 - **Real devices:** Linux with Android, then macOS with iOS, on the user's own network.
 
-## 13. Questions for the user
+## 13. Decisions
 
-1. **Two existing workspaces at the first pairing** (§8.2): merge both (proposed), or let the user choose "this device receives the other's workspace" and erase its own after a backup?
-2. **Mobile in the background:** sync only while the app is open (proposed for v1), or also try periodic background sync, which iOS limits strongly?
-3. **Reminders on every device** (§2): acceptable for v1?
+Answered by the user on 2026-11-25:
+
+1. **Two existing workspaces at the first pairing:** they are merged (§8.2).
+2. **Mobile in the background:** to try in v1 (§7.4).
+3. **Reminders on every device:** acceptable for v1 (§2).
