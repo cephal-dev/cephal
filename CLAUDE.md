@@ -74,7 +74,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `tree_node.dart` — generic tree node with child unloading; `node.dart` and `workspace.dart` are empty placeholders
 
 - **`client/lib/services/`** — Data and app services
-  - `database/` — `BlockDatabase` (owns the DB, version 11, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase`, `BlockReferenceDatabase` (`block_references`, `((id))` references, transclusion lookups, mentions' sibling of links) — singletons via `instance`
+  - `database/` — `BlockDatabase` (owns the DB, version 12, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase`, `BlockReferenceDatabase` (`block_references`, `((id))` references, transclusion lookups, mentions' sibling of links) — singletons via `instance`
   - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory`
   - `home_state_manager.dart` — home screen state (current folder and chain, drag state, delete, move); it holds **one folder level** (`BlockDatabase.listChildHomeBlocks`), so code that needs a note outside the folder shown uses `nodeById` (reads the database), never `findNodeById` alone
   - `navigation_service.dart` — note/folder/PDF navigation
@@ -96,9 +96,9 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
 - **`client/lib/graph/`** — graph views (FR-8.x), drawn by the app, no library
-  - `graph_model.dart` (`NoteGraph`, `GraphNode` note or tag, id `tag:<tag>` for tags; `GraphEdge` link / reference / tag), `graph_service.dart` (`GraphService.local`: links and references walked both ways, one or two levels, tags shown but not walked; `GraphService.global` with `GraphFilter`, sampled above `sampleSize` (500) nodes, templates left out)
+  - `graph_model.dart` (`NoteGraph`, `GraphNode` note or tag, id `tag:<tag>` for tags; `GraphEdge` link / reference / tag), `graph_service.dart` (`GraphService.local`: links and references walked both ways, one or two levels, tags shown but not walked; `GraphService.global` with `GraphFilter`, sampled above `sampleSize` (500) nodes, templates left out). Both work in SQLite in temporary `graph_*` tables inside one transaction, with `CROSS JOIN` to fix the join order (temporary tables have no statistics); only the nodes drawn come back to Dart
   - `force_layout.dart` — `ForceLayout.run` (Fruchterman–Reingold, deterministic, a fixed centre, starts from the previous places), `compute` runs it in an isolate (FR-8.5); `graph_parts.dart` — `layoutInputFor`, the kind chips and the selection card
-  - `graph_view.dart` — `GraphView` (custom painter, pan / pinch / wheel zoom, tap to select, hover, animated moves; `GraphViewState.screenPositionOf` for tests); `local_graph_page.dart` — `LocalGraphPage`, opened by the hub button of the editor; tests pass `layout:` to run the layout inline
+  - `graph_view.dart` — `GraphView` (custom painter, pan / pinch / wheel zoom, tap to select, hover, animated moves; `GraphViewState.screenPositionOf` for tests); `local_graph_page.dart` — `LocalGraphPage`, opened by the hub button of the editor; `global_graph_page.dart` — `GlobalGraphPage` (filters, sampled count), opened from the home menu and the sidebar; tests pass `layout:` to run the layout inline
 - **`client/lib/semantic/`** — semantic search (FR-7.8 to FR-7.14), off by default
   - `bert.dart` (bge-micro forward pass in plain Dart, SIMD, checked equal to onnxruntime), `safetensors.dart` (weights, F16 / F32), `wordpiece.dart` (BERT uncased tokenizer), `semantic_text.dart` (text as the model reads it)
   - `embedder.dart` — `LocalEmbedder` (same isolate, tests and tools) and `IsolateEmbedder` (the app: a long-lived background isolate)
@@ -168,12 +168,12 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - Database singletons are reached through `BlockRepository` and services
 - Editor state is local `StatefulWidget` state inside `RichTextEditor`
 
-### Database Schema (SQLite, version 11)
+### Database Schema (SQLite, version 12)
 
 - `block` (id, parent_id, type, order, created_at, updated_at)
 - `block_content` (id, block_id, content, timestamps)
 - `block_content_fts` — FTS5 virtual table over block content, queried with bm25 weighted by block type
-- `links` — resolved `[[Note]]` links between blocks and notes
+- `links` — resolved `[[Note]]` links between blocks and notes, indexed by source block and by target note (version 12, for backlinks and the graph)
 - `block_tags` (block_id, tag) — index of the `#tags` in each child block; rebuilt on save, the block text is the source of truth
 - `block_references` (source_block_id, target_block_id) — index of the `((block-id))` in each block; rebuilt on save, no foreign key on the target so a reference outlives it (shown as "Deleted block")
 - `trash_item` (id, block_id, parent_id, parent_type, block_order, type, title, place, block_count, deleted_at, payload JSON) and `trash_attachment` (item_id, reference) — the trash (FR-2.13): deleting writes the subtree into `payload` and removes it from the live tables, so no other query knows about the trash; restore writes it back; items are erased after 30 days

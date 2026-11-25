@@ -2,6 +2,7 @@ import 'package:Cephal/components/home_app_bar.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
+import 'package:Cephal/graph/global_graph_page.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -127,6 +128,16 @@ class _HomeSidebarState extends State<HomeSidebar> {
                   label: l10n.tags,
                   onTap:
                       () => TagsPage.open(
+                        context,
+                        context.read<NavigationService>(),
+                      ),
+                ),
+                _SidebarItem(
+                  key: const ValueKey('open-graph'),
+                  icon: Icons.hub_outlined,
+                  label: l10n.globalGraphTitle,
+                  onTap:
+                      () => GlobalGraphPage.open(
                         context,
                         context.read<NavigationService>(),
                       ),

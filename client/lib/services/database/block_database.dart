@@ -22,7 +22,7 @@ class BlockDatabase {
   static Database? _database;
 
   /// Current schema version; a backup made by a newer one cannot be restored.
-  static const schemaVersion = 11;
+  static const schemaVersion = 12;
 
   /// File name of the database inside the databases folder.
   static const fileName = 'pkm_database.db';
@@ -157,6 +157,10 @@ class BlockDatabase {
     if (oldVersion < 11) {
       // Vectors of the semantic search (FR-7.8), filled in the background.
       await SemanticIndex.onCreate(db, newVersion);
+    }
+    if (oldVersion < 12) {
+      // Links by their target: backlinks and the graph (FR-5.8, FR-8.x).
+      await LinkDatabase.onCreate(db, newVersion);
     }
     if (oldVersion < 6) {
       // Tags (FR-6.x): index the tags already typed in existing blocks.

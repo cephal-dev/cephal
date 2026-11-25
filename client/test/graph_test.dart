@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:Cephal/graph/force_layout.dart';
 import 'package:Cephal/graph/graph_model.dart';
 import 'package:Cephal/graph/graph_parts.dart';
+import 'package:Cephal/graph/global_graph_page.dart';
 import 'package:Cephal/graph/graph_service.dart';
 import 'package:Cephal/graph/graph_view.dart';
 import 'package:Cephal/graph/local_graph_page.dart';
@@ -332,6 +333,8 @@ void main() {
     });
   });
 
+  _globalTests();
+
   group('local graph page (FR-8.3)', () {
     Future<void> pump(
       WidgetTester tester,
@@ -434,6 +437,121 @@ void main() {
     testWidgets('a note with no link says how to make one', (tester) async {
       await pump(tester, [], center: 'f');
       expect(find.textContaining('No links yet'), findsOneWidget);
+    });
+  });
+}
+
+void _globalTests() {
+  group('global graph page (FR-8.2)', () {
+    Future<void> pump(
+      WidgetTester tester,
+      List<String> opened, {
+      int sampleSize = GraphService.sampleSize,
+    }) async {
+      await tester.binding.setSurfaceSize(const Size(1000, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: GlobalGraphPage(
+            layout: _inline,
+            sampleSize: sampleSize,
+            now: () => DateTime.fromMillisecondsSinceEpoch(10 * 86400000),
+            onOpenNote: (context, id) async => opened.add(id),
+          ),
+        ),
+      );
+      await _settle(tester);
+    }
+
+    NoteGraph shown(WidgetTester tester) =>
+        tester.widget<GraphView>(find.byType(GraphView)).graph;
+
+    Future<void> tapNode(WidgetTester tester, String id) async {
+      final state = tester.state<GraphViewState>(find.byType(GraphView));
+      final at = state.screenPositionOf(id)!;
+      await tester.tapAt(tester.getTopLeft(find.byType(GraphView)) + at);
+      await _settle(tester);
+    }
+
+    testWidgets('every note, open one, see its neighbours', (tester) async {
+      final opened = <String>[];
+      await pump(tester, opened);
+      expect(find.text('6 notes'), findsOneWidget);
+      expect(_ids(shown(tester)), {'a', 'b', 'c', 'd', 'e', 'f'});
+
+      await tapNode(tester, 'a');
+      await tester.tap(find.byKey(const ValueKey('graph-open')));
+      await _settle(tester);
+      expect(opened, ['a']);
+      // The global graph stays below the note.
+      expect(find.byType(GlobalGraphPage), findsOneWidget);
+
+      await tapNode(tester, 'a');
+      await tester.tap(find.byKey(const ValueKey('graph-neighbours')));
+      await _settle(tester);
+      expect(find.byType(LocalGraphPage), findsOneWidget);
+      expect(
+        _ids(tester.widget<GraphView>(find.byType(GraphView).last).graph),
+        {'a', 'b', 'c'},
+      );
+    });
+
+    testWidgets('sampled: says how many out of how many', (tester) async {
+      await pump(tester, [], sampleSize: 3);
+      expect(shown(tester).nodes, hasLength(3));
+      expect(find.text('The 3 most linked notes out of 6'), findsOneWidget);
+    });
+
+    testWidgets('time range and tags filter the notes', (tester) async {
+      await tester.runAsync(() async {
+        await db.update(
+          'block',
+          {'updated_at': 9 * 86400000},
+          where: 'id IN (?, ?)',
+          whereArgs: ['a-p', 'b-p'],
+        );
+        await _tag('a', 'x');
+        await _tag('c', 'x');
+      });
+      await pump(tester, []);
+      await tester.tap(find.byKey(const ValueKey('graph-time')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('graph-time-week')));
+      await _settle(tester);
+      expect(_ids(shown(tester)), {'a', 'b'});
+      expect(find.text('2 notes'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('graph-time')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('graph-time-any')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('graph-tags')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('graph-tag-x')));
+      await tester.tap(find.byKey(const ValueKey('graph-tags-apply')));
+      await _settle(tester);
+      expect(_ids(shown(tester)), {'a', 'c', GraphNode.tagId('x')});
+
+      // With the week too: c is older; a tag on one note joins nothing.
+      await tester.tap(find.byKey(const ValueKey('graph-time')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('graph-time-week')));
+      await _settle(tester);
+      expect(_ids(shown(tester)), {'a'});
+
+      // Nothing left: says so, and the filters can be cleared.
+      await tester.runAsync(() => _tag('f', 'z'));
+      await tester.tap(find.byKey(const ValueKey('graph-tags')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('graph-tag-z')));
+      await tester.tap(find.byKey(const ValueKey('graph-tags-apply')));
+      await _settle(tester);
+      expect(find.text('No note matches these filters.'), findsOneWidget);
+      await tester.tap(find.text('Clear the filters'));
+      await _settle(tester);
+      expect(find.text('6 notes'), findsOneWidget);
     });
   });
 }

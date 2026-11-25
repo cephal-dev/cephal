@@ -10,60 +10,71 @@ Machine: 4 cores, linux. `flutter test` runs Dart in JIT mode; a release build i
 
 ## Loading
 
-- 50000 notes, 245984 text blocks, in 50 folders: 65.9 s (758 notes/s, batched inserts with the full-text index)
+- 50000 notes, 245984 text blocks, in 50 folders: 67.5 s (740 notes/s, batched inserts with the full-text index)
 - database file: 147 MB
 
 ## Home screen (FR-15.3)
 
-- `loadBlocks` (the items of the root, sorted, and the pins): median 14.3 ms
-- for comparison, reading every note and folder (50053 rows), as the home screen did before: 1900.2 ms
-  - their text: 2412.0 ms
-  - building the tree: 387.7 ms
-- opening a folder of 1 000 notes: 108.9 ms
+- `loadBlocks` (the items of the root, sorted, and the pins): median 15.4 ms
+- for comparison, reading every note and folder (50053 rows), as the home screen did before: 2238.7 ms
+  - their text: 2395.2 ms
+  - building the tree: 467.0 ms
+- opening a folder of 1 000 notes: 107.8 ms
 
 ## Keyword search (FR-15.2, target under 100 ms)
 
 | query | results | time |
 |---|---|---|
-| football | 50 | 128.6 ms |
-| river | 50 | 89.9 ms |
-| album | 50 | 76.0 ms |
-| Paris | 50 | 56.4 ms |
-| volcano | 50 | 14.8 ms |
-| computer program | 50 | 14.3 ms |
-| United States | 50 | 221.4 ms |
-| species of | 50 | 122.5 ms |
-| xylophone | 4 | 2.7 ms |
-| zzzzqx | 0 | 2.1 ms |
+| football | 50 | 195.3 ms |
+| river | 50 | 119.8 ms |
+| album | 50 | 95.1 ms |
+| Paris | 50 | 62.3 ms |
+| volcano | 50 | 19.0 ms |
+| computer program | 50 | 19.3 ms |
+| United States | 50 | 240.1 ms |
+| species of | 50 | 117.6 ms |
+| xylophone | 4 | 4.0 ms |
+| zzzzqx | 0 | 2.5 ms |
 
-Median 76.0 ms, slowest 221.4 ms.
+Median 95.1 ms, slowest 240.1 ms.
 
-- "river" in 25 000 filtered notes (a tag on half of them): 50 results, 1173.4 ms
+- "river" in 25 000 filtered notes (a tag on half of them): 50 results, 974.9 ms
+
+## Graph (FR-8.1, FR-8.2, FR-8.5)
+
+- 100000 links and one of 200 tags per note, added
+- global graph, sampled: 300 notes and 200 tags of 50002 notes, 469 edges: 3667.3 ms
+- filtered on one tag: 250 notes: 208.7 ms
+- filtered on the last 7 days (50002 notes): 3720.4 ms
+- its layout: 1291.4 ms (1254.7 ms in an isolate, off the UI thread)
+- local graph of a hub, 1 level: 141 notes, 201 edges: 69.5 ms, layout 184.5 ms
+- local graph of a hub, 2 levels: 473 notes, 942 edges: 152.2 ms, layout 1532.2 ms
+- local graph of an ordinary note, 2 levels: 16 notes, 22 edges: 47.6 ms, layout 65.7 ms
 
 ## Semantic index (FR-7.8, FR-7.14)
 
-- 245921 block vectors written: 54986.8 ms
-- an update over 50 000 notes with nothing to embed (it checks every block, then computes the mean of each note): 46868.7 ms
-- the next update, nothing changed: 3827.7 ms
-- after a save, the update of that note only (one block embedded by the test embedder): 400.7 ms
-- database file with the vectors: 289 MB (+142 MB)
+- 245921 block vectors written: 56307.4 ms
+- an update over 50 000 notes with nothing to embed (it checks every block, then computes the mean of each note): 46218.7 ms
+- the next update, nothing changed: 3719.2 ms
+- after a save, the update of that note only (one block embedded by the test embedder): 387.4 ms
+- database file with the vectors: 303 MB (+155 MB)
 
 ## Semantic search (FR-7.9, FR-7.10)
 
-- first search, reading the 50 000 note vectors into memory: 1733.3 ms
+- first search, reading the 50 000 note vectors into memory: 1664.6 ms
 
 | query | best notes (similarity) | embed | search |
 |---|---|---|---|
-| planets that go around the sun | Kepler's laws (0.84), Saturn (0.80), Sun (disambiguation) (0.79) | 79.7 ms | 267.2 ms |
-| famous football players from Brazil | Pedrinho (footballer, born 1973) (0.85), Carlos Amadeu (0.85), Zague (footballer, born 1934) (0.85) | 117.2 ms | 199.4 ms |
-| a rock band from England | Damon Albarn (0.84), John Mayhew (0.84), Barry Ryan (0.84) | 56.6 ms | 310.2 ms |
-| illness caused by a virus | 1889-1890 pandemic (0.92), Hong Kong flu (0.92), Severe acute respiratory syndrome (0.92) | 124.5 ms | 202.1 ms |
-| how volcanoes erupt | Volcano (0.86), Mount Rinjani (0.85), Mount Batur (0.85) | 44.3 ms | 283.4 ms |
-| composers of classical music | Johann Nepomuk Hummel (0.89), Johann Georg Albrechtsberger (0.89), Alex North (0.83) | 39.1 ms | 228.2 ms |
-| a small town in France | Gadancourt (0.78), List of towns and villages in Northern Ireland (0.76), Oulchy-la-Ville (0.74) | 58.0 ms | 230.5 ms |
-| chemical elements that are metals | Abundance of chemical elements (0.87), Unbioctium (0.86), Unbibium (0.86) | 58.3 ms | 228.5 ms |
+| planets that go around the sun | Kepler's laws (0.84), Saturn (0.80), Sun (disambiguation) (0.79) | 84.1 ms | 296.8 ms |
+| famous football players from Brazil | Pedrinho (footballer, born 1973) (0.85), Carlos Amadeu (0.85), Zague (footballer, born 1934) (0.85) | 138.2 ms | 179.8 ms |
+| a rock band from England | Damon Albarn (0.84), John Mayhew (0.84), Barry Ryan (0.84) | 60.5 ms | 268.6 ms |
+| illness caused by a virus | 1889-1890 pandemic (0.92), Hong Kong flu (0.92), Severe acute respiratory syndrome (0.92) | 76.5 ms | 213.2 ms |
+| how volcanoes erupt | Volcano (0.86), Mount Rinjani (0.85), Mount Batur (0.85) | 48.2 ms | 265.4 ms |
+| composers of classical music | Johann Nepomuk Hummel (0.89), Johann Georg Albrechtsberger (0.89), Alex North (0.83) | 40.6 ms | 417.0 ms |
+| a small town in France | Gadancourt (0.78), List of towns and villages in Northern Ireland (0.76), Oulchy-la-Ville (0.74) | 63.5 ms | 270.8 ms |
+| chemical elements that are metals | Abundance of chemical elements (0.87), Unbioctium (0.86), Unbibium (0.86) | 71.0 ms | 226.2 ms |
 
-Search without the query vector: median 230.5 ms, slowest 310.2 ms. The query vector: median 58.3 ms.
+Search without the query vector: median 268.6 ms, slowest 417.0 ms. The query vector: median 71.0 ms.
 
 | note | related notes |
 |---|---|
@@ -73,7 +84,7 @@ Search without the query vector: median 230.5 ms, slowest 310.2 ms. The query ve
 | Bellefonte, Kentucky | Bellefonte, Arkansas (0.86), Bellefontaine, Ohio (0.80), Bellefontaine, Val-d'Oise (0.75) |
 | Woodstock (village), Vermont | Woodstock, Vermont (0.92), Windsor County, Vermont (0.83), Bethel, Vermont (0.81) |
 
-Related notes: median 247.7 ms.
+Related notes: median 238.5 ms.
 
 ## Hybrid search: which finds the right note (FR-7.9)
 
@@ -98,7 +109,7 @@ Not in the first five with the hybrid search:
 
 ## Dart engine on 200 blocks
 
-- 261 ms per block on one core (about 22 words each, cut at 128 tokens)
-- the whole index of 245984 blocks would take about 17.8 h in the background
+- 262 ms per block on one core (about 22 words each, cut at 128 tokens)
+- the whole index of 245984 blocks would take about 17.9 h in the background
 - against onnxruntime on 200 blocks: lowest cosine 0.9999 (1 is identical; the stored vectors are rounded to bytes)
 

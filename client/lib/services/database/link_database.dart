@@ -26,6 +26,10 @@ class LinkDatabase {
         FOREIGN KEY (target_note_id) REFERENCES block(id) ON DELETE CASCADE
       )
     ''');
+    // Backlinks and the graph look links up by their target (FR-5.8, FR-8.x).
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_links_target ON links(target_note_id)',
+    );
   }
 
   // ---------------------------------------------------------------------------
