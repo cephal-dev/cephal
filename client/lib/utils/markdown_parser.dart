@@ -39,8 +39,9 @@ class ParsedBlock {
 ///
 /// One line is one block, as in Cephal's own export: a paragraph is a single
 /// line, consecutive list items or quote lines are separate blocks. Nesting
-/// (indented lists, quotes inside quotes) is flattened; bold, italic and
-/// inline code are left as typed because Cephal has no inline styles yet.
+/// (indented lists, quotes inside quotes) is flattened; inline styles
+/// (bold, italic, code, strikethrough, highlight, named links) are left as
+/// typed, which is how Cephal stores them too (FR-3.13, FR-3.26).
 class ParsedMarkdown {
   ParsedMarkdown({
     required this.blocks,

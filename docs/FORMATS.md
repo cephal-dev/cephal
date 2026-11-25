@@ -69,7 +69,7 @@ Then comes the note, one block per paragraph:
 Inside the text:
 - `[[Title]]` is a link to the note with that title or alias, the same syntax as Obsidian, Logseq and Foam;
 - `#tag` and `#topic/sub` are tags;
-- `**bold**`, `*italic*` and `` `code` `` are kept as typed;
+- `**bold**`, `*italic*`, `` `code` ``, `~~strikethrough~~`, `==highlight==` (the Obsidian syntax) and named links `[text](https://…)` are kept as typed;
 - a due date of a to-do stays as typed, after the task.
 
 A block that quotes another one with `((block-id))` is written as **the text of the quoted block**, so the file reads everywhere. A quoted block that was deleted is written as `deleted block`. The ids of quoted blocks are only kept in `cephal.json` and in the database.

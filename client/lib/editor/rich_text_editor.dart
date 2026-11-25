@@ -567,14 +567,18 @@ class RichTextEditorState extends State<RichTextEditor> {
       }
     }
 
-    // Bold, italic and inline code around the selection (FR-3.13). Not in
-    // code blocks, shown as typed, nor in the title, which links point to.
+    // Bold, italic and inline code around the selection (FR-3.13),
+    // strikethrough and highlight with Shift (FR-3.26). Not in code blocks,
+    // shown as typed, nor in the title, which links point to.
+    final shift = keyboard.isShiftPressed;
     final marker =
         command
             ? switch (key) {
               LogicalKeyboardKey.keyB => InlineStyles.bold,
               LogicalKeyboardKey.keyI => InlineStyles.italic,
               LogicalKeyboardKey.keyE => InlineStyles.code,
+              LogicalKeyboardKey.keyX when shift => InlineStyles.strike,
+              LogicalKeyboardKey.keyH when shift => InlineStyles.highlight,
               _ => null,
             }
             : null;

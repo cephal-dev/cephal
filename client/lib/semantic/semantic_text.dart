@@ -6,14 +6,17 @@ class SemanticText {
   static final _link = RegExp(r'\[\[([^\]\n]+)\]\]');
   static final _ref = RegExp(r'\(\([A-Za-z0-9-]+\)\)');
   static final _tag = RegExp(r'#([\p{L}\p{N}_/-]+)', unicode: true);
-  static final _markers = RegExp(r'\*{1,3}|`');
+  static final _namedLink = RegExp(r'\[([^\[\]\n]+)\]\(https?://[^\s()]+\)');
+  static final _markers = RegExp(r'\*{1,3}|`|~~|==');
   static final _spaces = RegExp(r'\s+');
 
   /// The text of a block as the model reads it: links as their title, tags
-  /// as words, references and style markers left out.
+  /// as words, named links as their text, references and style markers left
+  /// out.
   static String prepare(String text) =>
       text
           .replaceAllMapped(_link, (m) => m.group(1)!)
+          .replaceAllMapped(_namedLink, (m) => m.group(1)!)
           .replaceAll(_ref, ' ')
           .replaceAllMapped(_tag, (m) => m.group(1)!.replaceAll('/', ' '))
           .replaceAll(_markers, '')
