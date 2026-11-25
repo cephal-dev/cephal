@@ -2240,6 +2240,12 @@ abstract class AppLocalizations {
   /// **'Bold, italic, inline code'**
   String get shortcutStyles;
 
+  /// No description provided for @shortcutStrikeHighlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Strikethrough, highlight'**
+  String get shortcutStrikeHighlight;
+
   /// No description provided for @shortcutSelectAll.
   ///
   /// In en, this message translates to:

@@ -1,8 +1,19 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/utils/inline_styles.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+bool get _isDesktop => switch (defaultTargetPlatform) {
+  TargetPlatform.linux ||
+  TargetPlatform.macOS ||
+  TargetPlatform.windows => true,
+  _ => false,
+};
 
 String? _textFieldHintText(EditorBlock editorBlock, BuildContext context) {
   switch (editorBlock.node.type) {
@@ -87,7 +98,21 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
       final offset = editorBlock.controller.selection.baseOffset;
       if (offset < 0) return;
       final title = editorBlock.controller.linkTitleAtOffset(offset);
-      if (title != null) editorBlock.onLinkTapped?.call(title);
+      if (title != null) {
+        editorBlock.onLinkTapped?.call(title);
+        return;
+      }
+      // A named link (FR-3.26) opens in the browser: on a tap on a phone,
+      // with Ctrl/Cmd+click on desktop, where a plain click places the caret
+      // to edit it.
+      final url = InlineStyles.linkAt(editorBlock.controller.text, offset);
+      if (url == null) return;
+      final keyboard = HardwareKeyboard.instance;
+      if (_isDesktop && !keyboard.isControlPressed && !keyboard.isMetaPressed) {
+        return;
+      }
+      final uri = Uri.tryParse(url);
+      if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
     },
   );
 

@@ -398,6 +398,7 @@ class EditorBlock {
         return KeyEventResult.ignored;
       },
     );
+    focusNode.addListener(() => controller.focused = focusNode.hasFocus);
 
     pasteFormatter = PasteFormatter(
       disabled: () => isCode,

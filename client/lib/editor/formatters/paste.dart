@@ -1,4 +1,5 @@
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/utils/inline_styles.dart';
 import 'package:Cephal/utils/markdown_parser.dart';
 
 import 'package:flutter/services.dart';
@@ -44,6 +45,24 @@ class PasteFormatter extends TextInputFormatter {
     if (!value.startsWith(before) || !value.endsWith(after)) return newValue;
 
     final pasted = value.substring(before.length, value.length - after.length);
+
+    // A web address pasted over selected words makes them a named link
+    // (FR-3.26).
+    if (!selection.isCollapsed) {
+      final link = InlineStyles.namedLinkFor(
+        text.substring(selection.start, selection.end),
+        pasted,
+      );
+      if (link != null) {
+        return TextEditingValue(
+          text: '$before$link$after',
+          selection: TextSelection.collapsed(
+            offset: before.length + link.length,
+          ),
+        );
+      }
+    }
+
     if (!isStructured(pasted, beforeIsBlank: before.trim().isEmpty)) {
       return newValue;
     }

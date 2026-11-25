@@ -35,6 +35,15 @@ class CustomTextController extends TextEditingController {
     notifyListeners();
   }
 
+  /// Whether the field has the focus: the markers of a named link (FR-3.26)
+  /// show only while its caret is inside it.
+  ///
+  /// Set without telling the listeners: they react to edits (the `#`, `[[`
+  /// and `/` menus) and a focus change is not one. The field redraws on its
+  /// own when it loses the focus, and a caret placed in it changes the
+  /// selection, which redraws it too.
+  bool focused = false;
+
   /// Normalised titles (`NoteTitles.normalize`) of the links that point to no
   /// note (FR-5.7); they are drawn differently.
   Set<String> _unresolvedLinks = {};
@@ -247,8 +256,11 @@ class CustomTextController extends TextEditingController {
   }
 
   /// [segments] cut again at the edges of the bold, italic and code runs
-  /// (FR-3.13), which add their style over the link or tag style. Markers are
-  /// kept and drawn faint. Inside code, links and tags are plain text.
+  /// (FR-3.13), strikethrough, highlight and named links (FR-3.26), which add
+  /// their style over the link or tag style. Markers are kept and drawn
+  /// faint. Inside code, links and tags are plain text. A named link shows
+  /// only its text: its `[` and `](url)` are drawn too small to see, unless
+  /// the caret is inside it.
   List<(int, int, TextStyle?)> _withInlineStyles(
     BuildContext context,
     String text,
@@ -278,6 +290,23 @@ class CustomTextController extends TextEditingController {
       return style;
     }
 
+    final selection = this.selection;
+    bool caretIn(InlineStyleSpan s) =>
+        focused &&
+        selection.isValid &&
+        selection.start < s.end &&
+        selection.end > s.start;
+    final linkStyle = (style ?? const TextStyle()).copyWith(
+      color: scheme.primary,
+      decoration: TextDecoration.underline,
+      decorationColor: scheme.primary,
+    );
+    const hidden = TextStyle(
+      fontSize: 0.01,
+      letterSpacing: 0,
+      color: Color(0x00000000),
+    );
+
     final result = <(int, int, TextStyle?)>[];
     for (var i = 0; i + 1 < sorted.length; i++) {
       final start = sorted[i];
@@ -285,21 +314,51 @@ class CustomTextController extends TextEditingController {
       if (end <= start) continue;
 
       var marker = false;
+      var hide = false;
       var bold = false;
       var italic = false;
       var code = false;
+      var strike = false;
+      var highlight = false;
+      var link = false;
       for (final s in spans) {
-        if (s.isMarker(start)) marker = true;
+        if (s.isMarker(start)) {
+          marker = true;
+          if (s.isLink && !caretIn(s)) hide = true;
+        }
         if (s.isContent(start)) {
           bold |= s.bold;
           italic |= s.italic;
           code |= s.code;
+          strike |= s.strike;
+          highlight |= s.highlight;
+          link |= s.isLink;
         }
       }
+      if (hide) {
+        result.add((start, end, (style ?? const TextStyle()).merge(hidden)));
+        continue;
+      }
 
-      var s = (code ? style : tokenStyleAt(start)) ?? const TextStyle();
+      var s =
+          (code ? style : (link ? linkStyle : tokenStyleAt(start))) ??
+          const TextStyle();
       if (bold) s = s.copyWith(fontWeight: FontWeight.w700);
       if (italic) s = s.copyWith(fontStyle: FontStyle.italic);
+      if (strike) {
+        s = s.copyWith(
+          decoration: TextDecoration.combine([
+            if (s.decoration != null) s.decoration!,
+            TextDecoration.lineThrough,
+          ]),
+        );
+      }
+      if (highlight) {
+        s = s.copyWith(
+          backgroundColor: scheme.secondaryContainer,
+          color: scheme.onSecondaryContainer,
+        );
+      }
       if (code) {
         s = s.copyWith(
           fontFamily: 'monospace',

@@ -136,6 +136,20 @@ void main() {
     expect(controller.text, 'one word');
     await _ctrl(tester, LogicalKeyboardKey.keyE);
     expect(controller.text, 'one `word`');
+    await _ctrl(tester, LogicalKeyboardKey.keyE);
+    expect(controller.text, 'one word');
+
+    // Strikethrough and highlight take Shift (FR-3.26); Ctrl+X alone is cut.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await _ctrl(tester, LogicalKeyboardKey.keyX);
+    expect(controller.text, 'one ~~word~~');
+    await _ctrl(tester, LogicalKeyboardKey.keyH);
+    expect(controller.text, 'one ~~==word==~~');
+    await _ctrl(tester, LogicalKeyboardKey.keyH);
+    expect(controller.text, 'one ~~word~~');
+    await _ctrl(tester, LogicalKeyboardKey.keyX);
+    expect(controller.text, 'one word');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
 
     // The title is what links point to: it is never styled.
     final title = tester.widget<TextField>(find.byType(TextField).first);

@@ -517,6 +517,7 @@
   "shortcutMoveBlock": "Move the block up or down",
   "shortcutUndo": "Undo, redo",
   "shortcutStyles": "Bold, italic, inline code",
+  "shortcutStrikeHighlight": "Strikethrough, highlight",
   "shortcutSelectAll": "Select the whole note, copy it as Markdown",
   "dropOnNoteTitle": "Drop on a note to move the block there",
   "dropOtherNote": "Another note…"

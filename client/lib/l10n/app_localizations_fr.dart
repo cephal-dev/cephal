@@ -1379,6 +1379,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shortcutStyles => 'Gras, italique, code en ligne';
 
   @override
+  String get shortcutStrikeHighlight => 'Barré, surligné';
+
+  @override
   String get shortcutSelectAll =>
       'Sélectionner toute la note, la copier en Markdown';
 

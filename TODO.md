@@ -21,7 +21,7 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 5. ~~Small editing items: inline styles (FR-3.13), drag a block to another note (FR-3.4), undo / redo (FR-3.6), sort (FR-4.7), keyboard shortcuts (FR-3.19)~~ (done, except indent, which waits for nested blocks)
 6. **Graph views** (FR-8.x), drawn by the app: ~~local graph (FR-8.1, FR-8.3)~~ (done), ~~global graph (FR-8.2)~~ (done); list views (FR-8.4) **Later** (2026-11-25: backlinks, the tag page and search already cover them)
 7. ~~**Semantic search** (FR-7.8 to 7.14) with bge-micro downloaded on first use~~ (done)
-8. **Writing comfort, before sync** (decided on 2026-11-25): inline styles (FR-3.26), outline and heading links (FR-4.13, FR-5.15), link preview (FR-5.16), focus mode and counts (FR-3.27), spell check (FR-3.25)
+8. **Writing comfort, before sync** (decided on 2026-11-25): ~~inline styles (FR-3.26)~~ (done), outline and heading links (FR-4.13, FR-5.15), link preview (FR-5.16), focus mode and counts (FR-3.27), spell check (FR-3.25)
 9. CRDT design (text of each block only, accepted in `docs/SYNC_DESIGN.md`), then P2P sync (FR-12.x)
 10. **After sync:** two panes (FR-4.12), global capture (FR-9.9), external links (FR-4.14), any file (FR-9.12), rediscovery (FR-7.15 to FR-7.17), widget and scanner on mobile (FR-9.10, FR-9.11)
 11. **Protection** (**Later**, postponed on 2026-11-25): app lock (FR-11.11), optional password-protected backup (FR-11.9, once the library question of spec 19 is answered)
@@ -74,7 +74,7 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 - [ ] FR-3.23 follow-up: regular expressions in find and replace (a `.*` switch in the bar: an invalid pattern shown as such in the field instead of a count, `$1` groups in the replacement, a pattern matching the empty string finds nothing) and a whole-word switch; `FindReplace` takes the query as plain text today (`RegExp.escape`)
 - [ ] FR-3.24 Collapsible blocks, tables, callouts (**Later**)
 - [ ] FR-3.25 Spell check: system checker on Android / iOS (`spellCheckConfiguration`), macOS (`NSSpellChecker`) and Windows (`ISpellChecker`, one per language), Hunspell on Linux with the dictionaries shipped in the package; **multilingual** (a word correct in any active language is correct), French + English by default, personal dictionary, not in code / links / tags, off switch
-- [ ] FR-3.26 `~~strikethrough~~`, `==highlight==`, named links `[text](url)` in `utils/inline_styles.dart` and `CustomTextController`; Ctrl/Cmd+Shift+X / H; paste a URL over a selection; Markdown export / import
+- [x] FR-3.26 `~~strikethrough~~`, `==highlight==` and named links `[text](https://…)` (`InlineStyles.parse`, drawn by `CustomTextController`): markers faint, a link's `[` and `](url)` hidden unless the caret is inside; Ctrl/Cmd+Shift+X / H; a URL pasted over selected words makes a link (`PasteFormatter`); Ctrl/Cmd+click on desktop, a tap on mobile, opens it in the browser; kept as typed by the Markdown export / import; the semantic index reads a link as its text. Only `http(s)` addresses make a named link
 - [ ] FR-3.27 Focus mode (F11 or Ctrl/Cmd+Shift+Enter, Esc leaves) and word / character count, reading time, also of the selection
 - [ ] FR-3.14 Math (LaTeX), inline and block
 - [x] FR-3.15 Image / PDF inserted from the slash menu (file picker, copied into the app, text indexed in the background after the note is saved); a cross on the block removes it

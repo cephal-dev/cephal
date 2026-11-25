@@ -357,6 +357,7 @@
   "shortcutMoveBlock": "Monter ou descendre le bloc",
   "shortcutUndo": "Annuler, rétablir",
   "shortcutStyles": "Gras, italique, code en ligne",
+  "shortcutStrikeHighlight": "Barré, surligné",
   "shortcutSelectAll": "Sélectionner toute la note, la copier en Markdown",
   "dropOnNoteTitle": "Lâche sur une note pour y déplacer le bloc",
   "dropOtherNote": "Une autre note…"
