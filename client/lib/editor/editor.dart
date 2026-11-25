@@ -2,6 +2,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
 import 'package:Cephal/components/note_properties_sheet.dart';
 import 'package:Cephal/components/version_history_page.dart';
+import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/editor/widgets/find_replace_bar.dart';
@@ -67,6 +68,9 @@ class _EditorState extends State<Editor> {
   /// The find and replace bar is open (FR-3.23).
   bool _findOpen = false;
   final _findKey = GlobalKey<FindReplaceBarState>();
+
+  /// Undo and redo of the note (FR-3.6), shown by the buttons of the bar.
+  final NoteHistory _history = NoteHistory();
 
   /// Serialises saves so autosave and navigation never write concurrently.
   Future<void> _saveQueue = Future.value();
@@ -138,6 +142,13 @@ class _EditorState extends State<Editor> {
       // 2. Upsert every child block + its content.
       final currentChildren = widget.node.children ?? [];
       for (final childNode in currentChildren) {
+        // An image or PDF a save put in the trash, brought back by an undo
+        // (FR-3.6): it leaves the trash, its file stays with it.
+        if (!_initialChildIds.contains(childNode.id) &&
+            (childNode.type == BlockType.image ||
+                childNode.type == BlockType.document)) {
+          await TrashService.instance.forgetBlockIn(txn, childNode.id);
+        }
         final childBlock = childNode.toBlock(parentId: widget.node.id);
         await BlockDatabase.instance.upsertBlock(childBlock, txn: txn);
         await BlockContentDatabase.instance.upsertBlockContent(
@@ -698,6 +709,7 @@ class _EditorState extends State<Editor> {
     _autosaveTimer?.cancel();
     _renameSubscription?.cancel();
     _refactorSubscription?.cancel();
+    _history.dispose();
     super.dispose();
   }
 
@@ -722,6 +734,33 @@ class _EditorState extends State<Editor> {
         child: Scaffold(
           appBar: AppBar(
             actions: [
+              ListenableBuilder(
+                listenable: _history,
+                builder:
+                    (context, _) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          key: const ValueKey('undo'),
+                          icon: const Icon(Icons.undo),
+                          tooltip: AppLocalizations.of(context).undoTooltip,
+                          onPressed:
+                              _history.canUndo
+                                  ? () => _editorKey.currentState?.undo()
+                                  : null,
+                        ),
+                        IconButton(
+                          key: const ValueKey('redo'),
+                          icon: const Icon(Icons.redo),
+                          tooltip: AppLocalizations.of(context).redoTooltip,
+                          onPressed:
+                              _history.canRedo
+                                  ? () => _editorKey.currentState?.redo()
+                                  : null,
+                        ),
+                      ],
+                    ),
+              ),
               IconButton(
                 key: const ValueKey('open-find'),
                 icon: const Icon(Icons.search),
@@ -786,6 +825,7 @@ class _EditorState extends State<Editor> {
                     onContentChanged: _onContentChanged,
                     onNavigateToNote: _onNavigateToNote,
                     onRefactor: _onRefactorRequested,
+                    history: _history,
                     autofocus: widget.node.blockContent.content == null,
                   ),
                 ),

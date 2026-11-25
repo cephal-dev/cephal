@@ -103,6 +103,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `blocks/` — per-type renderers: `text`, `bookmark` (`AnyLinkPreview`), `image`, `document` (PDF card), and the `block` dispatcher
   - Autocomplete overlays (`[[`, `((`, `#`, `/`) live in an `OverlayEntry` wrapped in a `TextFieldTapRegion` (a click on them does not unfocus the field) and close when their block loses the focus (`_closeOverlaysOf`); inserting a link / reference / tag also replaces the rest of the word or `[[..]]` after the cursor
   - `widgets/link_search_overlay.dart` — `[[` autocomplete overlay; `block_search_overlay.dart` — `((` block search; `transclusion_card.dart` — a block that is only `((id))`, editable, edits the original
+  - Undo / redo (FR-3.6): `note_history.dart` (`NoteHistory`, a `ChangeNotifier` owned by `editor.dart` for the bar's buttons) keeps snapshots of the note's blocks; `RichTextEditorState` reports changes in a microtask after each edit (`_observeSoon`), so that Enter's cut and new block are one step; `undo` / `redo` rebuild the blocks by id (`_restore`); Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y in `_onCommandKey`. Changes from elsewhere go through `_changeQuietly`; images / PDFs removed are deleted on dispose (`_releaseUnusedFiles`)
   - Find and replace (FR-3.23): `find_replace.dart` (matches, replace, pure text), `widgets/find_replace_bar.dart` (the bar, opened by Ctrl/Cmd+F or the search button of `editor.dart`); `RichTextEditorState.find` / `showFound` / `replaceFound` / `replaceAllFound` / `undoReplaceAll`; highlights drawn by `CustomTextController.setHighlights`; a replace all keeps a `before-replace` version first
   - Ctrl/Cmd+A (twice: text, then every block) and Ctrl/Cmd+C copy the note as Markdown; the key hook is `EditorBlock.onCommandKey`, handled in `RichTextEditor`, text built by `utils/markdown_exporter.dart`
   - `controllers/custom_text_controller.dart` — `TextEditingController` with header state and link styling
@@ -168,7 +169,7 @@ Migrations are additive.
 
 ## Roadmap
 
-See `TODO.md` for the full, requirement-by-requirement status. Order decided on 2026-11-23: data safety (trash, automatic backup, version history), tasks, comfort (find and replace, pins, daily note, aliases), protection (app lock), finish export / import, graph views, semantic search, CRDT then P2P sync.
+See `TODO.md` for the full, requirement-by-requirement status. Order decided on 2026-11-23: data safety (trash, automatic backup, version history), tasks, comfort (find and replace, pins, daily note, aliases), finish export / import, graph views, semantic search, CRDT then P2P sync. Protection (app lock) was postponed to later on 2026-11-25.
 
 ## Important Conventions
 

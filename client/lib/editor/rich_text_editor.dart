@@ -11,6 +11,7 @@ import 'package:Cephal/editor/blocks/block.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/find_replace.dart';
+import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/utils/task_due.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
@@ -46,6 +47,10 @@ class RichTextEditor extends StatefulWidget {
   /// Called when a block's context menu asks to move, promote or split at it.
   final void Function(BlockNode node, RefactorAction action)? onRefactor;
 
+  /// Undo and redo of this note (FR-3.6). The page passes its own to show the
+  /// buttons; without one the editor keeps its own.
+  final NoteHistory? history;
+
   const RichTextEditor({
     super.key,
     required this.node,
@@ -54,6 +59,7 @@ class RichTextEditor extends StatefulWidget {
     this.onNavigateToNote,
     this.autofocus = false,
     this.onRefactor,
+    this.history,
   });
 
   @override
@@ -115,6 +121,22 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// The blocks searched by the last [find], in its order (FR-3.23).
   List<EditorBlock> _findTargets = const [];
 
+  /// Undo and redo (FR-3.6).
+  late final NoteHistory _history;
+  late final bool _ownsHistory;
+
+  /// True while the blocks are changed by an undo / redo or from elsewhere:
+  /// such a change is not a step of its own.
+  bool _quiet = false;
+
+  /// A look at the note is due once the current change is over.
+  bool _observeScheduled = false;
+
+  /// Files of images and PDFs added or taken out while the note was open.
+  /// One that no block uses any more is deleted when the editor closes, not
+  /// at once: an undo can still bring its block back.
+  final Set<String> _filesToCheck = {};
+
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------
@@ -124,6 +146,9 @@ class RichTextEditorState extends State<RichTextEditor> {
     super.initState();
     widget.node.children ??= [BlockNode.paragraphFromScratch(0)];
     editorBlocks = widget.node.children!.map(_makeEditorBlock).toList();
+    _ownsHistory = widget.history == null;
+    _history = widget.history ?? NoteHistory();
+    _history.reset(_snapshot());
 
     _textEvents = BlockTextEvents.stream.listen(_onBlockTextChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -148,7 +173,174 @@ class RichTextEditorState extends State<RichTextEditor> {
     _closeTagOverlay();
     _closeRefOverlay();
     _closeSlashOverlay();
+    _releaseUnusedFiles();
+    if (_ownsHistory) _history.dispose();
     super.dispose();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Undo and redo (FR-3.6)
+  // ---------------------------------------------------------------------------
+
+  /// The note as it is on screen, with the caret.
+  NoteSnapshot _snapshot() {
+    EditorBlock? focused;
+    for (final b in editorBlocks) {
+      if (b.focusNode.hasFocus) {
+        focused = b;
+        break;
+      }
+    }
+    focused ??=
+        editorBlocks.isEmpty
+            ? null
+            : editorBlocks[focusedBlockIndex.clamp(0, editorBlocks.length - 1)];
+    return NoteSnapshot(
+      [
+        for (final b in editorBlocks)
+          BlockSnapshot(b.node, b.node.type, b.controller.text),
+      ],
+      focusId: focused?.node.id,
+      selection: focused?.controller.selection,
+    );
+  }
+
+  /// Looks at the note once the change under way is over: Enter, for one,
+  /// cuts the text of a block and then adds the next one, which together
+  /// are one step.
+  void _observeSoon() {
+    if (_quiet || _observeScheduled) return;
+    _observeScheduled = true;
+    scheduleMicrotask(_observe);
+  }
+
+  void _observe() {
+    if (!_observeScheduled) return;
+    _observeScheduled = false;
+    if (!mounted || _quiet) return;
+    _history.record(_snapshot());
+  }
+
+  /// Runs [change] without making a step of it, then takes the note as it is
+  /// as the new starting point.
+  void _changeQuietly(void Function() change) {
+    _observe();
+    _quiet = true;
+    try {
+      change();
+    } finally {
+      _quiet = false;
+    }
+    _history.settle(_snapshot());
+  }
+
+  bool get canUndo => _history.canUndo;
+  bool get canRedo => _history.canRedo;
+
+  /// Takes the note back one step.
+  void undo() {
+    _observe();
+    final target = _history.undo(_snapshot());
+    if (target != null) _restore(target);
+  }
+
+  /// Goes forward again one step.
+  void redo() {
+    _observe();
+    final target = _history.redo(_snapshot());
+    if (target != null) _restore(target);
+  }
+
+  /// Puts the blocks back as they are in [target]. Blocks still there keep
+  /// their field; blocks that come back are built again from their node.
+  void _restore(NoteSnapshot target) {
+    _closeOverlays();
+    final from = _snapshot();
+    _quiet = true;
+    try {
+      setState(() {
+        _allSelected = false;
+        final byId = {for (final b in editorBlocks) b.node.id: b};
+        final blocks = <EditorBlock>[];
+        for (final snap in target.blocks) {
+          final block = byId.remove(snap.id) ?? _makeEditorBlock(snap.node);
+          if (block.controller.text != snap.text) {
+            block.controller.value = TextEditingValue(
+              text: snap.text,
+              selection: TextSelection.collapsed(offset: snap.text.length),
+            );
+          }
+          if (block.node.type != snap.type) block.setType(snap.type);
+          block.referenceCount = _refCounts[snap.id] ?? 0;
+          blocks.add(block);
+        }
+        editorBlocks
+          ..clear()
+          ..addAll(blocks);
+        final children = widget.node.children!;
+        children
+          ..clear()
+          ..addAll([for (final b in blocks) b.node]);
+        for (var i = 0; i < children.length; i++) {
+          children[i].order = i.toDouble();
+        }
+      });
+    } finally {
+      _quiet = false;
+    }
+    _history.settle(_snapshot());
+
+    // The caret goes where the step was, or where it was at the time.
+    final changed = NoteHistory.firstChange(from, target);
+    final focusId = changed ?? target.focusId;
+    final index = editorBlocks.indexWhere((b) => b.node.id == focusId);
+    if (index != -1) {
+      setState(() => focusedBlockIndex = index);
+      final block = editorBlocks[index];
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _isProtectedBlock(block)) return;
+        block.focusNode.requestFocus();
+        final length = block.controller.text.length;
+        final selection = target.selection;
+        block.controller.selection =
+            focusId == target.focusId && selection != null && selection.isValid
+                ? TextSelection(
+                  baseOffset: selection.baseOffset.clamp(0, length),
+                  extentOffset: selection.extentOffset.clamp(0, length),
+                )
+                : TextSelection.collapsed(offset: length);
+        _closeOverlays();
+      });
+    }
+
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
+    refreshLinkStatus();
+  }
+
+  /// Deletes the files added or taken out during this session that no block
+  /// uses any more, once the note has been saved for the last time.
+  void _releaseUnusedFiles() {
+    if (_filesToCheck.isEmpty) return;
+    final used = {
+      for (final b in editorBlocks)
+        if (b.node.type == BlockType.image ||
+            b.node.type == BlockType.document)
+          b.controller.text,
+    };
+    final unused = _filesToCheck.difference(used);
+    _filesToCheck.clear();
+    if (unused.isEmpty) return;
+    unawaited(() async {
+      try {
+        final db = await BlockDatabase.instance.database;
+        for (final reference in unused) {
+          await AttachmentStore.instance.deleteIfUnreferenced(db, reference);
+        }
+      } catch (e) {
+        debugPrint('Could not release files: $e');
+      }
+    }());
   }
 
   /// The entries added to a block's context menu: a due date for a to-do item
@@ -262,6 +454,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     block.referenceCount = _refCounts[node.id] ?? 0;
     // Clicking or typing anywhere ends the selection of the whole note.
     block.controller.addListener(_clearAllSelected);
+    block.controller.addListener(_observeSoon);
     block.focusNode.addListener(() {
       if (block.focusNode.hasFocus) {
         final index = editorBlocks.indexOf(block);
@@ -320,6 +513,16 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   bool _onCommandKey(EditorBlock block, LogicalKeyboardKey key, bool command) {
+    // Undo and redo the note, not only the text field (FR-3.6).
+    if (command && key == LogicalKeyboardKey.keyZ) {
+      HardwareKeyboard.instance.isShiftPressed ? redo() : undo();
+      return true;
+    }
+    if (command && key == LogicalKeyboardKey.keyY) {
+      redo();
+      return true;
+    }
+
     // The `/` menu takes the arrows, Enter, Tab and Escape while it is open.
     if (_slashBlock == block && !command) {
       final commands = SlashCommand.filter(
@@ -577,15 +780,23 @@ class RichTextEditorState extends State<RichTextEditor> {
     });
 
     _pendingIndex.add((id, type, reference));
+    _filesToCheck.add(reference);
+    _observeSoon();
     widget.onContentChanged?.call();
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }
 
   /// Extracts the text of the media inserted since the last save. Call it once
   /// the note is saved: the blocks must exist in the database first.
+  /// Media taken out, then brought back by an undo, waits for a save that
+  /// holds it.
   void indexPendingMedia() {
-    final pending = List.of(_pendingIndex);
-    _pendingIndex.clear();
+    final present = {for (final b in editorBlocks) b.node.id};
+    final pending = [
+      for (final p in _pendingIndex)
+        if (present.contains(p.$1)) p,
+    ];
+    _pendingIndex.removeWhere(pending.contains);
     for (final (id, type, reference) in pending) {
       unawaited(MediaIndexer.index(id, type, reference));
     }
@@ -603,13 +814,10 @@ class RichTextEditorState extends State<RichTextEditor> {
       widget.node.children!.removeAt(index);
       editorBlocks.removeAt(index);
     });
-    _pendingIndex.removeWhere((p) => p.$1 == block.node.id);
-
-    // A file added and removed before any save has no block in the database.
-    if (reference != null) {
-      final db = await BlockDatabase.instance.database;
-      await AttachmentStore.instance.deleteIfUnreferenced(db, reference);
-    }
+    // A file added and removed before any save has no block in the database:
+    // it goes when the editor closes, unless an undo brings the block back.
+    if (reference != null) _filesToCheck.add(reference);
+    _observeSoon();
     widget.onContentChanged?.call();
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }
@@ -951,6 +1159,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _onStyleChanged() {
+    _observeSoon();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
     });
@@ -975,17 +1184,24 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// Rewrites `[[oldTitle]]` to `[[newTitle]]` in the blocks held in memory
   /// (FR-5.5), keeping the cursor where it was.
+  /// The kept states are rewritten too: an undo must not bring back a link
+  /// to a title that no longer exists.
   void renameLinkInBlocks(String oldTitle, String newTitle) {
-    for (final block in editorBlocks) {
-      final value = block.controller.value;
-      final text = BlockParser.renameLink(value.text, oldTitle, newTitle);
-      if (text == value.text) continue;
-      final offset = value.selection.baseOffset.clamp(0, text.length);
-      block.controller.value = TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: offset),
-      );
-    }
+    _changeQuietly(() {
+      for (final block in editorBlocks) {
+        final value = block.controller.value;
+        final text = BlockParser.renameLink(value.text, oldTitle, newTitle);
+        if (text == value.text) continue;
+        final offset = value.selection.baseOffset.clamp(0, text.length);
+        block.controller.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: offset),
+        );
+      }
+    });
+    _history.rewrite(
+      (text) => BlockParser.renameLink(text, oldTitle, newTitle),
+    );
     refreshLinkStatus();
   }
 
@@ -999,10 +1215,12 @@ class RichTextEditorState extends State<RichTextEditor> {
         0,
         event.text.length,
       );
-      block.controller.value = TextEditingValue(
-        text: event.text,
-        selection: TextSelection.collapsed(offset: offset),
-      );
+      _changeQuietly(() {
+        block.controller.value = TextEditingValue(
+          text: event.text,
+          selection: TextSelection.collapsed(offset: offset),
+        );
+      });
       return;
     }
   }
@@ -1302,6 +1520,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       _closeOverlays();
     });
 
+    _observeSoon();
     widget.onContentChanged?.call();
     widget.onNodesUpdated?.call(List.from(children));
   }
@@ -1358,6 +1577,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       editorBlocks.insert(index + 1, newEditorBlock);
       focusedBlockIndex = index + 1;
     });
+    _observeSoon();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -1443,6 +1663,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       editorBlocks.removeAt(index);
       focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
     });
+    _observeSoon();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -1486,6 +1707,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       editorBlocks.removeAt(index);
       focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
     });
+    _observeSoon();
     _focusClosestNonProtectedAbove(index);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -1534,6 +1756,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         widget.node.children![i].order = i.toDouble();
       }
     });
+    _observeSoon();
 
     widget.onNodesUpdated?.call(widget.node.children!);
   }
