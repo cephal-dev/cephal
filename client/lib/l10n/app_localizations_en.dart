@@ -1312,4 +1312,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get graphApply => 'Apply';
+
+  @override
+  String get switcherHint => 'Go to a note…';
+
+  @override
+  String get switcherRecent => 'Changed last';
+
+  @override
+  String get switcherEmpty => 'No note has that name.';
+
+  @override
+  String switcherAlias(String alias) {
+    return 'also $alias';
+  }
+
+  @override
+  String get shortcutsTitle => 'Keyboard shortcuts';
+
+  @override
+  String get shortcutsMenu => 'Keyboard shortcuts';
+
+  @override
+  String get keyShift => 'Shift';
+
+  @override
+  String get keyEnter => 'Enter';
+
+  @override
+  String get keyBackspace => 'Backspace at the start';
+
+  @override
+  String get shortcutNewNote => 'New quick note, in the Inbox';
+
+  @override
+  String get shortcutToday => 'Note of today';
+
+  @override
+  String get shortcutGoTo => 'Go to a note by its name';
+
+  @override
+  String get shortcutSearch => 'Search (home) or find in the note';
+
+  @override
+  String get shortcutHelp => 'This list';
+
+  @override
+  String get shortcutSplit => 'Cut the block at the cursor';
+
+  @override
+  String get shortcutMerge => 'Join the block to the one above';
+
+  @override
+  String get shortcutMoveBlock => 'Move the block up or down';
+
+  @override
+  String get shortcutUndo => 'Undo, redo';
+
+  @override
+  String get shortcutStyles => 'Bold, italic, inline code';
+
+  @override
+  String get shortcutSelectAll => 'Select the whole note, copy it as Markdown';
+
+  @override
+  String get dropOnNoteTitle => 'Drop on a note to move the block there';
+
+  @override
+  String get dropOtherNote => 'Another note…';
 }

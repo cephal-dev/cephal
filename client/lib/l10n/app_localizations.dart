@@ -2125,6 +2125,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apply'**
   String get graphApply;
+
+  /// No description provided for @switcherHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to a note…'**
+  String get switcherHint;
+
+  /// No description provided for @switcherRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed last'**
+  String get switcherRecent;
+
+  /// No description provided for @switcherEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No note has that name.'**
+  String get switcherEmpty;
+
+  /// No description provided for @switcherAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'also {alias}'**
+  String switcherAlias(String alias);
+
+  /// No description provided for @shortcutsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard shortcuts'**
+  String get shortcutsTitle;
+
+  /// No description provided for @shortcutsMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard shortcuts'**
+  String get shortcutsMenu;
+
+  /// No description provided for @keyShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift'**
+  String get keyShift;
+
+  /// No description provided for @keyEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter'**
+  String get keyEnter;
+
+  /// No description provided for @keyBackspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Backspace at the start'**
+  String get keyBackspace;
+
+  /// No description provided for @shortcutNewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'New quick note, in the Inbox'**
+  String get shortcutNewNote;
+
+  /// No description provided for @shortcutToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Note of today'**
+  String get shortcutToday;
+
+  /// No description provided for @shortcutGoTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to a note by its name'**
+  String get shortcutGoTo;
+
+  /// No description provided for @shortcutSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search (home) or find in the note'**
+  String get shortcutSearch;
+
+  /// No description provided for @shortcutHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'This list'**
+  String get shortcutHelp;
+
+  /// No description provided for @shortcutSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut the block at the cursor'**
+  String get shortcutSplit;
+
+  /// No description provided for @shortcutMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Join the block to the one above'**
+  String get shortcutMerge;
+
+  /// No description provided for @shortcutMoveBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the block up or down'**
+  String get shortcutMoveBlock;
+
+  /// No description provided for @shortcutUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo, redo'**
+  String get shortcutUndo;
+
+  /// No description provided for @shortcutStyles.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold, italic, inline code'**
+  String get shortcutStyles;
+
+  /// No description provided for @shortcutSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the whole note, copy it as Markdown'**
+  String get shortcutSelectAll;
+
+  /// No description provided for @dropOnNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop on a note to move the block there'**
+  String get dropOnNoteTitle;
+
+  /// No description provided for @dropOtherNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Another note…'**
+  String get dropOtherNote;
 }
 
 class _AppLocalizationsDelegate

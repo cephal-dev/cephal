@@ -1,0 +1,81 @@
+import 'package:Cephal/l10n/app_localizations.dart';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+/// The keyboard shortcuts (FR-3.19), from the settings menu or Ctrl/Cmd+/.
+class ShortcutsHelp extends StatelessWidget {
+  const ShortcutsHelp({super.key});
+
+  static Future<void> show(BuildContext context) =>
+      showDialog<void>(context: context, builder: (_) => const ShortcutsHelp());
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    final cmd = mac ? '⌘' : 'Ctrl';
+    final shift = l10n.keyShift;
+    final alt = mac ? '⌥' : 'Alt';
+    String keys(List<String> parts) => parts.join(' + ');
+
+    final rows = <(String, String)>[
+      (keys([cmd, 'N']), l10n.shortcutNewNote),
+      (keys([cmd, 'D']), l10n.shortcutToday),
+      (keys([cmd, 'K']), l10n.shortcutGoTo),
+      (keys([cmd, 'F']), l10n.shortcutSearch),
+      (keys([cmd, '/']), l10n.shortcutHelp),
+      (l10n.keyEnter, l10n.shortcutSplit),
+      (l10n.keyBackspace, l10n.shortcutMerge),
+      (
+        '${keys([cmd, shift, '↑ ↓'])}  ·  ${keys([alt, shift, '↑ ↓'])}',
+        l10n.shortcutMoveBlock,
+      ),
+      ('${keys([cmd, 'Z'])}  ·  ${keys([cmd, shift, 'Z'])}', l10n.shortcutUndo),
+      (keys([cmd, 'B / I / E']), l10n.shortcutStyles),
+      ('${keys([cmd, 'A'])} ×2, ${keys([cmd, 'C'])}', l10n.shortcutSelectAll),
+    ];
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(l10n.shortcutsTitle),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Table(
+            columnWidths: const {0: IntrinsicColumnWidth()},
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              for (final (k, action) in rows)
+                TableRow(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        0,
+                        6,
+                        16,
+                        6,
+                      ),
+                      child: Text(
+                        k,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Text(action),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+        ),
+      ],
+    );
+  }
+}

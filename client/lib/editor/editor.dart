@@ -27,6 +27,8 @@ import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/graph/local_graph_page.dart';
+import 'package:Cephal/components/note_switcher.dart';
+import 'package:Cephal/editor/widgets/block_drop_targets.dart';
 
 import 'dart:async';
 
@@ -75,6 +77,7 @@ class _EditorState extends State<Editor> {
 
   /// Undo and redo of the note (FR-3.6), shown by the buttons of the bar.
   final NoteHistory _history = NoteHistory();
+  final BlockDragController _drag = BlockDragController();
 
   /// Serialises saves so autosave and navigation never write concurrently.
   Future<void> _saveQueue = Future.value();
@@ -542,6 +545,67 @@ class _EditorState extends State<Editor> {
     );
   }
 
+  /// Where a dragged block can go (FR-3.4): the notes linked to or from this
+  /// one, then the ones changed last.
+  Future<List<BlockDropTarget>> _dropTargets() async {
+    final db = await BlockDatabase.instance.database;
+    final id = widget.node.id;
+    final linked = await db.rawQuery(
+      '''
+      SELECT n.id AS id, bc.content AS title FROM (
+        SELECT l.target_note_id AS id FROM block b
+        JOIN links l ON l.source_block_id = b.id WHERE b.parent_id = ?
+        UNION
+        SELECT b.parent_id FROM links l
+        JOIN block b ON b.id = l.source_block_id WHERE l.target_note_id = ?
+      ) x
+      JOIN block n ON n.id = x.id AND n.type = 'note'
+      JOIN block_content bc ON bc.block_id = n.id
+      WHERE n.id != ?
+      ORDER BY bc.content COLLATE NOCASE
+      LIMIT 6
+      ''',
+      [id, id, id],
+    );
+    final targets = [
+      for (final r in linked)
+        BlockDropTarget(
+          noteId: r['id'] as String,
+          title: (r['title'] as String?) ?? '',
+          linked: true,
+        ),
+    ];
+    final seen = {id, for (final t in targets) t.noteId};
+    for (final n in await NoteSwitcherSearch.find(db, '')) {
+      if (targets.length >= 8) break;
+      if (seen.add(n.id)) {
+        targets.add(BlockDropTarget(noteId: n.id, title: n.title));
+      }
+    }
+    return targets;
+  }
+
+  /// A block dropped on another note (FR-3.4): moved there, with undo; on
+  /// "Another note…", the picker.
+  void _onBlockDropped(BlockNode block, BlockDropTarget target) {
+    // After the list has ended its drag.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (target.isOther) {
+        _moveBlock(block);
+        return;
+      }
+      _refactor(
+        () =>
+            RefactoringService.instance.moveBlocks([block.id], target.noteId!),
+        (l10n, r) => l10n.refactorMoved(
+          r.blockCount,
+          target.title.trim().isEmpty ? l10n.untitled : target.title,
+        ),
+      );
+    });
+  }
+
   Future<void> _promoteBlock([BlockNode? block]) async {
     final node = block ?? _blockToRefactor();
     if (node == null) return;
@@ -752,6 +816,7 @@ class _EditorState extends State<Editor> {
     _renameSubscription?.cancel();
     _refactorSubscription?.cancel();
     _history.dispose();
+    _drag.dispose();
     super.dispose();
   }
 
@@ -860,42 +925,50 @@ class _EditorState extends State<Editor> {
           ),
         ),
         */
-          body: Column(
-            children: [
-              if (_findOpen)
-                FindReplaceBar(
-                  key: _findKey,
-                  editor: () => _editorKey.currentState,
-                  onClose: () => setState(() => _findOpen = false),
-                  beforeReplaceAll: _versionBeforeReplace,
-                ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: RichTextEditor(
-                    key: _editorKey,
-                    node: widget.node,
-                    onNodesUpdated: _onNodesUpdated,
-                    onContentChanged: _onContentChanged,
-                    onNavigateToNote: _onNavigateToNote,
-                    onRefactor: _onRefactorRequested,
-                    history: _history,
-                    autofocus: widget.node.blockContent.content == null,
+          body: BlockDropOverlay(
+            drag: _drag,
+            loadTargets: _dropTargets,
+            onDrop: _onBlockDropped,
+            child: Column(
+              children: [
+                if (_findOpen)
+                  FindReplaceBar(
+                    key: _findKey,
+                    editor: () => _editorKey.currentState,
+                    onClose: () => setState(() => _findOpen = false),
+                    beforeReplaceAll: _versionBeforeReplace,
+                  ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: RichTextEditor(
+                      key: _editorKey,
+                      node: widget.node,
+                      onNodesUpdated: _onNodesUpdated,
+                      onContentChanged: _onContentChanged,
+                      onNavigateToNote: _onNavigateToNote,
+                      onRefactor: _onRefactorRequested,
+                      history: _history,
+                      drag: _drag,
+                      autofocus: widget.node.blockContent.content == null,
+                    ),
                   ),
                 ),
-              ),
-              BacklinksPanel(
-                key: ValueKey('backlinks-${widget.node.id}-$_backlinksVersion'),
-                noteId: widget.node.id,
-                noteTitle: _savedTitle,
-                onOpenNote: _onNavigateToNote,
-              ),
-              RelatedNotesPanel(
-                key: ValueKey('related-${widget.node.id}-$_backlinksVersion'),
-                noteId: widget.node.id,
-                onOpenNote: _onNavigateToNote,
-              ),
-            ],
+                BacklinksPanel(
+                  key: ValueKey(
+                    'backlinks-${widget.node.id}-$_backlinksVersion',
+                  ),
+                  noteId: widget.node.id,
+                  noteTitle: _savedTitle,
+                  onOpenNote: _onNavigateToNote,
+                ),
+                RelatedNotesPanel(
+                  key: ValueKey('related-${widget.node.id}-$_backlinksVersion'),
+                  noteId: widget.node.id,
+                  onOpenNote: _onNavigateToNote,
+                ),
+              ],
+            ),
           ),
         ),
       ),
