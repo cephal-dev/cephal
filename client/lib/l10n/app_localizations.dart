@@ -1975,6 +1975,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Found by its words'**
   String get matchWordsTooltip;
+
+  /// No description provided for @localGraphTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Local graph'**
+  String get localGraphTooltip;
+
+  /// No description provided for @localGraphTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local graph'**
+  String get localGraphTitle;
+
+  /// No description provided for @globalGraphTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Graph'**
+  String get globalGraphTitle;
+
+  /// No description provided for @graphDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'{levels, plural, =1{1 level} other{{levels} levels}}'**
+  String graphDepth(int levels);
+
+  /// No description provided for @graphLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get graphLinks;
+
+  /// No description provided for @graphReferences.
+  ///
+  /// In en, this message translates to:
+  /// **'References'**
+  String get graphReferences;
+
+  /// No description provided for @graphTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get graphTags;
+
+  /// No description provided for @graphNoLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'No links yet: link this note to others with [[ ]], or give it a tag.'**
+  String get graphNoLinks;
+
+  /// No description provided for @graphOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get graphOpen;
+
+  /// No description provided for @graphCentre.
+  ///
+  /// In en, this message translates to:
+  /// **'Centre here'**
+  String get graphCentre;
+
+  /// No description provided for @graphNeighbours.
+  ///
+  /// In en, this message translates to:
+  /// **'Neighbours'**
+  String get graphNeighbours;
+
+  /// No description provided for @graphConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No connection} =1{1 connection} other{{count} connections}}'**
+  String graphConnections(int count);
+
+  /// No description provided for @graphSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Graph of {notes} notes and {edges} connections'**
+  String graphSemantics(int notes, int edges);
+
+  /// No description provided for @graphPreviousCentre.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous centre'**
+  String get graphPreviousCentre;
+
+  /// No description provided for @graphSampled.
+  ///
+  /// In en, this message translates to:
+  /// **'The {shown} most linked notes out of {total}'**
+  String graphSampled(int shown, int total);
+
+  /// No description provided for @graphNoteCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note} other{{count} notes}}'**
+  String graphNoteCount(int count);
+
+  /// No description provided for @graphTimeAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any time'**
+  String get graphTimeAny;
+
+  /// No description provided for @graphTimeWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get graphTimeWeek;
+
+  /// No description provided for @graphTimeMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get graphTimeMonth;
+
+  /// No description provided for @graphTimeYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Last year'**
+  String get graphTimeYear;
+
+  /// No description provided for @graphTagFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get graphTagFilter;
+
+  /// No description provided for @graphTagFilterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the notes with these tags'**
+  String get graphTagFilterTitle;
+
+  /// No description provided for @graphEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No note matches these filters.'**
+  String get graphEmpty;
+
+  /// No description provided for @graphClearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the filters'**
+  String get graphClearFilters;
+
+  /// No description provided for @graphApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get graphApply;
 }
 
 class _AppLocalizationsDelegate

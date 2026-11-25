@@ -26,6 +26,7 @@ import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/utils/block_parser.dart';
+import 'package:Cephal/graph/local_graph_page.dart';
 
 import 'dart:async';
 
@@ -692,6 +693,22 @@ class _EditorState extends State<Editor> {
 
   /// Saves the note, so that the file holds what is on screen, and exports it
   /// as Markdown (FR-11.2). A note never saved has nothing to export yet.
+  /// The local graph of this note (FR-8.1), saved first so that the links
+  /// just typed are in it. Opening a note there opens it over this one.
+  Future<void> _openGraph() async {
+    if (!await _ensureUniqueTitle()) return;
+    await _save();
+    if (!mounted) return;
+    await LocalGraphPage.open(
+      context,
+      noteId: widget.node.id,
+      onOpenNote: (id) async {
+        if (id == widget.node.id || !mounted) return;
+        await _onNavigateToNote(id);
+      },
+    );
+  }
+
   Future<void> _export() async {
     if (!await _ensureUniqueTitle()) return;
     await _save();
@@ -803,6 +820,12 @@ class _EditorState extends State<Editor> {
                 icon: const Icon(Icons.history),
                 tooltip: AppLocalizations.of(context).historyTooltip,
                 onPressed: _openHistory,
+              ),
+              IconButton(
+                key: const ValueKey('open-graph'),
+                icon: const Icon(Icons.hub_outlined),
+                tooltip: AppLocalizations.of(context).localGraphTooltip,
+                onPressed: _openGraph,
               ),
               IconButton(
                 key: const ValueKey('export-note'),

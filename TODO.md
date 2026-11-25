@@ -19,7 +19,7 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 3. **Comfort**: ~~find and replace in a note (FR-3.23)~~, ~~pinned items (FR-4.10)~~, ~~daily note (FR-4.11)~~, ~~aliases (FR-6.8) with the property panel (FR-2.9)~~, ~~templates (FR-6.7)~~, ~~searchable properties (FR-2.9)~~ (done)
 4. ~~Finish export and import: an import action on mobile, exporting one note or folder, the format document (FR-11.2, FR-11.3, FR-11.7)~~ (done)
 5. Small editing items: ~~inline styles (FR-3.13)~~ (done), drag a block to another note (FR-3.4), ~~undo / redo (FR-3.6)~~ (done), ~~sort (FR-4.7)~~ (done), keyboard shortcuts (FR-3.19)
-6. **Graph views** (FR-8.x), drawn by the app
+6. **Graph views** (FR-8.x), drawn by the app: ~~local graph (FR-8.1, FR-8.3)~~ (done), global graph (FR-8.2)
 7. ~~**Semantic search** (FR-7.8 to 7.14) with bge-micro downloaded on first use~~ (done)
 8. CRDT design (text of each block only), then P2P sync (FR-12.x)
 9. **Protection** (**Later**, postponed on 2026-11-25): app lock (FR-11.11), optional password-protected backup (FR-11.9, once the library question of spec 19 is answered)
@@ -143,9 +143,9 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 
 ## 7. Views (spec 8)
 
-- [ ] FR-8.1 Local graph (current note and neighbours)
+- [x] FR-8.1 Local graph (`graph/local_graph_page.dart`, the hub button of the editor, which saves the note first): the note, the notes it links to and that link to it by `[[links]]` and `((references))`, one or two levels out, its tags and the tags shared by two notes of the graph (tags are not walked through, so a common tag does not pull in half the workspace). Filter chips for links, references and tags. Never sampled. A note with no link says how to make one
 - [ ] FR-8.2 Global graph with filters (tag, link type, time range)
-- [ ] FR-8.3 Graph as navigation (centre, open, show neighbours)
+- [x] FR-8.3 Graph as navigation: a tap selects a node (its edges stand out, the others fade) and shows a card with its connections, "Centre here" and "Open"; a tag at the centre shows the notes that carry it (nested tags too); back goes to the previous centre before leaving the page; hover on desktop highlights too
 - [ ] FR-8.4 Linked-notes, tag-based and search-driven list views
 - [x] Decided: the app draws the graph itself (custom painter, force-directed layout off the UI thread, no library); the global graph is sampled above about 500 nodes and says so; the local graph is never sampled (FR-8.2, FR-8.5)
 
