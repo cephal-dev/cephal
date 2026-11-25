@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/slash_commands.dart';
+import 'package:Cephal/editor/widgets/block_drop_targets.dart';
 import 'package:Cephal/editor/widgets/block_search_overlay.dart';
 import 'package:Cephal/editor/widgets/slash_menu_overlay.dart';
 import 'package:Cephal/editor/widgets/tag_search_overlay.dart';
@@ -51,6 +52,10 @@ class RichTextEditor extends StatefulWidget {
   /// buttons; without one the editor keeps its own.
   final NoteHistory? history;
 
+  /// Told when a block is dragged by its handle, so that the page can offer
+  /// other notes to drop it on (FR-3.4).
+  final BlockDragController? drag;
+
   const RichTextEditor({
     super.key,
     required this.node,
@@ -60,6 +65,7 @@ class RichTextEditor extends StatefulWidget {
     this.autofocus = false,
     this.onRefactor,
     this.history,
+    this.drag,
   });
 
   @override
@@ -519,6 +525,17 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
     if (command && key == LogicalKeyboardKey.keyY) {
       redo();
+      return true;
+    }
+
+    // Move the block up or down (FR-3.19): Ctrl/Cmd+Shift or Alt+Shift with
+    // an arrow.
+    final keyboard = HardwareKeyboard.instance;
+    if ((command || keyboard.isAltPressed) &&
+        keyboard.isShiftPressed &&
+        (key == LogicalKeyboardKey.arrowUp ||
+            key == LogicalKeyboardKey.arrowDown)) {
+      moveBlock(block, key == LogicalKeyboardKey.arrowUp ? -1 : 1);
       return true;
     }
 
@@ -1741,9 +1758,32 @@ class RichTextEditorState extends State<RichTextEditor> {
   // Rendering helpers
   // ---------------------------------------------------------------------------
 
+  /// Moves [block] one place up ([delta] -1) or down (1), keeping the
+  /// caret in it. The title block stays first.
+  void moveBlock(EditorBlock block, int delta) {
+    final from = editorBlocks.indexOf(block);
+    if (from < 0 || isTitleBlock(block.node)) return;
+    final to = from + delta;
+    if (to < 1 || to >= editorBlocks.length) return;
+    final selection = block.controller.selection;
+    _reorder(from, to);
+    focusedBlockIndex = to;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      block.focusNode.requestFocus();
+      if (selection.isValid) block.controller.selection = selection;
+    });
+  }
+
   /// [newIndex] is already adjusted for the removal of the dragged item
   /// (`onReorderItem` semantics), so it can be used as is.
   void _onReorder(int oldIndex, int newIndex) {
+    // Dropped on another note: the page moves it there (FR-3.4).
+    if (widget.drag?.consumed ?? false) return;
+    _reorder(oldIndex, newIndex);
+  }
+
+  void _reorder(int oldIndex, int newIndex) {
     setState(() {
       final editorBlock = editorBlocks.removeAt(oldIndex);
       editorBlocks.insert(newIndex, editorBlock);
@@ -1780,6 +1820,12 @@ class RichTextEditorState extends State<RichTextEditor> {
       scrollController: _scroll,
       itemCount: editorBlocks.length,
       onReorderItem: _onReorder,
+      onReorderStart: (index) {
+        if (index < editorBlocks.length) {
+          widget.drag?.start(editorBlocks[index].node);
+        }
+      },
+      onReorderEnd: (_) => widget.drag?.end(),
       itemBuilder: (context, index) {
         final editorBlock = editorBlocks[index];
 

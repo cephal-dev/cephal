@@ -242,6 +242,10 @@ void main() {
     expect(find.byKey(const ValueKey('pick-a')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('pick-b')));
+    await _settleUntil(
+      tester,
+      () => find.textContaining('Moved 1 block').evaluate().isNotEmpty,
+    );
     await _settle(tester);
 
     expect(find.text('first'), findsNothing);

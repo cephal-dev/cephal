@@ -1317,4 +1317,74 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get graphApply => 'Appliquer';
+
+  @override
+  String get switcherHint => 'Aller à une note…';
+
+  @override
+  String get switcherRecent => 'Modifiées en dernier';
+
+  @override
+  String get switcherEmpty => 'Aucune note ne porte ce nom.';
+
+  @override
+  String switcherAlias(String alias) {
+    return 'aussi $alias';
+  }
+
+  @override
+  String get shortcutsTitle => 'Raccourcis clavier';
+
+  @override
+  String get shortcutsMenu => 'Raccourcis clavier';
+
+  @override
+  String get keyShift => 'Maj';
+
+  @override
+  String get keyEnter => 'Entrée';
+
+  @override
+  String get keyBackspace => 'Retour arrière en début de bloc';
+
+  @override
+  String get shortcutNewNote =>
+      'Nouvelle note rapide, dans la Boîte de réception';
+
+  @override
+  String get shortcutToday => 'Note du jour';
+
+  @override
+  String get shortcutGoTo => 'Aller à une note par son nom';
+
+  @override
+  String get shortcutSearch => 'Rechercher (accueil) ou chercher dans la note';
+
+  @override
+  String get shortcutHelp => 'Cette liste';
+
+  @override
+  String get shortcutSplit => 'Couper le bloc au curseur';
+
+  @override
+  String get shortcutMerge => 'Joindre le bloc à celui du dessus';
+
+  @override
+  String get shortcutMoveBlock => 'Monter ou descendre le bloc';
+
+  @override
+  String get shortcutUndo => 'Annuler, rétablir';
+
+  @override
+  String get shortcutStyles => 'Gras, italique, code en ligne';
+
+  @override
+  String get shortcutSelectAll =>
+      'Sélectionner toute la note, la copier en Markdown';
+
+  @override
+  String get dropOnNoteTitle => 'Lâche sur une note pour y déplacer le bloc';
+
+  @override
+  String get dropOtherNote => 'Une autre note…';
 }

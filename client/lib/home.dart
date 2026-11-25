@@ -11,7 +11,9 @@ import 'package:Cephal/components/home_app_bar.dart';
 import 'package:Cephal/components/home_sidebar.dart';
 import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/components/pinned_section.dart';
+import 'package:Cephal/components/note_switcher.dart';
 import 'package:Cephal/components/search_bar.dart';
+import 'package:Cephal/components/shortcuts_help.dart';
 import 'package:Cephal/components/search_results.dart';
 import 'package:Cephal/components/tag_suggestions.dart';
 import 'package:Cephal/models/block.dart';
@@ -27,6 +29,7 @@ import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
 import 'package:Cephal/services/task_reminders.dart';
+import 'package:Cephal/utils/one_at_a_time.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:share_handler/share_handler.dart';
@@ -73,9 +76,55 @@ class _HomePageState extends State<HomePage> {
         _dailyNote,
         key: LogicalKeyboardKey.keyD,
         commandOnlyOnMac: true,
+        when: _onHomeRoute,
+      )..attach();
+      _switcherShortcut = QuickNoteShortcut(
+        _switchNote,
+        key: LogicalKeyboardKey.keyK,
+        commandOnlyOnMac: true,
+      )..attach();
+      _searchShortcut = QuickNoteShortcut(
+        () => _searchFocus.requestFocus(),
+        key: LogicalKeyboardKey.keyF,
+        when: _onHomeRoute,
+      )..attach();
+      _helpShortcut = QuickNoteShortcut(
+        () => ShortcutsHelp.show(context),
+        key: LogicalKeyboardKey.slash,
+        when: _onHomeRouteOrNote,
+        allowShift: true,
       )..attach();
     }
   }
+
+  QuickNoteShortcut? _switcherShortcut;
+  QuickNoteShortcut? _searchShortcut;
+  QuickNoteShortcut? _helpShortcut;
+  final _searchFocus = FocusNode();
+  final _switching = OneAtATime();
+
+  /// The home screen is showing, nothing over it: an open note keeps its own
+  /// Ctrl/Cmd+F, a dialog its keys.
+  bool _onHomeRoute() => mounted && (ModalRoute.of(context)?.isCurrent ?? true);
+
+  /// Not while a dialog is open (the list itself, the switcher…).
+  bool _onHomeRouteOrNote() {
+    if (!mounted) return false;
+    var dialog = false;
+    Navigator.of(context).popUntil((route) {
+      dialog = route is PopupRoute;
+      return true;
+    });
+    return !dialog;
+  }
+
+  /// Ctrl/Cmd+K, from the home screen or a note (FR-3.19): pick a note by
+  /// its name and open it, over whatever is open.
+  Future<void> _switchNote() => _switching.run(() async {
+    final id = await NoteSwitcher.pick(context);
+    if (id == null || !mounted) return;
+    await navigationService.openNoteById(context, id);
+  });
 
   // ---------------------------------------------------------------------------
   // Markdown files dropped from the desktop (FR-11.3)
@@ -154,10 +203,7 @@ class _HomePageState extends State<HomePage> {
 
   /// Ctrl/Cmd+D: the note of today (FR-4.11), only from the home screen's
   /// route so that a dialog or an open note keeps the key.
-  Future<void> _dailyNote() async {
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    await navigationService.openDailyNote(context);
-  }
+  Future<void> _dailyNote() => navigationService.openDailyNote(context);
 
   /// Saves content shared from another app into the Inbox (FR-9.2).
   Future<void> _onShared(SharedMedia media) async {
@@ -330,6 +376,7 @@ class _HomePageState extends State<HomePage> {
                   properties: stateManager.activeProperties,
                   onRemoveProperty: stateManager.removePropertyFilter,
                   onClear: stateManager.clearSearch,
+                  focusNode: _searchFocus,
                 ),
                 const AutoBackupBanner(),
                 TagSuggestions(
@@ -486,6 +533,10 @@ class _HomePageState extends State<HomePage> {
     TaskReminders.current?.onOpenNote = null;
     _quickNoteShortcut?.detach();
     _dailyNoteShortcut?.detach();
+    _switcherShortcut?.detach();
+    _searchShortcut?.detach();
+    _helpShortcut?.detach();
+    _searchFocus.dispose();
     shareHandlerService.dispose();
     super.dispose();
   }

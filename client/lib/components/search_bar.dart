@@ -15,6 +15,9 @@ class CephalSearchBar extends StatefulWidget {
   final void Function(PropertyFilter filter)? onRemoveProperty;
   final VoidCallback onClear;
 
+  /// Given by the home screen, which focuses it on Ctrl/Cmd+F (FR-3.19).
+  final FocusNode? focusNode;
+
   const CephalSearchBar({
     super.key,
     required this.query,
@@ -25,6 +28,7 @@ class CephalSearchBar extends StatefulWidget {
     this.properties = const [],
     this.onRemoveProperty,
     required this.onClear,
+    this.focusNode,
   });
 
   @override
@@ -33,7 +37,7 @@ class CephalSearchBar extends StatefulWidget {
 
 class _CephalSearchBarState extends State<CephalSearchBar> {
   final TextEditingController _controller = TextEditingController();
-  final FocusNode _focus = FocusNode();
+  late final FocusNode _focus = widget.focusNode ?? FocusNode();
 
   @override
   void didUpdateWidget(covariant CephalSearchBar oldWidget) {
@@ -56,7 +60,7 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
   @override
   void dispose() {
     _controller.dispose();
-    _focus.dispose();
+    if (widget.focusNode == null) _focus.dispose();
     super.dispose();
   }
 

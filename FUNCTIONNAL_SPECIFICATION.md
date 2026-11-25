@@ -123,7 +123,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 | FR-3.1 | Enter splits the current block and creates a new one below | [x] |
 | FR-3.2 | Backspace at the start of an empty block deletes it and focuses the previous block; protected blocks (e.g. media) are not merged into | [x] |
 | FR-3.3 | Blocks can be reordered by drag-and-drop within a note | [x] |
-| FR-3.4 | Blocks can be dragged **between notes** | [ ] |
+| FR-3.4 | Blocks can be dragged **between notes** | [x] |
 | FR-3.5 | The type of a block can be switched (e.g. heading ↔ paragraph) | [~] |
 | FR-3.6 | Undo/redo works across blocks (typing, split, delete, reorder) | [x] |
 

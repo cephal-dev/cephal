@@ -3,6 +3,7 @@ import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/semantic_settings.dart';
+import 'package:Cephal/components/shortcuts_help.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
@@ -169,6 +170,12 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       value: 'semantic',
       child: Text(l10n.semanticMenu),
     ),
+    const PopupMenuDivider(),
+    PopupMenuItem(
+      key: const ValueKey('shortcuts-help'),
+      value: 'shortcuts',
+      child: Text(l10n.shortcutsMenu),
+    ),
   ];
 
   static void onSettingsSelected(BuildContext context, String value) {
@@ -182,6 +189,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     }
     if (value == 'semantic') {
       SemanticSettings.show(context);
+      return;
+    }
+    if (value == 'shortcuts') {
+      ShortcutsHelp.show(context);
       return;
     }
     context.read<LocaleProvider>().setLocale(
