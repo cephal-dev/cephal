@@ -1,0 +1,146 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:Cephal/semantic/bert.dart';
+import 'package:Cephal/semantic/safetensors.dart';
+import 'package:Cephal/semantic/vectors.dart';
+import 'package:Cephal/semantic/wordpiece.dart';
+
+/// Turns texts into unit vectors (FR-7.8).
+abstract class Embedder {
+  /// Length of the vectors.
+  int get dimension;
+
+  Future<List<Float32List>> embed(List<String> texts);
+
+  Future<void> close();
+}
+
+/// bge-micro run in this isolate: for tests and tools.
+class LocalEmbedder implements Embedder {
+  LocalEmbedder(this._model, this._tokenizer, {this.maxTokens = 128});
+
+  /// Reads `model.safetensors` and `vocab.txt` from [directory].
+  static Future<LocalEmbedder> load(
+    String directory, {
+    int maxTokens = 128,
+  }) async {
+    final weights = await File('$directory/model.safetensors').readAsBytes();
+    final vocab = await File('$directory/vocab.txt').readAsString();
+    return LocalEmbedder(
+      BertModel.fromSafeTensors(SafeTensors.parse(weights)),
+      WordPiece.fromVocabText(vocab),
+      maxTokens: maxTokens,
+    );
+  }
+
+  final BertModel _model;
+  final WordPiece _tokenizer;
+
+  /// Longer texts are cut: the time grows with the length, and the start of
+  /// a paragraph says what it is about.
+  final int maxTokens;
+
+  @override
+  int get dimension => _model.config.hidden;
+
+  Float32List embedOne(String text) => Vectors.normalize(
+    _model.embed(_tokenizer.encode(text, maxLength: maxTokens)),
+  );
+
+  @override
+  Future<List<Float32List>> embed(List<String> texts) async => [
+    for (final t in texts) embedOne(t),
+  ];
+
+  @override
+  Future<void> close() async {}
+}
+
+/// bge-micro run in a background isolate (FR-7.14): computing a vector takes
+/// tens of milliseconds and must never hold up typing or the screen. The
+/// model is read once, when the isolate starts.
+class IsolateEmbedder implements Embedder {
+  IsolateEmbedder._(
+    this._isolate,
+    this._requests,
+    this._responses,
+    this.dimension,
+  );
+
+  static Future<IsolateEmbedder> start(
+    String directory, {
+    int maxTokens = 128,
+  }) async {
+    final responses = ReceivePort();
+    final isolate = await Isolate.spawn(
+      _main,
+      (responses.sendPort, directory, maxTokens),
+      debugName: 'embedder',
+      errorsAreFatal: false,
+    );
+    final stream = responses.asBroadcastStream();
+    final first = await stream.first;
+    if (first is String) {
+      responses.close();
+      isolate.kill();
+      throw StateError('The embedding model could not be read: $first');
+    }
+    final (SendPort requests, int dimension) = first as (SendPort, int);
+    return IsolateEmbedder._(isolate, requests, stream, dimension);
+  }
+
+  final Isolate _isolate;
+  final SendPort _requests;
+  final Stream<dynamic> _responses;
+  @override
+  final int dimension;
+  var _next = 0;
+
+  @override
+  Future<List<Float32List>> embed(List<String> texts) async {
+    final id = _next++;
+    final reply = _responses.firstWhere(
+      (m) => m is (int, Object?) && m.$1 == id,
+    );
+    _requests.send((id, texts));
+    final (_, Object? result) = await reply as (int, Object?);
+    if (result is String) throw StateError(result);
+    return [
+      for (final t in result as List)
+        Float32List.view((t as TransferableTypedData).materialize()),
+    ];
+  }
+
+  @override
+  Future<void> close() async => _isolate.kill(priority: Isolate.immediate);
+
+  static Future<void> _main((SendPort, String, int) args) async {
+    final (reply, directory, maxTokens) = args;
+    final LocalEmbedder local;
+    try {
+      local = await LocalEmbedder.load(directory, maxTokens: maxTokens);
+    } catch (e) {
+      reply.send('$e');
+      return;
+    }
+    final requests = ReceivePort();
+    reply.send((requests.sendPort, local.dimension));
+    await for (final message in requests) {
+      final (int id, List<String> texts) = message as (int, List<String>);
+      try {
+        reply.send((
+          id,
+          [
+            for (final t in texts)
+              TransferableTypedData.fromList([local.embedOne(t)]),
+          ],
+        ));
+      } catch (e) {
+        reply.send((id, '$e'));
+      }
+    }
+  }
+}

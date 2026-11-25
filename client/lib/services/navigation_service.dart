@@ -139,22 +139,27 @@ class NavigationService {
     );
   }
 
-  void navigateToNoteFromSearch(BuildContext context, SearchResult result) {
-    final note = stateManager.findNodeById(result.noteId, stateManager.nodes);
-    if (note == null) return;
-    navigateToEditor(context, 0, node: note);
+  Future<void> navigateToNoteFromSearch(
+    BuildContext context,
+    SearchResult result,
+  ) async {
+    final note = await stateManager.nodeById(result.noteId);
+    if (note == null || !context.mounted) return;
+    await navigateToEditor(context, 0, node: note);
   }
 
-  void navigateToBlockFromSearch(BuildContext context, SearchResult result) {
+  Future<void> navigateToBlockFromSearch(
+    BuildContext context,
+    SearchResult result,
+  ) async {
     switch (result.blockType) {
       case "folder":
-        _navigateToFolderFromSearch(result.blockId);
+        await _navigateToFolderFromSearch(result.blockId);
       case "note":
-        final node = stateManager.findNodeById(
-          result.blockId,
-          stateManager.nodes,
-        );
-        navigateToEditor(context, 0, node: node);
+        final node = await stateManager.nodeById(result.blockId);
+        // A missing note would open a new empty one: do nothing instead.
+        if (node == null || !context.mounted) return;
+        await navigateToEditor(context, 0, node: node);
       case "document":
         _openDocumentFromSearch(context, result.blockId);
       case "image":
@@ -163,11 +168,9 @@ class NavigationService {
           _navigateToFolderFromSearch(result.noteId);
         }
       default:
-        final parentNode = stateManager.findNodeById(
-          result.noteId,
-          stateManager.nodes,
-        );
-        navigateToEditor(context, 0, node: parentNode);
+        final parentNode = await stateManager.nodeById(result.noteId);
+        if (parentNode == null || !context.mounted) return;
+        await navigateToEditor(context, 0, node: parentNode);
     }
   }
 
@@ -188,13 +191,13 @@ class NavigationService {
   }
 
   Future<void> _navigateToFolderFromSearch(String folderId) async {
-    final folder = stateManager.findNodeById(folderId, stateManager.nodes);
+    final folder = await stateManager.nodeById(folderId);
     if (folder == null) return;
 
     final chain = <BlockNode>[folder];
     String? parentId = folder.parentId;
     while (parentId != null) {
-      final ancestor = stateManager.findNodeById(parentId, stateManager.nodes);
+      final ancestor = await stateManager.nodeById(parentId);
       if (ancestor == null) break;
       chain.insert(0, ancestor);
       parentId = ancestor.parentId;

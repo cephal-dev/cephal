@@ -20,7 +20,7 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 4. ~~Finish export and import: an import action on mobile, exporting one note or folder, the format document (FR-11.2, FR-11.3, FR-11.7)~~ (done)
 5. Small editing items: ~~inline styles (FR-3.13)~~ (done), drag a block to another note (FR-3.4), ~~undo / redo (FR-3.6)~~ (done), ~~sort (FR-4.7)~~ (done), keyboard shortcuts (FR-3.19)
 6. **Graph views** (FR-8.x), drawn by the app
-7. **Semantic search** (FR-7.8 to 7.14) with bge-micro downloaded on first use
+7. ~~**Semantic search** (FR-7.8 to 7.14) with bge-micro downloaded on first use~~ (done)
 8. CRDT design (text of each block only), then P2P sync (FR-12.x)
 9. **Protection** (**Later**, postponed on 2026-11-25): app lock (FR-11.11), optional password-protected backup (FR-11.9, once the library question of spec 19 is answered)
 10. Accessibility (FR-14.3) and performance hardening (FR-15.x), done alongside the others rather than last
@@ -132,13 +132,13 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 - [ ] FR-7.5 Filters: tag, date, type, source
 - [x] FR-7.6 Search covers text extracted from PDFs and images (full-text index of the media block; the file reference itself is not searchable). A result shows only the file name (with a PDF or image icon), never the extracted text; files are not offered as `[[link]]` targets. Tapping a PDF result opens it, an image result opens its folder
 - [ ] FR-7.7 Index rebuild action
-- [ ] FR-7.8 Local embeddings per block (prototype in `ia/`: `embed.py`, `run_onnx.py`, MiniLM and bge-micro ONNX; `ner.py` is empty)
-- [ ] FR-7.9 Semantic results merged with keyword results, labelled as semantic
-- [ ] FR-7.10 "Related notes" panel
-- [ ] FR-7.11 Semantic suggestions while linking or searching (never auto-inserted)
-- [ ] FR-7.12 Explanation for every suggestion
-- [ ] FR-7.13 Settings switch that disables all semantic features and stops embedding
-- [ ] FR-7.14 Incremental background embedding that never blocks the UI
+- [x] FR-7.8 Local embeddings per block (`lib/semantic/`): bge-micro-v2 run in plain Dart (`bert.dart`, SIMD, no native library, so every platform and the tests run it; its vectors are equal to onnxruntime's on the same model, test fixture `test/fixtures/bge_micro_reference.json`), WordPiece tokenizer (`wordpiece.dart`, accents folded by a table since Dart has no NFD), `model.safetensors` + `vocab.txt` downloaded by `ModelStore` from huggingface.co at a pinned commit with SHA-256 checks, after a dialog that gives the size (35 MB). Vectors are unit length, 384 signed bytes with a scale (`block_embedding`), plus the mean of each note (`note_embedding`, kept in memory). Text blocks only (no code, media, bookmarks), at least three letters, cut at 128 tokens, links read as their title, tags as words. **Speed:** about 6 ms per token on one core of a 2015 laptop i5, 13 times slower than onnxruntime; enough for a few blocks after each save, slow for a first index of a large workspace (see FR-15.3). **Not done:** OCR and PDF text are not embedded; a faster engine (onnxruntime through FFI, or int8 weights) for large first indexes
+- [x] FR-7.9 Hybrid search (`services/hybrid_search.dart`, `components/hybrid_result_tile.dart`): with semantic search on, the keyword hits (by note, at the rank of their best block) and the semantic matches are merged by reciprocal rank fusion (k = 60, words weigh 1, meaning 0.8), one list of notes labelled "Words", "Meaning · %" or "Words + meaning" with the passage that explains them. The keyword results wait up to 400 ms for the semantic ones (`HomeStateManager.semanticWait`); later ones are only added at the end, so nothing moves. Semantic part only for at least three letters, after the usual pause. Evaluation (30 hand-written queries on the 50 000 notes, `docs/benchmarks/50k-notes.md`): hit@1 80 % hybrid, 53 % words, 70 % meaning; mixed queries 100 %; the weight of meaning (0.5 to 1.5) made no difference on this set. It found a bug, fixed: a keyword hit on the title of a note in a folder was given to the folder (`BlockContentDatabase._noteOf`), and a tag filter dropped it. **Not done:** a larger evaluation set to tune the weights; rephrased queries are still found only by meaning (40 % first)
+- [x] FR-7.10 "Related notes" panel (`components/related_notes_panel.dart`) under the backlinks, reloaded when an update ends
+- [x] FR-7.11 Semantic suggestions in the search and in the `[[` menu (`link_search_overlay.dart`), inserted only when chosen
+- [x] FR-7.12 Each match shows its closest passage and the similarity as a percent and a bar (`components/semantic_match_tile.dart`)
+- [x] FR-7.13 Settings → Semantic search (`components/semantic_settings.dart`): off by default; off deletes every vector; "Delete the downloaded model"
+- [x] FR-7.14 `SemanticIndex.update`: after each save and home refresh (2 s after the last), only blocks that are new, changed (`hash` of the prepared text) or moved; batches of 8 with a pause, in the `IsolateEmbedder` isolate; vectors of deleted blocks go by foreign key and the means of their notes are computed again; a running update stops when turned off. Tests: `semantic_engine_test.dart`, `semantic_index_test.dart`, `semantic_ui_test.dart` (the real model when `CEPHAL_MODEL_DIR` is set)
 - [x] Decided: **bge-micro, downloaded the first time the semantic features are turned on** (off by default), never bundled. Still to do: take the ~160 MB of ONNX files out of git (history rewrite or Git LFS) once the download exists. Was: decide model (MiniLM vs bge-micro), and whether models ship in the app or download on first use (about 160 MB of ONNX files currently in git; consider Git LFS)
 
 ## 7. Views (spec 8)
@@ -212,10 +212,10 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 ## 13. Performance (spec 15)
 
 - [ ] FR-15.1 Profile typing and navigation in large notes
-- [ ] FR-15.2 Measure search latency at 50 000 notes (target under 100 ms)
-- [ ] FR-15.3 Benchmark with 50 000+ notes (startup, home, search)
+- [~] FR-15.2 Search latency at 50 000 notes, measured (`test/benchmark/fifty_thousand_notes_test.dart`, report in `docs/benchmarks/50k-notes.md`, 2015 laptop i5, JIT): keyword search median 80 ms, but common words over 100 ms ("football" 130 ms, "United States" 235 ms); a filter on 25 000 notes about 0.9 s (ids through a temporary table); semantic search 60 ms for the query vector and 240 ms for the scan. **To do:** common words and large filters
+- [~] FR-15.3 Benchmark with 50 000 notes (Simple English Wikipedia, see `client/tool/benchmark/README.md`). Found and fixed: the home screen read every note of every folder (6.9 s, and SQLite refused the query past 32 766 notes): it now reads one folder level (16 ms at the root, 110 ms for a folder of 1 000 notes); search results open notes from any folder through `HomeStateManager.nodeById`. Semantic index at 50 000 notes: +142 MB in the database, 77 MB of note vectors in memory, 1.7 s to load them at the first search, 0.4 s for the update after a save, 3.6 s for a full check (at most every 2 minutes). **To do:** a first semantic index of 50 000 notes takes about 18 h on one core (a faster engine or several isolates); startup on a phone
 - [ ] FR-15.4 Lazy block loading in long notes
-- [ ] FR-15.5 Throttle background work (embedding, OCR, extraction, sync)
+- [~] FR-15.5 Throttle background work: the semantic index embeds 8 blocks at a time with a pause, in its own isolate, only the saved note after a save (OCR, extraction and sync not yet)
 - [ ] FR-15.6 Startup to a usable home screen in under 2 seconds on a mid-range phone
 
 ## 14. Extensibility (spec 16, Later)

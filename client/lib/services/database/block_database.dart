@@ -1,4 +1,5 @@
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
@@ -21,7 +22,7 @@ class BlockDatabase {
   static Database? _database;
 
   /// Current schema version; a backup made by a newer one cannot be restored.
-  static const schemaVersion = 10;
+  static const schemaVersion = 11;
 
   /// File name of the database inside the databases folder.
   static const fileName = 'pkm_database.db';
@@ -153,6 +154,10 @@ class BlockDatabase {
       // Version history of notes (FR-2.14).
       await NoteVersions.onCreate(db, newVersion);
     }
+    if (oldVersion < 11) {
+      // Vectors of the semantic search (FR-7.8), filled in the background.
+      await SemanticIndex.onCreate(db, newVersion);
+    }
     if (oldVersion < 6) {
       // Tags (FR-6.x): index the tags already typed in existing blocks.
       await TagDatabase.onCreate(db, newVersion);
@@ -187,6 +192,7 @@ class BlockDatabase {
     await BlockReferenceDatabase.onCreate(db, version);
     await TrashService.onCreate(db, version);
     await NoteVersions.onCreate(db, version);
+    await SemanticIndex.onCreate(db, version);
 
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_block_content_block_id ON block_content(block_id)',
@@ -331,38 +337,50 @@ class BlockDatabase {
     }).toList();
   }
 
-  /// Loads all blocks (note, folder, webbookmark) that are descendants of
-  /// [folderId], so that [BlockNode.buildRootNodes] can assemble the subtree.
-  Future<List<Block>> listFolderHomeBlocks(String folderId) async {
+  static Block _homeBlock(Map<String, Object?> row) => Block(
+    id: row['id'] as String,
+    parentId: row['parent_id'] as String?,
+    type: BlockType.values.byName(row['type'] as String),
+    order: row['order'] as double,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
+    updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
+  );
+
+  static const _homeTypes =
+      "'note', 'folder', 'webbookmark', 'image', 'document'";
+
+  /// The notes, folders, bookmarks, images and PDFs right inside [parentId]
+  /// (null: the root), in order. One level only: the home screen shows one
+  /// folder at a time, and reading every note of a large workspace to show a
+  /// few dozen items took seconds (FR-15.3).
+  Future<List<Block>> listChildHomeBlocks(String? parentId) async {
     final db = await database;
-    final result = await db.rawQuery(
-      '''
-      WITH RECURSIVE folder_tree AS (
-        SELECT * FROM block
-        WHERE parent_id = ? AND type IN ('note', 'folder', 'webbookmark', 'image', 'document')
-        UNION ALL
-        SELECT b.* FROM block b
-        INNER JOIN folder_tree ft ON b.parent_id = ft.id
-        WHERE b.type IN ('note', 'folder', 'webbookmark', 'image', 'document')
-      )
-      SELECT * FROM folder_tree ORDER BY "order" ASC
-    ''',
-      [folderId],
+    final rows = await db.rawQuery(
+      'SELECT * FROM block WHERE '
+      '${parentId == null ? 'parent_id IS NULL' : 'parent_id = ?'} '
+      'AND type IN ($_homeTypes) ORDER BY "order" ASC',
+      [if (parentId != null) parentId],
     );
-    return result.map((row) {
-      return Block(
-        id: row['id'] as String,
-        parentId: row['parent_id'] as String?,
-        type: BlockType.values.byName(row['type'] as String),
-        order: row['order'] as double,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(
-          row['created_at'] as int,
-        ),
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(
-          row['updated_at'] as int,
-        ),
+    return rows.map(_homeBlock).toList();
+  }
+
+  /// The home-level blocks among [ids], in order.
+  Future<List<Block>> listHomeBlocksByIds(Iterable<String> ids) async {
+    final db = await database;
+    final list = ids.toList();
+    final out = <Block>[];
+    for (var i = 0; i < list.length; i += 900) {
+      final part = list.sublist(i, (i + 900).clamp(0, list.length));
+      final rows = await db.rawQuery(
+        'SELECT * FROM block WHERE id IN '
+        '(${List.filled(part.length, '?').join(',')}) '
+        'AND type IN ($_homeTypes)',
+        part,
       );
-    }).toList();
+      out.addAll(rows.map(_homeBlock));
+    }
+    out.sort((a, b) => a.order.compareTo(b.order));
+    return out;
   }
 
   /// Loads all home-level blocks (note, folder, webbookmark, image, documents) at any nesting

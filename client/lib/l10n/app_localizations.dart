@@ -1843,6 +1843,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove the filter {filter}'**
   String removePropertyFilter(String filter);
+
+  /// No description provided for @semanticMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Semantic search…'**
+  String get semanticMenu;
+
+  /// No description provided for @semanticTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Semantic search'**
+  String get semanticTitle;
+
+  /// No description provided for @semanticExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Finds notes by what they mean, not only by their words, and shows the related notes under each note. Everything runs on this device.'**
+  String get semanticExplain;
+
+  /// No description provided for @semanticSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by meaning'**
+  String get semanticSwitch;
+
+  /// No description provided for @semanticDownloadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the model?'**
+  String get semanticDownloadTitle;
+
+  /// No description provided for @semanticDownloadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Semantic search needs a language model of {size} MB (bge-micro), downloaded once from {host}. After that it works without a network, and no text leaves your device.'**
+  String semanticDownloadBody(String size, String host);
+
+  /// No description provided for @semanticDownloadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download and turn on'**
+  String get semanticDownloadAction;
+
+  /// No description provided for @semanticDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the model… {percent} %'**
+  String semanticDownloading(int percent);
+
+  /// No description provided for @semanticDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The model could not be downloaded. Check the connection and try again.'**
+  String get semanticDownloadFailed;
+
+  /// No description provided for @semanticIndexing.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading your notes: {done} of {total} passages'**
+  String semanticIndexing(int done, int total);
+
+  /// No description provided for @semanticReady.
+  ///
+  /// In en, this message translates to:
+  /// **'{blocks} passages of {notes} notes are indexed'**
+  String semanticReady(int blocks, int notes);
+
+  /// No description provided for @semanticOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off, no index is kept and nothing is computed.'**
+  String get semanticOffBody;
+
+  /// No description provided for @semanticDeleteModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the downloaded model ({size} MB)'**
+  String semanticDeleteModel(String size);
+
+  /// No description provided for @semanticResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Close in meaning'**
+  String get semanticResultsTitle;
+
+  /// No description provided for @semanticMatchPassage.
+  ///
+  /// In en, this message translates to:
+  /// **'Closest passage: {text}'**
+  String semanticMatchPassage(String text);
+
+  /// No description provided for @semanticMatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Its title is the closest'**
+  String get semanticMatchTitle;
+
+  /// No description provided for @semanticSimilarity.
+  ///
+  /// In en, this message translates to:
+  /// **'Semantic match, {percent} % similar'**
+  String semanticSimilarity(int percent);
+
+  /// No description provided for @relatedNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Related notes'**
+  String get relatedNotes;
+
+  /// No description provided for @matchWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get matchWords;
+
+  /// No description provided for @matchMeaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Meaning · {percent} %'**
+  String matchMeaning(int percent);
+
+  /// No description provided for @matchBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Words + meaning'**
+  String get matchBoth;
+
+  /// No description provided for @matchWordsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Found by its words'**
+  String get matchWordsTooltip;
 }
 
 class _AppLocalizationsDelegate

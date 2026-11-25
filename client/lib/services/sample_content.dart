@@ -302,6 +302,23 @@ class SampleContent {
               'note font de même.',
         ),
       ),
+      (BlockType.heading2, t('Search by meaning', 'Chercher par le sens')),
+      (
+        BlockType.paragraph,
+        t(
+          'Turn on Settings → Semantic search to find notes by what they mean, '
+              'not only by their words: "how do I grow vegetables" finds a note '
+              'about tomatoes. Each note then lists its related notes, and '
+              'typing [[ suggests close ones. A 35 MB model is downloaded once; '
+              'after that everything stays on this device.',
+          'Active Réglages → Recherche sémantique pour trouver les notes par ce '
+              'qu\'elles veulent dire, pas seulement par leurs mots : « comment '
+              'faire pousser des légumes » trouve une note sur les tomates. '
+              'Chaque note montre alors ses notes proches, et taper [[ en '
+              'suggère. Un modèle de 35 Mo est téléchargé une fois ; ensuite '
+              'tout reste sur cet appareil.',
+        ),
+      ),
       (
         BlockType.heading2,
         t('Export and import Markdown', 'Exporter et importer du Markdown'),

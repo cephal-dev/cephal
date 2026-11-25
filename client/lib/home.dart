@@ -345,6 +345,9 @@ class _HomePageState extends State<HomePage> {
                             isSearching: stateManager.isSearching,
                             query: stateManager.searchText,
                             results: stateManager.searchResults,
+                            hybridResults: stateManager.hybridResults,
+                            isSemanticSearching:
+                                stateManager.isSemanticSearching,
                             onTap:
                                 (result) => navigationService
                                     .navigateToBlockFromSearch(context, result),

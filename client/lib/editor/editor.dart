@@ -2,6 +2,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/note_properties_sheet.dart';
+import 'package:Cephal/components/related_notes_panel.dart';
 import 'package:Cephal/components/version_history_page.dart';
 import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/refactor_action.dart';
@@ -10,6 +11,7 @@ import 'package:Cephal/editor/widgets/find_replace_bar.dart';
 import 'package:Cephal/editor/widgets/refactoring_dialogs.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -243,6 +245,9 @@ class _EditorState extends State<Editor> {
     // A due date added, changed or lost, an item checked: plan the reminders
     // again (FR-3.22).
     TaskReminders.requestResync();
+
+    // The changed blocks get their vector again, in the background (FR-7.14).
+    SemanticIndex.instance.requestUpdate(noteId: widget.node.id);
   }
 
   /// The text of [child] that links, tags and references are read from. Code
@@ -860,6 +865,11 @@ class _EditorState extends State<Editor> {
                 key: ValueKey('backlinks-${widget.node.id}-$_backlinksVersion'),
                 noteId: widget.node.id,
                 noteTitle: _savedTitle,
+                onOpenNote: _onNavigateToNote,
+              ),
+              RelatedNotesPanel(
+                key: ValueKey('related-${widget.node.id}-$_backlinksVersion'),
+                noteId: widget.node.id,
                 onOpenNote: _onNavigateToNote,
               ),
             ],

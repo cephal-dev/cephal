@@ -4,6 +4,8 @@ import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/models/property_filter.dart';
 import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/semantic/semantic_index.dart';
+import 'package:Cephal/services/hybrid_search.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/property_search.dart';
@@ -27,6 +29,18 @@ class HomeStateManager with ChangeNotifier {
   final List<_FolderEntry> _folderStack = [];
   String _searchQuery = '';
   List<SearchResult> _searchResults = [];
+
+  /// With semantic search on: the keyword and the semantic results merged,
+  /// one per note (FR-7.9). Null when it is off: [searchResults] alone.
+  List<HybridResult>? _hybridResults;
+
+  /// The semantic part of the search is still running.
+  bool _semanticSearching = false;
+
+  /// How long the keyword results wait for the semantic ones before they are
+  /// shown alone. Later semantic results are only added at the end, so that
+  /// nothing moves under the pointer.
+  static const semanticWait = Duration(milliseconds: 400);
   bool _isSearching = false;
   bool _isGridView = true;
   bool _isDragging = false;
@@ -48,6 +62,8 @@ class HomeStateManager with ChangeNotifier {
       _folderStack.isNotEmpty ? _folderStack.last.id : null;
   String get searchQuery => _searchQuery;
   List<SearchResult> get searchResults => _searchResults;
+  List<HybridResult>? get hybridResults => _hybridResults;
+  bool get isSemanticSearching => _semanticSearching;
   bool get isSearching => _isSearching;
   bool get isGridView => _isGridView;
   bool get isDragging => _isDragging;
@@ -138,7 +154,7 @@ class HomeStateManager with ChangeNotifier {
 
   Future<void> loadBlocks() async {
     _folderStack.clear();
-    final blocks = await BlockDatabase.instance.listHomeBlocks();
+    final blocks = await BlockDatabase.instance.listChildHomeBlocks(null);
     final blockContents = await BlockContentDatabase.instance
         .selectListBlockContent(blocks);
     _nodes = await _sorted(BlockNode.buildRootNodes(blocks, blockContents));
@@ -162,7 +178,7 @@ class HomeStateManager with ChangeNotifier {
   }
 
   Future<void> _refreshFolder(String folderId) async {
-    final blocks = await BlockDatabase.instance.listFolderHomeBlocks(folderId);
+    final blocks = await BlockDatabase.instance.listChildHomeBlocks(folderId);
     final blockContents = await BlockContentDatabase.instance
         .selectListBlockContent(blocks);
     _nodes = await _sorted(
@@ -257,10 +273,7 @@ class HomeStateManager with ChangeNotifier {
 
   Future<void> _loadFiltered() async {
     final ids = await _filteredNoteIds();
-    final blocks = [
-      for (final block in await BlockDatabase.instance.listHomeBlocks())
-        if (ids.contains(block.id)) block,
-    ];
+    final blocks = await BlockDatabase.instance.listHomeBlocksByIds(ids);
     final contents = await BlockContentDatabase.instance.selectListBlockContent(
       blocks,
     );
@@ -274,13 +287,15 @@ class HomeStateManager with ChangeNotifier {
   }
 
   Future<void> refreshCurrentView() async {
+    // Something was imported, moved or deleted: the index follows (FR-7.14).
+    SemanticIndex.instance.requestUpdate();
     if (_hasFilters) return _loadFiltered();
     debugPrint(
       'Refreshing current view - folder stack empty: ${_folderStack.isEmpty}',
     );
 
     if (_folderStack.isEmpty) {
-      final blocks = await BlockDatabase.instance.listHomeBlocks();
+      final blocks = await BlockDatabase.instance.listChildHomeBlocks(null);
       debugPrint('Loaded ${blocks.length} blocks from home');
       final blockContents = await BlockContentDatabase.instance
           .selectListBlockContent(blocks);
@@ -381,6 +396,7 @@ class HomeStateManager with ChangeNotifier {
 
     if (!isTextSearch) {
       _searchResults = [];
+      _hybridResults = null;
       _isSearching = false;
       notifyListeners();
       return;
@@ -406,19 +422,43 @@ class HomeStateManager with ChangeNotifier {
           filters != _activeTags.length + _activeProperties.length) {
         return;
       }
-      _searchResults =
-          results
-              .map(
-                (r) => SearchResult(
-                  blockId: r.blockId,
-                  blockType: r.blockType,
-                  content: r.content,
-                  noteId: r.noteId,
-                  noteTitle: r.noteTitle,
-                ),
-              )
-              .toList();
+      _searchResults = results;
+      final semantic = _semanticSearch(text, noteIds);
+      if (semantic == null) {
+        _hybridResults = null;
+        _isSearching = false;
+        notifyListeners();
+        return;
+      }
+      // Wait a moment for the meaning, so the list is merged once and shown.
+      _semanticSearching = true;
+      final inTime = await semantic.timeout(
+        semanticWait,
+        onTimeout: () => null,
+      );
+      if (text != searchText ||
+          filters != _activeTags.length + _activeProperties.length) {
+        return;
+      }
       _isSearching = false;
+      if (inTime != null) {
+        _hybridResults = HybridSearch.fuse(results, inTime);
+        _semanticSearching = false;
+        notifyListeners();
+        return;
+      }
+      _hybridResults = HybridSearch.wordsOnly(results);
+      notifyListeners();
+      final late = await semantic;
+      if (text != searchText ||
+          filters != _activeTags.length + _activeProperties.length) {
+        return;
+      }
+      _hybridResults = HybridSearch.appendLate(
+        _hybridResults ?? const [],
+        late ?? const [],
+      );
+      _semanticSearching = false;
       notifyListeners();
     }
 
@@ -427,6 +467,32 @@ class HomeStateManager with ChangeNotifier {
     } else {
       _searchDebounce = Timer(const Duration(milliseconds: 300), search);
     }
+  }
+
+  /// The notes close in meaning to [text] (FR-7.9), within the filters;
+  /// null when semantic search is off or [text] says too little. A failure
+  /// gives no semantic results, never a failed search.
+  Future<List<SemanticMatch>?>? _semanticSearch(
+    String text,
+    Set<String>? noteIds,
+  ) {
+    final index = SemanticIndex.instance;
+    if (!index.enabled || !SemanticIndex.worthEmbedding(text)) return null;
+    return () async {
+      try {
+        final found = await index.search(
+          text,
+          limit: noteIds == null ? 20 : 60,
+        );
+        return [
+          for (final m in found)
+            if (noteIds == null || noteIds.contains(m.noteId)) m,
+        ].take(20).toList();
+      } catch (e) {
+        debugPrint('Semantic search failed: $e');
+        return const <SemanticMatch>[];
+      }
+    }();
   }
 
   /// Autocompletes the `#word` being typed, and turns a finished `#tag ` that
@@ -512,6 +578,7 @@ class HomeStateManager with ChangeNotifier {
     _tagSuggestions = [];
     _isSearching = false;
     _searchResults = [];
+    _hybridResults = null;
     notifyListeners();
     if (hadTags) refreshCurrentView();
   }
@@ -532,6 +599,18 @@ class HomeStateManager with ChangeNotifier {
       _folderStack.removeLast();
       refreshCurrentView();
     }
+  }
+
+  /// The note or folder [id]: from the list on screen when it is there, else
+  /// read from the database. The list holds one folder only, and a search
+  /// finds notes in every folder.
+  Future<BlockNode?> nodeById(String id) async {
+    final shown = findNodeById(id, _nodes);
+    if (shown != null) return shown;
+    final block = await BlockDatabase.instance.getBlockById(id);
+    if (block == null) return null;
+    final content = await BlockContentDatabase.instance.selectBlockContent(id);
+    return BlockNode.fromBlockAndContent(block, content);
   }
 
   BlockNode? findNodeById(String id, List<BlockNode> nodes) {

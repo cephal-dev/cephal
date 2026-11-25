@@ -205,13 +205,22 @@ class BlockContentDatabase {
 
     final db = txn ?? await database;
     final blockIds = blocks.map((b) => b.id).toList();
-    final placeholders = List.filled(blockIds.length, '?').join(',');
-
-    final result = await db.query(
-      'block_content',
-      where: 'block_id IN ($placeholders)',
-      whereArgs: blockIds,
-    );
+    // SQLite takes at most 32 766 parameters in a statement (999 on older
+    // builds): the home screen of 50 000 notes asks for more (FR-15.3).
+    final result = <Map<String, Object?>>[];
+    for (var i = 0; i < blockIds.length; i += maxParameters) {
+      final part = blockIds.sublist(
+        i,
+        (i + maxParameters).clamp(0, blockIds.length),
+      );
+      result.addAll(
+        await db.query(
+          'block_content',
+          where: 'block_id IN (${List.filled(part.length, '?').join(',')})',
+          whereArgs: part,
+        ),
+      );
+    }
 
     return result.map((row) {
       return BlockContent(
@@ -304,6 +313,17 @@ class BlockContentDatabase {
     ];
   }
 
+  /// How many ids go in one `IN (...)`: under the 999 parameters of the
+  /// oldest SQLite builds.
+  static const maxParameters = 900;
+
+  /// The note a hit belongs to: a note or a folder is its own (in a folder,
+  /// its parent is the folder), a block is its parent's, a top-level image,
+  /// PDF or bookmark is its own.
+  static const _noteOf =
+      "(CASE WHEN b.type IN ('note', 'folder') OR b.parent_id IS NULL "
+      "THEN b.id ELSE b.parent_id END)";
+
   Future<List<SearchResult>> _searchBlocksRaw(
     String query,
     Set<String>? noteIds,
@@ -311,11 +331,16 @@ class BlockContentDatabase {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return [];
     if (noteIds != null && noteIds.isEmpty) return [];
+    // A filter too large for one statement goes through a temporary table.
+    final large = noteIds != null && noteIds.length > maxParameters;
     final noteFilter =
         noteIds == null
             ? ''
-            : 'AND COALESCE(b.parent_id, b.id) IN '
+            : large
+            ? 'AND $_noteOf IN (SELECT id FROM temp.search_filter)'
+            : 'AND $_noteOf IN '
                 '(${List.filled(noteIds.length, '?').join(',')})';
+    final filterArgs = large ? const <String>[] : [...?noteIds];
 
     // Build a safe prefix-match FTS5 query: each word becomes word*
     final words =
@@ -330,19 +355,39 @@ class BlockContentDatabase {
     final ftsQuery = words.join(' ');
 
     final db = await database;
+    if (large) {
+      // One transaction: another search cannot change the table meanwhile.
+      return db.transaction((txn) async {
+        await txn.execute(
+          'CREATE TEMP TABLE IF NOT EXISTS search_filter (id TEXT PRIMARY KEY)',
+        );
+        await txn.delete('search_filter');
+        final batch = txn.batch();
+        for (final id in noteIds) {
+          batch.insert('search_filter', {'id': id});
+        }
+        await batch.commit(noResult: true);
+        return _runSearch(txn, ftsQuery, noteFilter, filterArgs);
+      });
+    }
+    return _runSearch(db, ftsQuery, noteFilter, filterArgs);
+  }
 
+  Future<List<SearchResult>> _runSearch(
+    DatabaseExecutor db,
+    String ftsQuery,
+    String noteFilter,
+    List<String> filterArgs,
+  ) async {
     try {
-      // COALESCE(b.parent_id, b.id) gives the root note id for any block:
-      //   - note block  (parent_id IS NULL) → b.id
-      //   - child block                     → b.parent_id
-      // We join block_content again on that note id to fetch the note title.
+      // _noteOf gives the note of any block (see there). We join block_content again on that note id to fetch the note title.
       final rows = await db.rawQuery(
         '''
         SELECT
           fts.block_id                          AS block_id,
           fts.content                           AS content,
           b.type                                AS type,
-          COALESCE(b.parent_id, b.id)           AS note_id,
+          $_noteOf AS note_id,
           note_bc.content                       AS note_title,
           bm25(block_content_fts) *
             CASE b.type
@@ -357,12 +402,12 @@ class BlockContentDatabase {
         FROM block_content_fts fts
         JOIN block b ON b.id = fts.block_id
         LEFT JOIN block_content note_bc
-               ON note_bc.block_id = COALESCE(b.parent_id, b.id)
+               ON note_bc.block_id = $_noteOf
         WHERE block_content_fts MATCH ? $noteFilter
         ORDER BY weighted_rank ASC
         LIMIT 50
         ''',
-        [ftsQuery, ...?noteIds],
+        [ftsQuery, ...filterArgs],
       );
 
       return rows.map((row) {
@@ -372,6 +417,7 @@ class BlockContentDatabase {
           content: row['content'] as String,
           noteId: row['note_id'] as String,
           noteTitle: row['note_title'] as String? ?? '',
+          rank: (row['weighted_rank'] as num?)?.toDouble(),
         );
       }).toList();
     } catch (_) {
@@ -383,7 +429,7 @@ class BlockContentDatabase {
         block_content_fts.block_id              AS block_id,
         block_content_fts.content               AS content,
         b.type                                  AS type,
-        COALESCE(b.parent_id, b.id)             AS note_id,
+        $_noteOf AS note_id,
         note_bc.content                         AS note_title,
         matchinfo(block_content_fts, 'pcnalx')  AS match_info,
         CASE b.type
@@ -398,12 +444,12 @@ class BlockContentDatabase {
       FROM block_content_fts
       JOIN block b ON b.id = block_content_fts.block_id
       LEFT JOIN block_content note_bc
-            ON note_bc.block_id = COALESCE(b.parent_id, b.id)
+            ON note_bc.block_id = $_noteOf
       WHERE block_content_fts MATCH ? $noteFilter
       ORDER BY type_weight DESC
       LIMIT 50;
         ''',
-        [ftsQuery, ...?noteIds],
+        [ftsQuery, ...filterArgs],
       );
 
       return rows.map((row) {

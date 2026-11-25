@@ -45,6 +45,18 @@ Future<void> _prop(String id, String key, String value) =>
 Future<void> _settle() =>
     Future<void>.delayed(const Duration(milliseconds: 50));
 
+/// Waits until [done], for at most [timeout]: a busy machine can take longer
+/// than a fixed delay.
+Future<void> _until(
+  bool Function() done, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (!done() && DateTime.now().isBefore(end)) {
+    await _settle();
+  }
+}
+
 void main() {
   group('SearchTokens property filters', () {
     test('typingProperty reads the key and the value typed so far', () {
@@ -193,14 +205,16 @@ void main() {
 
       // Typing a finished `key:value ` with a known key makes a filter.
       manager.onSearchChanged('type:book ');
-      await _settle();
+      await _until(() => manager.nodes.length == 2);
       expect(manager.activeProperties, [const PropertyFilter('type', 'book')]);
       expect(manager.searchQuery, '');
       expect(manager.nodes.map((n) => n.id).toSet(), {'dune', 'hobbit'});
 
       // Text is searched only in the filtered notes.
       manager.onSearchChanged('spice');
-      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await _until(
+        () => !manager.isSearching && manager.searchResults.isNotEmpty,
+      );
       expect(manager.searchResults.map((r) => r.noteId).toSet(), {'dune'});
 
       // An unknown key stays plain text.
@@ -220,7 +234,7 @@ void main() {
         const PropertyFilter('status', 'in progress'),
       ]);
       await manager.selectPropertySuggestion(manager.propertySuggestions[1]);
-      await _settle();
+      await _until(() => manager.nodes.length == 1);
       expect(manager.nodes.map((n) => n.id).toList(), ['hobbit']);
 
       await manager.removePropertyFilter(

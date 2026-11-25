@@ -2,6 +2,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
 import 'package:Cephal/components/export_actions.dart';
+import 'package:Cephal/components/semantic_settings.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
@@ -161,6 +162,12 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     const PopupMenuDivider(),
     PopupMenuItem(value: 'daily-format', child: Text(l10n.dailyFormatMenu)),
     PopupMenuItem(value: 'daily-template', child: Text(l10n.dailyTemplateMenu)),
+    const PopupMenuDivider(),
+    PopupMenuItem(
+      key: const ValueKey('semantic-settings'),
+      value: 'semantic',
+      child: Text(l10n.semanticMenu),
+    ),
   ];
 
   static void onSettingsSelected(BuildContext context, String value) {
@@ -170,6 +177,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     }
     if (value == 'daily-template') {
       TemplatePicker.pickDaily(context);
+      return;
+    }
+    if (value == 'semantic') {
+      SemanticSettings.show(context);
       return;
     }
     context.read<LocaleProvider>().setLocale(

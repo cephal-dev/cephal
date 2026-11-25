@@ -1122,4 +1122,89 @@ class AppLocalizationsEn extends AppLocalizations {
   String removePropertyFilter(String filter) {
     return 'Remove the filter $filter';
   }
+
+  @override
+  String get semanticMenu => 'Semantic search…';
+
+  @override
+  String get semanticTitle => 'Semantic search';
+
+  @override
+  String get semanticExplain =>
+      'Finds notes by what they mean, not only by their words, and shows the related notes under each note. Everything runs on this device.';
+
+  @override
+  String get semanticSwitch => 'Search by meaning';
+
+  @override
+  String get semanticDownloadTitle => 'Download the model?';
+
+  @override
+  String semanticDownloadBody(String size, String host) {
+    return 'Semantic search needs a language model of $size MB (bge-micro), downloaded once from $host. After that it works without a network, and no text leaves your device.';
+  }
+
+  @override
+  String get semanticDownloadAction => 'Download and turn on';
+
+  @override
+  String semanticDownloading(int percent) {
+    return 'Downloading the model… $percent %';
+  }
+
+  @override
+  String get semanticDownloadFailed =>
+      'The model could not be downloaded. Check the connection and try again.';
+
+  @override
+  String semanticIndexing(int done, int total) {
+    return 'Reading your notes: $done of $total passages';
+  }
+
+  @override
+  String semanticReady(int blocks, int notes) {
+    return '$blocks passages of $notes notes are indexed';
+  }
+
+  @override
+  String get semanticOffBody =>
+      'Turned off, no index is kept and nothing is computed.';
+
+  @override
+  String semanticDeleteModel(String size) {
+    return 'Delete the downloaded model ($size MB)';
+  }
+
+  @override
+  String get semanticResultsTitle => 'Close in meaning';
+
+  @override
+  String semanticMatchPassage(String text) {
+    return 'Closest passage: $text';
+  }
+
+  @override
+  String get semanticMatchTitle => 'Its title is the closest';
+
+  @override
+  String semanticSimilarity(int percent) {
+    return 'Semantic match, $percent % similar';
+  }
+
+  @override
+  String get relatedNotes => 'Related notes';
+
+  @override
+  String get matchWords => 'Words';
+
+  @override
+  String matchMeaning(int percent) {
+    return 'Meaning · $percent %';
+  }
+
+  @override
+  String get matchBoth => 'Words + meaning';
+
+  @override
+  String get matchWordsTooltip => 'Found by its words';
 }

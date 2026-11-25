@@ -1,0 +1,3 @@
+tags:
+  # Long load tests on data that is not in the repository (test/benchmark).
+  benchmark:
