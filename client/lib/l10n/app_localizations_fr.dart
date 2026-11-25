@@ -707,6 +707,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get historyTooltip => 'Historique des versions';
 
   @override
+  String get undoTooltip => 'Annuler (Ctrl+Z)';
+
+  @override
+  String get redoTooltip => 'Rétablir (Ctrl+Maj+Z)';
+
+  @override
   String get historyEmpty => 'Aucune version antérieure pour l\'instant';
 
   @override

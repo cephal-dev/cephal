@@ -704,6 +704,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyTooltip => 'Version history';
 
   @override
+  String get undoTooltip => 'Undo (Ctrl+Z)';
+
+  @override
+  String get redoTooltip => 'Redo (Ctrl+Shift+Z)';
+
+  @override
   String get historyEmpty => 'No earlier version yet';
 
   @override

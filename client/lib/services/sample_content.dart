@@ -287,6 +287,21 @@ class SampleContent {
               'Markdown ordinaire.',
         ),
       ),
+      (BlockType.heading2, t('Undo and redo', 'Annuler et rétablir')),
+      (
+        BlockType.paragraph,
+        t(
+          'Ctrl/Cmd+Z undoes the last change of the note, across its blocks: '
+              'typing, a line cut with Enter, a block deleted, merged or '
+              'moved, a paste, a replace all. Ctrl/Cmd+Shift+Z or Ctrl+Y '
+              'redoes it. The arrows at the top of the note do the same.',
+          'Ctrl/Cmd+Z annule la dernière modification de la note, sur tous '
+              'ses blocs : la frappe, une ligne coupée avec Entrée, un bloc '
+              'supprimé, fusionné ou déplacé, un collage, un remplacer tout. '
+              'Ctrl/Cmd+Maj+Z ou Ctrl+Y la rétablit. Les flèches en haut de la '
+              'note font de même.',
+        ),
+      ),
       (
         BlockType.heading2,
         t('Sort the home list', 'Trier la liste d\'accueil'),

@@ -1142,6 +1142,18 @@ abstract class AppLocalizations {
   /// **'Version history'**
   String get historyTooltip;
 
+  /// No description provided for @undoTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo (Ctrl+Z)'**
+  String get undoTooltip;
+
+  /// No description provided for @redoTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo (Ctrl+Shift+Z)'**
+  String get redoTooltip;
+
   /// No description provided for @historyEmpty.
   ///
   /// In en, this message translates to:

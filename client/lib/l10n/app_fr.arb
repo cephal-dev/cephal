@@ -174,6 +174,8 @@
   "autoBackupSameDevice": "Les sauvegardes dans le stockage de l'app protègent d'une erreur, pas de la perte de l'appareil. Choisis un autre dossier (synchronisé, disque externe) pour cela.",
   "historyTitle": "Historique",
   "historyTooltip": "Historique des versions",
+  "undoTooltip": "Annuler (Ctrl+Z)",
+  "redoTooltip": "Rétablir (Ctrl+Maj+Z)",
   "historyEmpty": "Aucune version antérieure pour l'instant",
   "historyEmptyHint": "Une note garde ses versions antérieures 30 jours, une fois que tu l'as modifiée.",
   "historyBlocks": "{count, plural, =1{1 bloc} other{{count} blocs}}",

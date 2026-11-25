@@ -304,6 +304,8 @@
   "autoBackupSameDevice": "Backups in the app's own storage protect against a mistake, not against losing the device. Choose another folder (a synced one, an external drive) for that.",
   "historyTitle": "History",
   "historyTooltip": "Version history",
+  "undoTooltip": "Undo (Ctrl+Z)",
+  "redoTooltip": "Redo (Ctrl+Shift+Z)",
   "historyEmpty": "No earlier version yet",
   "historyEmptyHint": "A note keeps its earlier versions for 30 days, once you have changed it.",
   "historyBlocks": "{count, plural, =1{1 block} other{{count} blocks}}",

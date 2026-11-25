@@ -1,5 +1,0 @@
-name: Assign Status to issues
-
-on:
-  issues:
-    types: [opened]

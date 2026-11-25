@@ -479,6 +479,18 @@ class TrashService {
     return result;
   }
 
+  /// [blockId] is back in its note after a save put it in the trash (an undo
+  /// in the editor, FR-3.6): its item goes, without touching its files, which
+  /// the block uses again.
+  Future<void> forgetBlockIn(DatabaseExecutor txn, String blockId) async {
+    await txn.rawDelete(
+      'DELETE FROM trash_attachment WHERE item_id IN '
+      '(SELECT id FROM trash_item WHERE block_id = ?)',
+      [blockId],
+    );
+    await txn.delete('trash_item', where: 'block_id = ?', whereArgs: [blockId]);
+  }
+
   // ---------------------------------------------------------------------------
   // Erasing
   // ---------------------------------------------------------------------------
