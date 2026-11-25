@@ -2,7 +2,7 @@
 
 A local-first, block-based personal knowledge management (PKM) app.
 
-- **Document status:** v2.1. Supersedes the previous free-form specification; completed on 2026-11-23 with the safety, tasks, comfort and protection requirements (FR-2.13, FR-2.14, FR-3.20 to FR-3.24, FR-4.10, FR-4.11, FR-6.8, FR-9.8, FR-11.8 to FR-11.11) and the decisions of §17.
+- **Document status:** v2.1. Supersedes the previous free-form specification; completed on 2026-11-23 with the safety, tasks, comfort and protection requirements (FR-2.13, FR-2.14, FR-3.20 to FR-3.24, FR-4.10, FR-4.11, FR-6.8, FR-9.8, FR-11.8 to FR-11.11) and the decisions of §17; extended on 2026-11-25 with writing comfort, navigation, rediscovery and capture (FR-3.25 to FR-3.27, FR-4.12 to FR-4.14, FR-5.15, FR-5.16, FR-7.15 to FR-7.17, FR-9.9 to FR-9.12).
 - **Companion documents:** `TODO.md` (implementation status and remaining work), `CLAUDE.md` (code architecture).
 - **Status legend:** [x] implemented · [~] partial · [ ] not started. Status reflects `main` at the time of writing.
 
@@ -170,6 +170,14 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-3.24** **Richer blocks.** Collapsible blocks (a heading or block folded with what follows or what it contains), tables and callouts are **not in v1**. [ ] **Later**
 
+### 3.7 Writing comfort (added on 2026-11-25)
+
+**FR-3.25** **Spell check on every platform:** misspelled words are underlined as the user types, a right click (a long press on mobile) offers corrections and "add to dictionary". Android and iOS use the system's checker. **Desktop** (Linux, Windows, macOS) needs one of its own, because Flutter has none there: the system's checker on **macOS** (`NSSpellChecker`) and **Windows** (`ISpellChecker`), **Hunspell** dictionaries on **Linux** (decided on 2026-11-25). Checking is **multilingual** on every platform: the languages chosen in settings (French and English by default) are all active at once, and a word known to **any** of them is correct, so an English word in a French block is not a mistake; corrections come from every active language, those of the block's main language first. The personal dictionary is kept on the device. Code blocks, links, tags, block references and URLs are not checked. A switch turns it off. Checking runs off the UI thread and never delays typing (FR-15.1). The Linux dictionaries are **shipped in the app package** (a few MB; their licences, MPL 2.0 for the French one, go in the app's licence page). [ ]
+
+**FR-3.26** **More inline styles:** `~~strikethrough~~`, `==highlight==` and named links `[text](https://…)`, alongside FR-3.13. As there, the markers stay in the text and are drawn faint; a named link shows only its text, styled as a link, and opens in the browser (Ctrl/Cmd+click on desktop, a tap on mobile, the markers show while the caret is inside). Shortcuts: Ctrl/Cmd+Shift+X (strikethrough), Ctrl/Cmd+Shift+H (highlight). Pasting a URL over selected text makes a named link. Never in code blocks. Markdown export and import keep them as written (`==…==` is the Obsidian syntax). [ ]
+
+**FR-3.27** **Focus mode and counts:** one action (a button of the editor bar, F11 or Ctrl/Cmd+Shift+Enter on desktop) hides the side menu, the editor bar and the panels under the note (backlinks, related notes), centres the text at a comfortable line length, and goes full screen on desktop; Esc leaves it. The note's **word count, character count and reading time** (about 230 words a minute) are shown in focus mode and in the note's properties sheet, and for the selection when there is one. [ ]
+
 ---
 
 ## 4. Organisation and navigation
@@ -196,6 +204,12 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.11** **Daily note:** one action (a home button and a shortcut, Ctrl/Cmd+D on desktop) opens the note for **today**, creating it if it does not exist. It is titled with the date (`2026-11-23`; the format follows a setting), lives in a `Journal` folder created on first use, and is filled from an optional template (FR-6.7), by default one empty paragraph. It is an ordinary note: it can be renamed, linked and moved. Opening it never creates a second note for the same day. [x]
 
+**FR-4.12** **Two notes side by side (desktop):** on a window at least 1100 px wide, a note can be opened **beside** the current one: Ctrl/Cmd+click on a link, "Open beside" in the menu of a link, a backlink, a search result or a home tile, Shift+Enter in the note switcher (Ctrl/Cmd+K). The two panes are full editors, saved separately, with a draggable divider; each has a close button. Opening a note already shown in the other pane focuses that pane (the same note is never edited twice at once). Dragging a block from one pane onto the other moves it there (FR-3.4, FR-10.4). Below the width the second pane closes and its note stays one back-navigation away. Phones have one pane. **No tabs in v1** (decided on 2026-11-25): the note switcher (Ctrl/Cmd+K) and its recent notes cover going back and forth. [ ]
+
+**FR-4.13** **Outline of a note:** a note with at least three headings has an outline: the list of its headings, indented by level, as a side panel on wide windows and a sheet opened from the editor bar on phones. Tapping a heading scrolls the note to it; the heading being read is highlighted while scrolling. [ ]
+
+**FR-4.14** **Links from outside the app:** every note and block has an address, `cephal://note/<id>` and `cephal://block/<id>`, copied from its menu ("Copy link"). Opening one from another app (a calendar event, a mail, a document, a browser) starts Cephal or brings it forward and opens the note, scrolled to the block. An unknown id shows "not found", nothing else. The address holds only the id, never the title or the text. Pasting such an address into a note inserts `[[Title]]` (or the block reference) instead. The `cephal://` scheme is registered on every platform: Android intent filter, `CFBundleURLTypes` on iOS and macOS, the registry on Windows, a `.desktop` file on Linux (both need an installed build). [ ]
+
 ---
 
 ## 5. Linking
@@ -215,6 +229,10 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 **FR-5.6** Backspace next to a link deletes it as a unit rather than character by character. [x]
 
 **FR-5.7** A link to a title that does not exist is shown as unresolved; activating it offers to create the note with that title. [x]
+
+**FR-5.15** **Links to a heading:** `[[Note#Heading]]` opens the note scrolled to that heading. In the `[[` autocomplete, typing `#` after a note's title lists its headings. A `#` inside `[[…]]` is never a tag. If the heading no longer exists, the link opens the note at the top and is drawn as partly unresolved; renaming the note still rewrites it (FR-5.5), renaming the heading does not in v1. Markdown export keeps the Obsidian syntax. The scrolling to a block is shared with FR-5.13 and FR-4.14. [ ]
+
+**FR-5.16** **Link preview:** on desktop, resting the pointer on a `[[link]]` (or a backlink) for half a second shows a card with the start of the target note, or the section under the heading for FR-5.15, scrollable, with an "Open" and an "Open beside" (FR-4.12) action; holding Ctrl/Cmd shows it at once. On mobile, a long press on a link shows the same card. The preview is read-only. [ ]
 
 ### 5.2 Backlinks
 
@@ -286,6 +304,19 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-7.14** Embedding is incremental and runs in the background; it never delays typing or saving. [x] *(after each save and each refresh of the home screen, only new or changed blocks, a few at a time with a pause, in an isolate; a full first index takes long on a large workspace, see FR-15)*
 
+### 7.3 Rediscovery (added on 2026-11-25)
+
+**FR-7.15** **Rediscover:** a section of the home screen (foldable, and hidden from settings) brings older notes back:
+- **On this day:** notes created on the same day in earlier years, daily notes included;
+- **A random note:** a button that opens a note not modified in the last month;
+- **Orphans:** notes with no link in or out and no tag, listed on their own page, so they can be linked, tagged or deleted.
+
+Templates and the trash are left out. Works without the semantic features. [ ]
+
+**FR-7.16** **Suggested links:** with semantic search on (FR-7.13), the note's "Related notes" panel (FR-7.10) marks the notes it does not link to yet, with the passage of each note that is closest. An "Add link" action appends `[[Title]]` to the end of that passage's block in the current note, as one undoable change (FR-3.6). Nothing is ever linked automatically (FR-7.11). [ ]
+
+**FR-7.17** **Duplicates:** a page (from settings or the side menu) lists pairs of notes that are nearly the same: identical text found by a hash, or with semantic search on, a similarity above about 92 %. Each pair can be opened side by side (FR-4.12), merged (FR-10.3) or dismissed; a dismissed pair is not shown again unless one of the notes changes. It runs in the background on demand, never on its own. [ ]
+
 ---
 
 ## 8. Views
@@ -319,6 +350,14 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 **FR-9.7** Audio notes and transcription. [ ] **Later**
 
 **FR-9.8** **Web page capture** (as the old Evernote web clipper did): for a link pasted or shared, keep the page's **readable text** (article extraction) in a note, indexed by search and usable offline, and optionally archive the **whole page** (HTML and images) as an attachment. In v1 a link stays a **web bookmark with a preview** (FR-3.12). [ ] **Later**
+
+**FR-9.9** **Global capture shortcut (desktop):** a system-wide shortcut (default Ctrl+Alt+N, Cmd+Option+N on macOS, changeable in settings) brings Cephal forward on a new Inbox note with the cursor in it (FR-4.8), even when its window is behind others or minimised. A setting keeps Cephal running in the system tray when its window is closed, so the shortcut keeps working (and reminders, FR-3.22, which only fire while the app runs on Linux and Windows); off by default. On Linux, global shortcuts work on X11; on Wayland they depend on the desktop (the GlobalShortcuts portal), and settings say when the shortcut could not be registered. A shortcut already taken by another app is reported the same way. [ ]
+
+**FR-9.10** **Home-screen widget (mobile):** a widget on Android and iOS with two actions, **New note** (Inbox, FR-4.8) and **Today's note** (FR-4.11), and later dictation (FR-9.7). It shows no note content, so nothing of the notes appears on a shared or locked screen. [ ]
+
+**FR-9.11** **Document scanner (mobile):** "Scan a document" (in the FAB and the `/` menu) opens the system's scanner, which finds the page edges, straightens and crops the pages: ML Kit's document scanner on Android (runs on the device), VisionKit on iOS. One page becomes an image block, several become one PDF; either way OCR (FR-9.3) or PDF text extraction (FR-9.4) makes it searchable. Desktop has no scanner: images are added as today. [ ]
+
+**FR-9.12** **Any file as an attachment:** besides images and PDFs, any file can be added to a note (file picker, share sheet, drag and drop onto a note on desktop). It becomes a **file block** showing an icon for its kind, its name and size; tapping opens it with the system's app for that kind, and it can be saved elsewhere. Files are copied into the app's storage and removed with their last block, like images (FR-2.11, FR-2.12); they go to the trash, the backup and the exports (FR-11.2, FR-11.4) and are synchronised (FR-12.4). Plain-text files (`.txt`, `.md`, `.csv`) have their text indexed. A file above 100 MB asks for confirmation first. Audio files are only files until FR-9.7. [ ]
 
 ---
 
@@ -390,7 +429,7 @@ All operations keep block IDs and links valid.
 
 **FR-12.7** The user can see last-sync time per device and any sync error. [ ]
 
-> **Design note:** a CRDT for text affects the data model (per-block text history, tombstones for deletions, ordering that remains stable across devices) and must be designed **before** the sync transport. The fractional `order` already supports concurrent insertion; text content and deletions need a CRDT representation. This is the highest-risk item of the specification. The design is drafted in `docs/SYNC_DESIGN.md`.
+> **Design note:** a CRDT for text affects the data model (per-block text history, tombstones for deletions, ordering that remains stable across devices) and must be designed **before** the sync transport. The fractional `order` already supports concurrent insertion; text content and deletions need a CRDT representation. This is the highest-risk item of the specification. The design is in `docs/SYNC_DESIGN.md` (accepted on 2026-11-25).
 
 ### 12.2 Self-hosted server (Later)
 

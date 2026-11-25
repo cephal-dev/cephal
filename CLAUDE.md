@@ -187,7 +187,7 @@ Migrations are additive.
 
 ## Roadmap
 
-See `TODO.md` for the full, requirement-by-requirement status. Order decided on 2026-11-23: data safety (trash, automatic backup, version history), tasks, comfort (find and replace, pins, daily note, aliases), finish export / import, graph views, semantic search, CRDT then P2P sync. Protection (app lock) was postponed to later on 2026-11-25.
+See `TODO.md` for the full, requirement-by-requirement status. Order decided on 2026-11-23: data safety (trash, automatic backup, version history), tasks, comfort (find and replace, pins, daily note, aliases), finish export / import, graph views, semantic search, CRDT then P2P sync. Protection (app lock) was postponed to later on 2026-11-25. On 2026-11-25 new features were specified (FR-3.25 to 3.27, FR-4.12 to 4.14, FR-5.15, FR-5.16, FR-7.15 to 7.17, FR-9.9 to 9.12): the writing-comfort ones come before sync, the rest after (`TODO.md` §0); the sync design is accepted in `docs/SYNC_DESIGN.md`.
 
 ## Important Conventions
 

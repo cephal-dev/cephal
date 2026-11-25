@@ -21,9 +21,11 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 5. ~~Small editing items: inline styles (FR-3.13), drag a block to another note (FR-3.4), undo / redo (FR-3.6), sort (FR-4.7), keyboard shortcuts (FR-3.19)~~ (done, except indent, which waits for nested blocks)
 6. **Graph views** (FR-8.x), drawn by the app: ~~local graph (FR-8.1, FR-8.3)~~ (done), ~~global graph (FR-8.2)~~ (done); list views (FR-8.4) **Later** (2026-11-25: backlinks, the tag page and search already cover them)
 7. ~~**Semantic search** (FR-7.8 to 7.14) with bge-micro downloaded on first use~~ (done)
-8. CRDT design (text of each block only, draft in `docs/SYNC_DESIGN.md`, to review), then P2P sync (FR-12.x)
-9. **Protection** (**Later**, postponed on 2026-11-25): app lock (FR-11.11), optional password-protected backup (FR-11.9, once the library question of spec 19 is answered)
-10. Accessibility (FR-14.3) and performance hardening (FR-15.x), done alongside the others rather than last
+8. **Writing comfort, before sync** (decided on 2026-11-25): inline styles (FR-3.26), outline and heading links (FR-4.13, FR-5.15), link preview (FR-5.16), focus mode and counts (FR-3.27), spell check (FR-3.25)
+9. CRDT design (text of each block only, accepted in `docs/SYNC_DESIGN.md`), then P2P sync (FR-12.x)
+10. **After sync:** two panes (FR-4.12), global capture (FR-9.9), external links (FR-4.14), any file (FR-9.12), rediscovery (FR-7.15 to FR-7.17), widget and scanner on mobile (FR-9.10, FR-9.11)
+11. **Protection** (**Later**, postponed on 2026-11-25): app lock (FR-11.11), optional password-protected backup (FR-11.9, once the library question of spec 19 is answered)
+12. Accessibility (FR-14.3) and performance hardening (FR-15.x), done alongside the others rather than last
 
 ---
 
@@ -71,6 +73,9 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 - [x] FR-3.23 Find and replace in the open note (`editor/find_replace.dart` for the text side, `editor/widgets/find_replace_bar.dart`, search button in the editor bar and Ctrl/Cmd+F, which takes the selected text): searches as you type (plain text, never a pattern), every occurrence highlighted over its own style and the current one apart (`CustomTextController.setHighlights`), Enter / Shift+Enter and arrows for next / previous, "2 of 5" count, case switch, Escape closes and leaves the caret on the occurrence. Code blocks are searched; images, PDFs, bookmarks and transcluded blocks are not. Replace one (a replacement that holds the searched text is not found again at once) or all: a replace all first saves the note and keeps a `before-replace` version (shown in the history), then changes every block in one step, with an Undo in the message that puts back the blocks not typed in since. Links and tags are re-indexed by the save. **Not done:** searching the backlinks panel or a transcluded block's original. A replace all is one step of the note's undo (FR-3.6)
 - [ ] FR-3.23 follow-up: regular expressions in find and replace (a `.*` switch in the bar: an invalid pattern shown as such in the field instead of a count, `$1` groups in the replacement, a pattern matching the empty string finds nothing) and a whole-word switch; `FindReplace` takes the query as plain text today (`RegExp.escape`)
 - [ ] FR-3.24 Collapsible blocks, tables, callouts (**Later**)
+- [ ] FR-3.25 Spell check: system checker on Android / iOS (`spellCheckConfiguration`), macOS (`NSSpellChecker`) and Windows (`ISpellChecker`, one per language), Hunspell on Linux with the dictionaries shipped in the package; **multilingual** (a word correct in any active language is correct), French + English by default, personal dictionary, not in code / links / tags, off switch
+- [ ] FR-3.26 `~~strikethrough~~`, `==highlight==`, named links `[text](url)` in `utils/inline_styles.dart` and `CustomTextController`; Ctrl/Cmd+Shift+X / H; paste a URL over a selection; Markdown export / import
+- [ ] FR-3.27 Focus mode (F11 or Ctrl/Cmd+Shift+Enter, Esc leaves) and word / character count, reading time, also of the selection
 - [ ] FR-3.14 Math (LaTeX), inline and block
 - [x] FR-3.15 Image / PDF inserted from the slash menu (file picker, copied into the app, text indexed in the background after the note is saved); a cross on the block removes it
 - [x] FR-3.16 Slash menu: `/` at the start of a word (not in the title or in code) lists block types and the image / PDF actions, filtered as you type; arrows, Enter / Tab and Escape drive it, a tap works too
@@ -91,6 +96,9 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 - [ ] FR-4.9 Virtualised home list for thousands of items
 - [x] FR-4.10 Pinned notes and folders (`PinService`, `components/pinned_section.dart`): a pin button on every note and folder of the home list and grid; the pinned items are a row of chips at the top of the home screen in every folder (hidden during a text search), dragged to reorder, the chip's pin unpins; a pinned folder opens with its breadcrumb (`HomeStateManager.openFolderById`). Stored as the item's `pinned` property (its place), so it goes to the trash and comes back with the item, and is in `cephal.json`. Not done: pinning from inside a note
 - [x] FR-4.11 Daily note (`DailyNoteService`): calendar button of the home bar and Ctrl/Cmd+D (home screen; Cmd only on macOS, where Ctrl+D deletes forward); the `Journal` folder is made on first use and found by its `system = journal` property; the note of the day is found by its `daily = 2026-11-24` property, so renaming or moving it never makes a second one; title format in the settings menu (2026-11-24, 24/11/2026 or the long date in the app's language), a title already used gets `(2)`; one empty paragraph under the title. A template can be chosen in the settings menu (FR-6.7). **Not done:** a daily note put in the trash is made again that day, and restoring it then gives two
+- [ ] FR-4.12 Two notes side by side on desktop (≥ 1100 px): "Open beside" from links, backlinks, search, tiles, switcher (Shift+Enter); one editor per pane; never the same note twice; block drag between panes; no tabs in v1
+- [ ] FR-4.13 Outline of a note (≥ 3 headings): side panel or sheet, tap scrolls, current heading highlighted
+- [ ] FR-4.14 `cephal://note/<id>` and `cephal://block/<id>`: "Copy link", scheme registered on the five platforms, opens and scrolls to the block, pasting one inserts the link
 
 ## 4. Linking (spec 5)
 
@@ -108,6 +116,8 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 - [x] FR-5.12 Editing the card edits the original: in memory when it is in the same note, in the database otherwise (text, full-text index, tags, links, references), and open editors follow (`BlockTextEvents`)
 - [~] FR-5.13 A referenced block shows a link badge with the count (refreshed on opening, after each save and after coming back from another note); tapping it lists the referencing blocks and opens their note. **Opening goes to the note, not scrolled to the block**
 - [x] FR-5.14 Deleting a referenced block in a note (empty block or merge) or a note / folder from the home screen asks first and says how many references will break; references to a deleted block read "Deleted block"
+- [ ] FR-5.15 `[[Note#Heading]]`: headings in the `[[` autocomplete after `#`, opens scrolled, missing heading shown, kept in Markdown; scrolling to a block shared with FR-5.13 and FR-4.14
+- [ ] FR-5.16 Link preview: hover 0.5 s (or Ctrl/Cmd) on desktop, long press on mobile; read-only card, Open / Open beside
 - [x] `block_references` table (DB v8, no foreign key on the target so a reference survives its target; backfilled at migration; rebuilt on each save)
 - [x] `BlockParser` (`lib/utils/block_parser.dart`) centralises `[[...]]`, `#tag`, `((ref))` parsing and link renaming; the editor and text controller use it
 
@@ -139,6 +149,9 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 - [x] FR-7.12 Each match shows its closest passage and the similarity as a percent and a bar (`components/semantic_match_tile.dart`)
 - [x] FR-7.13 Settings → Semantic search (`components/semantic_settings.dart`): off by default; off deletes every vector; "Delete the downloaded model"
 - [x] FR-7.14 `SemanticIndex.update`: after each save and home refresh (2 s after the last), only blocks that are new, changed (`hash` of the prepared text) or moved; batches of 8 with a pause, in the `IsolateEmbedder` isolate; vectors of deleted blocks go by foreign key and the means of their notes are computed again; a running update stops when turned off. Tests: `semantic_engine_test.dart`, `semantic_index_test.dart`, `semantic_ui_test.dart` (the real model when `CEPHAL_MODEL_DIR` is set)
+- [ ] FR-7.15 Rediscover section of the home screen: on this day, random note, orphans page
+- [ ] FR-7.16 Suggested links in the Related notes panel, "Add link" at the end of the closest block, undoable
+- [ ] FR-7.17 Duplicates page: identical text by hash, near duplicates by similarity (≈ 92 %), open side by side, merge or dismiss
 - [x] Decided: **bge-micro, downloaded the first time the semantic features are turned on** (off by default), never bundled. Still to do: take the ~160 MB of ONNX files out of git (history rewrite or Git LFS) once the download exists. Was: decide model (MiniLM vs bge-micro), and whether models ship in the app or download on first use (about 160 MB of ONNX files currently in git; consider Git LFS)
 
 ## 7. Views (spec 8)
@@ -161,6 +174,10 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 - [ ] FR-9.6 PDF annotation (**Later**)
 - [ ] FR-9.8 Web page capture: readable text of the page in a note, optional full page archive (**Later**); v1 keeps the bookmark with a preview
 - [ ] FR-9.7 Audio notes and transcription (**Later**)
+- [ ] FR-9.9 Global capture shortcut on desktop (Ctrl+Alt+N / Cmd+Option+N, changeable), optional tray icon when the window is closed; X11 and Wayland portal on Linux, conflicts reported
+- [ ] FR-9.10 Home-screen widget (Android, iOS): New note, Today's note; no note content shown
+- [ ] FR-9.11 Document scanner on mobile (ML Kit document scanner, VisionKit): one page = image, several = PDF, then OCR / extraction
+- [ ] FR-9.12 Any file as an attachment: file block (icon, name, size, opens with the system app), storage / trash / backup / export / sync like images, text of `.txt` / `.md` / `.csv` indexed, confirmation above 100 MB
 
 ## 9. Refactoring (spec 10)
 
@@ -195,7 +212,7 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 
 ## 11. Synchronisation (spec 12)
 
-- [~] **Design first:** draft written in `docs/SYNC_DESIGN.md` (data model, merge rules, migration, protocol, steps), waiting for review
+- [x] **Design first:** written and accepted in `docs/SYNC_DESIGN.md` (data model, merge rules, migration, protocol, steps); next: the CRDT spike (step 1)
 - [ ] FR-12.1 Local-network P2P sync, no server (unmerged work on branch `local-p2p-sync`, 2 commits)
 - [ ] FR-12.2 Explicit pairing (code or QR) and encrypted transport
 - [ ] FR-12.3 Incremental sync that never blocks local use
