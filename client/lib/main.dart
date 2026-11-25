@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
+import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/local_notifications_backend.dart';
 import 'package:Cephal/services/task_reminders.dart';
@@ -68,6 +69,13 @@ Future<void> main() async {
   final autoBackup = AutoBackupService.forApp();
   await autoBackup.load();
   autoBackup.start();
+
+  // Semantic search (FR-7.8): off unless the user turned it on; then the
+  // model starts in the background and the index catches up.
+  final semantic = SemanticIndex.instance;
+  semantic.init().catchError((Object e) {
+    debugPrint('Semantic index start failed: $e');
+  });
   runApp(
     MultiProvider(
       providers: [
@@ -75,6 +83,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: localeProvider),
         ChangeNotifierProvider.value(value: autoBackup),
         ChangeNotifierProvider.value(value: reminders),
+        ChangeNotifierProvider.value(value: semantic),
       ],
       child: const Cephal(),
     ),

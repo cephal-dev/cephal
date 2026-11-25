@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/backup_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/task_reminders.dart';
@@ -96,6 +97,8 @@ class BackupActions {
     try {
       final source = await BackupService.forApp().restore(path);
       stateManager.clearSearch();
+      // Other notes, other vectors (FR-7.8).
+      SemanticIndex.instance.reset();
       await stateManager.loadBlocks();
       // The restored notes hold other tasks: plan the reminders again.
       TaskReminders.requestResync();

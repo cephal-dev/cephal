@@ -272,19 +272,19 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 ### 7.2 Semantic search (v1, local)
 
-**FR-7.8** Each block has a text embedding computed **on the device**. The model is **bge-micro**, **downloaded the first time the user turns the semantic features on** (they are off by default, FR-7.13): it is not in the app package and not in the repository. The download is the only network use, it asks first and states the size, and everything works offline afterwards. No text leaves the device. [ ] *(prototype in `ia/`, not integrated)*
+**FR-7.8** Each block has a text embedding computed **on the device**. The model is **bge-micro**, **downloaded the first time the user turns the semantic features on** (they are off by default, FR-7.13): it is not in the app package and not in the repository. The download is the only network use, it asks first and states the size, and everything works offline afterwards. No text leaves the device. [x] *(bge-micro-v2 run in plain Dart in a background isolate, its vectors checked equal to onnxruntime; `model.safetensors` and `vocab.txt` (35 MB) fetched from huggingface.co at a pinned commit, checksums checked; one vector per text block, 384 signed bytes)*
 
-**FR-7.9** Search can be switched to include semantic results, merged with keyword results; each semantic result says it is a semantic match. [ ]
+**FR-7.9** Search can be switched to include semantic results, merged with keyword results; each semantic result says it is a semantic match. [x] *("Close in meaning" under the keyword results of the home search, notes already found by their words left out, tag and property filters kept)*
 
-**FR-7.10** Each note shows a **"Related notes"** panel ranked by similarity. [ ]
+**FR-7.10** Each note shows a **"Related notes"** panel ranked by similarity. [x] *(a folded panel under the backlinks of each note, the notes whose mean vector is closest)*
 
-**FR-7.11** While typing a link or searching, semantic suggestions are offered but never inserted automatically. [ ]
+**FR-7.11** While typing a link or searching, semantic suggestions are offered but never inserted automatically. [x] *(in the search, and in the `[[` menu: notes close to the note being written while nothing is typed, close to the typed words after; a link is inserted only when one is chosen)*
 
-**FR-7.12** Every suggestion carries a short explanation (e.g. the most similar block and a similarity indicator). [ ]
+**FR-7.12** Every suggestion carries a short explanation (e.g. the most similar block and a similarity indicator). [x] *(each match shows its closest passage and the similarity as a percent with a small bar)*
 
-**FR-7.13** All semantic features can be switched off in settings; when off, no embeddings are computed or stored. [ ]
+**FR-7.13** All semantic features can be switched off in settings; when off, no embeddings are computed or stored. [x] *(Settings → Semantic search, off by default; turned off, every vector is deleted and nothing is computed; the downloaded model can be deleted too)*
 
-**FR-7.14** Embedding is incremental and runs in the background; it never delays typing or saving. [ ]
+**FR-7.14** Embedding is incremental and runs in the background; it never delays typing or saving. [x] *(after each save and each refresh of the home screen, only new or changed blocks, a few at a time with a pause, in an isolate; a full first index takes long on a large workspace, see FR-15)*
 
 ---
 

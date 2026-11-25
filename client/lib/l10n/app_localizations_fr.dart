@@ -1127,4 +1127,75 @@ class AppLocalizationsFr extends AppLocalizations {
   String removePropertyFilter(String filter) {
     return 'Retirer le filtre $filter';
   }
+
+  @override
+  String get semanticMenu => 'Recherche sémantique…';
+
+  @override
+  String get semanticTitle => 'Recherche sémantique';
+
+  @override
+  String get semanticExplain =>
+      'Trouve les notes par ce qu\'elles veulent dire, pas seulement par leurs mots, et montre les notes proches sous chaque note. Tout se passe sur cet appareil.';
+
+  @override
+  String get semanticSwitch => 'Chercher par le sens';
+
+  @override
+  String get semanticDownloadTitle => 'Télécharger le modèle ?';
+
+  @override
+  String semanticDownloadBody(String size, String host) {
+    return 'La recherche sémantique a besoin d\'un modèle de langue de $size Mo (bge-micro), téléchargé une seule fois depuis $host. Ensuite elle marche sans réseau, et aucun texte ne quitte ton appareil.';
+  }
+
+  @override
+  String get semanticDownloadAction => 'Télécharger et activer';
+
+  @override
+  String semanticDownloading(int percent) {
+    return 'Téléchargement du modèle… $percent %';
+  }
+
+  @override
+  String get semanticDownloadFailed =>
+      'Le modèle n\'a pas pu être téléchargé. Vérifie la connexion et réessaie.';
+
+  @override
+  String semanticIndexing(int done, int total) {
+    return 'Lecture de tes notes : $done passages sur $total';
+  }
+
+  @override
+  String semanticReady(int blocks, int notes) {
+    return '$blocks passages de $notes notes sont indexés';
+  }
+
+  @override
+  String get semanticOffBody =>
+      'Désactivée, aucun index n\'est gardé et rien n\'est calculé.';
+
+  @override
+  String semanticDeleteModel(String size) {
+    return 'Supprimer le modèle téléchargé ($size Mo)';
+  }
+
+  @override
+  String get semanticResultsTitle => 'Proches par le sens';
+
+  @override
+  String semanticMatchPassage(String text) {
+    return 'Passage le plus proche : $text';
+  }
+
+  @override
+  String get semanticMatchTitle => 'C\'est son titre qui est le plus proche';
+
+  @override
+  String semanticSimilarity(int percent) {
+    return 'Correspondance sémantique, similaire à $percent %';
+  }
+
+  @override
+  String get relatedNotes => 'Notes proches';
 }

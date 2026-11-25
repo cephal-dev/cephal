@@ -1,0 +1,433 @@
+@Tags(['benchmark'])
+@Timeout(Duration(minutes: 60))
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/semantic/embedder.dart';
+import 'package:Cephal/semantic/semantic_index.dart';
+import 'package:Cephal/semantic/vectors.dart';
+import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/home_state_manager.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// Load test with 50 000 real notes (FR-15.2, FR-15.3, FR-7.8 to FR-7.14).
+///
+/// Needs data that is not in the repository; skipped without it:
+/// - CEPHAL_BENCH_DIR: `notes.jsonl` (one note per line: `title`, `blocks`)
+///   and `vectors.bin` (for each block in order, title first: a float32
+///   scale and 384 int8 values, scale 0 for a block with no vector), made
+///   from Simple English Wikipedia with onnxruntime and bge-micro;
+/// - CEPHAL_MODEL_DIR (optional): bge-micro, to embed the queries and time
+///   the Dart engine.
+///
+/// It writes `report.md` in CEPHAL_BENCH_DIR. Run with
+/// `flutter test test/benchmark --tags benchmark`.
+final benchDir = Platform.environment['CEPHAL_BENCH_DIR'];
+final modelDir = Platform.environment['CEPHAL_MODEL_DIR'];
+
+/// Counts what it is asked: only the "Getting started" notes of a new
+/// database lack a vector.
+class _CountingEmbedder implements Embedder {
+  int texts = 0;
+  final seen = <String>[];
+  @override
+  int get dimension => 384;
+  @override
+  Future<List<Float32List>> embed(List<String> list) async {
+    texts += list.length;
+    seen.addAll(list);
+    return [for (final _ in list) Vectors.normalize(Float32List(384)..[0] = 1)];
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
+String _ms(Duration d) => '${(d.inMicroseconds / 1000).toStringAsFixed(1)} ms';
+
+Duration _median(List<Duration> l) {
+  final s = [...l]..sort();
+  return s[s.length ~/ 2];
+}
+
+Duration _max(List<Duration> l) => l.reduce((a, b) => a > b ? a : b);
+
+Future<(T, Duration)> _time<T>(Future<T> Function() f) async {
+  final sw = Stopwatch()..start();
+  final r = await f();
+  return (r, sw.elapsed);
+}
+
+void main() {
+  test(
+    '50 000 notes: load, home, keyword and semantic search',
+    () async {
+      final report = StringBuffer('# 50 000 notes\n\n');
+      void line(String s) {
+        report.writeln(s);
+        // ignore: avoid_print
+        print(s);
+      }
+
+      line(
+        'Machine: ${Platform.numberOfProcessors} cores, '
+        '${Platform.operatingSystem}. `flutter test` runs Dart in JIT mode; '
+        'a release build is compiled ahead of time.\n',
+      );
+
+      SharedPreferences.setMockInitialValues({});
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      final dir = await Directory.systemTemp.createTemp('cephal_bench');
+      await databaseFactoryFfi.setDatabasesPath(dir.path);
+      BlockDatabase.useDatabaseForTesting(null);
+      AttachmentStore.instance = AttachmentStore(dir.path);
+      final db = await BlockDatabase.instance.database;
+
+      // ------------------------------------------------------------- load
+      final notes = [
+        for (final l
+            in File(p.join(benchDir!, 'notes.jsonl')).readAsLinesSync())
+          jsonDecode(l) as Map<String, dynamic>,
+      ];
+      expect(notes.length, 50000);
+      final blockIds = <String>[];
+      final blockNotes = <String>[];
+      final blockTexts = <String>[];
+      final now = DateTime.now().millisecondsSinceEpoch;
+
+      var sw = Stopwatch()..start();
+      const perFolder = 1000;
+      for (var f = 0; f * perFolder < notes.length; f++) {
+        final folderId = 'folder-$f';
+        await db.transaction((txn) async {
+          final batch = txn.batch();
+          void add(
+            String id,
+            String? parent,
+            String type,
+            double order,
+            String text,
+          ) {
+            batch.insert('block', {
+              'id': id,
+              'parent_id': parent,
+              'type': type,
+              'order': order,
+              'created_at': now,
+              'updated_at': now,
+            });
+            batch.insert('block_content', {
+              'id': 'c-$id',
+              'block_id': id,
+              'content': text,
+              'created_at': now,
+              'updated_at': now,
+            });
+            batch.rawInsert(
+              'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+              [text, id],
+            );
+          }
+
+          add(folderId, null, 'folder', f.toDouble(), 'Wikipedia ${f + 1}');
+          for (
+            var i = f * perFolder;
+            i < (f + 1) * perFolder && i < notes.length;
+            i++
+          ) {
+            final note = notes[i];
+            final noteId = 'n$i';
+            final title = note['title'] as String;
+            add(noteId, folderId, 'note', (i % perFolder).toDouble(), title);
+            final texts = [title, ...(note['blocks'] as List).cast<String>()];
+            for (var b = 0; b < texts.length; b++) {
+              final id = 'n$i-$b';
+              add(
+                id,
+                noteId,
+                b == 0 ? 'heading1' : 'paragraph',
+                b.toDouble(),
+                texts[b],
+              );
+              blockIds.add(id);
+              blockNotes.add(noteId);
+              blockTexts.add(texts[b]);
+            }
+          }
+          await batch.commit(noResult: true);
+        });
+      }
+      final loadTime = sw.elapsed;
+      line('## Loading\n');
+      line(
+        '- ${notes.length} notes, ${blockIds.length} text blocks, in 50 folders: '
+        '${(loadTime.inMilliseconds / 1000).toStringAsFixed(1)} s '
+        '(${(notes.length / loadTime.inMilliseconds * 1000).round()} notes/s, '
+        'batched inserts with the full-text index)',
+      );
+      final size = File(p.join(dir.path, BlockDatabase.fileName)).lengthSync();
+      line('- database file: ${(size / 1e6).toStringAsFixed(0)} MB\n');
+
+      // ------------------------------------------------------------- home
+      line('## Home screen (FR-15.3)\n');
+      final home = HomeStateManager();
+      // The constructor starts a first load; let it end.
+      await Future<void>.delayed(const Duration(seconds: 2));
+      final homeTimes = <Duration>[];
+      for (var r = 0; r < 3; r++) {
+        homeTimes.add((await _time(home.loadBlocks)).$2);
+      }
+      line(
+        '- `loadBlocks` (the items of the root, sorted, and the pins): median ${_ms(_median(homeTimes))}',
+      );
+      // 50 folders, and the "Getting started" folder of a new database.
+      expect(home.nodes.length, greaterThanOrEqualTo(50));
+      final (blocks, list) = await _time(BlockDatabase.instance.listHomeBlocks);
+      line(
+        '- for comparison, reading every note and folder (${blocks.length} '
+        'rows), as the home screen did before: ${_ms(list)}',
+      );
+      final (contents, text) = await _time(
+        () => BlockContentDatabase.instance.selectListBlockContent(blocks),
+      );
+      line('  - their text: ${_ms(text)}');
+      final sw2 = Stopwatch()..start();
+      BlockNode.buildRootNodes(blocks, contents);
+      line('  - building the tree: ${_ms(sw2.elapsed)}');
+      final (_, folder) = await _time(
+        () => home.loadFolderContents('folder-7', 'Wikipedia 8'),
+      );
+      line('- opening a folder of 1 000 notes: ${_ms(folder)}\n');
+
+      // ----------------------------------------------------------- keyword
+      line('## Keyword search (FR-15.2, target under 100 ms)\n');
+      const keywordQueries = [
+        'football',
+        'river',
+        'album',
+        'Paris',
+        'volcano',
+        'computer program',
+        'United States',
+        'species of',
+        'xylophone',
+        'zzzzqx',
+      ];
+      final keywordTimes = <Duration>[];
+      line('| query | results | time |\n|---|---|---|');
+      for (final q in keywordQueries) {
+        // Warm once, then time.
+        await BlockContentDatabase.instance.searchBlocks(q);
+        final (r, t) = await _time(
+          () => BlockContentDatabase.instance.searchBlocks(q),
+        );
+        keywordTimes.add(t);
+        line('| $q | ${r.length} | ${_ms(t)} |');
+      }
+      line(
+        '\nMedian ${_ms(_median(keywordTimes))}, slowest ${_ms(_max(keywordTimes))}.\n',
+      );
+
+      // A filter as large as a tag shared by half the notes.
+      final half = {for (var i = 0; i < 25000; i++) 'n$i'};
+      await BlockContentDatabase.instance.searchBlocks('river', noteIds: half);
+      final (filtered, filteredTime) = await _time(
+        () =>
+            BlockContentDatabase.instance.searchBlocks('river', noteIds: half),
+      );
+      line(
+        '- "river" in 25 000 filtered notes (a tag on half of them): '
+        '${filtered.length} results, ${_ms(filteredTime)}\n',
+      );
+
+      // ---------------------------------------------------------- semantic
+      line('## Semantic index (FR-7.8, FR-7.14)\n');
+      final bytes = File(p.join(benchDir!, 'vectors.bin')).readAsBytesSync();
+      expect(bytes.length, blockIds.length * 388);
+      final data = ByteData.sublistView(bytes);
+      sw = Stopwatch()..start();
+      var stored = 0;
+      final at = DateTime.now().millisecondsSinceEpoch + 1000;
+      for (var start = 0; start < blockIds.length; start += 5000) {
+        await db.transaction((txn) async {
+          final batch = txn.batch();
+          for (var i = start; i < start + 5000 && i < blockIds.length; i++) {
+            final scale = data.getFloat32(i * 388, Endian.little);
+            if (scale == 0) continue;
+            batch.insert('block_embedding', {
+              'block_id': blockIds[i],
+              'note_id': blockNotes[i],
+              'hash': SemanticIndex.textHash(
+                SemanticIndex.prepare(blockTexts[i]),
+              ),
+              'scale': scale,
+              'vector': Uint8List.sublistView(
+                bytes,
+                i * 388 + 4,
+                i * 388 + 388,
+              ),
+              'updated_at': at,
+            });
+            stored++;
+          }
+          await batch.commit(noResult: true);
+        });
+      }
+      line('- $stored block vectors written: ${_ms(sw.elapsed)}');
+
+      final counting = _CountingEmbedder();
+      final index = SemanticIndex(pause: Duration.zero)..useEmbedder(counting);
+      final (embedded, catchUp) = await _time(index.update);
+      // Every Wikipedia block already has its vector: only the blocks of the
+      // "Getting started" notes of a new database are embedded.
+      final bench = {for (final t in blockTexts) SemanticIndex.prepare(t)};
+      expect(counting.seen.where(bench.contains), isEmpty);
+      expect(embedded, lessThan(100));
+      final counts = await index.counts();
+      expect(counts.notes, greaterThanOrEqualTo(50000));
+      line(
+        '- an update over 50 000 notes with nothing to embed (it checks every '
+        'block, then computes the mean of each note): ${_ms(catchUp)}',
+      );
+      final (_, second) = await _time(index.update);
+      line('- the next update, nothing changed: ${_ms(second)}');
+      await db.update(
+        'block_content',
+        {
+          'content': 'A new sentence about rivers and boats.',
+          'updated_at': DateTime.now().millisecondsSinceEpoch + 5000,
+        },
+        where: 'block_id = ?',
+        whereArgs: ['n123-1'],
+      );
+      final (one, saved) = await _time(() => index.updateNotes({'n123'}));
+      expect(one, 1);
+      line(
+        '- after a save, the update of that note only (one block embedded '
+        'by the test embedder): ${_ms(saved)}',
+      );
+      final size2 = File(p.join(dir.path, BlockDatabase.fileName)).lengthSync();
+      line(
+        '- database file with the vectors: ${(size2 / 1e6).toStringAsFixed(0)} MB '
+        '(+${((size2 - size) / 1e6).toStringAsFixed(0)} MB)\n',
+      );
+
+      if (modelDir == null) {
+        line(
+          'CEPHAL_MODEL_DIR not set: no query can be embedded, the semantic search is not timed.',
+        );
+      } else {
+        final local = await LocalEmbedder.load(modelDir!);
+        final engine = SemanticIndex(pause: Duration.zero)..useEmbedder(local);
+
+        line('## Semantic search (FR-7.9, FR-7.10)\n');
+        const queries = [
+          'planets that go around the sun',
+          'famous football players from Brazil',
+          'a rock band from England',
+          'illness caused by a virus',
+          'how volcanoes erupt',
+          'composers of classical music',
+          'a small town in France',
+          'chemical elements that are metals',
+        ];
+        // The first search reads the 50 000 note vectors into memory.
+        final (_, first) = await _time(() => engine.search('warm up'));
+        line(
+          '- first search, reading the 50 000 note vectors into memory: ${_ms(first)}',
+        );
+        final searchTimes = <Duration>[];
+        final embedTimes = <Duration>[];
+        line(
+          '\n| query | best notes (similarity) | embed | search |\n|---|---|---|---|',
+        );
+        for (final q in queries) {
+          final (_, e) = await _time(() => local.embed([q]));
+          final (found, t) = await _time(() => engine.search(q, limit: 3));
+          embedTimes.add(e);
+          searchTimes.add(t - e);
+          line(
+            '| $q | ${found.map((m) => '${m.noteTitle} (${m.similarity.toStringAsFixed(2)})').join(', ')} '
+            '| ${_ms(e)} | ${_ms(t - e)} |',
+          );
+          expect(found, isNotEmpty, reason: q);
+        }
+        line(
+          '\nSearch without the query vector: median ${_ms(_median(searchTimes))}, '
+          'slowest ${_ms(_max(searchTimes))}. The query vector: median '
+          '${_ms(_median(embedTimes))}.\n',
+        );
+
+        final relatedTimes = <Duration>[];
+        line('| note | related notes |\n|---|---|');
+        for (final i in [7, 1234, 22222, 40001, 49999]) {
+          final (found, t) = await _time(() => engine.related('n$i'));
+          relatedTimes.add(t);
+          line(
+            '| ${notes[i]['title']} | ${found.take(3).map((m) => '${m.noteTitle} (${m.similarity.toStringAsFixed(2)})').join(', ')} |',
+          );
+        }
+        line('\nRelated notes: median ${_ms(_median(relatedTimes))}.\n');
+
+        // The Dart engine on real blocks: speed, and the same vectors as the
+        // ones made by onnxruntime.
+        line('## Dart engine on 200 blocks\n');
+        sw = Stopwatch()..start();
+        var tokens = 0;
+        var worst = 1.0;
+        var compared = 0;
+        for (var k = 0; k < 200; k++) {
+          final i = (k * 1229) % blockIds.length;
+          final text = SemanticIndex.prepare(blockTexts[i]);
+          final scale = data.getFloat32(i * 388, Endian.little);
+          final v = local.embedOne(text);
+          tokens += text.split(' ').length;
+          if (scale == 0) continue;
+          final ref = Vectors.dequantize(
+            Uint8List.sublistView(bytes, i * 388 + 4, i * 388 + 388),
+            scale,
+          );
+          final cos = Vectors.dot(v, Vectors.normalize(ref));
+          if (cos < worst) worst = cos;
+          compared++;
+        }
+        final perBlock = sw.elapsedMilliseconds / 200;
+        line(
+          '- ${perBlock.toStringAsFixed(0)} ms per block on one core (about '
+          '${(tokens / 200).toStringAsFixed(0)} words each, cut at 128 tokens)',
+        );
+        line(
+          '- the whole index of ${blockIds.length} blocks would take about '
+          '${(perBlock * blockIds.length / 3600000).toStringAsFixed(1)} h in '
+          'the background',
+        );
+        line(
+          '- against onnxruntime on $compared blocks: lowest cosine '
+          '${worst.toStringAsFixed(4)} (1 is identical; the stored vectors are '
+          'rounded to bytes)\n',
+        );
+        expect(worst, greaterThan(0.99));
+        await local.close();
+      }
+
+      File(p.join(benchDir!, 'report.md')).writeAsStringSync(report.toString());
+      home.dispose();
+      await BlockDatabase.instance.close();
+      await dir.delete(recursive: true);
+    },
+    skip:
+        benchDir != null && File(p.join(benchDir!, 'vectors.bin')).existsSync()
+            ? false
+            : 'set CEPHAL_BENCH_DIR to the 50 000-note data to run',
+  );
+}

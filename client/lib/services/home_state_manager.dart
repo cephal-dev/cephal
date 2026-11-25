@@ -4,6 +4,7 @@ import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/models/property_filter.dart';
 import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/property_search.dart';
@@ -27,6 +28,10 @@ class HomeStateManager with ChangeNotifier {
   final List<_FolderEntry> _folderStack = [];
   String _searchQuery = '';
   List<SearchResult> _searchResults = [];
+
+  /// Notes found by meaning, apart from the keyword results (FR-7.9).
+  List<SemanticMatch> _semanticResults = [];
+  bool _semanticSearching = false;
   bool _isSearching = false;
   bool _isGridView = true;
   bool _isDragging = false;
@@ -48,6 +53,8 @@ class HomeStateManager with ChangeNotifier {
       _folderStack.isNotEmpty ? _folderStack.last.id : null;
   String get searchQuery => _searchQuery;
   List<SearchResult> get searchResults => _searchResults;
+  List<SemanticMatch> get semanticResults => _semanticResults;
+  bool get isSemanticSearching => _semanticSearching;
   bool get isSearching => _isSearching;
   bool get isGridView => _isGridView;
   bool get isDragging => _isDragging;
@@ -138,7 +145,7 @@ class HomeStateManager with ChangeNotifier {
 
   Future<void> loadBlocks() async {
     _folderStack.clear();
-    final blocks = await BlockDatabase.instance.listHomeBlocks();
+    final blocks = await BlockDatabase.instance.listChildHomeBlocks(null);
     final blockContents = await BlockContentDatabase.instance
         .selectListBlockContent(blocks);
     _nodes = await _sorted(BlockNode.buildRootNodes(blocks, blockContents));
@@ -162,7 +169,7 @@ class HomeStateManager with ChangeNotifier {
   }
 
   Future<void> _refreshFolder(String folderId) async {
-    final blocks = await BlockDatabase.instance.listFolderHomeBlocks(folderId);
+    final blocks = await BlockDatabase.instance.listChildHomeBlocks(folderId);
     final blockContents = await BlockContentDatabase.instance
         .selectListBlockContent(blocks);
     _nodes = await _sorted(
@@ -257,10 +264,7 @@ class HomeStateManager with ChangeNotifier {
 
   Future<void> _loadFiltered() async {
     final ids = await _filteredNoteIds();
-    final blocks = [
-      for (final block in await BlockDatabase.instance.listHomeBlocks())
-        if (ids.contains(block.id)) block,
-    ];
+    final blocks = await BlockDatabase.instance.listHomeBlocksByIds(ids);
     final contents = await BlockContentDatabase.instance.selectListBlockContent(
       blocks,
     );
@@ -274,13 +278,15 @@ class HomeStateManager with ChangeNotifier {
   }
 
   Future<void> refreshCurrentView() async {
+    // Something was imported, moved or deleted: the index follows (FR-7.14).
+    SemanticIndex.instance.requestUpdate();
     if (_hasFilters) return _loadFiltered();
     debugPrint(
       'Refreshing current view - folder stack empty: ${_folderStack.isEmpty}',
     );
 
     if (_folderStack.isEmpty) {
-      final blocks = await BlockDatabase.instance.listHomeBlocks();
+      final blocks = await BlockDatabase.instance.listChildHomeBlocks(null);
       debugPrint('Loaded ${blocks.length} blocks from home');
       final blockContents = await BlockContentDatabase.instance
           .selectListBlockContent(blocks);
@@ -381,6 +387,7 @@ class HomeStateManager with ChangeNotifier {
 
     if (!isTextSearch) {
       _searchResults = [];
+      _semanticResults = [];
       _isSearching = false;
       notifyListeners();
       return;
@@ -420,12 +427,54 @@ class HomeStateManager with ChangeNotifier {
               .toList();
       _isSearching = false;
       notifyListeners();
+      await _runSemanticSearch(text, noteIds, filters);
     }
 
     if (immediately) {
       search();
     } else {
       _searchDebounce = Timer(const Duration(milliseconds: 300), search);
+    }
+  }
+
+  /// The notes close in meaning to [text], once the keyword results are on
+  /// screen (FR-7.9): the model takes longer. Notes already found by their
+  /// words are left out, and so are notes outside the filters.
+  Future<void> _runSemanticSearch(
+    String text,
+    Set<String>? noteIds,
+    int filters,
+  ) async {
+    final index = SemanticIndex.instance;
+    if (!index.enabled) {
+      _semanticResults = [];
+      return;
+    }
+    _semanticSearching = true;
+    notifyListeners();
+    try {
+      final found = await index.search(
+        text,
+        limit: noteIds == null ? 8 : 30,
+        excludeNoteIds: {for (final r in _searchResults) r.noteId},
+      );
+      if (text != searchText ||
+          filters != _activeTags.length + _activeProperties.length) {
+        return;
+      }
+      _semanticResults =
+          [
+            for (final m in found)
+              if (noteIds == null || noteIds.contains(m.noteId)) m,
+          ].take(8).toList();
+    } catch (e) {
+      debugPrint('Semantic search failed: $e');
+      _semanticResults = [];
+    } finally {
+      if (text == searchText) {
+        _semanticSearching = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -512,6 +561,7 @@ class HomeStateManager with ChangeNotifier {
     _tagSuggestions = [];
     _isSearching = false;
     _searchResults = [];
+    _semanticResults = [];
     notifyListeners();
     if (hadTags) refreshCurrentView();
   }
@@ -532,6 +582,18 @@ class HomeStateManager with ChangeNotifier {
       _folderStack.removeLast();
       refreshCurrentView();
     }
+  }
+
+  /// The note or folder [id]: from the list on screen when it is there, else
+  /// read from the database. The list holds one folder only, and a search
+  /// finds notes in every folder.
+  Future<BlockNode?> nodeById(String id) async {
+    final shown = findNodeById(id, _nodes);
+    if (shown != null) return shown;
+    final block = await BlockDatabase.instance.getBlockById(id);
+    if (block == null) return null;
+    final content = await BlockContentDatabase.instance.selectBlockContent(id);
+    return BlockNode.fromBlockAndContent(block, content);
   }
 
   BlockNode? findNodeById(String id, List<BlockNode> nodes) {

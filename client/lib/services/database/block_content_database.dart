@@ -205,13 +205,22 @@ class BlockContentDatabase {
 
     final db = txn ?? await database;
     final blockIds = blocks.map((b) => b.id).toList();
-    final placeholders = List.filled(blockIds.length, '?').join(',');
-
-    final result = await db.query(
-      'block_content',
-      where: 'block_id IN ($placeholders)',
-      whereArgs: blockIds,
-    );
+    // SQLite takes at most 32 766 parameters in a statement (999 on older
+    // builds): the home screen of 50 000 notes asks for more (FR-15.3).
+    final result = <Map<String, Object?>>[];
+    for (var i = 0; i < blockIds.length; i += maxParameters) {
+      final part = blockIds.sublist(
+        i,
+        (i + maxParameters).clamp(0, blockIds.length),
+      );
+      result.addAll(
+        await db.query(
+          'block_content',
+          where: 'block_id IN (${List.filled(part.length, '?').join(',')})',
+          whereArgs: part,
+        ),
+      );
+    }
 
     return result.map((row) {
       return BlockContent(
@@ -304,6 +313,10 @@ class BlockContentDatabase {
     ];
   }
 
+  /// How many ids go in one `IN (...)`: under the 999 parameters of the
+  /// oldest SQLite builds.
+  static const maxParameters = 900;
+
   Future<List<SearchResult>> _searchBlocksRaw(
     String query,
     Set<String>? noteIds,
@@ -311,11 +324,16 @@ class BlockContentDatabase {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return [];
     if (noteIds != null && noteIds.isEmpty) return [];
+    // A filter too large for one statement goes through a temporary table.
+    final large = noteIds != null && noteIds.length > maxParameters;
     final noteFilter =
         noteIds == null
             ? ''
+            : large
+            ? 'AND COALESCE(b.parent_id, b.id) IN (SELECT id FROM temp.search_filter)'
             : 'AND COALESCE(b.parent_id, b.id) IN '
                 '(${List.filled(noteIds.length, '?').join(',')})';
+    final filterArgs = large ? const <String>[] : [...?noteIds];
 
     // Build a safe prefix-match FTS5 query: each word becomes word*
     final words =
@@ -330,7 +348,30 @@ class BlockContentDatabase {
     final ftsQuery = words.join(' ');
 
     final db = await database;
+    if (large) {
+      // One transaction: another search cannot change the table meanwhile.
+      return db.transaction((txn) async {
+        await txn.execute(
+          'CREATE TEMP TABLE IF NOT EXISTS search_filter (id TEXT PRIMARY KEY)',
+        );
+        await txn.delete('search_filter');
+        final batch = txn.batch();
+        for (final id in noteIds) {
+          batch.insert('search_filter', {'id': id});
+        }
+        await batch.commit(noResult: true);
+        return _runSearch(txn, ftsQuery, noteFilter, filterArgs);
+      });
+    }
+    return _runSearch(db, ftsQuery, noteFilter, filterArgs);
+  }
 
+  Future<List<SearchResult>> _runSearch(
+    DatabaseExecutor db,
+    String ftsQuery,
+    String noteFilter,
+    List<String> filterArgs,
+  ) async {
     try {
       // COALESCE(b.parent_id, b.id) gives the root note id for any block:
       //   - note block  (parent_id IS NULL) → b.id
@@ -362,7 +403,7 @@ class BlockContentDatabase {
         ORDER BY weighted_rank ASC
         LIMIT 50
         ''',
-        [ftsQuery, ...?noteIds],
+        [ftsQuery, ...filterArgs],
       );
 
       return rows.map((row) {
@@ -372,6 +413,7 @@ class BlockContentDatabase {
           content: row['content'] as String,
           noteId: row['note_id'] as String,
           noteTitle: row['note_title'] as String? ?? '',
+          rank: (row['weighted_rank'] as num?)?.toDouble(),
         );
       }).toList();
     } catch (_) {
@@ -403,7 +445,7 @@ class BlockContentDatabase {
       ORDER BY type_weight DESC
       LIMIT 50;
         ''',
-        [ftsQuery, ...?noteIds],
+        [ftsQuery, ...filterArgs],
       );
 
       return rows.map((row) {

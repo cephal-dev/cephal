@@ -52,6 +52,7 @@ dependencies:
   intl: ^0.20.3
   shared_preferences: ^2.5.6
   archive: ^4.0.9  # zip archive of the backup (FR-11.4)
+  crypto: ^3.0.6  # checksum of the downloaded embedding model (FR-7.8)
   path: ^1.9.1
   desktop_drop: ^0.8.4
   flutter_local_notifications: ^23.0.4

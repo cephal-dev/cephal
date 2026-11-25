@@ -34,7 +34,7 @@ go build
 
 ### Tests
 
-`client/test/widget_test.dart` holds unit tests for `BlockNode`, `BlockContent`, `HFormatter` and `ListFormatter`. Database layers, repositories and widgets are not yet covered. CI (`.github/workflows/ci.yml`) runs `flutter analyze` and `flutter test` on pushes and pull requests.
+`client/test/widget_test.dart` holds unit tests for `BlockNode`, `BlockContent`, `HFormatter` and `ListFormatter`. Database layers, repositories and widgets are not yet covered. CI (`.github/workflows/ci.yml`) runs `flutter analyze` and `flutter test` on pushes and pull requests. SQLite takes a limited number of parameters per statement: an `IN (...)` over ids that can grow with the workspace must be cut in chunks (`BlockContentDatabase.maxParameters`) or go through a temporary table.
 
 ## Architecture
 
@@ -74,9 +74,9 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `tree_node.dart` — generic tree node with child unloading; `node.dart` and `workspace.dart` are empty placeholders
 
 - **`client/lib/services/`** — Data and app services
-  - `database/` — `BlockDatabase` (owns the DB, version 10, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase`, `BlockReferenceDatabase` (`block_references`, `((id))` references, transclusion lookups, mentions' sibling of links) — singletons via `instance`
+  - `database/` — `BlockDatabase` (owns the DB, version 11, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase`, `BlockReferenceDatabase` (`block_references`, `((id))` references, transclusion lookups, mentions' sibling of links) — singletons via `instance`
   - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory`
-  - `home_state_manager.dart` — home screen state (current folder and chain, drag state, delete, move)
+  - `home_state_manager.dart` — home screen state (current folder and chain, drag state, delete, move); it holds **one folder level** (`BlockDatabase.listChildHomeBlocks`), so code that needs a note outside the folder shown uses `nodeById` (reads the database), never `findNodeById` alone
   - `navigation_service.dart` — note/folder/PDF navigation
   - `media_picker_service.dart` — image and PDF picking
   - `share_handler_service.dart` — receives content shared by other apps (including content received while the app was closed)
@@ -94,6 +94,14 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `database/property_search.dart` — searchable properties (FR-2.9): `PropertySearch.noteIds` for the `key:value` filters (`models/property_filter.dart`) of the home search bar, `keys` / `existingKey` / `values` for suggestions; internal keys and template notes left out. `HomeStateManager` keeps the filters next to the tag filters
   - `database/note_aliases.dart` — aliases (FR-6.8): `NoteTitles.findNoteByTitle` and `LinkDatabase.getNoteIdsByTitles` resolve them, so titles and aliases share one name space; UI `components/note_properties_sheet.dart` (sliders button of the editor), which also edits the user's properties (FR-2.9)
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
+
+- **`client/lib/semantic/`** — semantic search (FR-7.8 to FR-7.14), off by default
+  - `bert.dart` (bge-micro forward pass in plain Dart, SIMD, checked equal to onnxruntime), `safetensors.dart` (weights, F16 / F32), `wordpiece.dart` (BERT uncased tokenizer), `semantic_text.dart` (text as the model reads it)
+  - `embedder.dart` — `LocalEmbedder` (same isolate, tests and tools) and `IsolateEmbedder` (the app: a long-lived background isolate)
+  - `model_store.dart` — the model download (`model.safetensors` + `vocab.txt` from huggingface.co, pinned commit, SHA-256 checked, `<db dir>/models/bge-micro-v2/`)
+  - `semantic_index.dart` — `SemanticIndex.instance`: tables `block_embedding` (one int8 vector per text block) and `note_embedding` (mean per note, kept in memory for search), `update` (incremental, background, after each save and home refresh), `search`, `related`, `enable` / `disable` (setting `semantic.enabled`, off deletes the vectors); `vectors.dart` (quantize, dot)
+  - UI: `components/semantic_settings.dart` (settings menu), `components/semantic_match_tile.dart` (a match with its closest passage and %), the "Close in meaning" section of `components/search_results.dart`, `components/related_notes_panel.dart` (editor), the semantic section of `editor/widgets/link_search_overlay.dart`
+  - Tests with the real model run when `CEPHAL_MODEL_DIR` holds `model.safetensors` and `vocab.txt`; `test/benchmark/` (tag `benchmark`) needs `CEPHAL_BENCH_DIR` (50 000 Wikipedia notes and their vectors, made by `client/tool/benchmark/`; last report in `docs/benchmarks/50k-notes.md`)
 
 - **`client/lib/repositories/block_repository.dart`** — database abstraction used by the home screen
 
@@ -146,6 +154,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `quick_actions` — app-icon shortcut "New note" (quick capture)
 - `flutter_local_notifications` (19.5) + `timezone` + `flutter_timezone` — task reminders (FR-3.22)
 - `syncfusion_flutter_pdf` — PDF text extraction
+- `crypto` — SHA-256 of the downloaded embedding model
 - `google_mlkit_text_recognition` — OCR on Android/iOS
 
 ### State Management
@@ -154,7 +163,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - Database singletons are reached through `BlockRepository` and services
 - Editor state is local `StatefulWidget` state inside `RichTextEditor`
 
-### Database Schema (SQLite, version 10)
+### Database Schema (SQLite, version 11)
 
 - `block` (id, parent_id, type, order, created_at, updated_at)
 - `block_content` (id, block_id, content, timestamps)
@@ -164,6 +173,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `block_references` (source_block_id, target_block_id) — index of the `((block-id))` in each block; rebuilt on save, no foreign key on the target so a reference outlives it (shown as "Deleted block")
 - `trash_item` (id, block_id, parent_id, parent_type, block_order, type, title, place, block_count, deleted_at, payload JSON) and `trash_attachment` (item_id, reference) — the trash (FR-2.13): deleting writes the subtree into `payload` and removes it from the live tables, so no other query knows about the trash; restore writes it back; items are erased after 30 days
 - `note_version` (id, note_id, created_at, title, block_count, reason, content_hash, payload gzip JSON) — version history of notes (FR-2.14): the editor's save stores the note as it was before the save, throttled to 5 minutes; kept 30 days, at most 200 per note
+- `block_embedding` (block_id, note_id, hash, scale, vector int8 BLOB, updated_at) and `note_embedding` (note_id, scale, vector, blocks) — semantic index (FR-7.8), foreign keys to `block` with `ON DELETE CASCADE`; derived from the text, empty while semantic search is off
 - `block_property` (id, block_id, key, value, timestamps) — `system = inbox` / `journal` / `templates` marks the Inbox, Journal and Templates folders, `extracted_text` holds OCR / PDF text, `pinned` the place of a pinned item (FR-4.10), `daily` the day of a daily note (FR-4.11), `aliases` a JSON list of a note's other names (FR-6.8); other keys are the user's, edited in the property panel (FR-2.9). Properties travel with the trash and `cephal.json`
 
 Migrations are additive.

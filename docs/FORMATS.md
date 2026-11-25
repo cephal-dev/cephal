@@ -112,7 +112,7 @@ attachments/<id>/<name>    every image and PDF
 {
   "format": "cephal-backup",
   "formatVersion": 2,
-  "dbVersion": 10,
+  "dbVersion": 11,
   "createdAt": "2026-11-25T08:00:00.000Z"
 }
 ```
@@ -130,7 +130,7 @@ The complete block tree, with nothing left out (FR-11.5). Cephal can rebuild a w
 {
   "format": "cephal-tree",
   "formatVersion": 1,
-  "dbVersion": 10,
+  "dbVersion": 11,
   "exportedAt": "2026-11-25T08:00:00.000Z",
   "blocks": [ <block>, ... ]
 }
@@ -190,5 +190,6 @@ block = {
 | `block_references` | `source_block_id`, `target_block_id`: the `((references))` |
 | `trash_item`, `trash_attachment` | the trash: each deleted item with its blocks as JSON in `payload`, kept 30 days |
 | `note_version` | the version history of each note: the blocks as gzipped JSON in `payload`, kept 30 days |
+| `block_embedding`, `note_embedding` | the semantic index, only while semantic search is on: one vector per text block and the mean per note, 384 signed bytes with a `scale` that turns them back into floats (bge-micro-v2, cosine similarity). Rebuilt from the text when missing |
 
-The text of the blocks is the source of truth: `block_tags`, `links`, `block_references` and the full-text index can all be rebuilt from it.
+The text of the blocks is the source of truth: `block_tags`, `links`, `block_references`, the semantic index and the full-text index can all be rebuilt from it. The semantic model itself is not in the database or the backup: it is downloaded again when needed.
