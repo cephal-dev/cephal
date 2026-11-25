@@ -348,7 +348,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inbox => 'Inbox';
 
   @override
-  String get backupMenu => 'Sauvegarde et restauration';
+  String get backupMenu => 'Sauvegarde, import et export';
+
+  @override
+  String get importMarkdown => 'Importer des fichiers Markdown…';
+
+  @override
+  String get exportEverything => 'Tout exporter en Markdown…';
+
+  @override
+  String get exportTooltip => 'Exporter en Markdown';
+
+  @override
+  String get exportDialogTitle => 'Exporter en Markdown';
+
+  @override
+  String exportDone(int notes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      notes,
+      locale: localeName,
+      other: '$notes notes exportées',
+      one: '1 note exportée',
+      zero: 'Exporté',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exportFailed => 'L\'export a échoué';
 
   @override
   String get backupCreate => 'Tout sauvegarder…';

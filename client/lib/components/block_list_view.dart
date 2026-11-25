@@ -19,6 +19,9 @@ class BlockListView extends StatelessWidget {
   final Set<String> pinnedIds;
   final Future<void> Function(BlockNode node)? onTogglePin;
 
+  /// Exports a note or folder as Markdown (FR-11.2).
+  final Future<void> Function(BlockNode node)? onExport;
+
   const BlockListView({
     super.key,
     required this.nodes,
@@ -30,6 +33,7 @@ class BlockListView extends StatelessWidget {
     this.onFolderTap,
     this.pinnedIds = const {},
     this.onTogglePin,
+    this.onExport,
   });
 
   Widget _tile(BlockNode node, int index) => BlockNodeTile(
@@ -45,6 +49,7 @@ class BlockListView extends StatelessWidget {
     onDroppedToRoot: onDroppedToRoot,
     isPinned: pinnedIds.contains(node.id),
     onTogglePin: onTogglePin,
+    onExport: onExport,
   );
 
   @override

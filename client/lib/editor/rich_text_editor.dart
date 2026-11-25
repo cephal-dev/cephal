@@ -324,8 +324,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (_filesToCheck.isEmpty) return;
     final used = {
       for (final b in editorBlocks)
-        if (b.node.type == BlockType.image ||
-            b.node.type == BlockType.document)
+        if (b.node.type == BlockType.image || b.node.type == BlockType.document)
           b.controller.text,
     };
     final unused = _filesToCheck.difference(used);

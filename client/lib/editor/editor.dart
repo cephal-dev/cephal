@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
+import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/note_properties_sheet.dart';
 import 'package:Cephal/components/version_history_page.dart';
 import 'package:Cephal/editor/note_history.dart';
@@ -684,6 +685,25 @@ class _EditorState extends State<Editor> {
     setState(() => _backlinksVersion++);
   }
 
+  /// Saves the note, so that the file holds what is on screen, and exports it
+  /// as Markdown (FR-11.2). A note never saved has nothing to export yet.
+  Future<void> _export() async {
+    if (!await _ensureUniqueTitle()) return;
+    await _save();
+    if (!mounted) return;
+    if (await BlockDatabase.instance.getBlockById(widget.node.id) == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).propertiesNeedText),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    await ExportActions.exportBlock(context, widget.node.id);
+  }
+
   Widget _refactorMenu() {
     final l10n = AppLocalizations.of(context);
     return PopupMenuButton<VoidCallback>(
@@ -778,6 +798,12 @@ class _EditorState extends State<Editor> {
                 icon: const Icon(Icons.history),
                 tooltip: AppLocalizations.of(context).historyTooltip,
                 onPressed: _openHistory,
+              ),
+              IconButton(
+                key: const ValueKey('export-note'),
+                icon: const Icon(Icons.file_download_outlined),
+                tooltip: AppLocalizations.of(context).exportTooltip,
+                onPressed: _export,
               ),
               _refactorMenu(),
             ],

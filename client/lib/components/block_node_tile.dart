@@ -102,6 +102,9 @@ class BlockNodeTile extends StatelessWidget {
   /// Pins or unpins this note or folder; null hides the pin button.
   final Future<void> Function(BlockNode node)? onTogglePin;
 
+  /// Exports this note or folder as Markdown (FR-11.2); null hides the button.
+  final Future<void> Function(BlockNode node)? onExport;
+
   const BlockNodeTile({
     super.key,
     required this.node,
@@ -113,6 +116,7 @@ class BlockNodeTile extends StatelessWidget {
     required this.onDroppedToRoot,
     this.isPinned = false,
     this.onTogglePin,
+    this.onExport,
   });
 
   bool get _canPin =>
@@ -177,6 +181,15 @@ class BlockNodeTile extends StatelessWidget {
             color: isPinned ? scheme.primary : null,
             onPressed: () => onTogglePin!(node),
             visible: hovered || isPinned,
+          ),
+        if (onExport != null &&
+            (node.type == BlockType.note || node.type == BlockType.folder))
+          button(
+            key: ValueKey('export-${node.id}'),
+            icon: Icons.file_download_outlined,
+            tooltip: l10n.exportTooltip,
+            onPressed: () => onExport!(node),
+            visible: hovered,
           ),
         button(
           icon: Icons.delete_outline,

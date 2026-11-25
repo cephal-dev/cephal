@@ -4,6 +4,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/block_list_view.dart';
 import 'package:Cephal/components/drop_zone.dart';
+import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/fab.dart';
 import 'package:Cephal/components/folder_creation_dialog.dart';
 import 'package:Cephal/components/home_app_bar.dart';
@@ -402,6 +403,11 @@ class _HomePageState extends State<HomePage> {
                                     onTogglePin:
                                         (node) =>
                                             stateManager.togglePin(node.id),
+                                    onExport:
+                                        (node) => ExportActions.exportBlock(
+                                          context,
+                                          node.id,
+                                        ),
                                   ),
                                 ),
                               ),

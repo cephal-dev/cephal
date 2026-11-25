@@ -641,8 +641,44 @@ abstract class AppLocalizations {
   /// No description provided for @backupMenu.
   ///
   /// In en, this message translates to:
-  /// **'Backup and restore'**
+  /// **'Backup, import and export'**
   String get backupMenu;
+
+  /// No description provided for @importMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Markdown files…'**
+  String get importMarkdown;
+
+  /// No description provided for @exportEverything.
+  ///
+  /// In en, this message translates to:
+  /// **'Export everything as Markdown…'**
+  String get exportEverything;
+
+  /// No description provided for @exportTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as Markdown'**
+  String get exportTooltip;
+
+  /// No description provided for @exportDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as Markdown'**
+  String get exportDialogTitle;
+
+  /// No description provided for @exportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{notes, plural, =0{Exported} =1{1 note exported} other{{notes} notes exported}}'**
+  String exportDone(int notes);
+
+  /// No description provided for @exportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The export failed'**
+  String get exportFailed;
 
   /// No description provided for @backupCreate.
   ///
