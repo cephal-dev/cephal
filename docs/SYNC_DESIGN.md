@@ -1,0 +1,320 @@
+# Sync design (FR-12.1 to FR-12.7)
+
+Status: **draft for review**, 2026-11-25. Nothing here is implemented yet.
+
+This document fixes the data model, the merge rules, the migration and the protocol of the local peer-to-peer sync before any code is written. The spec puts the CRDT design first because it changes the data model (FR-12 design note); the transport comes after.
+
+## 1. Goals and limits
+
+- Two or more devices **of one user** keep the same workspace. No server and no account. Devices find each other on the local network (FR-12.1).
+- Pairing is explicit, and all traffic is encrypted and authenticated (FR-12.2).
+- Sync is incremental, runs in the background and never blocks the app. A device can stay offline for weeks (FR-12.3).
+- Attachments follow their blocks (FR-12.4).
+- Concurrent edits to the text of one block merge without loss or questions (FR-12.5).
+- An edit beats a concurrent delete (FR-12.6).
+- Each device shows when it last synced with each peer, and the last error (FR-12.7).
+
+These are not goals: real-time co-editing with cursors, several users or permissions, sync over the internet (the self-hosted server, FR-12.8, comes later, but the protocol below works the same over any byte stream).
+
+## 2. What syncs
+
+| Data | Synced | How |
+|---|---|---|
+| `block`: parent, order, type | yes | last writer wins (LWW), per field group (§4.2) |
+| `block_content.content` of text blocks | yes | text CRDT, one per block (§4.3) |
+| `block_content.content` of a note block (its title) | no, it is derived | rebuilt from the first child after merging (§5.8) |
+| `block_content.content` of media blocks (the attachment reference) | yes | LWW, it never changes after creation |
+| `block_property`, user and app keys | yes, except `extracted_text` | LWW per `(block_id, key)` (§4.4) |
+| Deletions | yes | tombstones (§4.5) |
+| Attachment files | yes | content transferred after the blocks, checked by SHA-256 (§7.6) |
+| `links`, `block_tags`, `block_references`, FTS, embeddings | no | derived from the text, rebuilt locally after a merge |
+| `extracted_text` (OCR, PDF text) | no | recomputed by each device's `MediaIndexer`. OCR differs between ML Kit and Tesseract, and it would be odd to sync one result over the other |
+| Trash, version history | no | per device (spec §19, v1 answer). A remote deletion lands in the local trash |
+| `shared_preferences` (language, theme, daily note format, reminder switch, semantic search on/off) | no | per device |
+
+Reminders (FR-3.22) are derived from the due date in the text, so every device will remind. That matches "not synchronised in v1": no reminder state travels, but every device notifies. To revisit if it is annoying.
+
+## 3. Identity and clocks
+
+- Each database gets a **replica id** (a UUID v4) the first time sync is set up, stored in `sync_meta`. It is not the device's pairing key (§7.2): restoring a backup gives a new replica id (§8.3), and the key stays the same.
+- Every local change gets a **hybrid logical clock** (HLC) stamp: wall time in milliseconds, a counter and the replica id, encoded as a fixed-width string that sorts lexicographically, `<millis 13 digits>-<counter 4 hex>-<replica>`. The HLC never goes backwards. It moves past any stamp received from a peer, so a device with a late clock cannot lose all its writes. Stamps are compared as strings: the replica id breaks ties, so the order is total.
+- Each device keeps a **version vector**: for each replica it knows, the highest stamp of that replica it has fully applied (`sync_vv`). Because a replica's stamps only grow, one stamp per replica is enough.
+
+LWW uses the HLC, so "last" means the last change by the clock, close to what the user expects. Version vectors decide what to send (§7.4) and whether a delete was concurrent with an edit (§5.2).
+
+## 4. Data model
+
+### 4.1 Principle
+
+The live tables stay as they are. The editor, search, export and every other feature keep reading `block` and `block_content.content` as today. Sync adds **side tables**: stamps, CRDT states and tombstones. One recorder (§6) updates them inside the same transaction as the write it describes. Migrations stay additive.
+
+### 4.2 Block structure: LWW registers
+
+A block has three independent registers, each with its own stamp:
+
+- **position:** `(parent_id, order)` together. A move changes both, and merging them separately could put a block at another parent's order.
+- **type:** paragraph, heading, to-do, done…
+- **existence:** handled by tombstones (§4.5).
+
+`created_at` never changes. `updated_at` becomes local metadata: it is set to the time of the stamp that last changed the block.
+
+Two devices that insert at the same place can pick the same fractional `order`. The display then sorts by `(order, id)`, which is the same on every device.
+
+### 4.3 Block text: a sequence CRDT per block
+
+Each text block has a CRDT state (`block_text.state`) next to its plain text. `block_content.content` stays the materialized text and the source of truth for the rest of the app. The CRDT is only used to merge.
+
+**Why one CRDT per block:** the spec scopes the CRDT to the text of each block (FR-12.6). Blocks are short, so states are small, a block can be sent alone, and a block deleted with its note takes its history with it.
+
+**Algorithm:** a list CRDT with low interleaving (Fugue, or YATA as in Yjs), stored as runs of characters. Two candidates, to compare in a spike before choosing:
+
+1. [`yjs_dart`](https://pub.dev/packages/yjs_dart): a pure Dart port of Yjs, with a Yjs-compatible binary encoding and built-in garbage collection of deleted runs. It is mature as an algorithm, but the port is recent (1.1.x).
+2. A small Fugue implementation of our own, about 500 lines (the approach of [`convergent`](https://pub.dev/packages/convergent) and [`crdt_lf`](https://pub.dev/packages/crdt_lf)): no dependency, and an encoding we control.
+
+Either sits behind one interface, so the choice can be changed later:
+
+```dart
+abstract class TextCrdt {
+  String get text;
+  void applyLocal(String before, String after, Stamp stamp); // diff → inserts / deletes
+  void merge(Uint8List remoteState);                         // idempotent, commutative
+  Uint8List encode();
+  VersionVector get seen;
+}
+```
+
+**From the editor to the CRDT:** the editor keeps writing plain text. At save time the recorder knows the text before and after for each block. A character diff (common prefix and suffix, then Myers on the middle) turns that into inserts and deletes, applied at the right places of the current state. A local edit therefore stays a small operation even when a remote change arrived in the meantime (§5.7).
+
+**Tombstones inside the text:** deleted runs are kept as long as a known peer may still refer to them. A run deleted at stamp S can be dropped once every paired device's version vector covers S. With a handful of devices that happens after one sync round. A device that has not been seen for 90 days is no longer waited for; when it comes back, its blocks are merged by a full state exchange (§7.4).
+
+### 4.4 Properties: LWW per (block, key)
+
+`block_property` rows have a random `id` today, so two devices setting `pinned` on the same note would create two rows. For sync, a property is identified by `(block_id, key)`. It gets a stamp, and a removal is a tombstone value (`NULL` with a stamp). The merge enforces one row per `(block_id, key)`. `aliases` (a JSON list) stays one LWW value: two concurrent alias edits keep only the last one, which is acceptable for a rare action.
+
+### 4.5 Deletions: tombstones
+
+The trash removes a subtree from the live tables (FR-2.13), and the editor deletes rows for removed blocks. Sync needs to remember both:
+
+- `sync_tombstone(block_id, stamp, seen)`: one row per deleted block. `seen` is the deleting device's version vector at the time of the delete, which §5.2 needs to tell whether an edit was concurrent.
+- A restore from the trash re-creates the blocks with their ids and a newer stamp. A newer existence stamp wins, so a restored note comes back on the other devices too.
+- Tombstones are small (an id, a stamp and a few stamps in `seen`). They are erased after every paired device has seen them and 90 days have passed.
+
+## 5. Merge rules
+
+### 5.1 LWW registers
+
+For position, type, attachment reference and properties, the value with the larger stamp wins. Equal stamps are impossible, because the replica id is in the stamp.
+
+### 5.2 An edit beats a concurrent delete (FR-12.6)
+
+A delete D (stamp, `seen`) arrives for block B. B has a change C (a text, position, type or property stamp).
+
+- If C is covered by `seen`, the deleting device knew C when it deleted. The delete applies.
+- Otherwise C is concurrent, and the delete is **refused** for B.
+
+The unit is the **note**, because a note that comes back with only its edited paragraph would be worse than either outcome:
+
+- A note deleted on A while one of its blocks was edited on B comes back **whole** on A (out of A's trash, with the edit), and stays on B.
+- A folder deleted while one of its notes was edited: the folder chain down to that note is kept, and the other notes of the folder are deleted. A folder that only lost children still exists, empty or not.
+- A paragraph deleted on A while it was edited on B comes back in A's note.
+
+The device that refuses a delete writes a new existence stamp for the kept blocks, so every device ends up with the same answer.
+
+### 5.3 Orphans
+
+A block can arrive whose parent is deleted and not refused by §5.2, for example a note moved into a folder that another device deleted. Moving into a folder or creating a block in a note counts as an edit of that block. §5.2 then keeps the folder chain, so no block is left without a parent. If a parent is missing for any other reason (an old peer, a bug), the block goes to the Inbox, and the problem is logged in the sync status.
+
+### 5.4 Cycles
+
+A moved into B on one device, B moved into A on another, gives a cycle after merging. After applying a batch, the merge looks for cycles among the moved folders. In each cycle, the block whose position stamp is the **largest** is moved to the parent of the other block in its old place, or to the root. The fix depends only on the merged state, so every device computes the same fix. Each writes it with its own stamp, but the values are the same, so LWW converges.
+
+### 5.5 Unique titles (FR-2.6)
+
+Two devices can create "Courses" offline. After merging, the note whose creation stamp is larger is renamed "Courses (2)" (then "(3)"…). The rename is computed from the merged state, so every device picks the same name. It does not rewrite links: `[[Courses]]` keeps pointing at the first note. Aliases share the same namespace (FR-6.8), so the same rule applies to an alias that collides with a title.
+
+### 5.6 Special notes and folders
+
+- **Inbox, Journal, Templates** (`system` property): each device creates its own. On the first sync two `system = inbox` folders exist. The merge keeps the one with the smaller id, moves the children of the other into it and deletes the other. From the first sync onward, ids are agreed, and a new device creates these folders with a **deterministic id** (UUID v5 of `cephal:system:inbox`…), so the merge rarely needs to fold them.
+- **Daily note** (FR-4.11): two devices can create the note of the same day offline. The daily note gets a deterministic id from its day (UUID v5 of `cephal:daily:2026-11-25`), so both create the same block: its children are merged by order, and nothing is duplicated. The title format is a per-device setting, so the title is plain LWW.
+- **"Getting started"** (`sample_content.dart`): a new device creates it on its empty database. With deterministic ids, the copies are the same blocks, and the sample is not doubled on the device that already had it (or deleted it: an old tombstone beats a creation that does not know it, because the creation has an older stamp, set to 0 at the replica's first start).
+
+### 5.7 An open note receives a remote change
+
+The editor keeps the note in memory and saves it as a whole on navigation (`_persistNote`). With sync, the save must stop writing "the note as I hold it" and instead write "what I changed in this session":
+
+- the text diff of each block whose text changed since it was loaded;
+- the position of each block that moved, the type of each block whose type changed;
+- the deletions of the blocks removed in this session.
+
+Blocks that the session did not touch are not written, so a remote change to them is not overwritten. When a remote change concerns the open note, the editor gets an event (as with `refactoring_events.dart`) and rebuilds the blocks by id (like `_restore` for undo), keeping the caret if the focused block did not change. If the focused block did change, it is rebuilt after the user's next pause of 2 seconds. The undo history is not merged: after a remote change, undo only goes back to that point.
+
+### 5.8 Titles and links
+
+- A note's title is `block_content.content` of the note block, copied from its first child at each save. After a merge, it is recomputed from the merged first child. The note block itself never gets a CRDT.
+- A rename rewrites `[[Old]]` in other notes (FR-5.5). The rewritten blocks are ordinary text changes, and they sync like any other. A `[[Old]]` typed on another device at the same time stays dangling after the merge. To catch it, a rename is kept for 90 days in `sync_rename(note_id, old_title, stamp)`. After a merge, any unresolved link that matches a recent old title is rewritten to the current title, as one more local change.
+
+### 5.9 Derived data after a merge
+
+After applying a batch: links, tags, references and FTS are rebuilt for the blocks whose text changed (the same code as a save). The semantic index is updated in the background. Reminders are planned again (`TaskReminders.requestResync()`). The home list is refreshed if it shows a touched folder.
+
+## 6. Recording local changes
+
+Every write to `block`, `block_content` or `block_property` must go through one recorder, `SyncRecorder`, inside the write's own transaction. It compares old and new values, writes the stamps, updates the CRDT state or writes the tombstone. A write that changes nothing gets no stamp: today a save upserts every block of the note, and each upsert must not become a change to sync.
+
+The write sites to bring under the recorder (from `grep` on 2026-11-25):
+
+| File | What it writes |
+|---|---|
+| `editor/editor.dart` (`_persistNote`) | the note, its blocks, deleted blocks |
+| `services/database/block_database.dart`, `block_content_database.dart`, `block_property_database.dart` | the low-level writes everything else calls |
+| `services/refactoring_service.dart` | moves, splits, merges, promotions |
+| `services/trash_service.dart` | deletes and restores |
+| `services/note_versions.dart` | version restore |
+| `home_state_manager.dart` (via the repository) | folder moves and deletes from the home screen |
+| `services/database/link_database.dart`, `tag_database.dart` | link rewrites on rename, tag renames |
+| `services/pin_service.dart`, `note_aliases.dart`, `template_service.dart`, `task_service.dart` | properties, template copies, to-do toggles |
+| `markdown_importer.dart`, `capture_service.dart`, `daily_note_service.dart`, `sample_content.dart` | creations |
+
+The aim is that the three database classes are the only ones that write these tables. A test fails if a `INSERT`/`UPDATE`/`DELETE` on a synced table appears elsewhere.
+
+`BackupService.restore` (FR-11.4) replaces the whole database: see §8.3.
+
+## 7. Protocol
+
+### 7.1 Discovery
+
+mDNS / DNS-SD, service `_cephal._tcp`, through [`bonsoir`](https://pub.dev/packages/bonsoir) (Android, iOS, macOS, Windows, Linux). The TXT record carries the device id and a protocol version, never the user's name or notes. The UDP broadcast of the `local-p2p-sync` branch is replaced: broadcast is often filtered, and iOS restricts it.
+
+Platform setup: Android needs a multicast lock and network permissions. iOS needs `NSLocalNetworkUsageDescription` and `NSBonjourServices`. macOS needs the network client and server entitlements.
+
+### 7.2 Keys and pairing (FR-12.2)
+
+- Each device generates a long-term **X25519 key pair** on first use. The private key is kept in the platform's secure storage. Its public key is the device's identity.
+- **Pairing**, on both devices at once: one shows "Pair a device", the other picks it from the list of devices found. They run a Noise `XX` handshake. Both screens then show a **6-digit code** derived from the handshake hash. The user checks the codes match and confirms on both devices. A man in the middle would have a one-in-a-million chance of producing the same code. This works between two computers, with no camera.
+- A **QR code** (address, public key, one-time secret) can be added later on phones. It skips the comparison.
+- After pairing, each device stores the other's public key and name in `sync_peer`. Later sessions use Noise `KK` with the known keys, and an unknown key is refused.
+- "Forget this device" deletes the row. The other device is then refused.
+
+### 7.3 Transport
+
+TCP, one connection per pair of devices. Messages are length-prefixed frames encrypted with ChaCha20-Poly1305 after the handshake (Noise transport). The primitives come from [`cryptography`](https://pub.dev/packages/cryptography). Messages are encoded in CBOR or a small hand-written binary format; they are not JSON, because the CRDT states are binary.
+
+### 7.4 A sync session
+
+1. `hello`: protocol version, replica id, version vector.
+2. Each side sends what the other lacks: every row whose stamp is not covered by the other's vector. That covers structure registers, properties, tombstones, and the CRDT state of each block whose text has a stamp the other lacks. The whole state of a block is sent (blocks are small), and merging is idempotent.
+3. Rows are sent in batches of about 500, in stamp order per replica. The receiver applies a batch in **one transaction** in a background isolate (FR-15.5), then advances its vector for that replica. An interrupted session resumes where it stopped, and a batch is never half applied.
+4. `done`: both sides store the session time and the other's vector in `sync_peer` (FR-12.7).
+
+When a peer is behind the garbage collection of §4.3 (unseen for over 90 days, or a new device), the session sends a **snapshot** of the whole workspace instead, and the receiver merges it like ordinary batches.
+
+**When sessions run:** at start-up, when a paired device appears on the network, then every 30 seconds after a local change (debounced) while a peer is reachable. They also run from a "Sync now" button. On mobile, only while the app is in the foreground in v1.
+
+### 7.5 Applying remote changes
+
+Applying a batch is a single entry point, `SyncApplier.apply(batch)`, which:
+
+- follows the rules of §5;
+- writes the live tables through the same database classes, marking the changes as remote, so they get no new stamp;
+- rebuilds the derived data (§5.9);
+- sends one event with the ids of the notes touched.
+
+### 7.6 Attachments (FR-12.4)
+
+References are already unique and immutable (`attachments/<uuid>/<name>`). A media block's register carries the reference, the file size and its SHA-256. After the blocks, the receiver asks for the files it lacks, in 256 KB chunks, resumable, written to a temporary file and moved into place once the hash matches. Until then, the image or PDF block shows a "waiting for sync" placeholder. A file whose block is deleted is not requested.
+
+## 8. Migration
+
+### 8.1 Schema version 13
+
+Additive, created when sync is first enabled (the tables can exist empty before that):
+
+```sql
+CREATE TABLE sync_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);            -- replica_id, hlc
+CREATE TABLE sync_vv (replica TEXT PRIMARY KEY, stamp TEXT NOT NULL);
+CREATE TABLE block_clock (
+  block_id TEXT PRIMARY KEY REFERENCES block(id) ON DELETE CASCADE,
+  position_stamp TEXT NOT NULL, type_stamp TEXT NOT NULL,
+  text_stamp TEXT, max_stamp TEXT NOT NULL);
+CREATE INDEX idx_block_clock_max ON block_clock(max_stamp);
+CREATE TABLE block_text (
+  block_id TEXT PRIMARY KEY REFERENCES block(id) ON DELETE CASCADE,
+  state BLOB NOT NULL);
+CREATE TABLE property_clock (
+  block_id TEXT NOT NULL, key TEXT NOT NULL, stamp TEXT NOT NULL, removed INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (block_id, key));
+CREATE TABLE sync_tombstone (block_id TEXT PRIMARY KEY, stamp TEXT NOT NULL, seen TEXT NOT NULL);
+CREATE TABLE sync_rename (note_id TEXT NOT NULL, old_title TEXT NOT NULL, stamp TEXT NOT NULL);
+CREATE TABLE sync_peer (
+  peer_id TEXT PRIMARY KEY, name TEXT NOT NULL, public_key BLOB NOT NULL,
+  vv TEXT, last_sync INTEGER, last_error TEXT);
+CREATE TABLE attachment_meta (reference TEXT PRIMARY KEY, size INTEGER NOT NULL, sha256 TEXT NOT NULL);
+```
+
+`docs/FORMATS.md` gains these tables. `cephal.json` and the Markdown export do not, because they describe the content, not the sync state.
+
+### 8.2 Turning sync on for an existing workspace
+
+The first time sync is enabled, in the background:
+
+- each block gets a `block_clock` row with stamp `0-0000-<replica>`: older than any real change, so a peer's later edit wins over an untouched block;
+- each text block gets a CRDT state made of one run with its current text;
+- each property gets a `property_clock` row;
+- each attachment gets its size and hash;
+- the system folders keep their random ids, and §5.6 folds duplicates at the first sync.
+
+For 50 000 notes (about 500 000 blocks), this is mostly the CRDT states and the hashes. The 50k benchmark (`test/benchmark/`) will measure it. The aim is under a minute, in an isolate.
+
+**The first pairing of two existing workspaces** merges them. Notes with the same title fall under §5.5, and nothing is deleted. The pairing screen says so, with the number of notes on each side.
+
+### 8.3 Backup restore
+
+A restore (FR-11.4) brings back an older database, with stamps from its time. If it kept its replica id, its counters could be reused and peers would ignore its new changes. So after a restore:
+
+- the device takes a **new replica id**;
+- it forgets its version vector, so its next session is a snapshot exchange (§7.4);
+- the restored content is merged with the peers like a second workspace. Notes deleted since the backup come back only on the restored device, as with any merge.
+
+Restoring a backup on one device does not erase the other devices. The restore dialog should say so.
+
+## 9. Effect on other features
+
+- **Trash (FR-2.13):** deleting writes tombstones. Restoring writes newer existence stamps. Purging after 30 days changes nothing for sync. A remote delete puts the subtree in the local trash with the place "deleted on <device>".
+- **Version history (FR-2.14):** not synced. A merge that changes a note takes a version first, with the reason `before-sync`, throttled like a save, so a bad merge can be undone from the history.
+- **Undo (FR-3.6):** local to the open editor (§5.7).
+- **Refactoring (FR-10.x):** blocks keep their ids, so a move is a position change and a split or merge is position, text and delete changes. The undo of a refactoring is itself a set of ordinary changes.
+- **Import, templates, capture:** creations, nothing special.
+- **Search index (FR-7.7):** rebuilt per block after a merge.
+
+## 10. Performance
+
+- **Initial sync of a large workspace:** text plus CRDT overhead. Yjs-style run encoding of text typed in order adds a few bytes per run, so 50 000 notes of a few kilobytes should take tens of megabytes plus attachments. That is a few seconds of transfer on a local network. Applying it is the cost to measure, in batches in an isolate.
+- **Normal session:** a few blocks. The cost is the `hello`, then one indexed query per replica on `block_clock.max_stamp`.
+- **Save:** one extra diff and CRDT update per changed block. A paragraph is short, so this costs well under a millisecond.
+
+## 11. Implementation steps
+
+Each step is one PR, with tests, and leaves the app working with sync off.
+
+1. **Spike:** `yjs_dart` against our own Fugue behind `TextCrdt`. Convergence property tests (random edits on 3 simulated replicas, random delivery order, then equal text), state size and speed on the 50k benchmark. Choose.
+2. **Clocks and recorder:** HLC, replica id, schema 13, `SyncRecorder` at every write site, the test that forbids other writes, enabling sync on an existing workspace (§8.2).
+3. **Merge engine without a network:** `SyncApplier` and the rules of §5, tested with replicas in memory (two databases in one test). This is where most of the risk is: edit against delete, cycles, titles, system folders, daily notes, an open editor.
+4. **Editor writes its session diff** (§5.7) and reloads on remote changes.
+5. **Transport:** mDNS, Noise handshake, pairing screen with the 6-digit code, sessions and batches. Tested between two processes on one machine, then two devices.
+6. **Attachments** (§7.6).
+7. **Status and settings:** list of paired devices, last sync, last error, "Sync now", "Forget" (FR-12.7). Sample content and the spec updated.
+
+The `local-p2p-sync` branch (TCP server, UDP broadcast) is a sketch that step 5 replaces. It can be deleted once this document is accepted.
+
+## 12. Tests
+
+- **Convergence:** property tests with N simulated replicas, random operations (text edits, moves, type changes, deletes, restores, properties, renames), random delivery order and duplicates. Then every replica has the same live tables, no block is lost unless it was deleted with no concurrent edit, and no cycle exists.
+- **Named scenarios**, one per rule of §5.
+- **Interrupted sessions:** cut after any batch, resume, check the result is the same.
+- **Real devices:** Linux with Android, then macOS with iOS, on the user's own network.
+
+## 13. Questions for the user
+
+1. **Two existing workspaces at the first pairing** (§8.2): merge both (proposed), or let the user choose "this device receives the other's workspace" and erase its own after a backup?
+2. **Mobile in the background:** sync only while the app is open (proposed for v1), or also try periodic background sync, which iOS limits strongly?
+3. **Reminders on every device** (§2): acceptable for v1?

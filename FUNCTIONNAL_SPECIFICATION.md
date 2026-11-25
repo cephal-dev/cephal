@@ -298,7 +298,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-8.3** The graph is a navigation tool: selecting a node can centre on it, open it, or show its neighbours. [x]
 
-**FR-8.4** Alternative list views: linked notes, tag-based, search-driven. [ ]
+**FR-8.4** Alternative list views: linked notes, tag-based, search-driven. [ ] **Later** (postponed on 2026-11-25)
 
 ---
 
@@ -390,7 +390,7 @@ All operations keep block IDs and links valid.
 
 **FR-12.7** The user can see last-sync time per device and any sync error. [ ]
 
-> **Design note:** a CRDT for text affects the data model (per-block text history, tombstones for deletions, ordering that remains stable across devices) and must be designed **before** the sync transport. The fractional `order` already supports concurrent insertion; text content and deletions need a CRDT representation. This is the highest-risk item of the specification.
+> **Design note:** a CRDT for text affects the data model (per-block text history, tombstones for deletions, ordering that remains stable across devices) and must be designed **before** the sync transport. The fractional `order` already supports concurrent insertion; text content and deletions need a CRDT representation. This is the highest-risk item of the specification. The design is drafted in `docs/SYNC_DESIGN.md`.
 
 ### 12.2 Self-hosted server (Later)
 
