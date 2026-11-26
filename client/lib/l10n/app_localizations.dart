@@ -2263,6 +2263,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Another note…'**
   String get dropOtherNote;
+
+  /// No description provided for @outlineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Outline'**
+  String get outlineTitle;
+
+  /// No description provided for @outlineTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Outline of the note'**
+  String get outlineTooltip;
+
+  /// No description provided for @focusModeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus mode (F11)'**
+  String get focusModeTooltip;
+
+  /// No description provided for @focusModeExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave focus mode (Esc)'**
+  String get focusModeExit;
+
+  /// No description provided for @statsWords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 word} other{{count} words}}'**
+  String statsWords(int count);
+
+  /// No description provided for @statsCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 character} other{{count} characters}}'**
+  String statsCharacters(int count);
+
+  /// No description provided for @statsReading.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min read'**
+  String statsReading(int minutes);
+
+  /// No description provided for @statsSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection: {stats}'**
+  String statsSelection(String stats);
+
+  /// No description provided for @linkPreviewOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get linkPreviewOpen;
+
+  /// No description provided for @linkPreviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This note is empty.'**
+  String get linkPreviewEmpty;
+
+  /// No description provided for @linkPreviewHeadingMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The heading “{heading}” is no longer in this note.'**
+  String linkPreviewHeadingMissing(String heading);
+
+  /// No description provided for @linkPreviewNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No note has this title yet.'**
+  String get linkPreviewNotFound;
+
+  /// No description provided for @linkHeadingsOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Headings of {title}'**
+  String linkHeadingsOf(String title);
+
+  /// No description provided for @linkNoHeadings.
+  ///
+  /// In en, this message translates to:
+  /// **'No heading matches'**
+  String get linkNoHeadings;
+
+  /// No description provided for @shortcutFocusMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus mode'**
+  String get shortcutFocusMode;
+
+  /// No description provided for @linkPreviewAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview the note'**
+  String get linkPreviewAction;
+
+  /// No description provided for @spellAddToDictionary.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to dictionary'**
+  String get spellAddToDictionary;
+
+  /// No description provided for @spellCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spell check'**
+  String get spellCheckTitle;
+
+  /// No description provided for @spellCheckEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Check spelling'**
+  String get spellCheckEnable;
+
+  /// No description provided for @spellCheckLanguagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A word known in any of these languages is correct.'**
+  String get spellCheckLanguagesHint;
+
+  /// No description provided for @spellCheckUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No spell checker or dictionary was found on this device.'**
+  String get spellCheckUnavailable;
+
+  /// No description provided for @spellCheckPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal dictionary'**
+  String get spellCheckPersonal;
+
+  /// No description provided for @spellCheckPersonalEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No word added yet.'**
+  String get spellCheckPersonalEmpty;
+
+  /// No description provided for @spellLanguageFr.
+  ///
+  /// In en, this message translates to:
+  /// **'French'**
+  String get spellLanguageFr;
+
+  /// No description provided for @spellLanguageEn.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get spellLanguageEn;
+
+  /// No description provided for @spellLanguageDe.
+  ///
+  /// In en, this message translates to:
+  /// **'German'**
+  String get spellLanguageDe;
+
+  /// No description provided for @spellLanguageEs.
+  ///
+  /// In en, this message translates to:
+  /// **'Spanish'**
+  String get spellLanguageEs;
+
+  /// No description provided for @spellLanguageIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Italian'**
+  String get spellLanguageIt;
+
+  /// No description provided for @spellLanguageMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'not on this device'**
+  String get spellLanguageMissing;
+
+  /// No description provided for @shortcutLinkPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview a link at once (hold while pointing)'**
+  String get shortcutLinkPreview;
 }
 
 class _AppLocalizationsDelegate

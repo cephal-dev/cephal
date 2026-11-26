@@ -4,6 +4,7 @@ import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/utils/inline_styles.dart';
 import 'package:Cephal/utils/task_due.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class CustomTextController extends TextEditingController {
@@ -44,18 +45,32 @@ class CustomTextController extends TextEditingController {
   /// selection, which redraws it too.
   bool focused = false;
 
-  /// Normalised titles (`NoteTitles.normalize`) of the links that point to no
-  /// note (FR-5.7); they are drawn differently.
+  /// The insides of the links (`NoteTitles.normalize`d, `Note#Heading` for a
+  /// heading link) that point to no note (FR-5.7); they are drawn differently.
   Set<String> _unresolvedLinks = {};
 
-  set unresolvedLinks(Set<String> titles) {
-    if (_unresolvedLinks.length == titles.length &&
-        _unresolvedLinks.containsAll(titles)) {
-      return;
-    }
-    _unresolvedLinks = titles;
+  set unresolvedLinks(Set<String> links) {
+    if (_sameSet(_unresolvedLinks, links)) return;
+    _unresolvedLinks = links;
     notifyListeners();
   }
+
+  /// The insides of the heading links whose note exists but not the heading
+  /// (FR-5.15): drawn as partly unresolved.
+  Set<String> _brokenHeadingLinks = {};
+
+  Set<String> get brokenHeadingLinks => _brokenHeadingLinks;
+
+  Set<String> get unresolvedLinks => _unresolvedLinks;
+
+  set brokenHeadingLinks(Set<String> links) {
+    if (_sameSet(_brokenHeadingLinks, links)) return;
+    _brokenHeadingLinks = links;
+    notifyListeners();
+  }
+
+  static bool _sameSet(Set<String> a, Set<String> b) =>
+      a.length == b.length && a.containsAll(b);
 
   /// Occurrences of the text searched in the note (FR-3.23), drawn with a
   /// background; [_currentHighlight] is the one the find bar is on.
@@ -77,6 +92,49 @@ class CustomTextController extends TextEditingController {
     notifyListeners();
   }
 
+  /// Words the spell checker does not know (FR-3.25): start, end and the word,
+  /// drawn with a wavy line while the text there is still that word.
+  List<(int, int, String)> _misspelled = const [];
+
+  List<(int, int, String)> get misspelled => _misspelled;
+
+  set misspelled(List<(int, int, String)> words) {
+    if (listEquals(words, _misspelled)) return;
+    _misspelled = words;
+    notifyListeners();
+  }
+
+  /// The misspelled words that still stand where they were found, but the one
+  /// being typed (the caret right after it).
+  List<(int, int)> _currentMisspelled(String text) {
+    if (_misspelled.isEmpty || _plain) return const [];
+    final caret =
+        focused && selection.isValid && selection.isCollapsed
+            ? selection.baseOffset
+            : -1;
+    return [
+      for (final (start, end, word) in _misspelled)
+        if (end <= text.length &&
+            text.substring(start, end) == word &&
+            caret != end)
+          (start, end),
+    ];
+  }
+
+  /// The misspelled word at [offset], or null.
+  (int, int, String)? misspelledAt(int offset) {
+    for (final m in _misspelled) {
+      final (start, end, word) = m;
+      if (offset >= start &&
+          offset <= end &&
+          end <= text.length &&
+          text.substring(start, end) == word) {
+        return m;
+      }
+    }
+    return null;
+  }
+
   /// Returns the note title if [offset] falls inside a [[...]] span, else null.
   String? linkTitleAtOffset(int offset) {
     return BlockParser.linkTitleAtOffset(text, offset)?.trim();
@@ -90,7 +148,8 @@ class CustomTextController extends TextEditingController {
   }) {
     final text = this.text;
     final segments = _styledSegments(context, text, style);
-    if (_highlights.isEmpty) {
+    final misspelled = _currentMisspelled(text);
+    if (_highlights.isEmpty && misspelled.isEmpty) {
       if (segments.length == 1) return TextSpan(text: text, style: style);
       return TextSpan(
         style: style,
@@ -102,18 +161,20 @@ class CustomTextController extends TextEditingController {
     }
     return TextSpan(
       style: style,
-      children: _highlighted(context, text, segments, style),
+      children: _highlighted(context, text, segments, style, misspelled),
     );
   }
 
   /// [segments] cut again at the edges of the found text, which gets a
-  /// background over its own style (a found link stays a link).
+  /// background over its own style (a found link stays a link), and of the
+  /// [misspelled] words, which get a wavy line (FR-3.25).
   List<InlineSpan> _highlighted(
     BuildContext context,
     String text,
     List<(int, int, TextStyle?)> segments,
-    TextStyle? style,
-  ) {
+    TextStyle? style, [
+    List<(int, int)> misspelled = const [],
+  ]) {
     final scheme = Theme.of(context).colorScheme;
     final cuts = <int>{0, text.length};
     for (final (start, end, _) in segments) {
@@ -121,7 +182,7 @@ class CustomTextController extends TextEditingController {
         ..add(start)
         ..add(end);
     }
-    for (final (start, end) in _highlights) {
+    for (final (start, end) in [..._highlights, ...misspelled]) {
       cuts
         ..add(start.clamp(0, text.length))
         ..add(end.clamp(0, text.length));
@@ -150,6 +211,17 @@ class CustomTextController extends TextEditingController {
       final end = sorted[i + 1];
       if (end <= start) continue;
       var s = styleAt(start);
+      if (misspelled.any((m) => start >= m.$1 && start < m.$2)) {
+        final base = s ?? const TextStyle();
+        s = base.copyWith(
+          decoration: TextDecoration.combine([
+            if (base.decoration != null) base.decoration!,
+            TextDecoration.underline,
+          ]),
+          decorationStyle: TextDecorationStyle.wavy,
+          decorationColor: scheme.error,
+        );
+      }
       final h = highlightAt(start);
       if (h != -1) {
         final current = h == _currentHighlight;
@@ -210,6 +282,10 @@ class CustomTextController extends TextEditingController {
       decorationColor: scheme.error,
       decorationStyle: TextDecorationStyle.dashed,
     );
+    final brokenHeadingStyle = linkStyle.copyWith(
+      decorationColor: scheme.error,
+      decorationStyle: TextDecorationStyle.dashed,
+    );
     final refStyle = (style ?? const TextStyle()).copyWith(
       color: scheme.tertiary,
       fontStyle: FontStyle.italic,
@@ -226,6 +302,8 @@ class CustomTextController extends TextEditingController {
           t,
           _unresolvedLinks.contains(NoteTitles.normalize(t.value))
               ? unresolvedStyle
+              : _brokenHeadingLinks.contains(NoteTitles.normalize(t.value))
+              ? brokenHeadingStyle
               : linkStyle,
         ),
       for (final t in tags) (t, tagStyle),

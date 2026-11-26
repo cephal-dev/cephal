@@ -18,7 +18,9 @@ import 'package:Cephal/services/share_handler_service.dart';
 import 'package:Cephal/theme/theme_config.dart';
 import 'package:Cephal/theme/theme_provider.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:provider/provider.dart';
@@ -76,6 +78,8 @@ Future<void> main() async {
   semantic.init().catchError((Object e) {
     debugPrint('Semantic index start failed: $e');
   });
+  // The licences of the spell check dictionaries shipped (FR-3.25).
+  LicenseRegistry.addLicense(_dictionaryLicences);
   runApp(
     MultiProvider(
       providers: [
@@ -136,5 +140,21 @@ class Cephal extends StatelessWidget {
         child: HomePage(),
       ),
     );
+  }
+}
+
+/// The licence of each dictionary fetched into `assets/dictionaries/`; none
+/// when they were not fetched.
+Stream<LicenseEntry> _dictionaryLicences() async* {
+  for (final (name, package) in const [
+    ('README_fr.txt', 'French dictionary (Grammalecte)'),
+    ('README_en_US.txt', 'English dictionary (SCOWL)'),
+  ]) {
+    try {
+      final text = await rootBundle.loadString('assets/dictionaries/$name');
+      yield LicenseEntryWithLineBreaks([package], text);
+    } catch (_) {
+      // Not shipped in this build.
+    }
   }
 }

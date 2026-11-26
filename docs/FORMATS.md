@@ -68,6 +68,7 @@ Then comes the note, one block per paragraph:
 
 Inside the text:
 - `[[Title]]` is a link to the note with that title or alias, the same syntax as Obsidian, Logseq and Foam;
+- `[[Title#Heading]]` is a link to a heading of that note (FR-5.15), as in Obsidian; the `#` has no space on either side, so `[[C#]]` or `[[Issue #12]]` are plain titles;
 - `#tag` and `#topic/sub` are tags;
 - `**bold**`, `*italic*`, `` `code` ``, `~~strikethrough~~`, `==highlight==` (the Obsidian syntax) and named links `[text](https://…)` are kept as typed;
 - a due date of a to-do stays as typed, after the task.

@@ -3,6 +3,7 @@ import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/semantic_settings.dart';
+import 'package:Cephal/components/spell_settings.dart';
 import 'package:Cephal/components/shortcuts_help.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
@@ -170,6 +171,11 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       value: 'semantic',
       child: Text(l10n.semanticMenu),
     ),
+    PopupMenuItem(
+      key: const ValueKey('spell-settings'),
+      value: 'spell',
+      child: Text(l10n.spellCheckTitle),
+    ),
     const PopupMenuDivider(),
     PopupMenuItem(
       key: const ValueKey('shortcuts-help'),
@@ -189,6 +195,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     }
     if (value == 'semantic') {
       SemanticSettings.show(context);
+      return;
+    }
+    if (value == 'spell') {
+      SpellSettings.show(context);
       return;
     }
     if (value == 'shortcuts') {

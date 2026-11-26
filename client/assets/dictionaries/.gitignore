@@ -1,0 +1,4 @@
+# Fetched by `dart run tool/fetch_dictionaries.dart` (FR-3.25), not kept in git.
+*.aff
+*.dic
+README_*.txt
