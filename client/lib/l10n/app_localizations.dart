@@ -1496,6 +1496,12 @@ abstract class AppLocalizations {
   /// **'Before a replace all'**
   String get historyBeforeReplace;
 
+  /// No description provided for @historyBeforeSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a sync'**
+  String get historyBeforeSync;
+
   /// No description provided for @pin.
   ///
   /// In en, this message translates to:

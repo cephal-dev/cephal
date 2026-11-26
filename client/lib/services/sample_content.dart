@@ -6,6 +6,7 @@ import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
 import 'package:sqflite/sqflite.dart';
@@ -39,18 +40,28 @@ class SampleContent {
   static Future<void> seed(Database db, {String language = 'en'}) async {
     final fr = language == 'fr';
     final titles = _titles(language);
-    final folder = BlockFactory.create(type: BlockType.folder, order: 0);
+    // Fixed ids per language (sync design §5.6): a second device makes the
+    // same blocks, so syncing does not double the sample.
+    final lang = fr ? 'fr' : 'en';
+    String idOf(String part) => IdFactory.named('sample:$lang:$part');
+    final folder = BlockFactory.create(
+      id: idOf('folder'),
+      type: BlockType.folder,
+      order: 0,
+    );
     final welcome = BlockFactory.create(
+      id: idOf('welcome'),
       type: BlockType.note,
       parent: folder.id,
       order: 0,
     );
     final linking = BlockFactory.create(
+      id: idOf('linking'),
       type: BlockType.note,
       parent: folder.id,
       order: 1,
     );
-    final transcludedBlock = BlockFactory.create();
+    final transcludedBlock = BlockFactory.create(id: idOf('transcluded'));
 
     final welcomeBlocks = _welcome(welcome.id, transcludedBlock.id, fr);
     final linkingBlocks = _linking(linking.id, transcludedBlock.id, fr);
@@ -737,7 +748,7 @@ class SampleContent {
       for (var i = 0; i < items.length; i++)
         (
           Block(
-            id: fixedIds[i] ?? BlockFactory.create().id,
+            id: fixedIds[i] ?? IdFactory.named('sample:$noteId:$i'),
             parentId: noteId,
             type: items[i].$1,
             order: i.toDouble(),

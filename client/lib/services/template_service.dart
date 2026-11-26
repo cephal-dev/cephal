@@ -8,6 +8,7 @@ import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,6 +65,7 @@ class TemplateService {
     if (existing != null) return existing;
     final folder = BlockFactory.create(
       type: BlockType.folder,
+      id: await BlockDatabase.freeId(txn, IdFactory.system(systemValue)),
       order: await _nextOrder(txn, null),
     );
     await BlockDatabase.instance.insertBlock(folder, txn: txn);
@@ -207,12 +209,15 @@ class TemplateService {
   /// after its title, and the properties the user gave the template that the
   /// note does not have yet. Tags, references and links of the copies are
   /// indexed. When the template has no blocks, one empty paragraph is added.
+  /// [idOf] gives the id of the copy at an order (fixed ids of a daily note,
+  /// sync design §5.6); random ids without it.
   Future<void> applyIn(
     Transaction txn, {
     required String templateId,
     required String noteId,
     required DateTime now,
     required String title,
+    String Function(int index)? idOf,
   }) async {
     final children = await txn.rawQuery(
       '''
@@ -241,6 +246,7 @@ class TemplateService {
         continue;
       }
       final block = BlockFactory.create(
+        id: idOf?.call(order.toInt()),
         type: type,
         parent: noteId,
         order: order++,

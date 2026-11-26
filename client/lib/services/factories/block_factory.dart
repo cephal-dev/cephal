@@ -7,10 +7,11 @@ class BlockFactory {
     String? parent,
     BlockType type = BlockType.paragraph,
     double order = 0,
+    String? id,
   }) {
     final now = DateTime.now();
     return Block(
-      id: IdFactory.generate(),
+      id: id ?? IdFactory.generate(),
       parentId: parent,
       type: type,
       order: order,

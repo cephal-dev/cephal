@@ -372,6 +372,7 @@
   "replacedCount": "{count, plural, =1{1 occurrence replaced} other{{count} occurrences replaced}}",
   "@replacedCount": {"placeholders": {"count": {"type": "int"}}},
   "historyBeforeReplace": "Before a replace all",
+  "historyBeforeSync": "Before a sync",
   "pin": "Pin to the top",
   "unpin": "Unpin",
   "pinnedSection": "Pinned (drag to reorder)",

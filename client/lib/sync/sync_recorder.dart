@@ -108,6 +108,11 @@ class SyncRecorder {
         'key': 'hlc',
         'value': Stamp.zero(replica),
       });
+      // Its own entry: a peer then knows this replica has its zero stamps.
+      await txn.insert('sync_vv', {
+        'replica': replica,
+        'stamp': Stamp.zero(replica),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     });
     _hlc = null;
     final zero = Stamp.zero(replica);
@@ -118,10 +123,10 @@ class SyncRecorder {
       '''
       INSERT OR IGNORE INTO block_clock
         (block_id, parent_id, ord, type, value, position_stamp, type_stamp,
-         content_stamp, max_stamp)
+         content_stamp, max_stamp, created_at)
       SELECT b.id, b.parent_id, b."order", COALESCE(b.type, 'paragraph'),
              CASE WHEN b.type IN ($values) THEN COALESCE(c.content, '') END,
-             ?1, ?1, ?1, ?1
+             ?1, ?1, ?1, ?1, b.created_at
       FROM block b
       LEFT JOIN block_content c ON c.block_id = b.id
       WHERE NOT EXISTS (SELECT 1 FROM sync_dirty d WHERE d.block_id = b.id)
@@ -241,6 +246,37 @@ class SyncRecorder {
     return stamped;
   }
 
+  /// Runs [action] alone: no flush, enable or restore runs meanwhile. For
+  /// `SyncApplier`, which flushes inside its own transaction with [flushIn].
+  Future<T> exclusive<T>(Future<T> Function() action) => _serial(action);
+
+  /// [flush] inside [txn], all of it. Call it from [exclusive] only.
+  Future<int> flushIn(Transaction txn) async {
+    var stamped = 0;
+    while (true) {
+      final count = await _flushBlocks(txn);
+      if (count < 0) break;
+      stamped += count;
+    }
+    while (true) {
+      final count = await _flushProperties(txn);
+      if (count < 0) break;
+      stamped += count;
+    }
+    return stamped;
+  }
+
+  /// The clock of this replica, shared with `SyncApplier`. Sync must be on.
+  Future<Hlc> clockIn(DatabaseExecutor txn) => _clock(txn);
+
+  /// Saves [hlc] and this replica's entry of the version vector.
+  Future<void> saveClockIn(DatabaseExecutor txn, Hlc hlc) =>
+      _saveClock(txn, hlc);
+
+  /// Forgets the cached clock, so the next use reads it from the database
+  /// (after a transaction that changed it failed).
+  void forgetClock() => _hlc = null;
+
   /// One batch of dirty blocks; -1 when there were none. Reads the batch
   /// in one query and writes it in one batch.
   Future<int> _flushBlocks(Transaction txn) async {
@@ -248,8 +284,9 @@ class SyncRecorder {
       '''
       SELECT d.block_id AS id, d.at,
              b.id IS NOT NULL AS live, b.parent_id, b."order" AS ord, b.type,
-             c.content,
-             k.block_id IS NOT NULL AS recorded, k.parent_id AS k_parent,
+             b.created_at, c.content,
+             k.block_id IS NOT NULL AND k.dead = 0 AS recorded,
+             k.dead AS dead, k.parent_id AS k_parent,
              k.ord AS k_ord, k.type AS k_type, k.value AS k_value,
              t.state
       FROM sync_dirty d
@@ -293,7 +330,8 @@ class SyncRecorder {
     final args = [id];
 
     if (row['live'] != 1) {
-      if (!recorded) return false; // created and deleted unrecorded
+      // Created and deleted unrecorded, or already dead.
+      if (!recorded) return false;
       final stamp = hlc.tick(at);
       vector[hlc.replica] = stamp;
       batch.insert('sync_tombstone', {
@@ -301,9 +339,11 @@ class SyncRecorder {
         'stamp': stamp,
         'seen': jsonEncode(vector),
       }, conflictAlgorithm: ConflictAlgorithm.replace);
-      batch.delete('block_clock', where: where, whereArgs: args);
-      batch.delete('block_text', where: where, whereArgs: args);
-      batch.delete('property_clock', where: where, whereArgs: args);
+      // What was known of the block stays, marked dead, with its text state
+      // and properties (§4.5): the delete covers these stamps, so whoever
+      // gets it must have their values. A block that comes back (trash,
+      // undo) goes on from them.
+      batch.update('block_clock', {'dead': 1}, where: where, whereArgs: args);
       return true;
     }
 
@@ -315,7 +355,9 @@ class SyncRecorder {
       // A new block, or one restored from the trash: a newer existence
       // stamp than its tombstone (§4.5).
       final stamp = hlc.tick(at);
-      batch.delete('sync_tombstone', where: where, whereArgs: args);
+      if (row['dead'] == 1) {
+        batch.delete('sync_tombstone', where: where, whereArgs: args);
+      }
       batch.insert('block_clock', {
         'block_id': id,
         'parent_id': row['parent_id'],
@@ -326,9 +368,23 @@ class SyncRecorder {
         'type_stamp': stamp,
         'content_stamp': stamp,
         'max_stamp': stamp,
-      });
-      batch.delete('block_text', where: where, whereArgs: args);
-      if (kind == ContentKind.text) {
+        'dead': 0,
+        'created_at': row['created_at'] ?? 0,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      final old = row['state'] as Uint8List?;
+      if (kind != ContentKind.text) {
+        if (old != null) {
+          batch.delete('block_text', where: where, whereArgs: args);
+        }
+      } else if (old != null) {
+        // Back from a delete: the text goes on from its state.
+        final crdt = FugueText.decode(old, hlc.replica);
+        if (crdt.text != content) crdt.edit(content);
+        batch.insert('block_text', {
+          'block_id': id,
+          'state': crdt.encode(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      } else {
         // The first text of a block has ids that depend on the text alone,
         // as in §8.2: two devices creating the same block with the same
         // text (daily note, sample content) do not double it.
@@ -403,7 +459,9 @@ class SyncRecorder {
     final rows = await txn.rawQuery(
       '''
       SELECT d.block_id, d.key, d.at,
-             k.block_id IS NOT NULL AS block_recorded,
+             (k.block_id IS NOT NULL AND k.dead = 0
+              AND EXISTS (SELECT 1 FROM block b WHERE b.id = d.block_id))
+               AS block_live,
              (SELECT p.value FROM block_property p
               WHERE p.block_id = d.block_id AND p.key = d.key
               ORDER BY p.updated_at DESC LIMIT 1) AS value,
@@ -427,11 +485,9 @@ class SyncRecorder {
       final args = [blockId, key];
       batch.delete('sync_dirty_property', where: where, whereArgs: args);
       if (unsyncedKeys.contains(key)) continue;
-      if (row['block_recorded'] != 1) {
-        // A deleted block's properties go with its tombstone.
-        batch.delete('property_clock', where: where, whereArgs: args);
-        continue;
-      }
+      // A deleted block keeps its properties as they were, with its
+      // tombstone (§4.5).
+      if (row['block_live'] != 1) continue;
       final value = row['value'] as String?;
       final recorded = row['recorded'] == 1;
       if (!recorded && value == null) continue;
@@ -482,7 +538,12 @@ class SyncRecorder {
       GROUP BY b.id
     ''');
     final clocks = {
-      for (final r in await db.query('block_clock')) r['block_id'] as String: r,
+      for (final r in await db.query('block_clock', where: 'dead = 0'))
+        r['block_id'] as String: r,
+    };
+    final dead = {
+      for (final r in await db.query('block_clock', where: 'dead = 1'))
+        r['block_id'] as String,
     };
     final texts = {
       for (final r in await db.query('block_text'))
@@ -492,6 +553,7 @@ class SyncRecorder {
     for (final r in live) {
       final id = r['id'] as String;
       final clock = clocks.remove(id);
+      if (dead.contains(id)) problems.add('$id: live but recorded dead');
       if (clock == null) {
         problems.add('$id: not recorded');
         continue;
@@ -522,6 +584,9 @@ class SyncRecorder {
     final tombstones = {
       for (final r in await db.query('sync_tombstone')) r['block_id'] as String,
     };
+    for (final id in dead) {
+      if (!tombstones.contains(id)) problems.add('$id: dead, no tombstone');
+    }
     for (final r in live) {
       if (tombstones.contains(r['id'])) problems.add('${r['id']}: tombstone');
     }
@@ -536,7 +601,9 @@ class SyncRecorder {
       [...unsyncedKeys],
     );
     final recorded = {
-      for (final r in await db.query('property_clock'))
+      for (final r in await db.rawQuery(
+        'SELECT c.* FROM property_clock c JOIN block b ON b.id = c.block_id',
+      ))
         '${r['block_id']}\u0000${r['key']}': r['value'] as String?,
     };
     for (final r in props) {

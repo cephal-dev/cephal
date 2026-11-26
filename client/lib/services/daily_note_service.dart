@@ -5,6 +5,7 @@ import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/template_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
@@ -94,6 +95,7 @@ class DailyNoteService {
     );
     final folder = BlockFactory.create(
       type: BlockType.folder,
+      id: await BlockDatabase.freeId(db, IdFactory.system('journal')),
       order: ((rows.first['m'] as num?)?.toDouble() ?? 0) + 1,
     );
     await BlockDatabase.instance.insertBlock(folder, txn: db);
@@ -143,12 +145,21 @@ class DailyNoteService {
         'SELECT MAX("order") AS m FROM block WHERE parent_id = ?',
         [journal],
       );
+      // Fixed ids from the day (sync design §5.6): two devices that make the
+      // note of the same day make the same blocks.
+      final noteId = await BlockDatabase.freeId(
+        txn,
+        IdFactory.named('daily:$key'),
+      );
+      String idOf(String part) => IdFactory.named('daily:$noteId:$part');
       final note = BlockFactory.create(
+        id: noteId,
         type: BlockType.note,
         parent: journal,
         order: ((last.first['m'] as num?)?.toDouble() ?? 0) + 1,
       );
       final heading = BlockFactory.create(
+        id: idOf('title'),
         type: BlockType.heading1,
         parent: note.id,
         order: 0,
@@ -173,9 +184,11 @@ class DailyNoteService {
           noteId: note.id,
           now: day,
           title: title,
+          idOf: (i) => idOf('$i'),
         );
       } else {
         final paragraph = BlockFactory.create(
+          id: idOf('1'),
           type: BlockType.paragraph,
           parent: note.id,
           order: 1,

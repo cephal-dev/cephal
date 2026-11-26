@@ -35,7 +35,8 @@ class NoteVersion {
   final int blockCount;
 
   /// Why it was taken: [NoteVersions.reasonAuto],
-  /// [NoteVersions.reasonBeforeRestore] or [NoteVersions.reasonBeforeReplace].
+  /// [NoteVersions.reasonBeforeRestore], [NoteVersions.reasonBeforeReplace]
+  /// or [NoteVersions.reasonBeforeSync].
   final String reason;
 }
 
@@ -117,6 +118,9 @@ class NoteVersions {
 
   /// Taken just before a replace all in the note (FR-3.23).
   static const reasonBeforeReplace = 'before-replace';
+
+  /// Taken just before a sync changes the note (sync design §9).
+  static const reasonBeforeSync = 'before-sync';
 
   Future<Database> get _db => BlockDatabase.instance.database;
 

@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
-/// The side tables of sync (sync design §8.1), schema version 13, and the
+/// The side tables of sync (sync design §8.1), schema version 13 (14 for
+/// the `dead` and `created_at` columns of `block_clock`), and the
 /// triggers that note every change to the synced tables.
 ///
 /// The triggers replace the list of write sites of §6: every `INSERT`,
@@ -28,6 +29,25 @@ class SyncSchema {
     }
   }
 
+  /// From version 13: a deleted block keeps its clock row, marked dead.
+  static Future<void> upgradeTo14(DatabaseExecutor db) async {
+    final columns = {
+      for (final r in await db.rawQuery('PRAGMA table_info(block_clock)'))
+        r['name'] as String,
+    };
+    if (!columns.contains('dead')) {
+      await db.execute(
+        'ALTER TABLE block_clock ADD COLUMN dead INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+    if (!columns.contains('created_at')) {
+      await db.execute(
+        'ALTER TABLE block_clock ADD COLUMN created_at INTEGER NOT NULL '
+        'DEFAULT 0',
+      );
+    }
+  }
+
   static const _tables = [
     'CREATE TABLE IF NOT EXISTS sync_meta '
         '(key TEXT PRIMARY KEY, value TEXT NOT NULL)',
@@ -36,8 +56,9 @@ class SyncSchema {
     // What was last recorded of each block, and the stamps of its registers
     // (§4.2). `value` is the content of a block whose content is a plain
     // value (folder name, attachment reference, bookmark URL); text blocks
-    // keep theirs in `block_text`. No foreign key: the row must outlive the
-    // block until the recorder turns it into a tombstone.
+    // keep theirs in `block_text`. No foreign key: a deleted block keeps its
+    // row, `dead`, with its text state and properties (§4.5), so a device
+    // always has the values of the stamps it covers.
     '''
     CREATE TABLE IF NOT EXISTS block_clock (
       block_id TEXT PRIMARY KEY,
@@ -48,7 +69,9 @@ class SyncSchema {
       position_stamp TEXT NOT NULL,
       type_stamp TEXT NOT NULL,
       content_stamp TEXT NOT NULL,
-      max_stamp TEXT NOT NULL
+      max_stamp TEXT NOT NULL,
+      dead INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL DEFAULT 0
     )''',
     'CREATE INDEX IF NOT EXISTS idx_block_clock_max ON block_clock(max_stamp)',
     'CREATE TABLE IF NOT EXISTS block_text '

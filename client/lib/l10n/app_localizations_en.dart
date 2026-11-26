@@ -937,6 +937,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyBeforeReplace => 'Before a replace all';
 
   @override
+  String get historyBeforeSync => 'Before a sync';
+
+  @override
   String get pin => 'Pin to the top';
 
   @override

@@ -148,7 +148,7 @@ class TrashService {
       '''
       WITH RECURSIVE subtree AS (
         SELECT id FROM block WHERE id = ?
-        UNION ALL
+        UNION
         SELECT b.id FROM block b INNER JOIN subtree s ON b.parent_id = s.id
       )
       SELECT b.* FROM block b JOIN subtree s ON s.id = b.id
