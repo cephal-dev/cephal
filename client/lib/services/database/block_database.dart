@@ -323,7 +323,8 @@ class BlockDatabase {
       'block',
       where: 'parent_id = ?',
       whereArgs: [noteId],
-      orderBy: '"order" ASC',
+      // Two devices can pick one order (sync design §4.2): the id decides.
+      orderBy: '"order" ASC, id ASC',
     );
 
     return result.map((row) {

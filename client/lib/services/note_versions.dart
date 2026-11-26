@@ -183,7 +183,14 @@ class NoteVersions {
         {'id': b.id, 'type': b.type.name, 'order': b.order, 'text': b.text},
     ]);
     final hash = _hash(json);
-    if (last.isNotEmpty && last.first['content_hash'] == hash) return false;
+    // The same content as the last version is not kept again, unless a
+    // forced version says why it was taken (before a replace all, a
+    // restore): the user looks for that label.
+    if (last.isNotEmpty &&
+        last.first['content_hash'] == hash &&
+        !(force && reason != reasonAuto)) {
+      return false;
+    }
 
     final title = blocks.first.text.trim();
     await db.insert('note_version', {

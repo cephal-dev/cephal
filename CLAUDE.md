@@ -131,6 +131,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - Link preview (FR-5.16): `widgets/link_preview.dart` (`LinkPreviewCard`, `LinkPreviewPopup` that follows the pointer, `LinkPreviewHover` for backlinks); `RichTextEditorState.linkAtPoint` finds the `[[link]]` under the mouse from the field's `RenderEditable`; on phones, "Preview the note" in the block's menu
   - Focus mode and counts (FR-3.27): `Editor._setFocusMode` (no bar, no panels, 720 px of text, full screen on desktop; F11, Ctrl/Cmd+Shift+Enter, Esc), counts by `utils/text_stats.dart`, also in the properties sheet
   - `widgets/link_search_overlay.dart` — `[[` autocomplete overlay (after `Title#`, the headings of that note); `block_search_overlay.dart` — `((` block search; `transclusion_card.dart` — a block that is only `((id))`, editable, edits the original
+  - Sync (design §5.7): `_onRemoteChanges` (`SyncEvents`) merges a change from another device into the open note in memory (`_rebase`: three-way text merge by `sync/text_merge.dart`, `RichTextEditorState.applyRemote` keeps fields and caret); `utils/block_orders.dart` gives new orders to as few blocks as possible
   - Undo / redo (FR-3.6): `note_history.dart` (`NoteHistory`, a `ChangeNotifier` owned by `editor.dart` for the bar's buttons) keeps snapshots of the note's blocks; `RichTextEditorState` reports changes in a microtask after each edit (`_observeSoon`), so that Enter's cut and new block are one step; `undo` / `redo` rebuild the blocks by id (`_restore`); Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y in `_onCommandKey`. Changes from elsewhere go through `_changeQuietly`; images / PDFs removed are deleted on dispose (`_releaseUnusedFiles`)
   - Find and replace (FR-3.23): `find_replace.dart` (matches, replace, pure text), `widgets/find_replace_bar.dart` (the bar, opened by Ctrl/Cmd+F or the search button of `editor.dart`); `RichTextEditorState.find` / `showFound` / `replaceFound` / `replaceAllFound` / `undoReplaceAll`; highlights drawn by `CustomTextController.setHighlights`; a replace all keeps a `before-replace` version first
   - Ctrl/Cmd+A (twice: text, then every block) and Ctrl/Cmd+C copy the note as Markdown; the key hook is `EditorBlock.onCommandKey`, handled in `RichTextEditor`, text built by `utils/markdown_exporter.dart`
@@ -209,7 +210,7 @@ See `TODO.md` for the full, requirement-by-requirement status. Order decided on 
 
 - Block IDs are stable UUIDs generated once at creation — never regenerate them
 - `EditorBlock` is a UI view, not a domain object — domain state lives in `BlockNode`
-- Persistence happens on navigation back (`_persistNote`), not yet on every keystroke
+- Persistence happens on navigation back and after a 2 s pause (`_persistNote`); a save writes only the blocks that differ from what the editor last loaded or saved (`_baseline`, sync design §5.7), so tests that change a node in memory must change the database too
 - The `order` field uses `double` to allow fractional ordering for drag-and-drop
 - Note titles are meant to be unique (FR-2.6); links are stored as `[[Title]]` text, so renaming a note must rewrite them (FR-5.5)
 - Spec and code are in English; the UI is French and English (see `lib/l10n/`), never hard-code a user-facing string

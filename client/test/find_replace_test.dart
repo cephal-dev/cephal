@@ -349,6 +349,16 @@ void main() {
             node = await _note(['one fish', 'two fish', '`fish` in code']),
       );
       node.children!.last.type = BlockType.code;
+      // The database holds the note as the editor opens it.
+      await tester.runAsync(() async {
+        final db = await BlockDatabase.instance.database;
+        await db.update(
+          'block',
+          {'type': BlockType.code.name},
+          where: 'id = ?',
+          whereArgs: [node.children!.last.id],
+        );
+      });
       await tester.pumpWidget(_app(Editor(node: node)));
       await _settle(tester);
 
