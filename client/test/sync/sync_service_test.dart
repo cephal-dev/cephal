@@ -1,0 +1,186 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/sync/net/device_identity.dart';
+import 'package:Cephal/sync/net/discovery.dart';
+import 'package:Cephal/sync/net/sync_peers.dart';
+import 'package:Cephal/sync/net/sync_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'sync_harness.dart';
+
+/// Two devices in one process, each with its database and its service,
+/// found through [LocalDiscovery], talking over loopback sockets.
+late Directory tmp;
+late Replica a;
+late Replica b;
+late SyncService sa;
+late SyncService sb;
+
+SyncService _service(Replica r, LocalNetwork network, String name) =>
+    SyncService(
+      database: () async => r.db,
+      keys: MemoryKeyStore(),
+      discovery: LocalDiscovery(network),
+      recoveredTitle: () => 'Recovered',
+      deviceName: () => name,
+      interval: const Duration(milliseconds: 200),
+    );
+
+Future<void> _until(
+  FutureOr<bool> Function() done, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (!await done()) {
+    if (DateTime.now().isAfter(end)) fail('timed out');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+}
+
+/// Pairs a and b, the user confirming on both.
+Future<void> _pairBoth() async {
+  await sa.openPairing();
+  await sb.openPairing();
+  await _until(() => sa.found.containsKey(sb.identity!.id));
+  final incoming = sb.incomingPairings.first;
+  final asked = await sa.pair(sa.found[sb.identity!.id]!);
+  final answered = await incoming;
+  expect(asked.code, answered.code);
+  expect(asked.deviceName, 'phone');
+  expect(answered.deviceName, 'computer');
+  final both = await Future.wait([asked.answer(true), answered.answer(true)]);
+  expect(both, [true, true]);
+}
+
+void main() {
+  sqfliteFfiInit();
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    tmp = await Directory.systemTemp.createTemp('cephal_service_');
+    AttachmentStore.instance = AttachmentStore(p.join(tmp.path, 'app'));
+    a = await Replica.open(tmp, 'a');
+    b = await Replica.open(tmp, 'b');
+    final network = LocalNetwork();
+    sa = _service(a, network, 'computer');
+    sb = _service(b, network, 'phone');
+  });
+
+  tearDown(() async {
+    await sa.stop();
+    await sb.stop();
+    await a.db.close();
+    await b.db.close();
+    BlockDatabase.useDatabaseForTesting(null);
+    await tmp.delete(recursive: true);
+  });
+
+  test('addresses are tried IPv4 first, and a link-local IPv6 address '
+      'with no interface on each interface', () async {
+    final hosts = await SyncService.candidates([
+      'fe80::1',
+      '192.168.1.20',
+      '2001:db8::5',
+      'fe80::2%eth0',
+    ]);
+    expect(hosts.take(3), ['192.168.1.20', '2001:db8::5', 'fe80::2%eth0']);
+    expect(hosts.skip(3).every((h) => h.startsWith('fe80::1%')), isTrue);
+  });
+
+  test('nothing runs while no device is paired', () async {
+    await sa.startIfPaired();
+    expect(sa.running, isFalse);
+    await sa.openPairing();
+    expect(sa.running, isTrue);
+    await sa.closePairing();
+    expect(sa.running, isFalse);
+  });
+
+  test('pairing, confirmed on both, turns sync on and brings the two '
+      'workspaces together', () async {
+    await a.note('n', 'From the computer', ['one']);
+    await b.note('m', 'From the phone', ['two']);
+    await _pairBoth();
+    expect(await a.recorder.enabled, isTrue);
+    expect(await b.recorder.enabled, isTrue);
+    expect((await SyncPeers(a.db).all()).single.name, 'phone');
+    expect((await SyncPeers(b.db).all()).single.name, 'computer');
+
+    // The first session follows the pairing.
+    await _until(() async => await b.exists('n') && await a.exists('m'));
+    await _until(
+      () async => (await SyncPeers(a.db).all()).single.lastSync != null,
+    );
+    await settle([a, b]);
+    await expectConverged([a, b]);
+  });
+
+  test('a refusal on either side pairs nothing', () async {
+    await sa.openPairing();
+    await sb.openPairing();
+    await _until(() => sa.found.containsKey(sb.identity!.id));
+    final incoming = sb.incomingPairings.first;
+    final asked = await sa.pair(sa.found[sb.identity!.id]!);
+    final answered = await incoming;
+    final both = await Future.wait([
+      asked.answer(true),
+      answered.answer(false),
+    ]);
+    expect(both, [false, false]);
+    expect(await SyncPeers(a.db).isEmpty(), isTrue);
+    expect(await SyncPeers(b.db).isEmpty(), isTrue);
+  });
+
+  test('a device whose pairing screen is closed cannot be paired', () async {
+    await sa.openPairing();
+    await sb.openPairing();
+    await _until(() => sa.found.containsKey(sb.identity!.id));
+    sb.pairingOpen = false;
+    await expectLater(sa.pair(sa.found[sb.identity!.id]!), throwsA(anything));
+  });
+
+  test('a change made later reaches the other device by itself', () async {
+    await a.note('n', 'Plan', ['one']);
+    await _pairBoth();
+    await _until(() async => await b.exists('n'));
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    await a.setText('n-1', 'one, edited later');
+    // The periodic check sees the change waiting and syncs.
+    await _until(() async => await b.text('n-1') == 'one, edited later');
+    await b.setText('n-1', 'one, edited on the phone');
+    await _until(() async => await a.text('n-1') == 'one, edited on the phone');
+  });
+
+  test('a forgotten device is refused', () async {
+    await a.note('n', 'Plan', ['one']);
+    await _pairBoth();
+    await _until(() async => await b.exists('n'));
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    await sb.forget(sa.identity!.id);
+    await a.setText('n-1', 'not for b');
+    await sa.syncNow();
+    // A session the periodic check started may still be failing.
+    await _until(
+      () async => (await SyncPeers(a.db).all()).single.lastError != null,
+    );
+    expect(await b.text('n-1'), 'one');
+  });
+
+  test('after a restart, the paired devices sync again', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    await sa.stop();
+    await sb.stop();
+    await a.note('n', 'Written while apart', ['one']);
+    await sa.startIfPaired();
+    await sb.startIfPaired();
+    expect(sa.running && sb.running, isTrue);
+    await _until(() async => await b.exists('n'));
+  });
+}

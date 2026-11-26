@@ -3,6 +3,7 @@ import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/semantic_settings.dart';
+import 'package:Cephal/components/sync_devices_page.dart';
 import 'package:Cephal/components/spell_settings.dart';
 import 'package:Cephal/components/shortcuts_help.dart';
 import 'package:Cephal/components/tasks_page.dart';
@@ -176,6 +177,11 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       value: 'spell',
       child: Text(l10n.spellCheckTitle),
     ),
+    PopupMenuItem(
+      key: const ValueKey('sync-settings'),
+      value: 'sync',
+      child: Text(l10n.syncMenu),
+    ),
     const PopupMenuDivider(),
     PopupMenuItem(
       key: const ValueKey('shortcuts-help'),
@@ -199,6 +205,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     }
     if (value == 'spell') {
       SpellSettings.show(context);
+      return;
+    }
+    if (value == 'sync') {
+      SyncDevicesPage.show(context);
       return;
     }
     if (value == 'shortcuts') {

@@ -557,5 +557,61 @@
   "spellLanguageEs": "Spanish",
   "spellLanguageIt": "Italian",
   "spellLanguageMissing": "not on this device",
-  "shortcutLinkPreview": "Preview a link at once (hold while pointing)"
+  "shortcutLinkPreview": "Preview a link at once (hold while pointing)",
+  "syncMenu": "Devices and sync…",
+  "syncTitle": "Devices and sync",
+  "syncIntro": "Your devices keep the same notes, over the local network, with no server and no account. Open this page on the other device too: both must be on the same network.",
+  "syncThisDevice": "This device",
+  "syncPairedDevices": "Paired devices",
+  "syncNoPaired": "No device paired yet.",
+  "syncNearby": "Devices nearby",
+  "syncLooking": "Looking for devices on this network…",
+  "syncPair": "Pair",
+  "syncNow": "Sync now",
+  "syncLast": "Last sync: {time}",
+  "@syncLast": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "syncNever": "Never synced",
+  "syncRunning": "Syncing…",
+  "syncOnNetwork": "On this network",
+  "syncOffNetwork": "Not on this network",
+  "syncLastError": "Last error: {error}",
+  "@syncLastError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "syncForget": "Forget this device",
+  "syncForgetConfirm": "Forget {name}? The two devices stop syncing until you pair them again.",
+  "@syncForgetConfirm": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "syncPairTitle": "Pair with {name}",
+  "@syncPairTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "syncPairCheck": "Check that the other device shows the same code, then confirm on both.",
+  "syncCodesMatch": "The codes match",
+  "syncPairWaiting": "Waiting for the other device…",
+  "syncPairDone": "Paired with {name}",
+  "@syncPairDone": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "syncPairFailed": "Pairing did not complete.",
+  "syncCannotStart": "Sync could not start: {error}",
+  "@syncCannotStart": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "syncRecovered": "Recovered blocks"
 }

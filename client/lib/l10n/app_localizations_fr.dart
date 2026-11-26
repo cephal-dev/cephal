@@ -1512,4 +1512,96 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get shortcutLinkPreview =>
       'Aperçu immédiat d\'un lien (en le survolant)';
+
+  @override
+  String get syncMenu => 'Appareils et synchronisation…';
+
+  @override
+  String get syncTitle => 'Appareils et synchronisation';
+
+  @override
+  String get syncIntro =>
+      'Tes appareils gardent les mêmes notes, par le réseau local, sans serveur ni compte. Ouvre aussi cette page sur l\'autre appareil : les deux doivent être sur le même réseau.';
+
+  @override
+  String get syncThisDevice => 'Cet appareil';
+
+  @override
+  String get syncPairedDevices => 'Appareils appairés';
+
+  @override
+  String get syncNoPaired => 'Aucun appareil appairé pour l\'instant.';
+
+  @override
+  String get syncNearby => 'Appareils à proximité';
+
+  @override
+  String get syncLooking => 'Recherche d\'appareils sur ce réseau…';
+
+  @override
+  String get syncPair => 'Appairer';
+
+  @override
+  String get syncNow => 'Synchroniser maintenant';
+
+  @override
+  String syncLast(String time) {
+    return 'Dernière synchronisation : $time';
+  }
+
+  @override
+  String get syncNever => 'Jamais synchronisé';
+
+  @override
+  String get syncRunning => 'Synchronisation…';
+
+  @override
+  String get syncOnNetwork => 'Sur ce réseau';
+
+  @override
+  String get syncOffNetwork => 'Absent de ce réseau';
+
+  @override
+  String syncLastError(String error) {
+    return 'Dernière erreur : $error';
+  }
+
+  @override
+  String get syncForget => 'Oublier cet appareil';
+
+  @override
+  String syncForgetConfirm(String name) {
+    return 'Oublier $name ? Les deux appareils ne se synchronisent plus jusqu\'à un nouvel appairage.';
+  }
+
+  @override
+  String syncPairTitle(String name) {
+    return 'Appairer avec $name';
+  }
+
+  @override
+  String get syncPairCheck =>
+      'Vérifie que l\'autre appareil affiche le même code, puis confirme sur les deux.';
+
+  @override
+  String get syncCodesMatch => 'Les codes correspondent';
+
+  @override
+  String get syncPairWaiting => 'En attente de l\'autre appareil…';
+
+  @override
+  String syncPairDone(String name) {
+    return 'Appairé avec $name';
+  }
+
+  @override
+  String get syncPairFailed => 'L\'appairage n\'a pas abouti.';
+
+  @override
+  String syncCannotStart(String error) {
+    return 'La synchronisation n\'a pas pu démarrer : $error';
+  }
+
+  @override
+  String get syncRecovered => 'Blocs récupérés';
 }

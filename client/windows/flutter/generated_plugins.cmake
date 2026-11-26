@@ -3,7 +3,9 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  bonsoir_windows
   desktop_drop
+  flutter_secure_storage_windows
   flutter_timezone
   screen_retriever_windows
   syncfusion_pdfviewer_windows

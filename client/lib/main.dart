@@ -15,6 +15,9 @@ import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
+import 'package:Cephal/sync/net/device_identity.dart';
+import 'package:Cephal/sync/net/discovery.dart';
+import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:Cephal/theme/theme_config.dart';
 import 'package:Cephal/theme/theme_provider.dart';
 
@@ -77,6 +80,21 @@ Future<void> main() async {
   final semantic = SemanticIndex.instance;
   semantic.init().catchError((Object e) {
     debugPrint('Semantic index start failed: $e');
+  });
+  // Sync (FR-12.x): runs only once a device is paired; the pairing screen
+  // starts it otherwise.
+  final sync = SyncService(
+    database: () => BlockDatabase.instance.database,
+    keys: SecureKeyStore(await getDatabasesPath()),
+    discovery: BonsoirNetworkDiscovery(),
+    recoveredTitle:
+        () =>
+            lookupAppLocalizations(currentLocale(localeProvider)).syncRecovered,
+    deviceName: () => DeviceIdentity.defaultName,
+  );
+  SyncService.instance = sync;
+  sync.startIfPaired().catchError((Object e) {
+    debugPrint('Sync start failed: $e');
   });
   // The licences of the spell check dictionaries shipped (FR-3.25).
   LicenseRegistry.addLicense(_dictionaryLicences);

@@ -59,6 +59,9 @@ dependencies:
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
   window_manager: ^0.5.1
+  bonsoir: ^7.1.5
+  cryptography: ^2.9.0
+  flutter_secure_storage: ^10.3.4
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
