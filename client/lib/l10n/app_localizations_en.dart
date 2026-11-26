@@ -1383,4 +1383,121 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dropOtherNote => 'Another note…';
+
+  @override
+  String get outlineTitle => 'Outline';
+
+  @override
+  String get outlineTooltip => 'Outline of the note';
+
+  @override
+  String get focusModeTooltip => 'Focus mode (F11)';
+
+  @override
+  String get focusModeExit => 'Leave focus mode (Esc)';
+
+  @override
+  String statsWords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count words',
+      one: '1 word',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsCharacters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count characters',
+      one: '1 character',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsReading(int minutes) {
+    return '$minutes min read';
+  }
+
+  @override
+  String statsSelection(String stats) {
+    return 'Selection: $stats';
+  }
+
+  @override
+  String get linkPreviewOpen => 'Open';
+
+  @override
+  String get linkPreviewEmpty => 'This note is empty.';
+
+  @override
+  String linkPreviewHeadingMissing(String heading) {
+    return 'The heading “$heading” is no longer in this note.';
+  }
+
+  @override
+  String get linkPreviewNotFound => 'No note has this title yet.';
+
+  @override
+  String linkHeadingsOf(String title) {
+    return 'Headings of $title';
+  }
+
+  @override
+  String get linkNoHeadings => 'No heading matches';
+
+  @override
+  String get shortcutFocusMode => 'Focus mode';
+
+  @override
+  String get linkPreviewAction => 'Preview the note';
+
+  @override
+  String get spellAddToDictionary => 'Add to dictionary';
+
+  @override
+  String get spellCheckTitle => 'Spell check';
+
+  @override
+  String get spellCheckEnable => 'Check spelling';
+
+  @override
+  String get spellCheckLanguagesHint =>
+      'A word known in any of these languages is correct.';
+
+  @override
+  String get spellCheckUnavailable =>
+      'No spell checker or dictionary was found on this device.';
+
+  @override
+  String get spellCheckPersonal => 'Personal dictionary';
+
+  @override
+  String get spellCheckPersonalEmpty => 'No word added yet.';
+
+  @override
+  String get spellLanguageFr => 'French';
+
+  @override
+  String get spellLanguageEn => 'English';
+
+  @override
+  String get spellLanguageDe => 'German';
+
+  @override
+  String get spellLanguageEs => 'Spanish';
+
+  @override
+  String get spellLanguageIt => 'Italian';
+
+  @override
+  String get spellLanguageMissing => 'not on this device';
+
+  @override
+  String get shortcutLinkPreview =>
+      'Preview a link at once (hold while pointing)';
 }

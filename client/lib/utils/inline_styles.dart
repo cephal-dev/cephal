@@ -168,6 +168,20 @@ class InlineStyles {
     return spans;
   }
 
+  /// [text] without its markers, as it reads: `**Plan** [doc](https://x)`
+  /// gives `Plan doc`. Used where a heading is shown or compared (FR-4.13,
+  /// FR-5.15).
+  static String plain(String text) {
+    final spans = parse(text);
+    if (spans.isEmpty) return text;
+    final buffer = StringBuffer();
+    for (var i = 0; i < text.length; i++) {
+      if (spans.any((s) => s.isMarker(i))) continue;
+      buffer.write(text[i]);
+    }
+    return buffer.toString();
+  }
+
   static const bold = '**';
   static const italic = '*';
   static const code = '`';

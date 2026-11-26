@@ -46,11 +46,33 @@ class BlockParser {
       _tokens(_linkPattern, text);
 
   /// Note titles referenced by `[[...]]` in [text], trimmed, in order, with
-  /// duplicates preserved. Empty titles are skipped.
+  /// duplicates preserved. Empty titles are skipped. A link to a heading
+  /// (`[[Note#Heading]]`, FR-5.15) gives the title of its note.
   static List<String> extractLinkTitles(String text) =>
-      parseLinks(
-        text,
-      ).map((t) => t.value.trim()).where((t) => t.isNotEmpty).toList();
+      parseLinks(text)
+          .map((t) => splitLink(t.value).title)
+          .where((t) => t.isNotEmpty)
+          .toList();
+
+  /// The `#` that starts the heading of a link: the last one with something
+  /// other than a space on both sides, so that `C#`, `Issue #12` or
+  /// `C# tips` stay plain titles.
+  static final _headingMark = RegExp(r'(?<=\S)#(?=\S)');
+
+  /// The note and the heading of the inside of a `[[...]]` (FR-5.15):
+  /// `Note#Heading` gives `Note` and `Heading`, `Note` gives no heading.
+  /// Both are trimmed.
+  static ({String title, String? heading}) splitLink(String raw) {
+    final marks = _headingMark.allMatches(raw).toList();
+    if (marks.isEmpty) return (title: raw.trim(), heading: null);
+    final at = marks.last.start;
+    final title = raw.substring(0, at).trim();
+    final heading = raw.substring(at + 1).trim();
+    if (title.isEmpty || heading.isEmpty) {
+      return (title: raw.trim(), heading: null);
+    }
+    return (title: title, heading: heading);
+  }
 
   /// The title of the `[[...]]` span that contains [offset], or null.
   static String? linkTitleAtOffset(String text, int offset) {
@@ -236,11 +258,19 @@ class BlockParser {
   }
 
   /// Returns [text] with every `[[oldTitle]]` replaced by `[[newTitle]]`
-  /// (titles compared case-insensitively, ignoring surrounding spaces).
+  /// (titles compared case-insensitively, ignoring surrounding spaces). A link
+  /// to a heading of the note keeps its heading: `[[Old#Plan]]` becomes
+  /// `[[New#Plan]]` (FR-5.15).
   static String renameLink(String text, String oldTitle, String newTitle) {
     final old = oldTitle.trim().toLowerCase();
     return text.replaceAllMapped(_linkPattern, (m) {
-      return m.group(1)!.trim().toLowerCase() == old ? '[[$newTitle]]' : m[0]!;
+      final raw = m.group(1)!;
+      if (raw.trim().toLowerCase() == old) return '[[$newTitle]]';
+      final (:title, :heading) = splitLink(raw);
+      if (heading != null && title.toLowerCase() == old) {
+        return '[[$newTitle#$heading]]';
+      }
+      return m[0]!;
     });
   }
 

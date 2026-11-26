@@ -78,6 +78,12 @@ class EditorBlock {
   /// Called when the user taps a [[Note Title]] rendered link.
   final Future<void> Function(String noteTitle)? onLinkTapped;
 
+  /// The mouse moves over the text at [global] (a link preview, FR-5.16).
+  final void Function(EditorBlock self, Offset global)? onPointerHover;
+
+  /// The mouse left the text.
+  final void Function(EditorBlock self)? onPointerExit;
+
   /// Called when the cursor is right after `#partial`; [hashOffset] is the
   /// index of the `#` in the text.
   final void Function(EditorBlock self, String partialTag, int hashOffset)?
@@ -156,6 +162,8 @@ class EditorBlock {
     this.onLinkSearchStarted,
     this.onLinkSearchEnded,
     this.onLinkTapped,
+    this.onPointerHover,
+    this.onPointerExit,
     this.onContentChanged,
     this.onContextMenuItems,
     this.onTagSearchStarted,

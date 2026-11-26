@@ -22,6 +22,7 @@ flutter analyze                 # lint
 flutter test                    # unit tests
 dart run flutter_launcher_icons # regenerate icons (flutter_launcher_icons.yaml)
 dart run flutter_native_splash:create  # regenerate splash (flutter_native_splash.yaml)
+dart run tool/fetch_dictionaries.dart  # Hunspell dictionaries for spell check on Linux (assets/dictionaries/, not in git)
 ```
 
 ### Go Server (skeleton, not integrated)
@@ -93,12 +94,15 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `template_service.dart` — templates (FR-6.7): notes of the `Templates` folder (`system = templates`); `createNote` copies blocks and user properties into a new note, `applyIn` fills `{{date}}` / `{{time}}` / `{{title}}`, also used by the daily note (template in `shared_preferences`); `templateTreeSql` keeps template to-dos out of `TaskService` and `TaskReminders`; UI `components/template_picker.dart` (page button of the FAB, settings menu)
   - `database/property_search.dart` — searchable properties (FR-2.9): `PropertySearch.noteIds` for the `key:value` filters (`models/property_filter.dart`) of the home search bar, `keys` / `existingKey` / `values` for suggestions; internal keys and template notes left out. `HomeStateManager` keeps the filters next to the tag filters
   - `database/note_aliases.dart` — aliases (FR-6.8): `NoteTitles.findNoteByTitle` and `LinkDatabase.getNoteIdsByTitles` resolve them, so titles and aliases share one name space; UI `components/note_properties_sheet.dart` (sliders button of the editor), which also edits the user's properties (FR-2.9)
+  - `note_sections.dart` — the headings and the blocks under a heading of a saved note: links to a heading (FR-5.15) and previews (FR-5.16)
+  - `full_screen.dart` — full screen on desktop (`window_manager`) for the focus mode (FR-3.27)
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
 - **`client/lib/graph/`** — graph views (FR-8.x), drawn by the app, no library
   - `graph_model.dart` (`NoteGraph`, `GraphNode` note or tag, id `tag:<tag>` for tags; `GraphEdge` link / reference / tag), `graph_service.dart` (`GraphService.local`: links and references walked both ways, one or two levels, tags shown but not walked; `GraphService.global` with `GraphFilter`, sampled above `sampleSize` (500) nodes, templates left out). Both work in SQLite in temporary `graph_*` tables inside one transaction, with `CROSS JOIN` to fix the join order (temporary tables have no statistics); only the nodes drawn come back to Dart
   - `force_layout.dart` — `ForceLayout.run` (Fruchterman–Reingold, deterministic, a fixed centre, starts from the previous places), `compute` runs it in an isolate (FR-8.5); `graph_parts.dart` — `layoutInputFor`, the kind chips and the selection card
   - `graph_view.dart` — `GraphView` (custom painter, pan / pinch / wheel zoom, tap to select, hover, animated moves; `GraphViewState.screenPositionOf` for tests); `local_graph_page.dart` — `LocalGraphPage`, opened by the hub button of the editor; `global_graph_page.dart` — `GlobalGraphPage` (filters, sampled count), opened from the home menu and the sidebar; tests pass `layout:` to run the layout inline
+- **`client/lib/spell/`** — spell check (FR-3.25): `spell_checker.dart` (`SpellChecker.instance`: every chosen language at once, a word known in any is correct; personal dictionary and settings in `shared_preferences`; `useForTesting`), `spell_words.dart` (the words checked: not code, links, tags, references, URLs, words with digits; French elisions and hyphens), one `SpellBackend` per platform: `hunspell_backend.dart` (Linux, FFI to the system's `libhunspell` in a background isolate, dictionaries from `assets/dictionaries/` then `/usr/share/hunspell`, `CEPHAL_DICT_DIR` for tests), `channel_backend.dart` (macOS `NSSpellChecker` in `macos/Runner/MainFlutterWindow.swift`, Windows `ISpellChecker` in `windows/runner/spell_check_channel.cpp`, channel `cephal/spellcheck`), `mobile_backend.dart` (Android / iOS through Flutter's spell check channel). The editor draws the mistakes itself (`CustomTextController.misspelled`, wavy line): Flutter's `spellCheckConfiguration` would draw the text without the inline styles. Corrections and "Add to dictionary" are in the block's menu; settings in `components/spell_settings.dart`. Widget tests get no checker unless they set one
 - **`client/lib/semantic/`** — semantic search (FR-7.8 to FR-7.14), off by default
   - `bert.dart` (bge-micro forward pass in plain Dart, SIMD, checked equal to onnxruntime), `safetensors.dart` (weights, F16 / F32), `wordpiece.dart` (BERT uncased tokenizer), `semantic_text.dart` (text as the model reads it)
   - `embedder.dart` — `LocalEmbedder` (same isolate, tests and tools) and `IsolateEmbedder` (the app: a long-lived background isolate)
@@ -117,7 +121,10 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `blocks/` — per-type renderers: `text`, `bookmark` (`AnyLinkPreview`), `image`, `document` (PDF card), and the `block` dispatcher
   - Autocomplete overlays (`[[`, `((`, `#`, `/`) live in an `OverlayEntry` wrapped in a `TextFieldTapRegion` (a click on them does not unfocus the field) and close when their block loses the focus (`_closeOverlaysOf`); inserting a link / reference / tag also replaces the rest of the word or `[[..]]` after the cursor
   - Moving blocks (FR-3.4, FR-3.19): Ctrl/Cmd+Shift or Alt+Shift with an arrow (`RichTextEditorState.moveBlock`); dragging a block by its handle shows `widgets/block_drop_targets.dart` (`BlockDropOverlay` over the editor body, `BlockDragController` told by the list's `onReorderStart` / `onReorderEnd`): dropped on a note, the page moves it with `RefactoringService.moveBlocks`
-  - `widgets/link_search_overlay.dart` — `[[` autocomplete overlay; `block_search_overlay.dart` — `((` block search; `transclusion_card.dart` — a block that is only `((id))`, editable, edits the original
+  - Outline (FR-4.13): `note_outline.dart` (`NoteOutline`, a `ChangeNotifier` owned by `editor.dart`, kept up to date by `RichTextEditorState`: headings, the one above a reading line); `components/note_outline_panel.dart` (side panel from `NoteOutlinePanel.sideMinWidth`, a sheet from the bar below). `RichTextEditorState.scrollToBlock` brings a block to the top; `Editor` takes `scrollToBlockId` (references, backlinks) and `scrollToHeading` (`[[Note#Heading]]`, FR-5.15, split by `BlockParser.splitLink`; a missing heading is drawn with a dashed red line, `CustomTextController.brokenHeadingLinks`)
+  - Link preview (FR-5.16): `widgets/link_preview.dart` (`LinkPreviewCard`, `LinkPreviewPopup` that follows the pointer, `LinkPreviewHover` for backlinks); `RichTextEditorState.linkAtPoint` finds the `[[link]]` under the mouse from the field's `RenderEditable`; on phones, "Preview the note" in the block's menu
+  - Focus mode and counts (FR-3.27): `Editor._setFocusMode` (no bar, no panels, 720 px of text, full screen on desktop; F11, Ctrl/Cmd+Shift+Enter, Esc), counts by `utils/text_stats.dart`, also in the properties sheet
+  - `widgets/link_search_overlay.dart` — `[[` autocomplete overlay (after `Title#`, the headings of that note); `block_search_overlay.dart` — `((` block search; `transclusion_card.dart` — a block that is only `((id))`, editable, edits the original
   - Undo / redo (FR-3.6): `note_history.dart` (`NoteHistory`, a `ChangeNotifier` owned by `editor.dart` for the bar's buttons) keeps snapshots of the note's blocks; `RichTextEditorState` reports changes in a microtask after each edit (`_observeSoon`), so that Enter's cut and new block are one step; `undo` / `redo` rebuild the blocks by id (`_restore`); Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y in `_onCommandKey`. Changes from elsewhere go through `_changeQuietly`; images / PDFs removed are deleted on dispose (`_releaseUnusedFiles`)
   - Find and replace (FR-3.23): `find_replace.dart` (matches, replace, pure text), `widgets/find_replace_bar.dart` (the bar, opened by Ctrl/Cmd+F or the search button of `editor.dart`); `RichTextEditorState.find` / `showFound` / `replaceFound` / `replaceAllFound` / `undoReplaceAll`; highlights drawn by `CustomTextController.setHighlights`; a replace all keeps a `before-replace` version first
   - Ctrl/Cmd+A (twice: text, then every block) and Ctrl/Cmd+C copy the note as Markdown; the key hook is `EditorBlock.onCommandKey`, handled in `RichTextEditor`, text built by `utils/markdown_exporter.dart`
@@ -161,7 +168,8 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `quick_actions` — app-icon shortcut "New note" (quick capture)
 - `flutter_local_notifications` (19.5) + `timezone` + `flutter_timezone` — task reminders (FR-3.22)
 - `syncfusion_flutter_pdf` — PDF text extraction
-- `crypto` — SHA-256 of the downloaded embedding model
+- `crypto` — SHA-256 of the downloaded embedding model and of the fetched dictionaries
+- `window_manager` (0.5) — full screen of the focus mode on desktop
 - `google_mlkit_text_recognition` — OCR on Android/iOS
 
 ### State Management
@@ -187,7 +195,7 @@ Migrations are additive.
 
 ## Roadmap
 
-See `TODO.md` for the full, requirement-by-requirement status. Order decided on 2026-11-23: data safety (trash, automatic backup, version history), tasks, comfort (find and replace, pins, daily note, aliases), finish export / import, graph views, semantic search, CRDT then P2P sync. Protection (app lock) was postponed to later on 2026-11-25. On 2026-11-25 new features were specified (FR-3.25 to 3.27, FR-4.12 to 4.14, FR-5.15, FR-5.16, FR-7.15 to 7.17, FR-9.9 to 9.12): the writing-comfort ones come before sync, the rest after (`TODO.md` §0); the sync design is accepted in `docs/SYNC_DESIGN.md`.
+See `TODO.md` for the full, requirement-by-requirement status. Order decided on 2026-11-23: data safety (trash, automatic backup, version history), tasks, comfort (find and replace, pins, daily note, aliases), finish export / import, graph views, semantic search, CRDT then P2P sync. Protection (app lock) was postponed to later on 2026-11-25. The writing-comfort items (FR-3.25 to FR-3.27, FR-4.13, FR-5.15, FR-5.16) are done; next is the sync. On 2026-11-25 new features were specified (FR-3.25 to 3.27, FR-4.12 to 4.14, FR-5.15, FR-5.16, FR-7.15 to 7.17, FR-9.9 to 9.12): the writing-comfort ones come before sync, the rest after (`TODO.md` §0); the sync design is accepted in `docs/SYNC_DESIGN.md`.
 
 ## Important Conventions
 

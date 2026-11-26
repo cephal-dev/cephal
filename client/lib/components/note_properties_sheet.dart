@@ -2,23 +2,30 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_aliases.dart';
+import 'package:Cephal/utils/text_stats.dart';
 import 'package:flutter/material.dart';
 
 /// The property panel of a note (FR-2.9): its aliases (FR-6.8) and the
 /// key / value properties the user gave it. Every change is saved at once.
 class NotePropertiesSheet extends StatefulWidget {
-  const NotePropertiesSheet({super.key, required this.noteId});
+  const NotePropertiesSheet({super.key, required this.noteId, this.stats});
 
   final String noteId;
 
+  /// The counts of the note (FR-3.27), shown at the top when given.
+  final TextStats? stats;
+
   /// Shows the panel of [noteId] as a bottom sheet; completes when it closes.
-  static Future<void> show(BuildContext context, String noteId) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => NotePropertiesSheet(noteId: noteId),
-      );
+  static Future<void> show(
+    BuildContext context,
+    String noteId, {
+    TextStats? stats,
+  }) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => NotePropertiesSheet(noteId: noteId, stats: stats),
+  );
 
   @override
   State<NotePropertiesSheet> createState() => _NotePropertiesSheetState();
@@ -161,6 +168,16 @@ class _NotePropertiesSheetState extends State<NotePropertiesSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.stats != null) ...[
+                Text(
+                  statsLine(l10n, widget.stats!),
+                  key: const ValueKey('note-stats'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               Text(l10n.aliasesTitle, style: theme.textTheme.titleMedium),
               const SizedBox(height: 4),
               Text(l10n.aliasesHint, style: theme.textTheme.bodySmall),
@@ -387,3 +404,10 @@ class _PropertyDialogState extends State<_PropertyDialog> {
     );
   }
 }
+
+/// "120 words · 640 characters · 1 min read" (FR-3.27).
+String statsLine(AppLocalizations l10n, TextStats stats) => [
+  l10n.statsWords(stats.words),
+  l10n.statsCharacters(stats.characters),
+  if (stats.words > 0) l10n.statsReading(stats.readingMinutes),
+].join(' · ');

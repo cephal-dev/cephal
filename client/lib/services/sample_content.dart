@@ -312,6 +312,29 @@ class SampleContent {
               'l\'y déplacer.',
         ),
       ),
+      (BlockType.heading2, t('Writing comfort', 'Confort d\'écriture')),
+      (
+        BlockType.paragraph,
+        t(
+          'A note with three headings or more has an outline, beside it on a '
+              'wide window, from the list button on a phone. A link can lead to '
+              'a heading, like [[${titles.welcome}#Blocks]]: type # after the '
+              'title in the [[ menu. Rest '
+              'the pointer on a link to preview it. F11 or the target button '
+              'starts the focus mode, with the word count; Esc leaves it. '
+              'Spelling mistakes get a wavy line: right click (long press) '
+              'for corrections, in French and English at once.',
+          'Une note de trois titres ou plus a un plan, à côté sur une grande '
+              'fenêtre, par le bouton liste sur téléphone. Un lien peut mener à '
+              'un titre, comme [[${titles.welcome}#Les blocs]] : tape # après '
+              'le nom dans le menu [[. Laisse le '
+              'pointeur sur un lien pour en voir un aperçu. F11 ou le bouton '
+              'cible lance le mode concentration, avec le nombre de mots ; '
+              'Échap en sort. Les fautes sont soulignées d\'une vague : clic '
+              'droit (appui long) pour les corrections, en français et en '
+              'anglais à la fois.',
+        ),
+      ),
       (BlockType.heading2, t('Undo and redo', 'Annuler et rétablir')),
       (
         BlockType.paragraph,

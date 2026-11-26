@@ -1,3 +1,4 @@
+import 'package:Cephal/editor/widgets/link_preview.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/backlink.dart';
 import 'package:Cephal/services/database/link_database.dart';
@@ -10,7 +11,9 @@ import 'package:flutter/material.dart';
 class BacklinksPanel extends StatefulWidget {
   final String noteId;
   final String noteTitle;
-  final void Function(String noteId) onOpenNote;
+
+  /// Opens a note, scrolled to [blockId] when given (FR-5.13).
+  final void Function(String noteId, {String? blockId}) onOpenNote;
 
   const BacklinksPanel({
     super.key,
@@ -108,6 +111,27 @@ class _BacklinksPanelState extends State<BacklinksPanel> {
     final backlink = backlinks[i];
     final showTitle =
         i == 0 || backlinks[i - 1].sourceNoteId != backlink.sourceNoteId;
+    void open() => widget.onOpenNote(
+      backlink.sourceNoteId,
+      blockId: backlink.sourceBlockId,
+    );
+    return LinkPreviewHover(
+      target: LinkPreviewTarget.note(
+        backlink.sourceNoteId,
+        blockId: backlink.sourceBlockId,
+      ),
+      onOpen: open,
+      child: _listTile(theme, backlink, showTitle, canLink, open),
+    );
+  }
+
+  Widget _listTile(
+    ThemeData theme,
+    Backlink backlink,
+    bool showTitle,
+    bool canLink,
+    VoidCallback open,
+  ) {
     return ListTile(
       dense: true,
       title:
@@ -133,7 +157,7 @@ class _BacklinksPanelState extends State<BacklinksPanel> {
                 child: Text(AppLocalizations.of(context).link),
               )
               : null,
-      onTap: () => widget.onOpenNote(backlink.sourceNoteId),
+      onTap: open,
     );
   }
 }

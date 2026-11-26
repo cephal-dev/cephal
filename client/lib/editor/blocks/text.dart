@@ -138,7 +138,14 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
               : isQuote
               ? const EdgeInsets.only(left: 12)
               : EdgeInsets.zero,
-      child: field,
+      // A link previews its note when the pointer rests on it (FR-5.16).
+      child: MouseRegion(
+        onHover:
+            (event) =>
+                editorBlock.onPointerHover?.call(editorBlock, event.position),
+        onExit: (_) => editorBlock.onPointerExit?.call(editorBlock),
+        child: field,
+      ),
     ),
   );
 }

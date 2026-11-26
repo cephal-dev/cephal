@@ -34,6 +34,11 @@ class ShortcutsHelp extends StatelessWidget {
       ('${keys([cmd, 'Z'])}  ·  ${keys([cmd, shift, 'Z'])}', l10n.shortcutUndo),
       (keys([cmd, 'B / I / E']), l10n.shortcutStyles),
       (keys([cmd, shift, 'X / H']), l10n.shortcutStrikeHighlight),
+      (
+        '${keys(['F11'])}  ·  ${keys([cmd, shift, '⏎'])}',
+        l10n.shortcutFocusMode,
+      ),
+      (keys([cmd]), l10n.shortcutLinkPreview),
       ('${keys([cmd, 'A'])} ×2, ${keys([cmd, 'C'])}', l10n.shortcutSelectAll),
     ];
     final theme = Theme.of(context);

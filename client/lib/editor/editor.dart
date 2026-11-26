@@ -28,6 +28,10 @@ import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/graph/local_graph_page.dart';
 import 'package:Cephal/components/note_switcher.dart';
+import 'package:Cephal/components/note_outline_panel.dart';
+import 'package:Cephal/editor/note_outline.dart';
+import 'package:Cephal/services/full_screen.dart';
+import 'package:Cephal/utils/text_stats.dart';
 import 'package:Cephal/editor/widgets/block_drop_targets.dart';
 
 import 'dart:async';
@@ -38,7 +42,19 @@ import 'package:flutter/services.dart';
 class Editor extends StatefulWidget {
   final BlockNode node;
 
-  const Editor({super.key, required this.node});
+  /// A block to scroll to once the note is open (FR-5.13).
+  final String? scrollToBlockId;
+
+  /// The heading of a `[[Note#Heading]]` link to scroll to once the note is
+  /// open (FR-5.15). A heading that is gone leaves the note at its top.
+  final String? scrollToHeading;
+
+  const Editor({
+    super.key,
+    required this.node,
+    this.scrollToBlockId,
+    this.scrollToHeading,
+  });
 
   @override
   State<Editor> createState() => _EditorState();
@@ -82,6 +98,19 @@ class _EditorState extends State<Editor> {
   /// Serialises saves so autosave and navigation never write concurrently.
   Future<void> _saveQueue = Future.value();
 
+  /// The headings of the note (FR-4.13).
+  final NoteOutline _outline = NoteOutline();
+
+  /// Focus mode (FR-3.27): nothing but the text, full screen on desktop.
+  bool _focusMode = false;
+
+  /// The counts of the note and of the selection, shown in focus mode.
+  final ValueNotifier<(TextStats, TextStats?)> _stats = ValueNotifier((
+    TextStats.empty,
+    null,
+  ));
+  Timer? _statsTimer;
+
   @override
   void initState() {
     super.initState();
@@ -92,6 +121,55 @@ class _EditorState extends State<Editor> {
           _editorKey.currentState?.renameLinkInBlocks(e.oldTitle, e.newTitle),
     );
     _refactorSubscription = RefactoringEvents.stream.listen(_onRefactored);
+    if (widget.scrollToBlockId != null || widget.scrollToHeading != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToTarget());
+    }
+  }
+
+  /// Brings the block or heading the note was opened for into view.
+  Future<void> _scrollToTarget() async {
+    final editor = _editorKey.currentState;
+    if (editor == null) return;
+    var id = widget.scrollToBlockId;
+    final heading = widget.scrollToHeading;
+    if (id == null && heading != null) {
+      id = NoteOutline.find(editor.headings, heading)?.blockId;
+    }
+    if (id != null) await editor.scrollToBlock(id);
+  }
+
+  /// A heading of the outline was chosen (FR-4.13).
+  void _goToHeading(String blockId) {
+    _editorKey.currentState?.scrollToBlock(blockId);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Focus mode and counts (FR-3.27)
+  // ---------------------------------------------------------------------------
+
+  void _toggleFocusMode() => _setFocusMode(!_focusMode);
+
+  void _setFocusMode(bool on) {
+    if (on == _focusMode) return;
+    setState(() => _focusMode = on);
+    FullScreen.set(on);
+    if (on) _updateStats();
+  }
+
+  void _onEdited() {
+    if (!_focusMode) return;
+    _statsTimer?.cancel();
+    _statsTimer = Timer(const Duration(milliseconds: 150), _updateStats);
+  }
+
+  void _updateStats() {
+    final editor = _editorKey.currentState;
+    if (editor == null || !mounted) return;
+    final selected = editor.selectionText;
+    _stats.value = (
+      TextStats.of(editor.bodyTexts),
+      selected == null ? null : TextStats.of([selected]),
+    );
   }
 
   /// Persists the note and all its children in a single transaction.
@@ -391,8 +469,13 @@ class _EditorState extends State<Editor> {
     return noteNode;
   }
 
-  /// Saves the current note and opens [noteId] in a new Editor page.
-  Future<void> _onNavigateToNote(String noteId) async {
+  /// Saves the current note and opens [noteId] in a new Editor page, scrolled
+  /// to [heading] (FR-5.15) or to [blockId] (FR-5.13) when given.
+  Future<void> _onNavigateToNote(
+    String noteId, {
+    String? heading,
+    String? blockId,
+  }) async {
     if (!await _ensureUniqueTitle()) return;
     await _save();
 
@@ -402,7 +485,14 @@ class _EditorState extends State<Editor> {
     if (mounted) {
       await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => Editor(node: noteNode)),
+        MaterialPageRoute(
+          builder:
+              (_) => Editor(
+                node: noteNode,
+                scrollToHeading: heading,
+                scrollToBlockId: blockId,
+              ),
+        ),
       );
       if (mounted) setState(() => _backlinksVersion++);
     }
@@ -748,7 +838,12 @@ class _EditorState extends State<Editor> {
       return;
     }
     if (!mounted) return;
-    await NotePropertiesSheet.show(context, widget.node.id);
+    final editor = _editorKey.currentState;
+    await NotePropertiesSheet.show(
+      context,
+      widget.node.id,
+      stats: editor == null ? null : TextStats.of(editor.bodyTexts),
+    );
     if (!mounted) return;
     // An alias added or removed changes which links resolve and the mentions.
     _editorKey.currentState?.refreshLinkStatus();
@@ -817,11 +912,72 @@ class _EditorState extends State<Editor> {
     _refactorSubscription?.cancel();
     _history.dispose();
     _drag.dispose();
+    _outline.dispose();
+    _statsTimer?.cancel();
+    _stats.dispose();
+    if (_focusMode) FullScreen.set(false);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final wide =
+        MediaQuery.sizeOf(context).width >= NoteOutlinePanel.sideMinWidth;
+    Widget editorArea = Padding(
+      padding: const EdgeInsets.all(12),
+      child: RichTextEditor(
+        key: _editorKey,
+        node: widget.node,
+        onNodesUpdated: _onNodesUpdated,
+        onContentChanged: _onContentChanged,
+        onNavigateToNote: _onNavigateToNote,
+        onRefactor: _onRefactorRequested,
+        history: _history,
+        drag: _drag,
+        outline: _outline,
+        onEdited: _onEdited,
+        autofocus: widget.node.blockContent.content == null,
+      ),
+    );
+    if (_focusMode) {
+      // A comfortable line length, in the middle of the screen.
+      editorArea = Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: editorArea,
+        ),
+      );
+    } else if (wide) {
+      editorArea = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: editorArea),
+          ListenableBuilder(
+            listenable: _outline,
+            builder:
+                (context, _) =>
+                    _outline.shown
+                        ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const VerticalDivider(width: 1),
+                            SizedBox(
+                              width: NoteOutlinePanel.width,
+                              child: NoteOutlinePanel(
+                                outline: _outline,
+                                onSelect: _goToHeading,
+                              ),
+                            ),
+                          ],
+                        )
+                        : const SizedBox.shrink(),
+          ),
+        ],
+      );
+    }
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -829,6 +985,7 @@ class _EditorState extends State<Editor> {
           if (!await _ensureUniqueTitle()) return;
           await _save();
           if (!context.mounted) return;
+          _setFocusMode(false);
           Navigator.pop(context, widget.node);
         }
       },
@@ -837,140 +994,207 @@ class _EditorState extends State<Editor> {
           const SingleActivator(LogicalKeyboardKey.keyF, control: true):
               _openFind,
           const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _openFind,
+          const SingleActivator(LogicalKeyboardKey.f11): _toggleFocusMode,
+          const SingleActivator(
+                LogicalKeyboardKey.enter,
+                control: true,
+                shift: true,
+              ):
+              _toggleFocusMode,
+          const SingleActivator(
+                LogicalKeyboardKey.enter,
+                meta: true,
+                shift: true,
+              ):
+              _toggleFocusMode,
+          if (_focusMode)
+            const SingleActivator(LogicalKeyboardKey.escape):
+                () => _setFocusMode(false),
         },
         child: Scaffold(
-          appBar: AppBar(
-            actions: [
-              ListenableBuilder(
-                listenable: _history,
-                builder:
-                    (context, _) => Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          key: const ValueKey('undo'),
-                          icon: const Icon(Icons.undo),
-                          tooltip: AppLocalizations.of(context).undoTooltip,
-                          onPressed:
-                              _history.canUndo
-                                  ? () => _editorKey.currentState?.undo()
-                                  : null,
+          appBar:
+              _focusMode
+                  ? null
+                  : AppBar(
+                    actions: [
+                      ListenableBuilder(
+                        listenable: _history,
+                        builder:
+                            (context, _) => Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  key: const ValueKey('undo'),
+                                  icon: const Icon(Icons.undo),
+                                  tooltip: l10n.undoTooltip,
+                                  onPressed:
+                                      _history.canUndo
+                                          ? () =>
+                                              _editorKey.currentState?.undo()
+                                          : null,
+                                ),
+                                IconButton(
+                                  key: const ValueKey('redo'),
+                                  icon: const Icon(Icons.redo),
+                                  tooltip: l10n.redoTooltip,
+                                  onPressed:
+                                      _history.canRedo
+                                          ? () =>
+                                              _editorKey.currentState?.redo()
+                                          : null,
+                                ),
+                              ],
+                            ),
+                      ),
+                      if (!wide)
+                        ListenableBuilder(
+                          listenable: _outline,
+                          builder:
+                              (context, _) =>
+                                  _outline.shown
+                                      ? IconButton(
+                                        key: const ValueKey('open-outline'),
+                                        icon: const Icon(Icons.toc),
+                                        tooltip: l10n.outlineTooltip,
+                                        onPressed:
+                                            () => NoteOutlinePanel.showSheet(
+                                              context,
+                                              outline: _outline,
+                                              onSelect: _goToHeading,
+                                            ),
+                                      )
+                                      : const SizedBox.shrink(),
                         ),
-                        IconButton(
-                          key: const ValueKey('redo'),
-                          icon: const Icon(Icons.redo),
-                          tooltip: AppLocalizations.of(context).redoTooltip,
-                          onPressed:
-                              _history.canRedo
-                                  ? () => _editorKey.currentState?.redo()
-                                  : null,
-                        ),
-                      ],
+                      IconButton(
+                        key: const ValueKey('open-find'),
+                        icon: const Icon(Icons.search),
+                        tooltip: l10n.findTooltip,
+                        onPressed: _openFind,
+                      ),
+                      IconButton(
+                        key: const ValueKey('focus-mode'),
+                        icon: const Icon(Icons.center_focus_strong_outlined),
+                        tooltip: l10n.focusModeTooltip,
+                        onPressed: _toggleFocusMode,
+                      ),
+                      IconButton(
+                        key: const ValueKey('open-properties'),
+                        icon: const Icon(Icons.tune),
+                        tooltip: l10n.propertiesTooltip,
+                        onPressed: _openProperties,
+                      ),
+                      IconButton(
+                        key: const ValueKey('open-history'),
+                        icon: const Icon(Icons.history),
+                        tooltip: l10n.historyTooltip,
+                        onPressed: _openHistory,
+                      ),
+                      IconButton(
+                        key: const ValueKey('open-graph'),
+                        icon: const Icon(Icons.hub_outlined),
+                        tooltip: l10n.localGraphTooltip,
+                        onPressed: _openGraph,
+                      ),
+                      IconButton(
+                        key: const ValueKey('export-note'),
+                        icon: const Icon(Icons.file_download_outlined),
+                        tooltip: l10n.exportTooltip,
+                        onPressed: _export,
+                      ),
+                      _refactorMenu(),
+                    ],
+                  ),
+          body: SafeArea(
+            // The bar is gone in focus mode: keep clear of the status bar.
+            top: _focusMode,
+            bottom: _focusMode,
+            left: false,
+            right: false,
+            child: BlockDropOverlay(
+              drag: _drag,
+              loadTargets: _dropTargets,
+              onDrop: _onBlockDropped,
+              child: Column(
+                children: [
+                  if (_findOpen)
+                    FindReplaceBar(
+                      key: _findKey,
+                      editor: () => _editorKey.currentState,
+                      onClose: () => setState(() => _findOpen = false),
+                      beforeReplaceAll: _versionBeforeReplace,
                     ),
-              ),
-              IconButton(
-                key: const ValueKey('open-find'),
-                icon: const Icon(Icons.search),
-                tooltip: AppLocalizations.of(context).findTooltip,
-                onPressed: _openFind,
-              ),
-              IconButton(
-                key: const ValueKey('open-properties'),
-                icon: const Icon(Icons.tune),
-                tooltip: AppLocalizations.of(context).propertiesTooltip,
-                onPressed: _openProperties,
-              ),
-              IconButton(
-                key: const ValueKey('open-history'),
-                icon: const Icon(Icons.history),
-                tooltip: AppLocalizations.of(context).historyTooltip,
-                onPressed: _openHistory,
-              ),
-              IconButton(
-                key: const ValueKey('open-graph'),
-                icon: const Icon(Icons.hub_outlined),
-                tooltip: AppLocalizations.of(context).localGraphTooltip,
-                onPressed: _openGraph,
-              ),
-              IconButton(
-                key: const ValueKey('export-note'),
-                icon: const Icon(Icons.file_download_outlined),
-                tooltip: AppLocalizations.of(context).exportTooltip,
-                onPressed: _export,
-              ),
-              _refactorMenu(),
-            ],
-          ),
-          /*
-
-          title: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _titleController,
-                  decoration: const InputDecoration(
-                    hintText: AppLocalizations.of(context).enterTitle,
-                  ),
-                  autofocus: true,
-                  onSubmitted: (_) {
-                    FocusScope.of(context).unfocus();
-
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      _editorKey.currentState?.focusFirstBlock();
-                    });
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-        */
-          body: BlockDropOverlay(
-            drag: _drag,
-            loadTargets: _dropTargets,
-            onDrop: _onBlockDropped,
-            child: Column(
-              children: [
-                if (_findOpen)
-                  FindReplaceBar(
-                    key: _findKey,
-                    editor: () => _editorKey.currentState,
-                    onClose: () => setState(() => _findOpen = false),
-                    beforeReplaceAll: _versionBeforeReplace,
-                  ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: RichTextEditor(
-                      key: _editorKey,
-                      node: widget.node,
-                      onNodesUpdated: _onNodesUpdated,
-                      onContentChanged: _onContentChanged,
-                      onNavigateToNote: _onNavigateToNote,
-                      onRefactor: _onRefactorRequested,
-                      history: _history,
-                      drag: _drag,
-                      autofocus: widget.node.blockContent.content == null,
+                  Expanded(child: editorArea),
+                  if (_focusMode)
+                    _FocusBar(stats: _stats, onExit: () => _setFocusMode(false))
+                  else ...[
+                    BacklinksPanel(
+                      key: ValueKey(
+                        'backlinks-${widget.node.id}-$_backlinksVersion',
+                      ),
+                      noteId: widget.node.id,
+                      noteTitle: _savedTitle,
+                      onOpenNote: _onNavigateToNote,
                     ),
-                  ),
-                ),
-                BacklinksPanel(
-                  key: ValueKey(
-                    'backlinks-${widget.node.id}-$_backlinksVersion',
-                  ),
-                  noteId: widget.node.id,
-                  noteTitle: _savedTitle,
-                  onOpenNote: _onNavigateToNote,
-                ),
-                RelatedNotesPanel(
-                  key: ValueKey('related-${widget.node.id}-$_backlinksVersion'),
-                  noteId: widget.node.id,
-                  onOpenNote: _onNavigateToNote,
-                ),
-              ],
+                    RelatedNotesPanel(
+                      key: ValueKey(
+                        'related-${widget.node.id}-$_backlinksVersion',
+                      ),
+                      noteId: widget.node.id,
+                      onOpenNote: _onNavigateToNote,
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The counts of the note, and of the selection when there is one, under
+/// the text in focus mode (FR-3.27), with the way out.
+class _FocusBar extends StatelessWidget {
+  const _FocusBar({required this.stats, required this.onExit});
+
+  final ValueNotifier<(TextStats, TextStats?)> stats;
+  final VoidCallback onExit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 4, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: ValueListenableBuilder(
+              valueListenable: stats,
+              builder: (context, value, _) {
+                final (note, selection) = value;
+                return Text(
+                  selection == null
+                      ? statsLine(l10n, note)
+                      : l10n.statsSelection(statsLine(l10n, selection)),
+                  key: const ValueKey('focus-stats'),
+                  style: style,
+                  textAlign: TextAlign.center,
+                );
+              },
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('leave-focus-mode'),
+            icon: const Icon(Icons.close_fullscreen),
+            tooltip: l10n.focusModeExit,
+            onPressed: onExit,
+          ),
+        ],
       ),
     );
   }

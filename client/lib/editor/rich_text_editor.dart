@@ -13,9 +13,13 @@ import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/find_replace.dart';
 import 'package:Cephal/editor/note_history.dart';
+import 'package:Cephal/editor/note_outline.dart';
+import 'package:Cephal/services/note_sections.dart';
 import 'package:Cephal/utils/task_due.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
+import 'package:Cephal/editor/widgets/link_preview.dart';
+import 'package:Cephal/spell/spell_checker.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/block_text_events.dart';
@@ -41,8 +45,23 @@ class RichTextEditor extends StatefulWidget {
   /// Called whenever the text of any block changes.
   final VoidCallback? onContentChanged;
 
-  /// Called when the user taps a [[Note Title]] link. Receives the target note ID.
-  final Future<void> Function(String noteId)? onNavigateToNote;
+  /// Called when the user taps a [[Note Title]] link. Receives the target note
+  /// ID, and the heading of a `[[Note#Heading]]` link (FR-5.15) or the block
+  /// to scroll to (FR-5.13).
+  final Future<void> Function(
+    String noteId, {
+    String? heading,
+    String? blockId,
+  })?
+  onNavigateToNote;
+
+  /// The headings of the note and the one being read (FR-4.13), kept up to
+  /// date for the outline panel.
+  final NoteOutline? outline;
+
+  /// Called on every change of text or selection in any block, for the counts
+  /// of the focus mode (FR-3.27).
+  final VoidCallback? onEdited;
   final bool autofocus;
 
   /// Called when a block's context menu asks to move, promote or split at it.
@@ -66,6 +85,8 @@ class RichTextEditor extends StatefulWidget {
     this.onRefactor,
     this.history,
     this.drag,
+    this.outline,
+    this.onEdited,
   });
 
   @override
@@ -121,6 +142,16 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   StreamSubscription<BlockTextChanged>? _textEvents;
 
+  /// The preview of the link under the pointer (FR-5.16).
+  LinkPreviewPopup? _preview;
+
+  /// Spell checking (FR-3.25): the text last checked of each block, the
+  /// blocks waiting to be checked, and the corrections found so far.
+  final Map<String, String> _spellChecked = {};
+  final Set<EditorBlock> _spellPending = {};
+  Timer? _spellTimer;
+  final Map<String, List<String>> _corrections = {};
+
   /// Scrolls the blocks; used to bring a found occurrence into view.
   final ScrollController _scroll = ScrollController();
 
@@ -157,10 +188,14 @@ class RichTextEditorState extends State<RichTextEditor> {
     _history.reset(_snapshot());
 
     _textEvents = BlockTextEvents.stream.listen(_onBlockTextChanged);
+    _scroll.addListener(_updateCurrentHeading);
+    SpellChecker.instance.addListener(_recheckSpelling);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       refreshLinkStatus();
       refreshReferenceCounts();
+      _updateCurrentHeading();
+      _recheckSpelling();
     });
 
     if (widget.autofocus) {
@@ -174,6 +209,10 @@ class RichTextEditorState extends State<RichTextEditor> {
   void dispose() {
     _linkStatusTimer?.cancel();
     _textEvents?.cancel();
+    _preview?.dispose();
+    _spellTimer?.cancel();
+    SpellChecker.instance.removeListener(_recheckSpelling);
+    _scroll.removeListener(_updateCurrentHeading);
     _scroll.dispose();
     _closeLinkOverlay();
     _closeTagOverlay();
@@ -225,6 +264,262 @@ class RichTextEditorState extends State<RichTextEditor> {
     _observeScheduled = false;
     if (!mounted || _quiet) return;
     _history.record(_snapshot());
+    _updateOutline();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Outline (FR-4.13) and scrolling to a block (FR-5.13, FR-5.15)
+  // ---------------------------------------------------------------------------
+
+  /// The headings of the note as they are on screen.
+  List<OutlineHeading> get headings => NoteOutline.headingsOf([
+    for (final b in editorBlocks) (b.node.id, b.node.type, b.controller.text),
+  ]);
+
+  void _notifyEdited() => widget.onEdited?.call();
+
+  // ---------------------------------------------------------------------------
+  // Spell check (FR-3.25)
+  // ---------------------------------------------------------------------------
+
+  /// Checks [block] again once the typing pauses, if its text changed.
+  void _spellSoon(EditorBlock block) {
+    if (_spellChecked[block.node.id] == block.controller.text) return;
+    _spellPending.add(block);
+    _spellTimer?.cancel();
+    _spellTimer = Timer(const Duration(milliseconds: 400), _runSpellCheck);
+  }
+
+  /// Checks every block again: the settings or the dictionary changed.
+  void _recheckSpelling() {
+    if (!mounted) return;
+    _spellChecked.clear();
+    _corrections.clear();
+    _spellPending.addAll(editorBlocks);
+    _spellTimer?.cancel();
+    _spellTimer = Timer(Duration.zero, _runSpellCheck);
+  }
+
+  Future<void> _runSpellCheck() async {
+    final blocks = _spellPending.toList();
+    _spellPending.clear();
+    final checker = SpellChecker.instance;
+    for (final block in blocks) {
+      if (!mounted) return;
+      if (!editorBlocks.contains(block)) continue;
+      final text = block.controller.text;
+      if (block.isCode || block.referenceId != null) {
+        block.controller.misspelled = const [];
+        _spellChecked[block.node.id] = text;
+        continue;
+      }
+      final found = await checker.check(text);
+      if (!mounted) return;
+      _spellChecked[block.node.id] = text;
+      block.controller.misspelled = found;
+      // Ready for the menu of a right click or a long press.
+      for (final (_, _, word) in found) {
+        if (_corrections.containsKey(word)) continue;
+        _corrections[word] = const [];
+        checker.suggestions(word, context: text).then((list) {
+          _corrections[word] = list;
+        });
+      }
+    }
+  }
+
+  /// The corrections offered for the misspelled word at the caret of
+  /// [block], and the action that adds it to the dictionary.
+  List<ContextMenuButtonItem> _spellingItems(
+    EditorBlock block,
+    ContextMenuButtonItem Function(String label, VoidCallback action) item,
+  ) {
+    final offset = block.controller.selection.baseOffset;
+    if (offset < 0) return const [];
+    final found = block.controller.misspelledAt(offset);
+    if (found == null) return const [];
+    final (start, end, word) = found;
+    final l10n = AppLocalizations.of(context);
+    void replace(String by) {
+      final text = block.controller.text;
+      if (end > text.length || text.substring(start, end) != word) return;
+      block.controller.value = TextEditingValue(
+        text: text.replaceRange(start, end, by),
+        selection: TextSelection.collapsed(offset: start + by.length),
+      );
+    }
+
+    return [
+      for (final s in (_corrections[word] ?? const <String>[]).take(4))
+        item(s, () => replace(s)),
+      item(
+        l10n.spellAddToDictionary,
+        () => SpellChecker.instance.addToDictionary(word),
+      ),
+    ];
+  }
+
+  // ---------------------------------------------------------------------------
+  // Link preview (FR-5.16)
+  // ---------------------------------------------------------------------------
+
+  /// The inside of the `[[link]]` drawn under [global] in [block], or null.
+  String? linkAtPoint(EditorBlock block, Offset global) {
+    if (block.isCode) return null;
+    final editable =
+        block.focusNode.context?.findAncestorStateOfType<EditableTextState>();
+    if (editable == null || !editable.mounted) return null;
+    final render = editable.renderEditable;
+    if (!render.attached || !render.hasSize) return null;
+    final text = block.controller.text;
+    final links = BlockParser.parseLinks(text);
+    if (links.isEmpty) return null;
+    final local = render.globalToLocal(global);
+    final offset = render.getPositionForPoint(global).offset;
+    for (final link in links) {
+      if (offset < link.start || offset > link.end) continue;
+      final boxes = render.getBoxesForSelection(
+        TextSelection(baseOffset: link.start, extentOffset: link.end),
+      );
+      if (boxes.any((b) => b.toRect().inflate(1).contains(local))) {
+        return link.value.trim();
+      }
+    }
+    return null;
+  }
+
+  void _onPointerHover(EditorBlock block, Offset global) {
+    if (!previewOnHover) return;
+    final link = linkAtPoint(block, global);
+    final popup = _preview ??= LinkPreviewPopup(context: context);
+    if (link == null || link.isEmpty) {
+      popup.leave();
+      return;
+    }
+    popup.hover(
+      LinkPreviewTarget.link(link),
+      global,
+      onOpen: (_) => () => _onLinkTapped(link),
+    );
+  }
+
+  /// The `[[link]]` the caret or selection of [block] is in, or null.
+  String? _linkAtCaret(EditorBlock block) {
+    if (block.isCode) return null;
+    final offset = block.controller.selection.baseOffset;
+    if (offset < 0) return null;
+    return block.controller.linkTitleAtOffset(offset);
+  }
+
+  /// The text of every block that holds words, the title left out (FR-3.27).
+  List<String> get bodyTexts => [
+    for (final b in editorBlocks.skip(1))
+      if (_holdsWords(b.node.type)) b.controller.text,
+  ];
+
+  static bool _holdsWords(BlockType type) => switch (type) {
+    BlockType.image ||
+    BlockType.document ||
+    BlockType.webbookmark ||
+    BlockType.note ||
+    BlockType.folder => false,
+    _ => true,
+  };
+
+  /// The text selected in the block being edited, or null without a
+  /// selection.
+  String? get selectionText {
+    for (final b in editorBlocks) {
+      if (!b.focusNode.hasFocus) continue;
+      final selection = b.controller.selection;
+      if (!selection.isValid || selection.isCollapsed) return null;
+      return selection.textInside(b.controller.text);
+    }
+    return null;
+  }
+
+  void _updateOutline() {
+    final outline = widget.outline;
+    if (outline == null || !mounted) return;
+    outline.update(headings);
+    _updateCurrentHeading();
+  }
+
+  /// Marks the heading the reader is under: the last one above a reading
+  /// line a quarter down the editor.
+  void _updateCurrentHeading() {
+    final outline = widget.outline;
+    if (outline == null || !mounted || !_scroll.hasClients) return;
+    final list = context.findRenderObject();
+    if (list is! RenderBox || !list.attached || !list.hasSize) return;
+    final top = list.localToGlobal(Offset.zero).dy;
+    final line = top + list.size.height / 4;
+    // Blocks before the first one built are above the line.
+    var firstBuilt = -1;
+    String? current;
+    for (var i = 0; i < editorBlocks.length; i++) {
+      final box = _boxOf(editorBlocks[i]);
+      if (box == null) {
+        if (firstBuilt != -1) break;
+        continue;
+      }
+      if (firstBuilt == -1) {
+        firstBuilt = i;
+        for (var j = 1; j < i; j++) {
+          if (_isOutlineHeading(editorBlocks[j]))
+            current = editorBlocks[j].node.id;
+        }
+      }
+      if (box.localToGlobal(Offset.zero).dy > line) break;
+      if (i > 0 && _isOutlineHeading(editorBlocks[i])) {
+        current = editorBlocks[i].node.id;
+      }
+    }
+    if (firstBuilt == -1) return;
+    // At the very end, the last heading is the one being read even when it
+    // could not reach the line.
+    final position = _scroll.position;
+    if (position.maxScrollExtent > 0 &&
+        position.pixels >= position.maxScrollExtent - 1) {
+      final last = outline.headings.lastOrNull;
+      final block =
+          last == null
+              ? null
+              : editorBlocks
+                  .where((b) => b.node.id == last.blockId)
+                  .firstOrNull;
+      if (block != null && _boxOf(block) != null) current = last!.blockId;
+    }
+    outline.setCurrent(current);
+  }
+
+  bool _isOutlineHeading(EditorBlock block) =>
+      NoteOutline.levelOf(block.node.type) != null &&
+      InlineStyles.plain(block.controller.text).trim().isNotEmpty;
+
+  /// The box of [block] on screen; null while the list has not built it.
+  RenderBox? _boxOf(EditorBlock block) {
+    final context = block.focusNode.context;
+    if (context == null || !context.mounted) return null;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box;
+  }
+
+  /// Scrolls until the block [blockId] is at the top of the window, and puts
+  /// the caret at its end when [focus]. False when the note has no such block.
+  Future<bool> scrollToBlock(String blockId, {bool focus = false}) async {
+    final block = editorBlocks.where((b) => b.node.id == blockId).firstOrNull;
+    if (block == null) return false;
+    await _reveal(block, alignment: 0.05);
+    if (focus && mounted) {
+      block.controller.selection = TextSelection.collapsed(
+        offset: block.controller.text.length,
+      );
+      block.focusNode.requestFocus();
+    }
+    _updateCurrentHeading();
+    return true;
   }
 
   /// Runs [change] without making a step of it, then takes the note as it is
@@ -363,7 +658,18 @@ class RichTextEditorState extends State<RichTextEditor> {
           },
         );
     final onRefactor = widget.onRefactor;
+    final link = _linkAtCaret(block);
     return [
+      ..._spellingItems(block, item),
+      if (link != null && link.isNotEmpty)
+        item(
+          l10n.linkPreviewAction,
+          () => showLinkPreviewSheet(
+            context,
+            LinkPreviewTarget.link(link),
+            onOpen: () => _onLinkTapped(link),
+          ),
+        ),
       if (block.isTodo) ...[
         item(l10n.dueSet, () => _pickDue(block)),
         if (TaskDue.parse(block.controller.text) != null)
@@ -444,6 +750,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       onLinkSearchStarted: _onLinkSearchStarted,
       onLinkSearchEnded: _onLinkSearchEnded,
       onLinkTapped: _onLinkTapped,
+      onPointerHover: _onPointerHover,
+      onPointerExit: (_) => _preview?.leave(),
       onCommandKey: _onCommandKey,
       onSlashSearchStarted: _onSlashSearchStarted,
       onSlashSearchEnded: _onSlashSearchEnded,
@@ -460,6 +768,8 @@ class RichTextEditorState extends State<RichTextEditor> {
     // Clicking or typing anywhere ends the selection of the whole note.
     block.controller.addListener(_clearAllSelected);
     block.controller.addListener(_observeSoon);
+    block.controller.addListener(_notifyEdited);
+    block.controller.addListener(() => _spellSoon(block));
     block.focusNode.addListener(() {
       if (block.focusNode.hasFocus) {
         final index = editorBlocks.indexOf(block);
@@ -484,28 +794,54 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// Marks the `[[links]]` that point to no note (FR-5.7). The note's own title
   /// counts as known: it may not be saved yet.
   Future<void> refreshLinkStatus() async {
-    final titles = {
+    final links = {
       for (final b in editorBlocks)
-        if (!b.isCode) ...BlockParser.extractLinkTitles(b.controller.text),
+        if (!b.isCode)
+          for (final t in BlockParser.parseLinks(b.controller.text))
+            if (t.value.trim().isNotEmpty) t.value.trim(),
     };
-    var unresolved = <String>{};
-    if (titles.isNotEmpty) {
+    final ownTitle =
+        editorBlocks.isEmpty
+            ? ''
+            : NoteTitles.normalize(editorBlocks.first.controller.text);
+    final unresolved = <String>{};
+    final brokenHeadings = <String>{};
+    if (links.isNotEmpty) {
+      final titles = {for (final l in links) BlockParser.splitLink(l).title};
       final resolved = await LinkDatabase.instance.getNoteIdsByTitles(
         titles.toList(),
       );
       if (!mounted) return;
-      final known = {
-        for (final t in resolved.keys) NoteTitles.normalize(t),
-        if (editorBlocks.isNotEmpty)
-          NoteTitles.normalize(editorBlocks.first.controller.text),
+      final idOf = {
+        for (final e in resolved.entries) NoteTitles.normalize(e.key): e.value,
       };
-      unresolved = {
-        for (final t in titles)
-          if (!known.contains(NoteTitles.normalize(t))) NoteTitles.normalize(t),
-      };
+      final headingsOf = <String, List<OutlineHeading>>{};
+      final db = await BlockDatabase.instance.database;
+      for (final link in links) {
+        final (:title, :heading) = BlockParser.splitLink(link);
+        final key = NoteTitles.normalize(title);
+        final own = key == ownTitle;
+        if (!own && !idOf.containsKey(key)) {
+          unresolved.add(NoteTitles.normalize(link));
+          continue;
+        }
+        if (heading == null) continue;
+        final List<OutlineHeading> list;
+        if (own) {
+          list = headings;
+        } else {
+          final id = idOf[key]!;
+          list = headingsOf[id] ??= await NoteSections.headingsOf(db, id);
+          if (!mounted) return;
+        }
+        if (NoteOutline.find(list, heading) == null) {
+          brokenHeadings.add(NoteTitles.normalize(link));
+        }
+      }
     }
     for (final b in editorBlocks) {
       b.controller.unresolvedLinks = unresolved;
+      b.controller.brokenHeadingLinks = brokenHeadings;
     }
   }
 
@@ -896,7 +1232,12 @@ class RichTextEditorState extends State<RichTextEditor> {
                     onTap: () {
                       Navigator.pop(sheet);
                       if (ref.sourceNoteId != widget.node.id) {
-                        widget.onNavigateToNote?.call(ref.sourceNoteId);
+                        widget.onNavigateToNote?.call(
+                          ref.sourceNoteId,
+                          blockId: ref.sourceBlockId,
+                        );
+                      } else {
+                        scrollToBlock(ref.sourceBlockId);
                       }
                     },
                   ),
@@ -1115,13 +1456,24 @@ class RichTextEditorState extends State<RichTextEditor> {
     );
   }
 
-  Future<void> _onLinkTapped(String noteTitle) async {
-    final noteId = await LinkDatabase.instance.getNoteIdByTitle(noteTitle);
-    if (noteId != null) {
-      widget.onNavigateToNote?.call(noteId);
+  /// [link] is the inside of the `[[...]]` tapped: a title, or a title and a
+  /// heading (FR-5.15). A link to a heading of this very note scrolls to it.
+  Future<void> _onLinkTapped(String link) async {
+    final (:title, :heading) = BlockParser.splitLink(link);
+    final ownTitle =
+        editorBlocks.isEmpty ? '' : editorBlocks.first.controller.text;
+    if (heading != null &&
+        NoteTitles.normalize(title) == NoteTitles.normalize(ownTitle)) {
+      final target = NoteOutline.find(headings, heading);
+      if (target != null) await scrollToBlock(target.blockId);
       return;
     }
-    await _offerToCreateNote(noteTitle);
+    final noteId = await LinkDatabase.instance.getNoteIdByTitle(title);
+    if (noteId != null) {
+      widget.onNavigateToNote?.call(noteId, heading: heading);
+      return;
+    }
+    await _offerToCreateNote(title);
   }
 
   /// FR-5.7: activating an unresolved link offers to create the note, in the
@@ -1316,12 +1668,16 @@ class RichTextEditorState extends State<RichTextEditor> {
   Future<void> revealFound(FindMatch match) async {
     final block = _targetOf(match);
     if (block == null) return;
-    for (var attempt = 0; attempt < 4; attempt++) {
+    await _reveal(block, alignment: 0.3);
+  }
+
+  Future<void> _reveal(EditorBlock block, {required double alignment}) async {
+    for (var attempt = 0; attempt < 6; attempt++) {
       final context = block.focusNode.context;
       if (context != null && context.mounted) {
         await Scrollable.ensureVisible(
           context,
-          alignment: 0.3,
+          alignment: alignment,
           duration: const Duration(milliseconds: 150),
         );
         return;
@@ -1820,6 +2176,9 @@ class RichTextEditorState extends State<RichTextEditor> {
   @override
   Widget build(BuildContext context) {
     _numberListItems();
+    if (widget.outline != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _updateOutline());
+    }
     return ReorderableListView.builder(
       scrollController: _scroll,
       itemCount: editorBlocks.length,

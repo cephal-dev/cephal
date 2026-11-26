@@ -1390,4 +1390,123 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dropOtherNote => 'Une autre note…';
+
+  @override
+  String get outlineTitle => 'Plan';
+
+  @override
+  String get outlineTooltip => 'Plan de la note';
+
+  @override
+  String get focusModeTooltip => 'Mode concentration (F11)';
+
+  @override
+  String get focusModeExit => 'Quitter le mode concentration (Échap)';
+
+  @override
+  String statsWords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mots',
+      one: '1 mot',
+      zero: '0 mot',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsCharacters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count caractères',
+      one: '1 caractère',
+      zero: '0 caractère',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsReading(int minutes) {
+    return '$minutes min de lecture';
+  }
+
+  @override
+  String statsSelection(String stats) {
+    return 'Sélection : $stats';
+  }
+
+  @override
+  String get linkPreviewOpen => 'Ouvrir';
+
+  @override
+  String get linkPreviewEmpty => 'Cette note est vide.';
+
+  @override
+  String linkPreviewHeadingMissing(String heading) {
+    return 'Le titre « $heading » n\'est plus dans cette note.';
+  }
+
+  @override
+  String get linkPreviewNotFound => 'Aucune note n\'a encore ce titre.';
+
+  @override
+  String linkHeadingsOf(String title) {
+    return 'Titres de $title';
+  }
+
+  @override
+  String get linkNoHeadings => 'Aucun titre ne correspond';
+
+  @override
+  String get shortcutFocusMode => 'Mode concentration';
+
+  @override
+  String get linkPreviewAction => 'Aperçu de la note';
+
+  @override
+  String get spellAddToDictionary => 'Ajouter au dictionnaire';
+
+  @override
+  String get spellCheckTitle => 'Correcteur d\'orthographe';
+
+  @override
+  String get spellCheckEnable => 'Vérifier l\'orthographe';
+
+  @override
+  String get spellCheckLanguagesHint =>
+      'Un mot connu dans l\'une de ces langues est correct.';
+
+  @override
+  String get spellCheckUnavailable =>
+      'Aucun correcteur ni dictionnaire n\'a été trouvé sur cet appareil.';
+
+  @override
+  String get spellCheckPersonal => 'Dictionnaire personnel';
+
+  @override
+  String get spellCheckPersonalEmpty => 'Aucun mot ajouté pour l\'instant.';
+
+  @override
+  String get spellLanguageFr => 'Français';
+
+  @override
+  String get spellLanguageEn => 'Anglais';
+
+  @override
+  String get spellLanguageDe => 'Allemand';
+
+  @override
+  String get spellLanguageEs => 'Espagnol';
+
+  @override
+  String get spellLanguageIt => 'Italien';
+
+  @override
+  String get spellLanguageMissing => 'absent de cet appareil';
+
+  @override
+  String get shortcutLinkPreview =>
+      'Aperçu immédiat d\'un lien (en le survolant)';
 }
