@@ -25,6 +25,10 @@ import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/services/trash_service.dart';
+import 'package:Cephal/sync/sync_applier.dart';
+import 'package:Cephal/sync/sync_recorder.dart';
+import 'package:Cephal/sync/text_merge.dart';
+import 'package:Cephal/utils/block_orders.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/graph/local_graph_page.dart';
 import 'package:Cephal/components/note_switcher.dart';
@@ -60,10 +64,31 @@ class Editor extends StatefulWidget {
   State<Editor> createState() => _EditorState();
 }
 
+/// A block as the database had it when the editor last loaded or saved it:
+/// a save writes only the blocks that differ from it (sync design §5.7).
+class _Saved {
+  const _Saved(this.order, this.type, this.text);
+
+  _Saved.of(BlockNode node)
+    : this(node.order, node.type, node.blockContent.content ?? '');
+
+  final double order;
+  final BlockType type;
+  final String text;
+
+  bool same(BlockNode node) =>
+      node.order == order &&
+      node.type == type &&
+      (node.blockContent.content ?? '') == text;
+}
+
 class _EditorState extends State<Editor> {
-  /// IDs of children that existed when the editor opened.
-  /// Used to detect blocks the user deleted during this session.
-  late Set<String> _initialChildIds;
+  /// The children as last loaded or saved, by id. A child not in it is new
+  /// in this session; one in it but no longer in the note was deleted.
+  late Map<String, _Saved> _baseline;
+
+  /// The note's own content (its title) as last loaded or saved.
+  String? _savedNoteContent;
 
   GlobalKey<RichTextEditorState> _editorKey = GlobalKey<RichTextEditorState>();
 
@@ -77,6 +102,7 @@ class _EditorState extends State<Editor> {
 
   StreamSubscription<NoteRenamed>? _renameSubscription;
   StreamSubscription<NotesRefactored>? _refactorSubscription;
+  StreamSubscription<RemoteChanges>? _syncSubscription;
 
   /// The note was deleted by a refactoring (a merge): never save it again.
   bool _deleted = false;
@@ -114,13 +140,15 @@ class _EditorState extends State<Editor> {
   @override
   void initState() {
     super.initState();
-    _initialChildIds = (widget.node.children ?? []).map((n) => n.id).toSet();
+    _baseline = _baselineOf(widget.node.children ?? const []);
+    _savedNoteContent = widget.node.blockContent.content;
     _savedTitle = widget.node.blockContent.content?.trim() ?? '';
     _renameSubscription = NoteRenameEvents.stream.listen(
       (e) =>
           _editorKey.currentState?.renameLinkInBlocks(e.oldTitle, e.newTitle),
     );
     _refactorSubscription = RefactoringEvents.stream.listen(_onRefactored);
+    _syncSubscription = SyncEvents.stream.listen(_onRemoteChanges);
     if (widget.scrollToBlockId != null || widget.scrollToHeading != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToTarget());
     }
@@ -188,10 +216,14 @@ class _EditorState extends State<Editor> {
     }
 
     final children = widget.node.children ?? [];
+    BlockOrders.normalize(children);
     widget.node.blockContent.content =
         children.isNotEmpty ? children.first.blockContent.content : null;
 
     final db = await BlockDatabase.instance.database;
+    // A note not saved yet has nothing in the database to compare with.
+    final stored = await BlockDatabase.instance.getBlockById(widget.node.id);
+    final baseline = stored == null ? const <String, _Saved>{} : _baseline;
 
     // A title change is a rename (FR-5.5): links are rewritten in the same
     // transaction as the note itself, so a crash cannot leave them stale.
@@ -215,21 +247,36 @@ class _EditorState extends State<Editor> {
       );
       tookVersion = true;
 
-      // 1. Upsert root note block + its content (the title).
+      // 1. The note block: made by the first save, then only its content
+      // (the title) when it changed. Its place is the home screen's: it is
+      // not written from here, so a move made elsewhere stays.
       final noteBlock = widget.node.toBlock(parentId: widget.node.parentId);
-      await BlockDatabase.instance.upsertBlock(noteBlock, txn: txn);
-      await BlockContentDatabase.instance.upsertBlockContent(
-        widget.node.blockContent,
-        noteBlock,
-        txn: txn,
-      );
+      if (stored == null) {
+        await BlockDatabase.instance.upsertBlock(noteBlock, txn: txn);
+        // Deleted elsewhere while open with edits here: it comes back
+        // (sync design §5.2), and leaves this device's trash.
+        await TrashService.instance.forgetBlockIn(txn, widget.node.id);
+      }
+      if (stored == null ||
+          widget.node.blockContent.content != _savedNoteContent) {
+        await BlockContentDatabase.instance.upsertBlockContent(
+          widget.node.blockContent,
+          noteBlock,
+          txn: txn,
+        );
+      }
 
-      // 2. Upsert every child block + its content.
+      // 2. The children this session changed or added; the others are left
+      // as the database has them (sync design §5.7).
       final currentChildren = widget.node.children ?? [];
-      for (final childNode in currentChildren) {
+      final written = [
+        for (final child in currentChildren)
+          if (!(baseline[child.id]?.same(child) ?? false)) child,
+      ];
+      for (final childNode in written) {
         // An image or PDF a save put in the trash, brought back by an undo
         // (FR-3.6): it leaves the trash, its file stays with it.
-        if (!_initialChildIds.contains(childNode.id) &&
+        if (!baseline.containsKey(childNode.id) &&
             (childNode.type == BlockType.image ||
                 childNode.type == BlockType.document)) {
           await TrashService.instance.forgetBlockIn(txn, childNode.id);
@@ -245,7 +292,7 @@ class _EditorState extends State<Editor> {
 
       // 3. Delete blocks that were removed during this editing session.
       final currentIds = currentChildren.map((n) => n.id).toSet();
-      final deletedIds = _initialChildIds.difference(currentIds);
+      final deletedIds = baseline.keys.toSet().difference(currentIds);
       for (final id in deletedIds) {
         // An image or PDF taken out of the note goes to the trash, with its
         // file (FR-2.13). Anything else that disappeared is a block whose text
@@ -266,15 +313,15 @@ class _EditorState extends State<Editor> {
         await BlockDatabase.instance.deleteBlock(id, txn: txn);
       }
 
-      // 4. Index the tags of every block (FR-6.2).
+      // 4. Index the tags of the blocks written (FR-6.2).
       await TagDatabase.syncTags(txn, {
-        for (final child in currentChildren)
+        for (final child in written)
           child.id: BlockParser.extractTags(_indexedText(child)),
       });
 
       // 5. Index the block references (FR-5.10).
       await BlockReferenceDatabase.syncRefs(txn, {
-        for (final child in currentChildren)
+        for (final child in written)
           child.id: BlockParser.extractBlockRefIds(_indexedText(child)),
       });
 
@@ -282,10 +329,9 @@ class _EditorState extends State<Editor> {
         await LinkDatabase.rewriteLinkText(txn, renamedFrom, newTitle);
       }
 
-      // Refresh so a second save in the same session is also correct.
-      _initialChildIds
-        ..clear()
-        ..addAll(currentIds);
+      // What a second save in this session compares with.
+      _baseline = _baselineOf(currentChildren);
+      _savedNoteContent = widget.node.blockContent.content;
     });
 
     if (tookVersion) _versionedThisSession = true;
@@ -526,13 +572,123 @@ class _EditorState extends State<Editor> {
 
     widget.node.children = fresh.children;
     widget.node.blockContent.content = fresh.blockContent.content;
-    _initialChildIds = (fresh.children ?? []).map((n) => n.id).toSet();
+    _baseline = _baselineOf(fresh.children ?? const []);
+    _savedNoteContent = fresh.blockContent.content;
     _savedTitle = fresh.blockContent.content?.trim() ?? '';
     setState(() {
       // A new key builds the editor again from the blocks just loaded.
       _editorKey = GlobalKey<RichTextEditorState>();
       _backlinksVersion++;
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sync (design §5.7)
+  // ---------------------------------------------------------------------------
+
+  static Map<String, _Saved> _baselineOf(List<BlockNode> children) => {
+    for (final c in children) c.id: _Saved.of(c),
+  };
+
+  /// Whether the editor holds changes not saved yet.
+  bool get _unsaved {
+    final children = widget.node.children ?? const <BlockNode>[];
+    if (children.length != _baseline.length) return true;
+    return children.any((c) => !(_baseline[c.id]?.same(c) ?? false));
+  }
+
+  /// Another device changed the database: the open note takes the changes
+  /// in, and keeps the ones typed here (sync design §5.7). Serialised with
+  /// the saves.
+  void _onRemoteChanges(RemoteChanges event) {
+    final id = widget.node.id;
+    if (!event.changed.contains(id) && !event.deleted.contains(id)) return;
+    _autosaveTimer?.cancel();
+    _saveQueue = _saveQueue.catchError((_) {}).then((_) => _rebase());
+  }
+
+  Future<void> _rebase() async {
+    if (_deleted || !mounted) return;
+    final fresh = await _loadNote(widget.node.id);
+    if (!mounted) return;
+    if (fresh == null) {
+      // Deleted on another device. Edits made here meanwhile win (§5.2):
+      // the next save writes the note again. Without any, it closes.
+      if (_unsaved) {
+        _baseline = const {};
+        _scheduleAutosave();
+        return;
+      }
+      _deleted = true;
+      final route = ModalRoute.of(context);
+      if (route != null) Navigator.of(context).removeRoute(route);
+      return;
+    }
+
+    // From here on synchronous: nothing typed meanwhile is lost.
+    final local = widget.node.children ?? <BlockNode>[];
+    BlockOrders.normalize(local);
+    final localById = {for (final n in local) n.id: n};
+    final freshIds = {for (final n in fresh.children ?? <BlockNode>[]) n.id};
+    final merged = <BlockNode>[];
+    final baseline = <String, _Saved>{};
+    for (final theirs in fresh.children ?? <BlockNode>[]) {
+      final base = _baseline[theirs.id];
+      final mine = localById[theirs.id];
+      final saved = _Saved.of(theirs);
+      if (mine == null) {
+        // Deleted here and not changed there: stays deleted (the next save
+        // deletes it). Else new there, or changed there after a delete
+        // here, which brings it back.
+        baseline[theirs.id] = saved;
+        if (base != null && base.same(theirs)) continue;
+        merged.add(theirs);
+        continue;
+      }
+      baseline[theirs.id] = saved;
+      final mineText = mine.blockContent.content ?? '';
+      final theirText = theirs.blockContent.content ?? '';
+      if (base == null) {
+        // The same block made on both sides (fixed ids): keep this side.
+        merged.add(mine);
+        continue;
+      }
+      final text =
+          mineText == base.text
+              ? theirText
+              : theirText == base.text
+              ? mineText
+              : ContentKind.of(mine.type.name) == ContentKind.text &&
+                  ContentKind.of(theirs.type.name) == ContentKind.text
+              ? TextMerge.threeWay(base.text, mineText, theirText)
+              : mineText;
+      mine.blockContent.content = text;
+      if (mine.type == base.type) mine.type = theirs.type;
+      if (mine.order == base.order) mine.order = theirs.order;
+      merged.add(mine);
+    }
+    for (final mine in local) {
+      if (freshIds.contains(mine.id)) continue;
+      final base = _baseline[mine.id];
+      // Deleted there and not changed here: it goes. Changed here, or new
+      // here: it stays, and the next save writes it.
+      if (base != null && base.same(mine)) continue;
+      merged.add(mine);
+    }
+    merged.sort((a, b) {
+      final c = a.order.compareTo(b.order);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    });
+
+    _baseline = baseline;
+    _savedNoteContent = fresh.blockContent.content;
+    _savedTitle = fresh.blockContent.content?.trim() ?? '';
+    widget.node.children = merged;
+    widget.node.blockContent.content =
+        merged.isEmpty ? null : merged.first.blockContent.content;
+    _editorKey.currentState?.applyRemote(merged);
+    setState(() => _backlinksVersion++);
+    if (_unsaved) _scheduleAutosave();
   }
 
   /// Saves the note, runs [run], and offers to undo it. The editor itself is
@@ -910,6 +1066,7 @@ class _EditorState extends State<Editor> {
     _autosaveTimer?.cancel();
     _renameSubscription?.cancel();
     _refactorSubscription?.cancel();
+    _syncSubscription?.cancel();
     _history.dispose();
     _drag.dispose();
     _outline.dispose();

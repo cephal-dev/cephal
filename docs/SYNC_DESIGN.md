@@ -1,6 +1,6 @@
 # Sync design (FR-12.1 to FR-12.7)
 
-Status: **accepted**, 2026-11-25 (decisions in §13). Steps 1 (the text CRDT), 2 (clocks and recorder) and 3 (the merge engine) are done; the rest is not implemented yet.
+Status: **accepted**, 2026-11-25 (decisions in §13). Steps 1 (the text CRDT), 2 (clocks and recorder), 3 (the merge engine) and 4 (the open editor) are done; the rest is not implemented yet.
 
 This document fixes the data model, the merge rules, the migration and the protocol of the local peer-to-peer sync before any code is written. The spec puts the CRDT design first because it changes the data model (FR-12 design note); the transport comes after.
 
@@ -155,7 +155,22 @@ The editor keeps the note in memory and saves it as a whole on navigation (`_per
 - the position of each block that moved, the type of each block whose type changed;
 - the deletions of the blocks removed in this session.
 
-Blocks that the session did not touch are not written, so a remote change to them is not overwritten. When a remote change concerns the open note, the editor gets an event (as with `refactoring_events.dart`) and rebuilds the blocks by id (like `_restore` for undo), keeping the caret if the focused block did not change. If the focused block did change, it is rebuilt after the user's next pause of 2 seconds. The undo history is not merged: after a remote change, undo only goes back to that point.
+Blocks that the session did not touch are not written, so a remote change to them is not overwritten. When a remote change concerns the open note, the editor gets an event (as with `refactoring_events.dart`) and rebuilds the blocks by id (like `_restore` for undo). The undo history is not merged: after a remote change, undo only goes back to that point.
+
+Done in step 4 (`editor.dart`, `RichTextEditorState.applyRemote`, `sync/text_merge.dart`, `utils/block_orders.dart`):
+
+- **The baseline.** The editor keeps each block as it was last loaded or saved. A save writes the blocks that differ from it, the new ones and the deletions, and the note block only the first time or when its title changed. Since the note block is not rewritten, a move of the note made elsewhere stays. The tags and references of the blocks written are indexed again; the links of every block are, as before.
+- **Orders.** A move or an insert changes the order of as few blocks as possible: the longest increasing run keeps its orders. Before, every block was renumbered, so every move rewrote all of them.
+- **On `SyncEvents` for the note,** the editor loads it and merges it in memory, in the save queue:
+  - a block not touched here takes the new version;
+  - a block changed only here keeps its text;
+  - a block changed on both sides gets a three-way merge of its text, with the CRDT;
+  - a block new there is added;
+  - a block deleted there goes, unless it was changed here;
+  - a block deleted here stays deleted, unless it was changed there.
+  The merge itself is synchronous once the note is loaded, so nothing typed is lost.
+- **The caret.** The focused block is rebuilt at once (the first draft waited for a 2 s pause), and the caret keeps its place relative to the change.
+- **A note deleted elsewhere** closes when nothing was typed here. Otherwise the next save writes it again, and it comes back everywhere (§5.2).
 
 ### 5.8 Titles and links
 
@@ -322,7 +337,7 @@ Each step is one PR, with tests, and leaves the app working with sync off.
 1. ~~**Spike:** `yjs_dart` against our own Fugue behind `TextCrdt`. Convergence property tests (random edits on 3 simulated replicas, random delivery order, then equal text), state size and speed on the 50k benchmark. Choose.~~ Done on 2026-11-26: Fugue (`docs/benchmarks/crdt-spike.md`).
 2. ~~**Clocks and recorder:** HLC, replica id, schema 13, `SyncRecorder` at every write site, the test that forbids other writes, enabling sync on an existing workspace (§8.2).~~ Done on 2026-11-26, with triggers instead of write sites (§6).
 3. ~~**Merge engine without a network:** `SyncApplier` and the rules of §5, tested with replicas in memory (two databases in one test). This is where most of the risk is: edit against delete, cycles, titles, system folders, daily notes, an open editor.~~ Done on 2026-11-26 (`sync_applier.dart`, `sync_changes.dart`, schema 14). The open editor is step 4: `SyncEvents` tells it. Left for later: alias collisions (§5.5), `sync_rename` (§5.8), tombstone garbage collection.
-4. **Editor writes its session diff** (§5.7) and reloads on remote changes.
+4. ~~**Editor writes its session diff** (§5.7) and reloads on remote changes.~~ Done on 2026-11-26 (`test/sync/editor_sync_test.dart`).
 5. **Transport:** mDNS, Noise handshake, pairing screen with the 6-digit code, sessions and batches. Tested between two processes on one machine, then two devices.
 6. **Attachments** (§7.6).
 7. **Background sync on mobile** (§7.4): WorkManager and `BGAppRefreshTask`, checked on devices.

@@ -22,6 +22,7 @@ import 'package:Cephal/editor/widgets/link_preview.dart';
 import 'package:Cephal/spell/spell_checker.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/utils/block_orders.dart';
 import 'package:Cephal/services/block_text_events.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
@@ -582,9 +583,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         children
           ..clear()
           ..addAll([for (final b in blocks) b.node]);
-        for (var i = 0; i < children.length; i++) {
-          children[i].order = i.toDouble();
-        }
+        BlockOrders.normalize(children);
       });
     } finally {
       _quiet = false;
@@ -617,6 +616,98 @@ class RichTextEditorState extends State<RichTextEditor> {
     widget.onContentChanged?.call();
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
     refreshLinkStatus();
+  }
+
+  /// Shows [nodes], the note after a change from another device was merged
+  /// in (sync design §5.7). Blocks still there keep their field; the caret
+  /// stays where it was in its text. The undo history starts again here: it
+  /// does not go back over a remote change.
+  void applyRemote(List<BlockNode> nodes) {
+    EditorBlock? focused;
+    for (final b in editorBlocks) {
+      if (b.focusNode.hasFocus) focused = b;
+    }
+    final focusId = focused?.node.id;
+    _quiet = true;
+    try {
+      setState(() {
+        final byId = {for (final b in editorBlocks) b.node.id: b};
+        final blocks = <EditorBlock>[];
+        for (final node in nodes) {
+          final block = byId.remove(node.id) ?? _makeEditorBlock(node);
+          final text = node.blockContent.content ?? '';
+          final value = block.controller.value;
+          if (value.text != text) {
+            block.controller.value = TextEditingValue(
+              text: text,
+              selection:
+                  node.id == focusId
+                      ? _shiftSelection(value.text, text, value.selection)
+                      : TextSelection.collapsed(offset: text.length),
+            );
+          }
+          if (block.node.type != node.type) block.setType(node.type);
+          block.referenceCount = _refCounts[node.id] ?? 0;
+          blocks.add(block);
+        }
+        editorBlocks
+          ..clear()
+          ..addAll(blocks);
+        widget.node.children = nodes;
+        final index = editorBlocks.indexWhere((b) => b.node.id == focusId);
+        if (index != -1) {
+          focusedBlockIndex = index;
+        } else if (editorBlocks.isNotEmpty) {
+          focusedBlockIndex = focusedBlockIndex.clamp(
+            0,
+            editorBlocks.length - 1,
+          );
+        }
+      });
+    } finally {
+      _quiet = false;
+    }
+    _history.reset(_snapshot());
+    _updateOutline();
+    refreshLinkStatus();
+  }
+
+  /// [selection] in [before], moved to the same place in [after]: what
+  /// comes before the change keeps its offset, what comes after it moves
+  /// with it.
+  static TextSelection _shiftSelection(
+    String before,
+    String after,
+    TextSelection selection,
+  ) {
+    var prefix = 0;
+    final shortest =
+        before.length < after.length ? before.length : after.length;
+    while (prefix < shortest &&
+        before.codeUnitAt(prefix) == after.codeUnitAt(prefix)) {
+      prefix++;
+    }
+    var suffix = 0;
+    while (suffix < shortest - prefix &&
+        before.codeUnitAt(before.length - 1 - suffix) ==
+            after.codeUnitAt(after.length - 1 - suffix)) {
+      suffix++;
+    }
+    int shift(int offset) {
+      if (offset <= prefix) return offset;
+      if (offset >= before.length - suffix) {
+        return offset + after.length - before.length;
+      }
+      return after.length - suffix;
+    }
+
+    if (!selection.isValid) {
+      return TextSelection.collapsed(offset: after.length);
+    }
+    return TextSelection(
+      baseOffset: shift(selection.baseOffset).clamp(0, after.length),
+      extentOffset: shift(selection.extentOffset).clamp(0, after.length),
+    );
   }
 
   /// Deletes the files added or taken out during this session that no block
@@ -1865,9 +1956,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         children.add(next);
         editorBlocks.add(_makeEditorBlock(next));
       }
-      for (var i = 0; i < children.length; i++) {
-        children[i].order = i.toDouble();
-      }
+      BlockOrders.normalize(children);
 
       if (tail != null) {
         caretBlock = editorBlocks[at + fresh.length - 1];
@@ -2151,9 +2240,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       final node = widget.node.children!.removeAt(oldIndex);
       widget.node.children!.insert(newIndex, node);
 
-      for (int i = 0; i < widget.node.children!.length; i++) {
-        widget.node.children![i].order = i.toDouble();
-      }
+      // Only the moved block gets a new order (sync design §5.7).
+      BlockOrders.normalize(widget.node.children!);
     });
     _observeSoon();
 
