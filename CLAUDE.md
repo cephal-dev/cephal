@@ -112,6 +112,10 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - UI: `components/semantic_settings.dart` (settings menu), `components/semantic_match_tile.dart` (a match with its closest passage and %), `components/hybrid_result_tile.dart` (a hybrid result with its "Words" / "Meaning" / "Words + meaning" label), `components/related_notes_panel.dart` (editor), the semantic section of `editor/widgets/link_search_overlay.dart`
   - Tests with the real model run when `CEPHAL_MODEL_DIR` holds `model.safetensors` and `vocab.txt`; `test/benchmark/` (tag `benchmark`) needs `CEPHAL_BENCH_DIR` (50 000 Wikipedia notes and their vectors, made by `client/tool/benchmark/`; last report in `docs/benchmarks/50k-notes.md`)
 
+- **`client/lib/sync/`** — sync (FR-12.x, design in `docs/SYNC_DESIGN.md`, built one step of its §11 at a time; not used by the app yet)
+  - `text_crdt.dart` (`TextCrdt`: `edit` by diff, `merge`, `encode`), `fugue_text.dart` (`FugueText`, our Fugue: one node per code point, runs in the encoding, `initialState` for text that existed before sync, ids from its SHA-256), `text_diff.dart` (`TextDiff`, code points, Myers capped at 400 edits)
+  - Tests: `test/sync/text_crdt_test.dart` (convergence property test, `CEPHAL_FUZZ_ROUNDS` for more seeds than the 300 of CI); `test/benchmark/text_crdt_benchmark_test.dart` (tag `benchmark`, `CEPHAL_BENCH_DIR`; report in `docs/benchmarks/crdt-spike.md`)
+
 - **`client/lib/repositories/block_repository.dart`** — database abstraction used by the home screen
 
 - **`client/lib/editor/`** — Rich text editor

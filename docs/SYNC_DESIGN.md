@@ -1,6 +1,6 @@
 # Sync design (FR-12.1 to FR-12.7)
 
-Status: **accepted**, 2026-11-25 (decisions in §13). Nothing here is implemented yet.
+Status: **accepted**, 2026-11-25 (decisions in §13). Step 1 (the text CRDT) is done; the rest is not implemented yet.
 
 This document fixes the data model, the merge rules, the migration and the protocol of the local peer-to-peer sync before any code is written. The spec puts the CRDT design first because it changes the data model (FR-12 design note); the transport comes after.
 
@@ -66,24 +66,27 @@ Each text block has a CRDT state (`block_text.state`) next to its plain text. `b
 
 **Why one CRDT per block:** the spec scopes the CRDT to the text of each block (FR-12.6). Blocks are short, so states are small, a block can be sent alone, and a block deleted with its note takes its history with it.
 
-**Algorithm:** a list CRDT with low interleaving (Fugue, or YATA as in Yjs), stored as runs of characters. Two candidates, to compare in a spike before choosing:
+**Algorithm: Fugue**, our own implementation (`client/lib/sync/fugue_text.dart`), chosen in the spike of step 1 (`docs/benchmarks/crdt-spike.md`). [`yjs_dart`](https://pub.dev/packages/yjs_dart) 1.1.15 was the other candidate: plain Yjs documents in the port did not converge, and loading a state that has the device's own client id crashes.
 
-1. [`yjs_dart`](https://pub.dev/packages/yjs_dart): a pure Dart port of Yjs, with a Yjs-compatible binary encoding and built-in garbage collection of deleted runs. It is mature as an algorithm, but the port is recent (1.1.x).
-2. A small Fugue implementation of our own, about 500 lines (the approach of [`convergent`](https://pub.dev/packages/convergent) and [`crdt_lf`](https://pub.dev/packages/crdt_lf)): no dependency, and an encoding we control.
+- One node per code point. A character is a right child of the one just before it if that one has none, otherwise a left child of the one that follows. The text is the in-order walk, siblings sorted by id `(replica, seq)`, `seq` counting the replica's characters in that block. Text typed in one go is a chain, so two devices typing at the same place give two pieces of text one after the other, never mixed letters.
+- **Encoding:** a chain of consecutive ids is one run, with its deleted ranges and the UTF-8 of its live characters. A UUID replica id takes 16 bytes. Equal states encode to equal bytes.
+- **Text that existed before sync** (§8.2) gets ids that depend only on the text: replica `#` + the first 8 bytes of its SHA-256. Two devices that start from the same text (sample content, a daily note, §5.6) therefore have the same nodes, and the merge does not double the text. `FugueText.initialState` writes that state without building a tree.
 
-Either sits behind one interface, so the choice can be changed later:
+The interface:
 
 ```dart
 abstract class TextCrdt {
+  String get replica;
   String get text;
-  void applyLocal(String before, String after, Stamp stamp); // diff → inserts / deletes
-  void merge(Uint8List remoteState);                         // idempotent, commutative
+  void edit(String after);         // diff against text → inserts / deletes
+  void merge(Uint8List remote);    // idempotent, commutative; FormatException on a bad state
   Uint8List encode();
-  VersionVector get seen;
 }
 ```
 
-**From the editor to the CRDT:** the editor keeps writing plain text. At save time the recorder knows the text before and after for each block. A character diff (common prefix and suffix, then Myers on the middle) turns that into inserts and deletes, applied at the right places of the current state. A local edit therefore stays a small operation even when a remote change arrived in the meantime (§5.7).
+The stamps of a block's text live in `block_clock.text_stamp` (§8.1), not in the CRDT state.
+
+**From the editor to the CRDT:** the editor keeps writing plain text. At save time the recorder knows the text before and after for each block. A diff in code points (`client/lib/sync/text_diff.dart`: common prefix and suffix, then Myers on the middle, capped at 400 edits) turns that into inserts and deletes, applied at the right places of the current state. A local edit therefore stays a small operation even when a remote change arrived in the meantime (§5.7).
 
 **Tombstones inside the text:** deleted runs are kept as long as a known peer may still refer to them. A run deleted at stamp S can be dropped once every paired device's version vector covers S. With a handful of devices that happens after one sync round. A device that has not been seen for 90 days is no longer waited for; when it comes back, its blocks are merged by a full state exchange (§7.4).
 
@@ -304,7 +307,7 @@ Restoring a backup on one device does not erase the other devices. The restore d
 
 Each step is one PR, with tests, and leaves the app working with sync off.
 
-1. **Spike:** `yjs_dart` against our own Fugue behind `TextCrdt`. Convergence property tests (random edits on 3 simulated replicas, random delivery order, then equal text), state size and speed on the 50k benchmark. Choose.
+1. ~~**Spike:** `yjs_dart` against our own Fugue behind `TextCrdt`. Convergence property tests (random edits on 3 simulated replicas, random delivery order, then equal text), state size and speed on the 50k benchmark. Choose.~~ Done on 2026-11-26: Fugue (`docs/benchmarks/crdt-spike.md`).
 2. **Clocks and recorder:** HLC, replica id, schema 13, `SyncRecorder` at every write site, the test that forbids other writes, enabling sync on an existing workspace (§8.2).
 3. **Merge engine without a network:** `SyncApplier` and the rules of §5, tested with replicas in memory (two databases in one test). This is where most of the risk is: edit against delete, cycles, titles, system folders, daily notes, an open editor.
 4. **Editor writes its session diff** (§5.7) and reloads on remote changes.
