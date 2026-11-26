@@ -1,0 +1,188 @@
+import 'dart:async';
+
+import 'package:bonsoir/bonsoir.dart';
+import 'package:flutter/foundation.dart';
+
+/// A Cephal device seen on the local network (sync design §7.1).
+class FoundDevice {
+  const FoundDevice({
+    required this.id,
+    required this.platform,
+    required this.addresses,
+    required this.port,
+  });
+
+  /// [deviceIdOf] its public key.
+  final String id;
+  final String platform;
+  final List<String> addresses;
+  final int port;
+}
+
+/// Finding the other devices and being found.
+abstract class Discovery {
+  /// Devices that appear or change, and the ids of those that leave.
+  Stream<FoundDevice> get found;
+  Stream<String> get lost;
+
+  Future<void> start({
+    required String id,
+    required String platform,
+    required int port,
+  });
+
+  Future<void> stop();
+}
+
+/// The DNS-SD service type.
+const cephalServiceType = '_cephal._tcp';
+
+/// mDNS / DNS-SD through bonsoir. The announcement carries the device id,
+/// the platform and the protocol version, never a name of the user's.
+class BonsoirNetworkDiscovery implements Discovery {
+  final _found = StreamController<FoundDevice>.broadcast();
+  final _lost = StreamController<String>.broadcast();
+  BonsoirBroadcast? _broadcast;
+  BonsoirDiscovery? _discovery;
+  StreamSubscription<BonsoirDiscoveryEvent>? _events;
+  String? _me;
+  final _addresses = <String, Set<String>>{};
+  final _ports = <String, int>{};
+
+  @override
+  Stream<FoundDevice> get found => _found.stream;
+
+  @override
+  Stream<String> get lost => _lost.stream;
+
+  static String _nameOf(String id) => 'cephal-$id';
+
+  static String? _idOf(BonsoirService s) =>
+      s.attributes['id'] ??
+      (s.name.startsWith('cephal-') ? s.name.substring(7) : null);
+
+  @override
+  Future<void> start({
+    required String id,
+    required String platform,
+    required int port,
+  }) async {
+    await stop();
+    _me = id;
+    final service = BonsoirService(
+      name: _nameOf(id),
+      type: cephalServiceType,
+      port: port,
+      attributes: {'id': id, 'os': platform, 'v': '1'},
+    );
+    final broadcast = BonsoirBroadcast(service: service);
+    await broadcast.initialize();
+    await broadcast.start();
+    _broadcast = broadcast;
+
+    final discovery = BonsoirDiscovery(type: cephalServiceType);
+    await discovery.initialize();
+    _events = discovery.eventStream?.listen((event) {
+      final service = event.service;
+      if (service == null) return;
+      final id = _idOf(service);
+      if (id == null || id == _me) return;
+      switch (event) {
+        case BonsoirDiscoveryServiceFoundEvent():
+          Future.sync(
+            () => discovery.serviceResolver.resolveService(service),
+          ).catchError((Object e) => debugPrint('mDNS resolve failed: $e'));
+        case BonsoirDiscoveryServiceResolvedEvent() ||
+            BonsoirDiscoveryServiceUpdatedEvent():
+          if (service.hostAddresses.isEmpty) return;
+          // Each resolution may give some of the addresses: keep them all.
+          final addresses = _addresses[id] ??= <String>{};
+          if (_ports[id] != service.port) addresses.clear();
+          _ports[id] = service.port;
+          addresses.addAll(service.hostAddresses);
+          _found.add(
+            FoundDevice(
+              id: id,
+              platform: service.attributes['os'] ?? '',
+              addresses: [...addresses],
+              port: service.port,
+            ),
+          );
+        case BonsoirDiscoveryServiceLostEvent():
+          _addresses.remove(id);
+          _ports.remove(id);
+          _lost.add(id);
+        default:
+      }
+    });
+    await discovery.start();
+    _discovery = discovery;
+  }
+
+  @override
+  Future<void> stop() async {
+    await _events?.cancel();
+    _events = null;
+    try {
+      await _discovery?.stop();
+      await _broadcast?.stop();
+    } catch (e) {
+      debugPrint('mDNS stop failed: $e');
+    }
+    _discovery = null;
+    _broadcast = null;
+  }
+}
+
+/// Devices in one process that find each other: tests.
+class LocalDiscovery implements Discovery {
+  LocalDiscovery(this.network);
+
+  final LocalNetwork network;
+  final _found = StreamController<FoundDevice>.broadcast();
+  final _lost = StreamController<String>.broadcast();
+  String? _me;
+
+  @override
+  Stream<FoundDevice> get found => _found.stream;
+
+  @override
+  Stream<String> get lost => _lost.stream;
+
+  @override
+  Future<void> start({
+    required String id,
+    required String platform,
+    required int port,
+  }) async {
+    _me = id;
+    final me = FoundDevice(
+      id: id,
+      platform: platform,
+      addresses: const ['127.0.0.1'],
+      port: port,
+    );
+    for (final other in network._devices.values) {
+      if (other.$1._me != id) {
+        _found.add(other.$2);
+        other.$1._found.add(me);
+      }
+    }
+    network._devices[id] = (this, me);
+  }
+
+  @override
+  Future<void> stop() async {
+    final me = _me;
+    if (me == null) return;
+    network._devices.remove(me);
+    for (final other in network._devices.values) {
+      other.$1._lost.add(me);
+    }
+    _me = null;
+  }
+}
+
+class LocalNetwork {
+  final _devices = <String, (LocalDiscovery, FoundDevice)>{};
+}

@@ -12,6 +12,7 @@ import 'package:Cephal/services/database/property_search.dart';
 import 'package:Cephal/services/pin_service.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/tag_database.dart';
+import 'package:Cephal/sync/sync_applier.dart';
 import 'package:Cephal/utils/search_tokens.dart';
 
 import 'package:flutter/material.dart';
@@ -104,7 +105,20 @@ class HomeStateManager with ChangeNotifier {
 
   HomeStateManager() {
     _start();
+    // Another device changed the workspace (sync design §7.5): the list
+    // follows, once per burst of batches.
+    _syncSubscription = SyncEvents.stream.listen((_) {
+      _syncRefresh?.cancel();
+      _syncRefresh = Timer(const Duration(milliseconds: 300), () {
+        refreshCurrentView().catchError((Object e) {
+          debugPrint('Refresh after a sync failed: $e');
+        });
+      });
+    });
   }
+
+  StreamSubscription<RemoteChanges>? _syncSubscription;
+  Timer? _syncRefresh;
 
   Future<void> _start() async {
     try {
@@ -586,6 +600,8 @@ class HomeStateManager with ChangeNotifier {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _syncSubscription?.cancel();
+    _syncRefresh?.cancel();
     super.dispose();
   }
 

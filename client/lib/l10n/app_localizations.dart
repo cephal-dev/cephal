@@ -2449,6 +2449,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview a link at once (hold while pointing)'**
   String get shortcutLinkPreview;
+
+  /// No description provided for @syncMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices and sync…'**
+  String get syncMenu;
+
+  /// No description provided for @syncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices and sync'**
+  String get syncTitle;
+
+  /// No description provided for @syncIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Your devices keep the same notes, over the local network, with no server and no account. Open this page on the other device too: both must be on the same network.'**
+  String get syncIntro;
+
+  /// No description provided for @syncThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get syncThisDevice;
+
+  /// No description provided for @syncPairedDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired devices'**
+  String get syncPairedDevices;
+
+  /// No description provided for @syncNoPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'No device paired yet.'**
+  String get syncNoPaired;
+
+  /// No description provided for @syncNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices nearby'**
+  String get syncNearby;
+
+  /// No description provided for @syncLooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for devices on this network…'**
+  String get syncLooking;
+
+  /// No description provided for @syncPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair'**
+  String get syncPair;
+
+  /// No description provided for @syncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// No description provided for @syncLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync: {time}'**
+  String syncLast(String time);
+
+  /// No description provided for @syncNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never synced'**
+  String get syncNever;
+
+  /// No description provided for @syncRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncRunning;
+
+  /// No description provided for @syncOnNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'On this network'**
+  String get syncOnNetwork;
+
+  /// No description provided for @syncOffNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on this network'**
+  String get syncOffNetwork;
+
+  /// No description provided for @syncLastError.
+  ///
+  /// In en, this message translates to:
+  /// **'Last error: {error}'**
+  String syncLastError(String error);
+
+  /// No description provided for @syncForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget this device'**
+  String get syncForget;
+
+  /// No description provided for @syncForgetConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget {name}? The two devices stop syncing until you pair them again.'**
+  String syncForgetConfirm(String name);
+
+  /// No description provided for @syncPairTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair with {name}'**
+  String syncPairTitle(String name);
+
+  /// No description provided for @syncPairCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that the other device shows the same code, then confirm on both.'**
+  String get syncPairCheck;
+
+  /// No description provided for @syncCodesMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The codes match'**
+  String get syncCodesMatch;
+
+  /// No description provided for @syncPairWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the other device…'**
+  String get syncPairWaiting;
+
+  /// No description provided for @syncPairDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired with {name}'**
+  String syncPairDone(String name);
+
+  /// No description provided for @syncPairFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing did not complete.'**
+  String get syncPairFailed;
+
+  /// No description provided for @syncCannotStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync could not start: {error}'**
+  String syncCannotStart(String error);
+
+  /// No description provided for @syncRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovered blocks'**
+  String get syncRecovered;
 }
 
 class _AppLocalizationsDelegate

@@ -1,0 +1,417 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:Cephal/sync/sync_changes.dart';
+
+/// The messages of a sync session (sync design §7.3, §7.4) in a small
+/// binary format: CRDT states are bytes, so not JSON. Integers are LEB128
+/// varints, strings UTF-8 with their length, a missing value one 0 byte.
+class WireWriter {
+  final _out = BytesBuilder(copy: false);
+
+  Uint8List takeBytes() => _out.takeBytes();
+
+  void byte(int b) => _out.addByte(b);
+
+  void uint(int value) {
+    if (value < 0) throw ArgumentError.value(value, 'value', 'negative');
+    var v = value;
+    while (v >= 0x80) {
+      _out.addByte((v & 0x7f) | 0x80);
+      v >>= 7;
+    }
+    _out.addByte(v);
+  }
+
+  void bytes(List<int> b) {
+    uint(b.length);
+    _out.add(b);
+  }
+
+  void string(String s) => bytes(utf8.encode(s));
+
+  void optString(String? s) {
+    if (s == null) return byte(0);
+    byte(1);
+    string(s);
+  }
+
+  void optBytes(List<int>? b) {
+    if (b == null) return byte(0);
+    byte(1);
+    bytes(b);
+  }
+
+  void float64(double d) => _out.add(
+    (ByteData(8)..setFloat64(0, d, Endian.little)).buffer.asUint8List(),
+  );
+
+  void int64(int i) => _out.add(
+    (ByteData(8)..setInt64(0, i, Endian.little)).buffer.asUint8List(),
+  );
+
+  void vector(VersionVector v) {
+    uint(v.length);
+    for (final e in v.entries) {
+      string(e.key);
+      string(e.value);
+    }
+  }
+}
+
+/// A message that does not parse.
+class WireException implements Exception {
+  const WireException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'WireException: $message';
+}
+
+class WireReader {
+  WireReader(this._data);
+
+  final Uint8List _data;
+  int _at = 0;
+
+  bool get atEnd => _at >= _data.length;
+
+  void _need(int n) {
+    if (_at + n > _data.length) throw const WireException('truncated');
+  }
+
+  int byte() {
+    _need(1);
+    return _data[_at++];
+  }
+
+  int uint() {
+    var result = 0;
+    var shift = 0;
+    while (true) {
+      final b = byte();
+      if (shift > 56) throw const WireException('varint too long');
+      result |= (b & 0x7f) << shift;
+      if (b < 0x80) return result;
+      shift += 7;
+    }
+  }
+
+  Uint8List bytes() {
+    final n = uint();
+    _need(n);
+    final out = Uint8List.sublistView(_data, _at, _at + n);
+    _at += n;
+    return Uint8List.fromList(out);
+  }
+
+  String string() {
+    final n = uint();
+    _need(n);
+    final out = utf8.decode(Uint8List.sublistView(_data, _at, _at + n));
+    _at += n;
+    return out;
+  }
+
+  bool _present() => switch (byte()) {
+    0 => false,
+    1 => true,
+    _ => throw const WireException('bad optional'),
+  };
+
+  String? optString() => _present() ? string() : null;
+
+  Uint8List? optBytes() => _present() ? bytes() : null;
+
+  double float64() {
+    _need(8);
+    final d = ByteData.sublistView(
+      _data,
+      _at,
+      _at + 8,
+    ).getFloat64(0, Endian.little);
+    _at += 8;
+    return d;
+  }
+
+  int int64() {
+    _need(8);
+    final i = ByteData.sublistView(
+      _data,
+      _at,
+      _at + 8,
+    ).getInt64(0, Endian.little);
+    _at += 8;
+    return i;
+  }
+
+  VersionVector vector() {
+    final n = uint();
+    return {for (var i = 0; i < n; i++) string(): string()};
+  }
+}
+
+/// The kinds of message after the handshake.
+enum WireKind { hello, changes, done, error, pairReply }
+
+/// `hello` (§7.4, step 1).
+class Hello {
+  const Hello({
+    required this.protocol,
+    required this.replica,
+    required this.vector,
+  });
+
+  final int protocol;
+  final String replica;
+  final VersionVector vector;
+}
+
+/// What the device tells the other while pairing, inside the encrypted
+/// handshake: its name, shown in the list of paired devices.
+class DeviceInfo {
+  const DeviceInfo({required this.name, required this.platform});
+
+  final String name;
+  final String platform;
+
+  Uint8List encode() {
+    final w =
+        WireWriter()
+          ..string(name)
+          ..string(platform);
+    return w.takeBytes();
+  }
+
+  static DeviceInfo decode(Uint8List data) {
+    final r = WireReader(data);
+    return DeviceInfo(name: r.string(), platform: r.string());
+  }
+}
+
+class Wire {
+  static Uint8List hello(Hello h) {
+    final w =
+        WireWriter()
+          ..byte(WireKind.hello.index)
+          ..uint(h.protocol)
+          ..string(h.replica)
+          ..vector(h.vector);
+    return w.takeBytes();
+  }
+
+  static Uint8List done() => Uint8List.fromList([WireKind.done.index]);
+
+  static Uint8List error(String message) {
+    final w =
+        WireWriter()
+          ..byte(WireKind.error.index)
+          ..string(message);
+    return w.takeBytes();
+  }
+
+  /// The user's answer to the pairing code: confirmed or not.
+  static Uint8List pairReply(bool confirmed) =>
+      Uint8List.fromList([WireKind.pairReply.index, confirmed ? 1 : 0]);
+
+  static void _block(WireWriter w, BlockChange b) {
+    w
+      ..string(b.id)
+      ..optString(b.parentId)
+      ..float64(b.order)
+      ..string(b.type)
+      ..int64(b.createdAt)
+      ..string(b.positionStamp)
+      ..string(b.typeStamp)
+      ..string(b.contentStamp)
+      ..string(b.maxStamp)
+      ..optString(b.value)
+      ..optBytes(b.text);
+  }
+
+  static BlockChange _readBlock(WireReader r) => BlockChange(
+    id: r.string(),
+    parentId: r.optString(),
+    order: r.float64(),
+    type: r.string(),
+    createdAt: r.int64(),
+    positionStamp: r.string(),
+    typeStamp: r.string(),
+    contentStamp: r.string(),
+    maxStamp: r.string(),
+    value: r.optString(),
+    text: r.optBytes(),
+  );
+
+  static Uint8List changes(SyncChanges c) {
+    final w =
+        WireWriter()
+          ..byte(WireKind.changes.index)
+          ..string(c.replica)
+          ..vector(c.vector)
+          ..uint(c.blocks.length);
+    for (final b in c.blocks) {
+      _block(w, b);
+    }
+    w.uint(c.properties.length);
+    for (final p in c.properties) {
+      w
+        ..string(p.blockId)
+        ..string(p.key)
+        ..optString(p.value)
+        ..string(p.stamp);
+    }
+    w.uint(c.tombstones.length);
+    for (final t in c.tombstones) {
+      w
+        ..string(t.blockId)
+        ..string(t.stamp)
+        ..vector(t.seen);
+      if (t.block case final b?) {
+        w.byte(1);
+        _block(w, b);
+      } else {
+        w.byte(0);
+      }
+    }
+    return w.takeBytes();
+  }
+
+  static SyncChanges _readChanges(WireReader r) {
+    final replica = r.string();
+    final vector = r.vector();
+    final blocks = [for (var i = r.uint(); i > 0; i--) _readBlock(r)];
+    final properties = [
+      for (var i = r.uint(); i > 0; i--)
+        PropertyChange(
+          blockId: r.string(),
+          key: r.string(),
+          value: r.optString(),
+          stamp: r.string(),
+        ),
+    ];
+    final tombstones = <TombstoneChange>[];
+    for (var i = r.uint(); i > 0; i--) {
+      final id = r.string();
+      final stamp = r.string();
+      final seen = r.vector();
+      final block = r._present() ? _readBlock(r) : null;
+      tombstones.add(
+        TombstoneChange(blockId: id, stamp: stamp, seen: seen, block: block),
+      );
+    }
+    return SyncChanges(
+      replica: replica,
+      vector: vector,
+      blocks: blocks,
+      properties: properties,
+      tombstones: tombstones,
+    );
+  }
+
+  /// Reads one message: a [Hello], a [SyncChanges], `null` for `done`, a
+  /// [WireError], or a [PairReply].
+  static Object? read(Uint8List data) {
+    final r = WireReader(data);
+    final kind = r.byte();
+    if (kind >= WireKind.values.length) {
+      throw WireException('unknown message $kind');
+    }
+    final Object? out = switch (WireKind.values[kind]) {
+      WireKind.hello => Hello(
+        protocol: r.uint(),
+        replica: r.string(),
+        vector: r.vector(),
+      ),
+      WireKind.changes => _readChanges(r),
+      WireKind.done => null,
+      WireKind.error => WireError(r.string()),
+      WireKind.pairReply => PairReply(r.byte() == 1),
+    };
+    if (!r.atEnd) throw const WireException('trailing bytes');
+    return out;
+  }
+
+  /// [changes] cut in batches of about [size] rows (§7.4, step 3). A block
+  /// goes with its properties; only the last batch carries the sender's
+  /// vector, so that the receiver advances its own once it has them all.
+  static List<SyncChanges> batches(SyncChanges changes, {int size = 500}) {
+    final byBlock = <String, List<PropertyChange>>{};
+    for (final p in changes.properties) {
+      (byBlock[p.blockId] ??= []).add(p);
+    }
+    final out = <SyncChanges>[];
+    var blocks = <BlockChange>[];
+    var properties = <PropertyChange>[];
+    var tombstones = <TombstoneChange>[];
+    var count = 0;
+    void cut() {
+      out.add(
+        SyncChanges(
+          replica: changes.replica,
+          vector: const {},
+          blocks: blocks,
+          properties: properties,
+          tombstones: tombstones,
+        ),
+      );
+      blocks = [];
+      properties = [];
+      tombstones = [];
+      count = 0;
+    }
+
+    void addProperties(String blockId) {
+      final own = byBlock.remove(blockId);
+      if (own == null) return;
+      properties.addAll(own);
+      count += own.length;
+    }
+
+    for (final b in changes.blocks) {
+      blocks.add(b);
+      count++;
+      addProperties(b.id);
+      if (count >= size) cut();
+    }
+    for (final t in changes.tombstones) {
+      tombstones.add(t);
+      count++;
+      addProperties(t.blockId);
+      if (count >= size) cut();
+    }
+    for (final rest in byBlock.values) {
+      for (final p in rest) {
+        properties.add(p);
+        if (++count >= size) cut();
+      }
+    }
+    if (count > 0 || out.isEmpty) cut();
+    final last = out.removeLast();
+    out.add(
+      SyncChanges(
+        replica: last.replica,
+        vector: changes.vector,
+        blocks: last.blocks,
+        properties: last.properties,
+        tombstones: last.tombstones,
+      ),
+    );
+    return out;
+  }
+}
+
+/// An `error` message: the other side stopped the session.
+class WireError {
+  const WireError(this.message);
+
+  final String message;
+}
+
+/// The other side's answer to the pairing code.
+class PairReply {
+  const PairReply(this.confirmed);
+
+  final bool confirmed;
+}

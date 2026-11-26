@@ -1,0 +1,478 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:Cephal/sync/net/device_identity.dart';
+import 'package:Cephal/sync/net/discovery.dart';
+import 'package:Cephal/sync/net/secure_channel.dart';
+import 'package:Cephal/sync/net/sync_peers.dart';
+import 'package:Cephal/sync/net/sync_session.dart';
+import 'package:Cephal/sync/net/wire.dart';
+import 'package:Cephal/sync/sync_applier.dart';
+import 'package:Cephal/sync/sync_recorder.dart';
+import 'package:flutter/foundation.dart';
+import 'package:sqflite/sqflite.dart';
+
+/// A pairing in progress (sync design §7.2): both screens show [code], and
+/// the user confirms on both.
+class Pairing {
+  Pairing._(this._service, this._channel, {required this.incoming})
+    : code = pairingCode(_channel.handshakeHash),
+      deviceName = _channel.remoteInfo?.name ?? '',
+      platform = _channel.remoteInfo?.platform ?? '',
+      deviceId = deviceIdOf(_channel.remoteStatic) {
+    // The other side may answer first, a refusal included.
+    theirAnswer = _channel
+        .receive(within: answerTimeout)
+        .then(
+          (m) => switch (Wire.read(m)) {
+            PairReply(:final confirmed) => confirmed,
+            _ => false,
+          },
+        )
+        .catchError((Object _) => false);
+    // Refused, gone or timed out before this side answered: the
+    // connection closes.
+    theirAnswer.then((yes) {
+      if (!yes && !_answered) {
+        _answered = true;
+        unawaited(_channel.close());
+      }
+    });
+  }
+
+  final SyncService _service;
+  final SecureChannel _channel;
+
+  /// Whether the other device asked.
+  final bool incoming;
+  final String code;
+  final String deviceName;
+  final String platform;
+  final String deviceId;
+
+  /// The other user's answer; false when refused, cancelled or timed out.
+  late final Future<bool> theirAnswer;
+
+  static Duration answerTimeout = const Duration(minutes: 2);
+
+  bool _answered = false;
+
+  /// This side's answer. True once both confirmed: the device is paired
+  /// and sync is on.
+  Future<bool> answer(bool confirmed) async {
+    if (_answered) return false;
+    _answered = true;
+    try {
+      await _channel.send(Wire.pairReply(confirmed));
+      if (!confirmed) return false;
+      if (!await theirAnswer) return false;
+      if (incoming) {
+        // Stored before the other device hears it, so that its first
+        // session is not refused.
+        await _service._paired(this, _channel.remoteStatic);
+        await _channel.send(Wire.done());
+      } else {
+        final ack = await _channel.receive(within: answerTimeout);
+        if (Wire.read(ack) != null) return false;
+        await _service._paired(this, _channel.remoteStatic);
+      }
+      return true;
+    } catch (e) {
+      debugPrint('pairing failed: $e');
+      return false;
+    } finally {
+      await _channel.close();
+    }
+  }
+}
+
+/// The sync of this device (sync design §7): it listens on a TCP port,
+/// announces itself on the local network, finds the others, pairs, and
+/// runs sessions with the paired devices it finds: when one appears, every
+/// 30 seconds while local changes wait, and on [syncNow].
+///
+/// It runs only while a device is paired, or while the pairing screen is
+/// open.
+class SyncService extends ChangeNotifier {
+  SyncService({
+    required this.database,
+    required this.keys,
+    required this.discovery,
+    required this.recoveredTitle,
+    required this.deviceName,
+    this.interval = const Duration(seconds: 30),
+  });
+
+  /// The app's, set in `main.dart`.
+  static SyncService? instance;
+
+  final Future<Database> Function() database;
+  final KeyStore keys;
+  final Discovery discovery;
+
+  /// The title of the note that gathers orphan blocks (§5.3), in the
+  /// user's language.
+  final String Function() recoveredTitle;
+
+  /// This device's name, shown on the other once paired.
+  final String Function() deviceName;
+  final Duration interval;
+
+  DeviceIdentity? _identity;
+  ServerSocket? _server;
+  Timer? _timer;
+  final _subscriptions = <StreamSubscription<Object>>[];
+  final _incoming = StreamController<Pairing>.broadcast();
+
+  /// Sessions running, waited for by [stop].
+  final _sessions = <Future<void>>{};
+
+  /// Devices on the network now, paired or not, by id.
+  final Map<String, FoundDevice> found = {};
+
+  /// Paired devices.
+  List<SyncPeer> peers = const [];
+
+  /// Devices a session runs with now.
+  final Set<String> syncing = {};
+
+  /// Whether another device may ask to pair: while the pairing screen is
+  /// open.
+  bool pairingOpen = false;
+
+  /// The last error of the service itself (the port, the network).
+  String? error;
+
+  bool get running => _server != null;
+
+  DeviceIdentity? get identity => _identity;
+
+  /// Pairings another device asks for while [pairingOpen].
+  Stream<Pairing> get incomingPairings => _incoming.stream;
+
+  DeviceInfo get _info =>
+      DeviceInfo(name: deviceName(), platform: DeviceIdentity.platform);
+
+  /// At start-up: runs when a device is paired.
+  Future<void> startIfPaired() async {
+    final db = await database();
+    if (!await SyncPeers(db).isEmpty()) await start();
+  }
+
+  Future<void> start() async {
+    if (running) return;
+    try {
+      final identity = _identity ??= await DeviceIdentity.load(keys);
+      ServerSocket server;
+      try {
+        server = await ServerSocket.bind(
+          InternetAddress.anyIPv6,
+          0,
+          v6Only: false,
+        );
+      } on SocketException {
+        server = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
+      }
+      _server = server;
+      server.listen(_onSocket, onError: (Object e) => debugPrint('sync: $e'));
+      _subscriptions
+        ..add(discovery.found.listen(_onFound))
+        ..add(
+          discovery.lost.listen((id) {
+            found.remove(id);
+            notifyListeners();
+          }),
+        );
+      await discovery.start(
+        id: identity.id,
+        platform: DeviceIdentity.platform,
+        port: server.port,
+      );
+      _timer = Timer.periodic(interval, (_) => _tick());
+      error = null;
+      await _reloadPeers();
+    } catch (e) {
+      error = '$e';
+      debugPrint('sync start failed: $e');
+      await stop();
+    }
+    notifyListeners();
+  }
+
+  Future<void> stop() async {
+    _timer?.cancel();
+    _timer = null;
+    for (final s in _subscriptions) {
+      await s.cancel();
+    }
+    _subscriptions.clear();
+    await discovery.stop();
+    await _server?.close();
+    _server = null;
+    await Future.wait([..._sessions]);
+    found.clear();
+    pairingOpen = false;
+    notifyListeners();
+  }
+
+  Future<void> openPairing() async {
+    await start();
+    pairingOpen = running;
+    notifyListeners();
+  }
+
+  /// Leaving the pairing screen: with no device paired, sync stops.
+  Future<void> closePairing() async {
+    pairingOpen = false;
+    notifyListeners();
+    if (peers.isEmpty) await stop();
+  }
+
+  Future<void> _reloadPeers() async {
+    peers = await SyncPeers(await database()).all();
+    notifyListeners();
+  }
+
+  bool isPaired(String id) => peers.any((p) => p.id == id);
+
+  /// Asks [device] to pair; it must show its pairing screen.
+  Future<Pairing> pair(FoundDevice device) async {
+    final identity = _identity ?? (throw StateError('sync is not running'));
+    final socket = await _connect(device);
+    final channel = await SecureChannel.connect(
+      socket,
+      mode: ChannelMode.pair,
+      staticKey: identity.keyPair,
+      info: _info,
+    );
+    return Pairing._(this, channel, incoming: false);
+  }
+
+  Future<void> _paired(Pairing pairing, Uint8List publicKey) async {
+    final db = await database();
+    await SyncRecorder.of(db).enable();
+    await SyncPeers(db).add(
+      pairing.deviceId,
+      pairing.deviceName.isEmpty ? pairing.platform : pairing.deviceName,
+      publicKey,
+    );
+    await _reloadPeers();
+    // The first session: the device that asked starts it, once the other
+    // has stored the pairing.
+    if (!pairing.incoming) unawaited(syncWith(pairing.deviceId));
+  }
+
+  /// "Forget this device" (§7.2).
+  Future<void> forget(String id) async {
+    await SyncPeers(await database()).forget(id);
+    await _reloadPeers();
+    if (peers.isEmpty && !pairingOpen) await stop();
+  }
+
+  /// A session with every paired device found.
+  Future<void> syncNow() async {
+    await Future.wait([
+      for (final p in peers)
+        if (found.containsKey(p.id)) syncWith(p.id),
+    ]);
+  }
+
+  Future<void> _tick() async {
+    if (peers.isEmpty) return;
+    final db = await database();
+    if (await SyncRecorder.of(db).enabled && await SyncRecorder.of(db).dirty) {
+      await syncNow();
+    }
+  }
+
+  void _onFound(FoundDevice device) {
+    final known = found.containsKey(device.id);
+    found[device.id] = device;
+    notifyListeners();
+    // When a paired device appears, one of the two starts a session: the
+    // one with the smaller id, so that they do not both start at once.
+    final me = _identity?.id;
+    if (!known &&
+        me != null &&
+        isPaired(device.id) &&
+        me.compareTo(device.id) < 0) {
+      unawaited(syncWith(device.id));
+    }
+  }
+
+  Future<Socket> _connect(FoundDevice device) =>
+      connectToAny(device.addresses, device.port);
+
+  /// The addresses to try for [addresses] as mDNS gives them. A link-local
+  /// IPv6 address with no interface (Avahi gives those) is tried on every
+  /// interface that has one.
+  static Future<List<String>> candidates(List<String> addresses) async {
+    bool linkLocal(String a) => a.toLowerCase().startsWith('fe80:');
+    final v4 = [
+      for (final a in addresses)
+        if (!a.contains(':')) a,
+    ];
+    final v6 = [
+      for (final a in addresses)
+        if (a.contains(':') && (!linkLocal(a) || a.contains('%'))) a,
+    ];
+    final unscoped = [
+      for (final a in addresses)
+        if (linkLocal(a) && !a.contains('%')) a,
+    ];
+    final interfaces = <String>[];
+    if (unscoped.isNotEmpty) {
+      try {
+        for (final i in await NetworkInterface.list(
+          includeLinkLocal: true,
+          type: InternetAddressType.IPv6,
+        )) {
+          if (i.addresses.any((a) => a.isLinkLocal)) interfaces.add(i.name);
+        }
+      } catch (_) {}
+    }
+    return [
+      ...v4,
+      ...v6,
+      for (final a in unscoped)
+        for (final name in interfaces) '$a%$name',
+    ];
+  }
+
+  /// Connects to the first of [addresses] that answers, all tried at once.
+  static Future<Socket> connectToAny(List<String> addresses, int port) async {
+    final hosts = await candidates(addresses);
+    if (hosts.isEmpty) throw const ChannelException('no address');
+    final won = Completer<Socket>();
+    var failed = 0;
+    Object? last;
+    for (final host in hosts) {
+      Socket.connect(host, port, timeout: const Duration(seconds: 5)).then(
+        (socket) {
+          if (won.isCompleted) {
+            socket.destroy();
+          } else {
+            won.complete(socket);
+          }
+        },
+        onError: (Object e) {
+          last = e;
+          if (++failed == hosts.length && !won.isCompleted) {
+            won.completeError(
+              ChannelException('cannot reach the device: $last'),
+            );
+          }
+        },
+      );
+    }
+    return won.future;
+  }
+
+  /// One session with paired device [id], unless one runs already.
+  Future<void> syncWith(String id) => _track(_syncWith(id));
+
+  Future<void> _track(Future<void> session) {
+    _sessions.add(session);
+    return session.whenComplete(() => _sessions.remove(session));
+  }
+
+  Future<void> _syncWith(String id) async {
+    if (!running) return;
+    final identity = _identity;
+    final device = found[id];
+    final peer = peers.where((p) => p.id == id).firstOrNull;
+    if (identity == null || device == null || peer == null) return;
+    if (syncing.contains(id)) return;
+    syncing.add(id);
+    notifyListeners();
+    SecureChannel? channel;
+    try {
+      channel = await SecureChannel.connect(
+        await _connect(device),
+        mode: ChannelMode.sync,
+        staticKey: identity.keyPair,
+        remoteStatic: peer.publicKey,
+      );
+      await _session(id, channel);
+    } catch (e) {
+      await _failed(id, e);
+    } finally {
+      await channel?.close();
+      syncing.remove(id);
+      await _reloadPeers();
+    }
+  }
+
+  Future<void> _session(String id, SecureChannel channel) async {
+    final db = await database();
+    final result =
+        await SyncSession(
+          channel,
+          SyncApplier.of(db),
+          recoveredTitle: recoveredTitle(),
+        ).run();
+    await SyncPeers(db).recordSession(id, result.peerVector, DateTime.now());
+  }
+
+  Future<void> _failed(String id, Object e) async {
+    // Both started at once: the other's session runs, nothing failed.
+    if (e is ChannelException && e.message == _busy) return;
+    debugPrint('sync with $id failed: $e');
+    await SyncPeers(await database()).recordError(id, '$e');
+  }
+
+  static const _busy = 'busy';
+
+  void _onSocket(Socket socket) => unawaited(_track(_answer(socket)));
+
+  Future<void> _answer(Socket socket) async {
+    final identity = _identity;
+    if (identity == null || !running) return socket.destroy();
+    final db = await database();
+    SecureChannel channel;
+    try {
+      channel = await SecureChannel.accept(
+        socket,
+        staticKey: identity.keyPair,
+        knownKey: (key) async {
+          final peer = await SyncPeers(db).byId(deviceIdOf(key));
+          return peer != null && listEquals(peer.publicKey, key);
+        },
+        pairingInfo: pairingOpen ? _info : null,
+      );
+    } catch (e) {
+      debugPrint('sync: connection refused: $e');
+      return;
+    }
+    if (channel.mode == ChannelMode.pair) {
+      _incoming.add(Pairing._(this, channel, incoming: true));
+      return;
+    }
+    final id = deviceIdOf(channel.remoteStatic);
+    if (syncing.contains(id)) {
+      try {
+        await channel.send(Wire.error(_busy));
+      } catch (_) {}
+      await channel.close();
+      return;
+    }
+    syncing.add(id);
+    notifyListeners();
+    try {
+      await _session(id, channel);
+    } catch (e) {
+      await _failed(id, e);
+    } finally {
+      await channel.close();
+      syncing.remove(id);
+      await _reloadPeers();
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(stop());
+    _incoming.close();
+    super.dispose();
+  }
+}

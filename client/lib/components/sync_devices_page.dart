@@ -1,0 +1,359 @@
+import 'dart:async';
+
+import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/sync/net/device_identity.dart';
+import 'package:Cephal/sync/net/discovery.dart';
+import 'package:Cephal/sync/net/sync_peers.dart';
+import 'package:Cephal/sync/net/sync_service.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+/// The devices of the sync (FR-12.1, FR-12.2, FR-12.7): this device, the
+/// paired ones with their last sync, and the devices nearby to pair. While
+/// the page is open, another device may ask to pair with this one.
+class SyncDevicesPage extends StatefulWidget {
+  const SyncDevicesPage({super.key, required this.service});
+
+  final SyncService service;
+
+  static Future<void> show(BuildContext context) {
+    final service = SyncService.instance;
+    if (service == null) return Future.value();
+    return Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => SyncDevicesPage(service: service)),
+    );
+  }
+
+  @override
+  State<SyncDevicesPage> createState() => _SyncDevicesPageState();
+}
+
+class _SyncDevicesPageState extends State<SyncDevicesPage> {
+  StreamSubscription<Pairing>? _incoming;
+
+  SyncService get _service => widget.service;
+
+  @override
+  void initState() {
+    super.initState();
+    _incoming = _service.incomingPairings.listen(_showPairing);
+    unawaited(_service.openPairing());
+  }
+
+  @override
+  void dispose() {
+    _incoming?.cancel();
+    unawaited(_service.closePairing());
+    super.dispose();
+  }
+
+  Future<void> _pair(FoundDevice device) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final pairing = await _service.pair(device);
+      if (!mounted) return;
+      await _showPairing(pairing);
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.syncPairFailed)));
+    }
+  }
+
+  Future<void> _showPairing(Pairing pairing) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final paired = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _PairingDialog(pairing: pairing),
+    );
+    if (!mounted) return;
+    final name =
+        pairing.deviceName.isEmpty ? pairing.platform : pairing.deviceName;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          paired == true ? l10n.syncPairDone(name) : l10n.syncPairFailed,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _forget(SyncPeer peer) async {
+    final l10n = AppLocalizations.of(context);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            content: Text(l10n.syncForgetConfirm(peer.name)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                key: const ValueKey('sync-forget-confirm'),
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(l10n.syncForget),
+              ),
+            ],
+          ),
+    );
+    if (yes == true) await _service.forget(peer.id);
+  }
+
+  static String shortId(String id) =>
+      id.length < 8 ? id : '${id.substring(0, 4)} ${id.substring(4, 8)}';
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.syncTitle)),
+      body: ListenableBuilder(
+        listenable: _service,
+        builder: (context, _) {
+          final identity = _service.identity;
+          final nearby = [
+            for (final d in _service.found.values)
+              if (!_service.isPaired(d.id)) d,
+          ];
+          final anyReachable = _service.peers.any(
+            (p) => _service.found.containsKey(p.id),
+          );
+          return ListView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Text(l10n.syncIntro, style: theme.textTheme.bodyMedium),
+              ),
+              if (_service.error case final error?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    l10n.syncCannotStart(error),
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+              _Header(l10n.syncThisDevice),
+              ListTile(
+                leading: const Icon(Icons.devices_outlined),
+                title: Text(_service.deviceName()),
+                subtitle:
+                    identity == null
+                        ? null
+                        : Text(
+                          '${_platformLabel(DeviceIdentity.platform)} · ${shortId(identity.id)}',
+                        ),
+              ),
+              _Header(l10n.syncPairedDevices),
+              if (_service.peers.isEmpty)
+                ListTile(
+                  title: Text(
+                    l10n.syncNoPaired,
+                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              for (final peer in _service.peers)
+                ListTile(
+                  key: ValueKey('sync-peer-${peer.id}'),
+                  leading: Icon(
+                    _service.found.containsKey(peer.id)
+                        ? Icons.wifi_tethering
+                        : Icons.wifi_tethering_off,
+                    color:
+                        _service.found.containsKey(peer.id)
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  title: Text(peer.name),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _service.syncing.contains(peer.id)
+                            ? l10n.syncRunning
+                            : peer.lastSync == null
+                            ? l10n.syncNever
+                            : l10n.syncLast(
+                              DateFormat.yMMMd(
+                                locale,
+                              ).add_Hm().format(peer.lastSync!),
+                            ),
+                      ),
+                      Text(
+                        _service.found.containsKey(peer.id)
+                            ? l10n.syncOnNetwork
+                            : l10n.syncOffNetwork,
+                      ),
+                      if (peer.lastError case final error?)
+                        Text(
+                          l10n.syncLastError(error),
+                          style: TextStyle(color: theme.colorScheme.error),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                  isThreeLine: true,
+                  trailing: IconButton(
+                    tooltip: l10n.syncForget,
+                    icon: const Icon(Icons.link_off),
+                    onPressed: () => _forget(peer),
+                  ),
+                ),
+              if (_service.peers.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonalIcon(
+                      key: const ValueKey('sync-now'),
+                      onPressed:
+                          anyReachable && _service.syncing.isEmpty
+                              ? _service.syncNow
+                              : null,
+                      icon: const Icon(Icons.sync),
+                      label: Text(l10n.syncNow),
+                    ),
+                  ),
+                ),
+              _Header(l10n.syncNearby),
+              if (nearby.isEmpty)
+                ListTile(
+                  leading: const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  title: Text(
+                    l10n.syncLooking,
+                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              for (final device in nearby)
+                ListTile(
+                  key: ValueKey('sync-nearby-${device.id}'),
+                  leading: Icon(_platformIcon(device.platform)),
+                  title: Text(_platformLabel(device.platform)),
+                  subtitle: Text(shortId(device.id)),
+                  trailing: FilledButton(
+                    onPressed: () => _pair(device),
+                    child: Text(l10n.syncPair),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The platform names of [FoundDevice.platform], as the user reads them.
+String _platformLabel(String platform) => switch (platform) {
+  'linux' => 'Linux',
+  'macos' => 'macOS',
+  'windows' => 'Windows',
+  'android' => 'Android',
+  'ios' => 'iOS',
+  _ => platform,
+};
+
+IconData _platformIcon(String platform) => switch (platform) {
+  'android' || 'ios' => Icons.smartphone,
+  _ => Icons.computer,
+};
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    ),
+  );
+}
+
+/// The code, and the user's answer.
+class _PairingDialog extends StatefulWidget {
+  const _PairingDialog({required this.pairing});
+
+  final Pairing pairing;
+
+  @override
+  State<_PairingDialog> createState() => _PairingDialogState();
+}
+
+class _PairingDialogState extends State<_PairingDialog> {
+  bool _waiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The other side refused or went away: nothing to confirm any more.
+    widget.pairing.theirAnswer.then((yes) {
+      if (!yes && mounted && !_waiting) {
+        unawaited(widget.pairing.answer(false));
+        Navigator.of(context).pop(false);
+      }
+    });
+  }
+
+  Future<void> _answer(bool yes) async {
+    setState(() => _waiting = yes);
+    final paired = await widget.pairing.answer(yes);
+    if (mounted) Navigator.of(context).pop(paired);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final p = widget.pairing;
+    final code = '${p.code.substring(0, 3)} ${p.code.substring(3)}';
+    return AlertDialog(
+      title: Text(
+        l10n.syncPairTitle(
+          p.deviceName.isEmpty ? _platformLabel(p.platform) : p.deviceName,
+        ),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            code,
+            key: const ValueKey('sync-pairing-code'),
+            style: theme.textTheme.displaySmall?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+              letterSpacing: 4,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(_waiting ? l10n.syncPairWaiting : l10n.syncPairCheck),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _waiting ? null : () => _answer(false),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('sync-codes-match'),
+          onPressed: _waiting ? null : () => _answer(true),
+          child: Text(l10n.syncCodesMatch),
+        ),
+      ],
+    );
+  }
+}

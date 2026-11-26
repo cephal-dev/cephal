@@ -1,6 +1,6 @@
 # Sync design (FR-12.1 to FR-12.7)
 
-Status: **accepted**, 2026-11-25 (decisions in §13). Steps 1 (the text CRDT), 2 (clocks and recorder), 3 (the merge engine) and 4 (the open editor) are done; the rest is not implemented yet.
+Status: **accepted**, 2026-11-25 (decisions in §13). Steps 1 (the text CRDT), 2 (clocks and recorder), 3 (the merge engine), 4 (the open editor) and 5 (the transport) are done; the rest is not implemented yet.
 
 This document fixes the data model, the merge rules, the migration and the protocol of the local peer-to-peer sync before any code is written. The spec puts the CRDT design first because it changes the data model (FR-12 design note); the transport comes after.
 
@@ -213,6 +213,8 @@ mDNS / DNS-SD, service `_cephal._tcp`, through [`bonsoir`](https://pub.dev/packa
 
 Platform setup: Android needs a multicast lock and network permissions. iOS needs `NSLocalNetworkUsageDescription` and `NSBonjourServices`. macOS needs the network client and server entitlements.
 
+Done in step 5 (`lib/sync/net/discovery.dart`): the service is named `cephal-<device id>`, its TXT record holds `id`, `os` and `v`. The addresses of every resolution of a device are kept together. Avahi often gives only a link-local IPv6 address with no interface: it is tried on every interface that has one, all candidates at once, IPv4 first, and the first connection wins.
+
 ### 7.2 Keys and pairing (FR-12.2)
 
 - Each device generates a long-term **X25519 key pair** on first use. The private key is kept in the platform's secure storage. Its public key is the device's identity.
@@ -221,9 +223,13 @@ Platform setup: Android needs a multicast lock and network permissions. iOS need
 - After pairing, each device stores the other's public key and name in `sync_peer`. Later sessions use Noise `KK` with the known keys, and an unknown key is refused.
 - "Forget this device" deletes the row. The other device is then refused.
 
+Done in step 5 (`noise.dart`, `secure_channel.dart`, `device_identity.dart`): `Noise_XX_25519_ChaChaPoly_SHA256` and `Noise_KK_25519_ChaChaPoly_SHA256` of our own over `cryptography`, checked against the cacophony test vectors. Before the handshake the device that connects sends a preamble in the clear, `CPHL`, the version and the mode (pair or sync), and for a sync its public key, so that the other finds it in `sync_peer`; the preamble is the Noise prologue, so changing it breaks the handshake. The device id is the first 8 bytes of the SHA-256 of the public key, in hex, and is `sync_peer.peer_id`. Pairing is accepted only while the pairing screen ("Devices and sync") is open; each side sends its name and platform inside the handshake, the code is 6 digits of a SHA-256 of the handshake hash, and each side sends its answer encrypted. The private key goes to `flutter_secure_storage`; where it fails (a Linux desktop with no keyring) to a file next to the database that only the user can read.
+
 ### 7.3 Transport
 
 TCP, one connection per pair of devices. Messages are length-prefixed frames encrypted with ChaCha20-Poly1305 after the handshake (Noise transport). The primitives come from [`cryptography`](https://pub.dev/packages/cryptography). Messages are encoded in CBOR or a small hand-written binary format; they are not JSON, because the CRDT states are binary.
+
+Done in step 5: a frame is a 2-byte length and a Noise message of at most 64 KB; a session message is cut in as many frames as it needs, the first byte of each plaintext saying whether it is the last. The messages (`wire.dart`) are `hello`, `changes`, `done`, `error` and the pairing answer, in a hand-written format: varints, strings with their length, 8-byte doubles for orders.
 
 ### 7.4 A sync session
 
@@ -231,6 +237,8 @@ TCP, one connection per pair of devices. Messages are length-prefixed frames enc
 2. Each side sends what the other lacks: every row with a stamp not covered by the other's vector (any register of a block, not just its largest stamp: a block's largest stamp may be covered while an older one from a third device is not). A block goes with all its properties, and a tombstone with the block's last state (§4.5). That covers structure registers, properties, tombstones, and the CRDT state of each block whose text has a stamp the other lacks. The whole state of a block is sent (blocks are small), and merging is idempotent.
 3. Rows are sent in batches of about 500, in stamp order per replica. The receiver applies a batch in **one transaction** in a background isolate (FR-15.5), then advances its vector for that replica. An interrupted session resumes where it stopped, and a batch is never half applied.
 4. `done`: both sides store the session time and the other's vector in `sync_peer` (FR-12.7).
+
+Done in step 5 (`sync_session.dart`, `sync_service.dart`): both sides send at once. Only the last batch carries the sender's vector, so the receiver advances its own once it has everything; an interrupted session leaves the batches applied whole, and the next one sends again what is still not covered (merging is idempotent, so the result is the same; it is not resumed where it stopped). After a session, orphans are repaired (§5.3). When a paired device appears, the one with the smaller device id starts a session, so that they do not both start; a connection while a session with that device runs gets `busy`. The batches are applied on the main isolate for now; on desktop sqflite already runs the database in its own isolate.
 
 When a peer is behind the garbage collection of §4.3 (unseen for over 90 days, or a new device), the session sends a **snapshot** of the whole workspace instead, and the receiver merges it like ordinary batches.
 
@@ -338,7 +346,7 @@ Each step is one PR, with tests, and leaves the app working with sync off.
 2. ~~**Clocks and recorder:** HLC, replica id, schema 13, `SyncRecorder` at every write site, the test that forbids other writes, enabling sync on an existing workspace (§8.2).~~ Done on 2026-11-26, with triggers instead of write sites (§6).
 3. ~~**Merge engine without a network:** `SyncApplier` and the rules of §5, tested with replicas in memory (two databases in one test). This is where most of the risk is: edit against delete, cycles, titles, system folders, daily notes, an open editor.~~ Done on 2026-11-26 (`sync_applier.dart`, `sync_changes.dart`, schema 14). The open editor is step 4: `SyncEvents` tells it. Left for later: alias collisions (§5.5), `sync_rename` (§5.8), tombstone garbage collection.
 4. ~~**Editor writes its session diff** (§5.7) and reloads on remote changes.~~ Done on 2026-11-26 (`test/sync/editor_sync_test.dart`).
-5. **Transport:** mDNS, Noise handshake, pairing screen with the 6-digit code, sessions and batches. Tested between two processes on one machine, then two devices.
+5. ~~**Transport:** mDNS, Noise handshake, pairing screen with the 6-digit code, sessions and batches. Tested between two processes on one machine, then two devices.~~ Done on 2026-11-26 (`lib/sync/net/`, `test/sync/noise_test.dart`, `session_test.dart`, `sync_service_test.dart`), tried between two processes on one Linux machine with real mDNS (`tool/sync_peer/main.dart`). Two devices are still to try.
 6. **Attachments** (§7.6).
 7. **Background sync on mobile** (§7.4): WorkManager and `BGAppRefreshTask`, checked on devices.
 8. **Status and settings:** list of paired devices, last sync, last error, "Sync now", "Forget" (FR-12.7). Sample content and the spec updated.

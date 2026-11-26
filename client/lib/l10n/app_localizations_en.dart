@@ -1503,4 +1503,96 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get shortcutLinkPreview =>
       'Preview a link at once (hold while pointing)';
+
+  @override
+  String get syncMenu => 'Devices and sync…';
+
+  @override
+  String get syncTitle => 'Devices and sync';
+
+  @override
+  String get syncIntro =>
+      'Your devices keep the same notes, over the local network, with no server and no account. Open this page on the other device too: both must be on the same network.';
+
+  @override
+  String get syncThisDevice => 'This device';
+
+  @override
+  String get syncPairedDevices => 'Paired devices';
+
+  @override
+  String get syncNoPaired => 'No device paired yet.';
+
+  @override
+  String get syncNearby => 'Devices nearby';
+
+  @override
+  String get syncLooking => 'Looking for devices on this network…';
+
+  @override
+  String get syncPair => 'Pair';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String syncLast(String time) {
+    return 'Last sync: $time';
+  }
+
+  @override
+  String get syncNever => 'Never synced';
+
+  @override
+  String get syncRunning => 'Syncing…';
+
+  @override
+  String get syncOnNetwork => 'On this network';
+
+  @override
+  String get syncOffNetwork => 'Not on this network';
+
+  @override
+  String syncLastError(String error) {
+    return 'Last error: $error';
+  }
+
+  @override
+  String get syncForget => 'Forget this device';
+
+  @override
+  String syncForgetConfirm(String name) {
+    return 'Forget $name? The two devices stop syncing until you pair them again.';
+  }
+
+  @override
+  String syncPairTitle(String name) {
+    return 'Pair with $name';
+  }
+
+  @override
+  String get syncPairCheck =>
+      'Check that the other device shows the same code, then confirm on both.';
+
+  @override
+  String get syncCodesMatch => 'The codes match';
+
+  @override
+  String get syncPairWaiting => 'Waiting for the other device…';
+
+  @override
+  String syncPairDone(String name) {
+    return 'Paired with $name';
+  }
+
+  @override
+  String get syncPairFailed => 'Pairing did not complete.';
+
+  @override
+  String syncCannotStart(String error) {
+    return 'Sync could not start: $error';
+  }
+
+  @override
+  String get syncRecovered => 'Recovered blocks';
 }

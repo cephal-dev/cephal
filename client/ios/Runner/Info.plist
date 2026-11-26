@@ -49,5 +49,11 @@
 		<true/>
 		<key>UIViewControllerBasedStatusBarAppearance</key>
 		<false/>
+		<key>NSLocalNetworkUsageDescription</key>
+		<string>Cephal finds your other devices on the local network to keep your notes in sync.</string>
+		<key>NSBonjourServices</key>
+		<array>
+			<string>_cephal._tcp</string>
+		</array>
 	</dict>
 </plist>
