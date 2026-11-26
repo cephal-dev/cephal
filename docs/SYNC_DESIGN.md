@@ -1,6 +1,6 @@
 # Sync design (FR-12.1 to FR-12.7)
 
-Status: **accepted**, 2026-11-25 (decisions in §13). Steps 1 (the text CRDT), 2 (clocks and recorder), 3 (the merge engine), 4 (the open editor) and 5 (the transport) are done; the rest is not implemented yet.
+Status: **accepted**, 2026-11-25 (decisions in §13). Steps 1 (the text CRDT), 2 (clocks and recorder), 3 (the merge engine), 4 (the open editor), 5 (the transport) and 6 (attachments) are done; the rest is not implemented yet.
 
 This document fixes the data model, the merge rules, the migration and the protocol of the local peer-to-peer sync before any code is written. The spec puts the CRDT design first because it changes the data model (FR-12 design note); the transport comes after.
 
@@ -264,6 +264,8 @@ Applying a batch is a single entry point, `SyncApplier.apply(batch)`, which:
 
 References are already unique and immutable (`attachments/<uuid>/<name>`). A media block's register carries the reference, the file size and its SHA-256. After the blocks, the receiver asks for the files it lacks, in 256 KB chunks, resumable, written to a temporary file and moved into place once the hash matches. Until then, the image or PDF block shows a "waiting for sync" placeholder. A file whose block is deleted is not requested.
 
+Done in step 6 (`lib/sync/attachment_files.dart`, `sync_session.dart`, protocol 2): the size and hash do not travel with the block's register but in the answer to a request, so the block format is unchanged. After the changes both ways, each device asks for the files of its live image and PDF blocks that are not on disk, one at a time: `fileGet` (reference, offset), answered by `fileHeader` (size and SHA-256, or "not here") and 256 KB `fileChunk`s, then `filesDone`. One device asks while the other answers, then the other way round, the one with the smaller replica id first. A file arrives in `<db dir>/.sync_partial/<SHA-256 of the reference>`, outside `attachments/` so that no backup or export takes it, is resumed from its length at the next session (a reference names one content for ever), and is moved into place once size and hash match; otherwise it is deleted and asked for again next time. The sender computes the hash once and keeps it in `attachment_meta`, so §8.2 needs no hashing pass. A device sends only a safe reference (`attachments/<id>/<name>`, no `..`) used by a live block or the trash, and writes only a safe one. A file the other device lacks too is asked for again at the next session. Image and PDF blocks, in the editor and on the home screen, show "Waiting for sync" while sync runs and the file is not here (`components/attachment_presence.dart`), and the file when it arrives (`AttachmentStore.arrived`). A transfer cut by a broken connection fails the session, as for the changes.
+
 ## 8. Migration
 
 ### 8.1 Schema version 13
@@ -308,7 +310,7 @@ The first time sync is enabled (`SyncRecorder.enable`):
 - each attachment gets its size and hash;
 - the system folders keep their random ids, and §5.6 folds duplicates at the first sync.
 
-For the 50 000 notes of the benchmark (296 062 blocks, `test/benchmark/sync_recorder_benchmark_test.dart`), this takes 31.6 s on a 2015 laptop: the clocks in one SQL statement, the CRDT states built in a background isolate 5 000 at a time. Attachment hashes are left to step 6.
+For the 50 000 notes of the benchmark (296 062 blocks, `test/benchmark/sync_recorder_benchmark_test.dart`), this takes 31.6 s on a 2015 laptop: the clocks in one SQL statement, the CRDT states built in a background isolate 5 000 at a time. Attachment hashes are computed when a file is first sent (step 6, §7.6).
 
 **The first pairing of two existing workspaces** merges them. Notes with the same title fall under §5.5, and nothing is deleted. The pairing screen says so, with the number of notes on each side.
 
@@ -347,7 +349,7 @@ Each step is one PR, with tests, and leaves the app working with sync off.
 3. ~~**Merge engine without a network:** `SyncApplier` and the rules of §5, tested with replicas in memory (two databases in one test). This is where most of the risk is: edit against delete, cycles, titles, system folders, daily notes, an open editor.~~ Done on 2026-11-26 (`sync_applier.dart`, `sync_changes.dart`, schema 14). The open editor is step 4: `SyncEvents` tells it. Left for later: alias collisions (§5.5), `sync_rename` (§5.8), tombstone garbage collection.
 4. ~~**Editor writes its session diff** (§5.7) and reloads on remote changes.~~ Done on 2026-11-26 (`test/sync/editor_sync_test.dart`).
 5. ~~**Transport:** mDNS, Noise handshake, pairing screen with the 6-digit code, sessions and batches. Tested between two processes on one machine, then two devices.~~ Done on 2026-11-26 (`lib/sync/net/`, `test/sync/noise_test.dart`, `session_test.dart`, `sync_service_test.dart`), tried between two processes on one Linux machine with real mDNS (`tool/sync_peer/main.dart`). Two devices are still to try.
-6. **Attachments** (§7.6).
+6. ~~**Attachments** (§7.6).~~ Done on 2026-11-26 (`lib/sync/attachment_files.dart`, `test/sync/attachment_sync_test.dart`), tried between two processes with real mDNS.
 7. **Background sync on mobile** (§7.4): WorkManager and `BGAppRefreshTask`, checked on devices.
 8. **Status and settings:** list of paired devices, last sync, last error, "Sync now", "Forget" (FR-12.7). Sample content and the spec updated.
 

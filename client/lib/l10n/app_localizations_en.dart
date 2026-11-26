@@ -1595,4 +1595,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncRecovered => 'Recovered blocks';
+
+  @override
+  String get attachmentWaitingForSync => 'Waiting for sync';
 }

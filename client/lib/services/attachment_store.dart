@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:Cephal/services/factories/id_factory.dart';
@@ -29,6 +30,32 @@ class AttachmentStore {
   /// absolute path).
   static bool isManaged(String reference) =>
       reference.startsWith('$folderName/');
+
+  /// Whether [reference] is exactly `attachments/<id>/<name>` with no `.`,
+  /// `..`, separator or empty segment: a reference from another device
+  /// (sync, §7.6) is written to and read from only when it is.
+  static bool isSafeReference(String reference) {
+    final parts = reference.split('/');
+    if (parts.length != 3 || parts.first != folderName) return false;
+    for (final part in parts.skip(1)) {
+      if (part.isEmpty || part == '.' || part == '..') return false;
+      if (part.contains('\\') || part.contains('\u0000')) return false;
+    }
+    return true;
+  }
+
+  static final _arrived = StreamController<String>.broadcast();
+
+  /// References whose file has just arrived from another device (sync):
+  /// the image and PDF blocks waiting for it show it.
+  static Stream<String> get arrived => _arrived.stream;
+
+  static void notifyArrived(String reference) => _arrived.add(reference);
+
+  /// Whether the file of [reference] is here. A legacy absolute path
+  /// counts as here: it is not the sync's to fetch.
+  bool has(String reference) =>
+      !isManaged(reference) || File(resolve(reference)).existsSync();
 
   /// Absolute path of [reference]. Legacy absolute paths are returned as is.
   String resolve(String reference) =>

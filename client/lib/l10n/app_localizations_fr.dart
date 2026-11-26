@@ -1604,4 +1604,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get syncRecovered => 'Blocs récupérés';
+
+  @override
+  String get attachmentWaitingForSync => 'En attente de synchronisation';
 }

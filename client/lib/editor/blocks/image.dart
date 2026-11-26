@@ -1,3 +1,4 @@
+import 'package:Cephal/components/attachment_presence.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/services/attachment_store.dart';
@@ -15,6 +16,21 @@ Widget buildImage(EditorBlock editorBlock, BuildContext context) {
     );
   }
 
+  return AttachmentPresence(
+    reference: path,
+    builder: (context, state) {
+      if (state == AttachmentState.waiting) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: WaitingForSync(),
+        );
+      }
+      return _image(path);
+    },
+  );
+}
+
+Widget _image(String path) {
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: ClipRRect(

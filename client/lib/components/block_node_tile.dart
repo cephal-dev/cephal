@@ -1,3 +1,4 @@
+import 'package:Cephal/components/attachment_presence.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/home_state_manager.dart';
@@ -509,17 +510,24 @@ class BlockNodeTile extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 if (path.isNotEmpty)
-                  Image.file(
-                    File(AttachmentStore.instance.resolve(path)),
-                    fit: BoxFit.cover,
-                    errorBuilder:
-                        (_, __, ___) => Center(
-                          child: Icon(
-                            Icons.broken_image_outlined,
-                            size: 40,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
+                  AttachmentPresence(
+                    reference: path,
+                    builder:
+                        (context, state) =>
+                            state == AttachmentState.waiting
+                                ? const WaitingForSync(compact: true)
+                                : Image.file(
+                                  File(AttachmentStore.instance.resolve(path)),
+                                  fit: BoxFit.cover,
+                                  errorBuilder:
+                                      (_, __, ___) => Center(
+                                        child: Icon(
+                                          Icons.broken_image_outlined,
+                                          size: 40,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                ),
                   )
                 else
                   Center(
@@ -605,11 +613,32 @@ class BlockNodeTile extends StatelessWidget {
   Widget _buildDocument(BuildContext context) {
     final path = node.blockContent.content ?? '';
     final fileName = path.split('/').last;
-    void open() => PdfViewerPage.open(
-      context,
-      AttachmentStore.instance.resolve(path),
-      fileName,
+    return AttachmentPresence(
+      reference: path,
+      builder:
+          (context, state) => _documentTile(
+            context,
+            path,
+            fileName,
+            waiting: state == AttachmentState.waiting,
+          ),
     );
+  }
+
+  Widget _documentTile(
+    BuildContext context,
+    String path,
+    String fileName, {
+    required bool waiting,
+  }) {
+    void open() {
+      if (waiting) return;
+      PdfViewerPage.open(
+        context,
+        AttachmentStore.instance.resolve(path),
+        fileName,
+      );
+    }
 
     final tile =
         isGridView
@@ -624,7 +653,10 @@ class BlockNodeTile extends StatelessWidget {
               context,
               kind: TileKind.pdf,
               title: fileName,
-              subtitle: AppLocalizations.of(context).pdfTapToOpen,
+              subtitle:
+                  waiting
+                      ? AppLocalizations.of(context).attachmentWaitingForSync
+                      : AppLocalizations.of(context).pdfTapToOpen,
               onTap: open,
             );
 
