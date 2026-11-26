@@ -285,7 +285,7 @@ void main() {
     expect(broken.unresolvedLinks, isEmpty);
 
     await tester.tapAt(_centerOf(tester, 'Go to [[Bee#Late]] now', 'Late'));
-    await _settle(tester, rounds: 20);
+    await _waitForEditors(tester, 2);
 
     expect(find.byType(Editor, skipOffstage: false), findsNWidgets(2));
     expect(_scrolled(tester), greaterThan(0));

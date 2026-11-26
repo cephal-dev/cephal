@@ -1,6 +1,6 @@
 # Sync design (FR-12.1 to FR-12.7)
 
-Status: **accepted**, 2026-11-25 (decisions in §13). Step 1 (the text CRDT) is done; the rest is not implemented yet.
+Status: **accepted**, 2026-11-25 (decisions in §13). Steps 1 (the text CRDT) and 2 (clocks and recorder) are done; the rest is not implemented yet.
 
 This document fixes the data model, the merge rules, the migration and the protocol of the local peer-to-peer sync before any code is written. The spec puts the CRDT design first because it changes the data model (FR-12 design note); the transport comes after.
 
@@ -162,25 +162,23 @@ After applying a batch: links, tags, references and FTS are rebuilt for the bloc
 
 ## 6. Recording local changes
 
-Every write to `block`, `block_content` or `block_property` must go through one recorder, `SyncRecorder`, inside the write's own transaction. It compares old and new values, writes the stamps, updates the CRDT state or writes the tombstone. A write that changes nothing gets no stamp: today a save upserts every block of the note, and each upsert must not become a change to sync.
+Done in step 2 (`client/lib/sync/sync_recorder.dart`, `sync_schema.dart`). **Changed from the first draft:** the draft routed every write site through a recorder and forbade other writes by a test. Instead, **SQLite triggers** on `block`, `block_content` and `block_property` note every write, whoever makes it, in the write's own transaction. A trigger writes the id of the block (and the key of a property) into `sync_dirty` / `sync_dirty_property`, with the time of the write. No write site had to change, and a write added later is caught too. While sync is off (no `replica_id` in `sync_meta`), the triggers write nothing.
 
-The write sites to bring under the recorder (from `grep` on 2026-11-25):
+`SyncRecorder.flush` then compares each noted block with what was last recorded and stamps only what changed:
 
-| File | What it writes |
-|---|---|
-| `editor/editor.dart` (`_persistNote`) | the note, its blocks, deleted blocks |
-| `services/database/block_database.dart`, `block_content_database.dart`, `block_property_database.dart` | the low-level writes everything else calls |
-| `services/refactoring_service.dart` | moves, splits, merges, promotions |
-| `services/trash_service.dart` | deletes and restores |
-| `services/note_versions.dart` | version restore |
-| `home_state_manager.dart` (via the repository) | folder moves and deletes from the home screen |
-| `services/database/link_database.dart`, `tag_database.dart` | link rewrites on rename, tag renames |
-| `services/pin_service.dart`, `note_aliases.dart`, `template_service.dart`, `task_service.dart` | properties, template copies, to-do toggles |
-| `markdown_importer.dart`, `capture_service.dart`, `daily_note_service.dart`, `sample_content.dart` | creations |
+- **What it compares:** `block_clock` holds the recorded parent, order, type, and the content of plain-value blocks. `block_text` holds the CRDT state of text blocks.
+- **A save that changes nothing gets no stamp,** even though today it upserts every block of the note.
+- **The stamp of a change** is the HLC moved to the time of the write, not of the flush. So a flush can wait, for example until before a sync session. Step 3 must flush before applying remote changes, or a local write made earlier would be stamped after them.
+- **A deleted block** becomes a tombstone with the version vector it was deleted under.
+- **A block that comes back** from the trash, or from a refactoring undo, gets a newer existence stamp than its tombstone.
+- **A block created and deleted between two flushes** leaves nothing.
+- **The first text of a new block** gets the same text-derived ids as text that existed before sync (§4.3). Two devices that create the same block with the same text (deterministic ids, §5.6) therefore do not double it.
+- **Content kinds:** text blocks go through the CRDT. Folders, images, PDFs and bookmarks are a plain value, last writer wins, so a concurrent folder rename keeps one name rather than both. A note's own content (its title) is not synced (§5.8).
+- **Properties** are one per `(block_id, key)`; the most recent row wins locally. `extracted_text` is not synced.
 
-The aim is that the three database classes are the only ones that write these tables. A test fails if a `INSERT`/`UPDATE`/`DELETE` on a synced table appears elsewhere.
+`SyncRecorder.mismatches` lists every difference between the live tables and what was recorded. The tests run the real services (trash, refactoring, tags, tasks, import, sample content) and check that it is empty after a flush.
 
-`BackupService.restore` (FR-11.4) replaces the whole database: see §8.3.
+`BackupService.restore` (FR-11.4) replaces the whole database: see §8.3, done by `SyncRecorder.afterRestore`.
 
 ## 7. Protocol
 
@@ -237,21 +235,20 @@ References are already unique and immutable (`attachments/<uuid>/<name>`). A med
 
 ### 8.1 Schema version 13
 
-Additive, created when sync is first enabled (the tables can exist empty before that):
+Additive, created by the migration to version 13, empty until sync is turned on:
 
 ```sql
 CREATE TABLE sync_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);            -- replica_id, hlc
 CREATE TABLE sync_vv (replica TEXT PRIMARY KEY, stamp TEXT NOT NULL);
-CREATE TABLE block_clock (
-  block_id TEXT PRIMARY KEY REFERENCES block(id) ON DELETE CASCADE,
+CREATE TABLE block_clock (            -- no foreign key: it outlives the block until the flush
+  block_id TEXT PRIMARY KEY, parent_id TEXT, ord DOUBLE NOT NULL, type TEXT NOT NULL,
+  value TEXT,                          -- content of plain-value blocks (folder, image, PDF, bookmark)
   position_stamp TEXT NOT NULL, type_stamp TEXT NOT NULL,
-  text_stamp TEXT, max_stamp TEXT NOT NULL);
+  content_stamp TEXT NOT NULL, max_stamp TEXT NOT NULL);
 CREATE INDEX idx_block_clock_max ON block_clock(max_stamp);
-CREATE TABLE block_text (
-  block_id TEXT PRIMARY KEY REFERENCES block(id) ON DELETE CASCADE,
-  state BLOB NOT NULL);
+CREATE TABLE block_text (block_id TEXT PRIMARY KEY, state BLOB NOT NULL);
 CREATE TABLE property_clock (
-  block_id TEXT NOT NULL, key TEXT NOT NULL, stamp TEXT NOT NULL, removed INTEGER NOT NULL DEFAULT 0,
+  block_id TEXT NOT NULL, key TEXT NOT NULL, value TEXT, stamp TEXT NOT NULL,  -- NULL value: removed
   PRIMARY KEY (block_id, key));
 CREATE TABLE sync_tombstone (block_id TEXT PRIMARY KEY, stamp TEXT NOT NULL, seen TEXT NOT NULL);
 CREATE TABLE sync_rename (note_id TEXT NOT NULL, old_title TEXT NOT NULL, stamp TEXT NOT NULL);
@@ -259,13 +256,16 @@ CREATE TABLE sync_peer (
   peer_id TEXT PRIMARY KEY, name TEXT NOT NULL, public_key BLOB NOT NULL,
   vv TEXT, last_sync INTEGER, last_error TEXT);
 CREATE TABLE attachment_meta (reference TEXT PRIMARY KEY, size INTEGER NOT NULL, sha256 TEXT NOT NULL);
+CREATE TABLE sync_dirty (block_id TEXT PRIMARY KEY, at INTEGER NOT NULL);          -- filled by triggers (§6)
+CREATE TABLE sync_dirty_property (block_id TEXT NOT NULL, key TEXT NOT NULL, at INTEGER NOT NULL,
+  PRIMARY KEY (block_id, key));
 ```
 
 `docs/FORMATS.md` gains these tables. `cephal.json` and the Markdown export do not, because they describe the content, not the sync state.
 
 ### 8.2 Turning sync on for an existing workspace
 
-The first time sync is enabled, in the background:
+The first time sync is enabled (`SyncRecorder.enable`):
 
 - each block gets a `block_clock` row with stamp `0-0000-<replica>`: older than any real change, so a peer's later edit wins over an untouched block;
 - each text block gets a CRDT state made of one run with its current text;
@@ -273,7 +273,7 @@ The first time sync is enabled, in the background:
 - each attachment gets its size and hash;
 - the system folders keep their random ids, and §5.6 folds duplicates at the first sync.
 
-For 50 000 notes (about 500 000 blocks), this is mostly the CRDT states and the hashes. The 50k benchmark (`test/benchmark/`) will measure it. The aim is under a minute, in an isolate.
+For the 50 000 notes of the benchmark (296 062 blocks, `test/benchmark/sync_recorder_benchmark_test.dart`), this takes 31.6 s on a 2015 laptop: the clocks in one SQL statement, the CRDT states built in a background isolate 5 000 at a time. Attachment hashes are left to step 6.
 
 **The first pairing of two existing workspaces** merges them. Notes with the same title fall under §5.5, and nothing is deleted. The pairing screen says so, with the number of notes on each side.
 
@@ -308,7 +308,7 @@ Restoring a backup on one device does not erase the other devices. The restore d
 Each step is one PR, with tests, and leaves the app working with sync off.
 
 1. ~~**Spike:** `yjs_dart` against our own Fugue behind `TextCrdt`. Convergence property tests (random edits on 3 simulated replicas, random delivery order, then equal text), state size and speed on the 50k benchmark. Choose.~~ Done on 2026-11-26: Fugue (`docs/benchmarks/crdt-spike.md`).
-2. **Clocks and recorder:** HLC, replica id, schema 13, `SyncRecorder` at every write site, the test that forbids other writes, enabling sync on an existing workspace (§8.2).
+2. ~~**Clocks and recorder:** HLC, replica id, schema 13, `SyncRecorder` at every write site, the test that forbids other writes, enabling sync on an existing workspace (§8.2).~~ Done on 2026-11-26, with triggers instead of write sites (§6).
 3. **Merge engine without a network:** `SyncApplier` and the rules of §5, tested with replicas in memory (two databases in one test). This is where most of the risk is: edit against delete, cycles, titles, system folders, daily notes, an open editor.
 4. **Editor writes its session diff** (§5.7) and reloads on remote changes.
 5. **Transport:** mDNS, Noise handshake, pairing screen with the 6-digit code, sessions and batches. Tested between two processes on one machine, then two devices.

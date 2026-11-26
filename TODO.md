@@ -22,7 +22,7 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 6. **Graph views** (FR-8.x), drawn by the app: ~~local graph (FR-8.1, FR-8.3)~~ (done), ~~global graph (FR-8.2)~~ (done); list views (FR-8.4) **Later** (2026-11-25: backlinks, the tag page and search already cover them)
 7. ~~**Semantic search** (FR-7.8 to 7.14) with bge-micro downloaded on first use~~ (done)
 8. ~~**Writing comfort, before sync** (decided on 2026-11-25): inline styles (FR-3.26), outline and heading links (FR-4.13, FR-5.15), link preview (FR-5.16), focus mode and counts (FR-3.27), spell check (FR-3.25)~~ (done; spell check on macOS, Windows, Android and iOS written but not yet tried on a device)
-9. CRDT design (text of each block only, accepted in `docs/SYNC_DESIGN.md`), then P2P sync (FR-12.x), one PR per step of its §11: step 1, the text CRDT, done (Fugue, `docs/benchmarks/crdt-spike.md`)
+9. CRDT design (text of each block only, accepted in `docs/SYNC_DESIGN.md`), then P2P sync (FR-12.x), one PR per step of its §11: step 1, the text CRDT, done (Fugue, `docs/benchmarks/crdt-spike.md`); step 2, clocks and recorder, done (schema 13, triggers, `SyncRecorder`)
 10. **After sync:** two panes (FR-4.12), global capture (FR-9.9), external links (FR-4.14), any file (FR-9.12), rediscovery (FR-7.15 to FR-7.17), widget and scanner on mobile (FR-9.10, FR-9.11)
 11. **Protection** (**Later**, postponed on 2026-11-25): app lock (FR-11.11), optional password-protected backup (FR-11.9, once the library question of spec 19 is answered)
 12. Accessibility (FR-14.3) and performance hardening (FR-15.x), done alongside the others rather than last
@@ -217,7 +217,7 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 - [ ] FR-12.2 Explicit pairing (code or QR) and encrypted transport
 - [ ] FR-12.3 Incremental sync that never blocks local use
 - [ ] FR-12.4 Attachment sync
-- [~] FR-12.5 CRDT conflict resolution: scope decided, **text of each block only**; moves, renames and type changes are last-writer-wins, and an edit beats a concurrent delete (FR-12.6). **Text CRDT done** (`lib/sync/fugue_text.dart`, Fugue of our own, chosen over `yjs_dart` which did not converge; convergence property tests in `test/sync/text_crdt_test.dart`, costs in `docs/benchmarks/crdt-spike.md`), not yet used by the app; tombstone garbage collection not done
+- [~] FR-12.5 CRDT conflict resolution: scope decided, **text of each block only**; moves, renames and type changes are last-writer-wins, and an edit beats a concurrent delete (FR-12.6). **Text CRDT done** (`lib/sync/fugue_text.dart`, Fugue of our own, chosen over `yjs_dart` which did not converge; convergence property tests in `test/sync/text_crdt_test.dart`, costs in `docs/benchmarks/crdt-spike.md`), recorded by `SyncRecorder` (schema 13: SQLite triggers note every write, `flush` stamps what changed, `enable` turns sync on for an existing workspace, `afterRestore` after a backup restore), not yet exchanged; tombstone garbage collection not done; nothing in the UI turns sync on yet
 - [ ] FR-12.6 Reconcile deletes with concurrent edits
 - [ ] FR-12.7 Sync status per device and error display
 - [ ] FR-12.8 Self-hosted sync server on the Go backend (**Later**; `server/` has one `notes.go` handler and is not integrated)
