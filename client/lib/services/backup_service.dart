@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/sync/sync_recorder.dart';
 import 'package:Cephal/services/export/archive_readme.dart';
 import 'package:Cephal/services/export/cephal_tree.dart';
 import 'package:Cephal/services/export/markdown_files.dart';
@@ -203,6 +204,8 @@ class BackupService {
       await _unpack(zipPath, _stagingDir);
       final source = await _prepareDatabase();
       await _swapIn();
+      // An older database must not reuse its replica's stamps (sync §8.3).
+      await SyncRecorder.of(await _database.database).afterRestore();
       return source;
     } finally {
       await _clean(_stagingDir);

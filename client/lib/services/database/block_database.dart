@@ -9,6 +9,7 @@ import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/sample_content.dart';
+import 'package:Cephal/sync/sync_schema.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
@@ -22,7 +23,7 @@ class BlockDatabase {
   static Database? _database;
 
   /// Current schema version; a backup made by a newer one cannot be restored.
-  static const schemaVersion = 12;
+  static const schemaVersion = 13;
 
   /// File name of the database inside the databases folder.
   static const fileName = 'pkm_database.db';
@@ -162,6 +163,11 @@ class BlockDatabase {
       // Links by their target: backlinks and the graph (FR-5.8, FR-8.x).
       await LinkDatabase.onCreate(db, newVersion);
     }
+    if (oldVersion < 13) {
+      // Sync side tables and the triggers that note changes (FR-12.x); they
+      // stay empty until sync is turned on.
+      await SyncSchema.onCreate(db);
+    }
     if (oldVersion < 6) {
       // Tags (FR-6.x): index the tags already typed in existing blocks.
       await TagDatabase.onCreate(db, newVersion);
@@ -197,6 +203,7 @@ class BlockDatabase {
     await TrashService.onCreate(db, version);
     await NoteVersions.onCreate(db, version);
     await SemanticIndex.onCreate(db, version);
+    await SyncSchema.onCreate(db);
 
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_block_content_block_id ON block_content(block_id)',
