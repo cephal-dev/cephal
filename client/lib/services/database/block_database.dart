@@ -12,6 +12,7 @@ import 'package:Cephal/services/sample_content.dart';
 import 'package:Cephal/sync/sync_schema.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -23,7 +24,7 @@ class BlockDatabase {
   static Database? _database;
 
   /// Current schema version; a backup made by a newer one cannot be restored.
-  static const schemaVersion = 13;
+  static const schemaVersion = 14;
 
   /// File name of the database inside the databases folder.
   static const fileName = 'pkm_database.db';
@@ -167,6 +168,9 @@ class BlockDatabase {
       // Sync side tables and the triggers that note changes (FR-12.x); they
       // stay empty until sync is turned on.
       await SyncSchema.onCreate(db);
+    } else if (oldVersion < 14) {
+      // A deleted block keeps what was last known of it (sync design §4.5).
+      await SyncSchema.upgradeTo14(db);
     }
     if (oldVersion < 6) {
       // Tags (FR-6.x): index the tags already typed in existing blocks.
@@ -211,6 +215,18 @@ class BlockDatabase {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_links_source ON links(source_block_id)',
     );
+  }
+
+  /// [id] if no block and no trash item uses it, otherwise a new random
+  /// id. For the fixed ids of `IdFactory.named`: a block made again after
+  /// its first one went to the trash must not collide with it on restore.
+  static Future<String> freeId(DatabaseExecutor db, String id) async {
+    final rows = await db.rawQuery(
+      'SELECT 1 FROM block WHERE id = ?1 '
+      'UNION ALL SELECT 1 FROM trash_item WHERE block_id = ?1 LIMIT 1',
+      [id],
+    );
+    return rows.isEmpty ? id : IdFactory.generate();
   }
 
   Future<void> insertBlock(Block block, {Transaction? txn}) async {

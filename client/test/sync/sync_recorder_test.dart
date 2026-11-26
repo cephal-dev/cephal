@@ -323,9 +323,10 @@ void main() {
       await recorder.enable();
       final item = await TrashService.instance.moveToTrash('n');
       await recorder.flush();
-      expect(await _clock('n'), isNull);
-      expect(await _clock('n-1'), isNull);
-      expect(await _count('property_clock'), 0);
+      // What was known of them stays, dead, with the properties (§4.5).
+      expect((await _clock('n'))!['dead'], 1);
+      expect((await _clock('n-1'))!['dead'], 1);
+      expect(await _count('property_clock'), 1);
       final tombstones = await db.query('sync_tombstone', orderBy: 'block_id');
       expect(tombstones.map((t) => t['block_id']), ['n', 'n-1', 'n-t']);
       final seen = jsonDecode(tombstones.first['seen'] as String) as Map;

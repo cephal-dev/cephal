@@ -1,0 +1,407 @@
+import 'dart:io';
+
+import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/capture_service.dart';
+import 'package:Cephal/services/daily_note_service.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
+import 'package:Cephal/services/note_versions.dart';
+import 'package:Cephal/services/pin_service.dart';
+import 'package:Cephal/services/sample_content.dart';
+import 'package:Cephal/services/trash_service.dart';
+import 'package:Cephal/sync/sync_applier.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'sync_harness.dart';
+
+late Directory tmp;
+late Replica a;
+late Replica b;
+
+/// Both replicas turn sync on, then sync once: they start equal.
+Future<void> _start() async {
+  await a.recorder.enable();
+  await b.recorder.enable();
+  await sync(a, b);
+  await expectConverged([a, b]);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    tmp = await Directory.systemTemp.createTemp('cephal_sync_apply_');
+    AttachmentStore.instance = AttachmentStore(p.join(tmp.path, 'app'));
+    a = await Replica.open(tmp, 'a');
+    b = await Replica.open(tmp, 'b');
+  });
+
+  tearDown(() async {
+    await a.db.close();
+    await b.db.close();
+    BlockDatabase.useDatabaseForTesting(null);
+    await tmp.delete(recursive: true);
+  });
+
+  test('a workspace reaches an empty device whole', () async {
+    await a.block('f', 'folder', 'Projects');
+    await a.note('n1', 'Plan', ['Read #book', 'See [[Ideas]]'], parentId: 'f');
+    await a.note('n2', 'Ideas', ['One idea']);
+    await a.block(
+      'img',
+      'image',
+      'attachments/x/pic.png',
+      parentId: 'n2',
+      order: 5,
+    );
+    await a.db.insert('block_property', {
+      'id': 'p1',
+      'block_id': 'n2',
+      'key': 'status',
+      'value': 'draft',
+      'created_at': 1,
+      'updated_at': 1,
+    });
+    await a.reindex();
+    await _start();
+
+    expect(await b.text('n1'), 'Plan');
+    expect(await b.text('img'), 'attachments/x/pic.png');
+    expect(await b.count('block_tags', "tag = 'book'"), 1);
+    expect(await b.count('links', "target_note_id = 'n2'"), 1);
+    expect(await b.count('block_property', "key = 'status'"), 1);
+  });
+
+  test('concurrent edits of one paragraph keep both', () async {
+    await a.note('n', 'Note', ['The cat sat']);
+    await _start();
+
+    await a.setText('n-1', 'The black cat sat');
+    await b.setText('n-1', 'The cat sat down');
+    await sync(a, b);
+    await expectConverged([a, b]);
+    expect(await a.text('n-1'), 'The black cat sat down');
+  });
+
+  test('a save that changes nothing sends nothing', () async {
+    await a.note('n', 'Note', ['Same']);
+    await _start();
+    await a.setText('n-1', 'Same');
+    final changes = await a.applier.changesFor(await b.applier.vector());
+    expect(changes.isEmpty, isTrue);
+  });
+
+  test('concurrent moves: the later one wins, on both', () async {
+    await a.block('f', 'folder', 'F');
+    await a.block('g', 'folder', 'G', order: 2);
+    await a.note('n', 'Note', ['x']);
+    await _start();
+
+    await a.move('n', 'f', 1);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await b.move('n', 'g', 1);
+    await sync(a, b);
+    await expectConverged([a, b]);
+    expect(await a.parentOf('n'), 'g');
+  });
+
+  test('a type change and a text edit both apply', () async {
+    await a.note('n', 'Note', ['buy milk']);
+    await _start();
+    await a.db.update(
+      'block',
+      {'type': 'todoItem'},
+      where: 'id = ?',
+      whereArgs: ['n-1'],
+    );
+    await b.setText('n-1', 'buy milk and eggs');
+    await sync(a, b);
+    await expectConverged([a, b]);
+    final row = await b.db.query('block', where: "id = 'n-1'");
+    expect(row.first['type'], 'todoItem');
+    expect(await b.text('n-1'), 'buy milk and eggs');
+  });
+
+  test('a delete nobody objects to reaches the other device', () async {
+    await a.note('n', 'Note', ['x', 'y']);
+    await a.note('m', 'Other', ['z'], order: 2);
+    await _start();
+
+    await a.run(() => TrashService.instance.moveToTrash('n'));
+    await b.setText('m-1', 'z edited');
+    await sync(a, b);
+    await expectConverged([a, b]);
+    expect(await b.exists('n'), isFalse);
+    expect(await b.exists('n-1'), isFalse);
+    // In the trash of b as well, so it can be brought back there.
+    expect(await b.count('trash_item', "block_id = 'n'"), 1);
+    expect(await b.count('sync_tombstone'), 4);
+  });
+
+  test(
+    'a note deleted while edited elsewhere comes back whole (FR-12.6)',
+    () async {
+      await a.note('n', 'Note', ['first', 'second']);
+      await _start();
+
+      await a.run(() => TrashService.instance.moveToTrash('n'));
+      await b.setText('n-2', 'second, edited');
+      await sync(a, b);
+      await expectConverged([a, b]);
+      for (final id in ['n', 'n-t', 'n-1', 'n-2']) {
+        expect(await a.exists(id), isTrue, reason: id);
+      }
+      expect(await a.text('n-2'), 'second, edited');
+      expect(await a.text('n'), 'Note');
+      // Out of a's trash: it is back.
+      expect(await a.count('trash_item'), 0);
+      expect(await a.count('sync_tombstone'), 0);
+    },
+  );
+
+  test('a paragraph deleted while edited elsewhere comes back', () async {
+    await a.note('n', 'Note', ['keep', 'gone']);
+    await _start();
+    await a.run(() async {
+      final db = await BlockDatabase.instance.database;
+      await db.transaction(
+        (txn) => BlockDatabase.instance.deleteBlock('n-2', txn: txn),
+      );
+    });
+    await b.setText('n-2', 'gone? no');
+    await sync(a, b);
+    await expectConverged([a, b]);
+    expect(await a.text('n-2'), 'gone? no');
+  });
+
+  test('a paragraph deleted alone stays deleted, its note stays', () async {
+    await a.note('n', 'Note', ['keep', 'gone']);
+    await _start();
+    await a.db.transaction(
+      (txn) => BlockDatabase.instance.deleteBlock('n-2', txn: txn),
+    );
+    await b.setText('n-1', 'keep, edited');
+    await sync(a, b);
+    await expectConverged([a, b]);
+    expect(await b.exists('n-2'), isFalse);
+    expect(await b.text('n-1'), 'keep, edited');
+  });
+
+  test(
+    'a folder deleted while one of its notes was edited keeps that note only',
+    () async {
+      await a.block('f', 'folder', 'Folder');
+      await a.note('n1', 'Edited', ['x'], parentId: 'f');
+      await a.note('n2', 'Untouched', ['y'], parentId: 'f', order: 2);
+      await _start();
+
+      await a.run(() => TrashService.instance.moveToTrash('f'));
+      await b.setText('n1-1', 'x edited');
+      await sync(a, b);
+      await expectConverged([a, b]);
+      expect(await a.exists('f'), isTrue);
+      expect(await a.parentOf('n1'), 'f');
+      expect(await a.exists('n2'), isFalse);
+      expect(await b.exists('n2'), isFalse);
+    },
+  );
+
+  test(
+    'a note moved into a folder deleted elsewhere keeps the folder',
+    () async {
+      await a.block('f', 'folder', 'Folder');
+      await a.note('n', 'Note', ['x']);
+      await _start();
+
+      await a.run(() => TrashService.instance.moveToTrash('f'));
+      await b.move('n', 'f', 1);
+      await sync(a, b);
+      await expectConverged([a, b]);
+      expect(await a.exists('f'), isTrue);
+      expect(await a.parentOf('n'), 'f');
+    },
+  );
+
+  test('a restore from the trash comes back on the other device', () async {
+    await a.note('n', 'Note', ['x']);
+    await _start();
+    final item = await a.run(() => TrashService.instance.moveToTrash('n'));
+    await sync(a, b);
+    expect(await b.exists('n'), isFalse);
+    await a.run(() => TrashService.instance.restore(item.id));
+    await sync(a, b);
+    await expectConverged([a, b]);
+    expect(await b.exists('n-1'), isTrue);
+  });
+
+  test('crossed moves do not leave a cycle (§5.4)', () async {
+    await a.block('f', 'folder', 'F');
+    await a.block('g', 'folder', 'G', order: 2);
+    await _start();
+    await a.move('f', 'g', 1);
+    await b.move('g', 'f', 1);
+    await sync(a, b);
+    await expectConverged([a, b]);
+    final pf = await a.parentOf('f');
+    final pg = await a.parentOf('g');
+    expect(pf == 'g' && pg == 'f', isFalse);
+    expect(pf == null || pg == null, isTrue);
+  });
+
+  test(
+    'two notes made with one title: the later is renamed, once (§5.5)',
+    () async {
+      await _start();
+      await a.note('na', 'Courses', ['milk']);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await b.note('nb', 'Courses', ['bread']);
+      await sync(a, b);
+      await expectConverged([a, b]);
+      expect(await a.text('na'), 'Courses');
+      expect(await a.text('nb'), 'Courses (2)');
+      expect(await a.text('nb-t'), 'Courses (2)');
+    },
+  );
+
+  test('the Inbox made on two devices is one folder', () async {
+    await a.run(() => CaptureService().ensureInbox());
+    await b.run(() => CaptureService().ensureInbox());
+    await a.run(() => CaptureService().createNote('From a'));
+    await b.run(() => CaptureService().createNote('From b'));
+    await _start();
+    final inbox = IdFactory.system('inbox');
+    expect(
+      await a.count('block_property', "key = 'system' AND value = 'inbox'"),
+      1,
+    );
+    expect(await a.count('block', "parent_id = '$inbox'"), 2);
+  });
+
+  test(
+    'two Inbox folders with their own ids are folded into one (§5.6)',
+    () async {
+      for (final (r, id) in [(a, 'ia'), (b, 'ib')]) {
+        await r.block(id, 'folder', 'Inbox');
+        await r.db.insert('block_property', {
+          'id': 'p-$id',
+          'block_id': id,
+          'key': 'system',
+          'value': 'inbox',
+          'created_at': 1,
+          'updated_at': 1,
+        });
+        await r.note('n$id', 'Note $id', ['x'], parentId: id);
+      }
+      await _start();
+      await settle([a, b]);
+      await expectConverged([a, b]);
+      expect(await a.exists('ia'), isTrue);
+      expect(await a.exists('ib'), isFalse);
+      expect(await a.parentOf('nib'), 'ia');
+    },
+  );
+
+  test('the note of a day made on two devices is one note', () async {
+    final day = DateTime(2026, 11, 26, 9);
+    await a.recorder.enable();
+    await b.recorder.enable();
+    final ida = await a.run(() => DailyNoteService.instance.today(now: day));
+    final idb = await b.run(() => DailyNoteService.instance.today(now: day));
+    expect(ida, idb);
+    await sync(a, b);
+    await expectConverged([a, b]);
+    expect(await a.count('block', "parent_id = '$ida'"), 2);
+    expect(
+      await a.count('block_property', "key = 'system' AND value = 'journal'"),
+      1,
+    );
+  });
+
+  test('the sample content made on two devices is not doubled', () async {
+    await SampleContent.seed(a.db);
+    await SampleContent.seed(b.db);
+    final before = await a.count('block');
+    await _start();
+    expect(await a.count('block'), before);
+    expect(await b.count('block'), before);
+  });
+
+  test('the sample deleted on one device stays deleted', () async {
+    await SampleContent.seed(a.db);
+    await SampleContent.seed(b.db);
+    await a.recorder.enable();
+    await b.recorder.enable();
+    final folder = IdFactory.named('sample:en:folder');
+    await a.run(() => TrashService.instance.moveToTrash(folder));
+    await sync(a, b);
+    await expectConverged([a, b]);
+    expect(await b.exists(folder), isFalse);
+  });
+
+  test('properties: last writer wins per key, removals travel', () async {
+    await a.note('n', 'Note', ['x']);
+    await _start();
+    await a.run(() => PinService.instance.pin('n'));
+    await sync(a, b);
+    expect(
+      await b.count('block_property', "block_id = 'n' AND key = 'pinned'"),
+      1,
+    );
+    await b.run(() => PinService.instance.unpin('n'));
+    await sync(a, b);
+    await expectConverged([a, b]);
+    expect(
+      await a.count('block_property', "block_id = 'n' AND key = 'pinned'"),
+      0,
+    );
+  });
+
+  test('a note changed by a sync keeps a version first (§9)', () async {
+    await a.note('n', 'Note', ['before']);
+    await _start();
+    await b.setText('n-1', 'after');
+    await sync(a, b);
+    final versions = await a.run(() => NoteVersions.instance.list('n'));
+    expect(
+      versions.where((v) => v.reason == NoteVersions.reasonBeforeSync),
+      isNotEmpty,
+    );
+  });
+
+  test('remote changes are announced', () async {
+    await a.note('n', 'Note', ['x']);
+    await _start();
+    final events = <RemoteChanges>[];
+    final sub = SyncEvents.stream.listen(events.add);
+    await b.setText('n-1', 'y');
+    await sync(a, b);
+    await Future<void>.delayed(Duration.zero);
+    await sub.cancel();
+    expect(events.any((e) => e.changed.contains('n')), isTrue);
+  });
+
+  test('orphans left after a session go to the Inbox', () async {
+    await _start();
+    await a.note('lost', 'Lost', ['x'], parentId: 'nowhere');
+    await a.block('p', 'paragraph', 'alone', parentId: 'gone-note');
+    await sync(a, b);
+    final moved = await b.applier.repairOrphans(recoveredTitle: 'Recovered');
+    expect(moved, 2);
+    await sync(a, b);
+    await expectConverged([a, b]);
+    final inbox = await BlockPropertyDatabase.findBlockWith(
+      b.db,
+      'system',
+      'inbox',
+    );
+    expect(await b.parentOf('lost'), inbox);
+    final note = await b.parentOf('p');
+    expect(await b.parentOf(note!), inbox);
+  });
+}

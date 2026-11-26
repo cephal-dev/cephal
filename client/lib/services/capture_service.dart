@@ -10,6 +10,7 @@ import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/media_indexer.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
@@ -74,6 +75,7 @@ class CaptureService {
 
     final folder = BlockFactory.create(
       type: BlockType.folder,
+      id: await BlockDatabase.freeId(db, IdFactory.system('inbox')),
       order: await _nextOrder(db, null),
     );
     await db.transaction((txn) async {

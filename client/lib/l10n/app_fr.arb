@@ -233,6 +233,7 @@
   "replaceAllAction": "Tout remplacer",
   "replacedCount": "{count, plural, =1{1 occurrence remplacée} other{{count} occurrences remplacées}}",
   "historyBeforeReplace": "Avant un « Tout remplacer »",
+  "historyBeforeSync": "Avant une synchronisation",
   "pin": "Épingler en haut",
   "unpin": "Désépingler",
   "pinnedSection": "Épinglés (glisser pour réordonner)",

@@ -75,8 +75,8 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `tree_node.dart` — generic tree node with child unloading; `node.dart` and `workspace.dart` are empty placeholders
 
 - **`client/lib/services/`** — Data and app services
-  - `database/` — `BlockDatabase` (owns the DB, version 13, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase`, `BlockReferenceDatabase` (`block_references`, `((id))` references, transclusion lookups, mentions' sibling of links) — singletons via `instance`
-  - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory`
+  - `database/` — `BlockDatabase` (owns the DB, version 14, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase`, `BlockReferenceDatabase` (`block_references`, `((id))` references, transclusion lookups, mentions' sibling of links) — singletons via `instance`
+  - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory` (`named` / `system`: UUID v5, the same id on every device for the Inbox, Journal and Templates folders, the note of a day and the sample content, sync design §5.6; `BlockDatabase.freeId` falls back to a random id when the trash holds the fixed one)
   - `home_state_manager.dart` — home screen state (current folder and chain, drag state, delete, move); it holds **one folder level** (`BlockDatabase.listChildHomeBlocks`), so code that needs a note outside the folder shown uses `nodeById` (reads the database), never `findNodeById` alone
   - `navigation_service.dart` — note/folder/PDF navigation
   - `media_picker_service.dart` — image and PDF picking
@@ -114,8 +114,9 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 
 - **`client/lib/sync/`** — sync (FR-12.x, design in `docs/SYNC_DESIGN.md`, built one step of its §11 at a time; not used by the app yet)
   - `text_crdt.dart` (`TextCrdt`: `edit` by diff, `merge`, `encode`), `fugue_text.dart` (`FugueText`, our Fugue: one node per code point, runs in the encoding, `initialState` for text that existed before sync, ids from its SHA-256), `text_diff.dart` (`TextDiff`, code points, Myers capped at 400 edits)
-  - `stamp.dart` (`Stamp`: `<millis>-<counter>-<replica>`, compared as strings; `Hlc`), `sync_schema.dart` (the side tables of §8.1 and the **triggers** on `block`, `block_content`, `block_property` that fill `sync_dirty` / `sync_dirty_property` while sync is on: no write site calls the recorder), `sync_recorder.dart` (`SyncRecorder.of(db)`: `enable` (§8.2), `flush` (stamps what changed since it was last recorded, at the time of the write), `afterRestore` (called by `BackupService.restore`, §8.3), `mismatches` for tests; `ContentKind`: text CRDT, plain value for folders / media / bookmarks, none for notes)
-  - Tests: `test/sync/sync_recorder_test.dart` (real services, then `mismatches` empty), `test/sync/text_crdt_test.dart` (convergence property test, `CEPHAL_FUZZ_ROUNDS` for more seeds than the 300 of CI); `test/benchmark/text_crdt_benchmark_test.dart` and `sync_recorder_benchmark_test.dart` (tag `benchmark`, `CEPHAL_BENCH_DIR`; report in `docs/benchmarks/crdt-spike.md`)
+  - `stamp.dart` (`Stamp`: `<millis>-<counter>-<replica>`, compared as strings; `Hlc`), `sync_schema.dart` (the side tables of §8.1 and the **triggers** on `block`, `block_content`, `block_property` that fill `sync_dirty` / `sync_dirty_property` while sync is on: no write site calls the recorder), `sync_recorder.dart` (`SyncRecorder.of(db)`: `enable` (§8.2), `flush` (stamps what changed since it was last recorded, at the time of the write), `afterRestore` (called by `BackupService.restore`, §8.3), `mismatches` for tests; `ContentKind`: text CRDT, plain value for folders / media / bookmarks, none for notes; a deleted block keeps its `block_clock` row, `dead`, with its text state and properties)
+  - `sync_changes.dart` (`SyncChanges.collect(db, peerVector)`: every block, property and tombstone the peer lacks, a tombstone with its block's last state, a block with all its properties; `coveredBy`, `knownToDelete`), `sync_applier.dart` (`SyncApplier.of(db)`: `vector`, `changesFor`, `apply` in one transaction (flush first, merge by the rules of §5, then fixes written as local changes: system folders folded, cycles broken, note titles, duplicate titles renamed by the device that made the later note, derived rows rebuilt, a `before-sync` version of each note touched), `repairOrphans` after a session; `SyncEvents` with `RemoteChanges`)
+  - Tests: `test/sync/sync_recorder_test.dart` (real services, then `mismatches` empty), `test/sync/sync_applier_test.dart` (one scenario per rule of §5, two databases), `test/sync/sync_convergence_test.dart` (three replicas, random changes and syncs, then equal; `CEPHAL_SYNC_FUZZ_ROUNDS`, `CEPHAL_SYNC_FUZZ_SEED`, `CEPHAL_SYNC_FUZZ_DUMP=<block id>` traces one block), `test/sync/sync_harness.dart`, `test/sync/text_crdt_test.dart` (convergence property test, `CEPHAL_FUZZ_ROUNDS` for more seeds than the 300 of CI); `test/benchmark/text_crdt_benchmark_test.dart` and `sync_recorder_benchmark_test.dart` (tag `benchmark`, `CEPHAL_BENCH_DIR`; report in `docs/benchmarks/crdt-spike.md`); `sync_applier_benchmark_test.dart` (first sync of 50 000 notes, a session after one edit; report in `docs/benchmarks/sync-merge.md`)
 
 - **`client/lib/repositories/block_repository.dart`** — database abstraction used by the home screen
 
@@ -183,7 +184,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - Database singletons are reached through `BlockRepository` and services
 - Editor state is local `StatefulWidget` state inside `RichTextEditor`
 
-### Database Schema (SQLite, version 13)
+### Database Schema (SQLite, version 14)
 
 - `block` (id, parent_id, type, order, created_at, updated_at)
 - `block_content` (id, block_id, content, timestamps)
@@ -196,7 +197,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `block_embedding` (block_id, note_id, hash, scale, vector int8 BLOB, updated_at) and `note_embedding` (note_id, scale, vector, blocks) — semantic index (FR-7.8), foreign keys to `block` with `ON DELETE CASCADE`; derived from the text, empty while semantic search is off
 - `block_property` (id, block_id, key, value, timestamps) — `system = inbox` / `journal` / `templates` marks the Inbox, Journal and Templates folders, `extracted_text` holds OCR / PDF text, `pinned` the place of a pinned item (FR-4.10), `daily` the day of a daily note (FR-4.11), `aliases` a JSON list of a note's other names (FR-6.8); other keys are the user's, edited in the property panel (FR-2.9). Properties travel with the trash and `cephal.json`
 
-- Sync (version 13, `lib/sync/sync_schema.dart`, empty while sync is off): `sync_meta` (replica id, HLC), `sync_vv`, `block_clock`, `block_text`, `property_clock`, `sync_tombstone`, `sync_rename`, `sync_peer`, `attachment_meta`, `sync_dirty`, `sync_dirty_property`, and triggers on `block`, `block_content`, `block_property`. A new table written by the app that must sync needs its own triggers
+- Sync (version 13, `block_clock.dead` and `created_at` in 14, `lib/sync/sync_schema.dart`, empty while sync is off): `sync_meta` (replica id, HLC), `sync_vv`, `block_clock`, `block_text`, `property_clock`, `sync_tombstone`, `sync_rename`, `sync_peer`, `attachment_meta`, `sync_dirty`, `sync_dirty_property`, and triggers on `block`, `block_content`, `block_property`. A new table written by the app that must sync needs its own triggers
 
 Migrations are additive.
 
