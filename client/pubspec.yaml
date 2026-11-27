@@ -62,6 +62,7 @@ dependencies:
   bonsoir: ^7.1.5
   cryptography: ^2.9.0
   flutter_secure_storage: ^10.3.4
+  workmanager: ^0.10.10
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
