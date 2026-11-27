@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:Cephal/sync/attachment_files.dart';
 import 'package:Cephal/sync/sync_changes.dart';
 
 /// The messages of a sync session (sync design §7.3, §7.4) in a small
@@ -153,7 +154,17 @@ class WireReader {
 }
 
 /// The kinds of message after the handshake.
-enum WireKind { hello, changes, done, error, pairReply }
+enum WireKind {
+  hello,
+  changes,
+  done,
+  error,
+  pairReply,
+  fileGet,
+  fileHeader,
+  fileChunk,
+  filesDone,
+}
 
 /// `hello` (§7.4, step 1).
 class Hello {
@@ -214,6 +225,46 @@ class Wire {
   /// The user's answer to the pairing code: confirmed or not.
   static Uint8List pairReply(bool confirmed) =>
       Uint8List.fromList([WireKind.pairReply.index, confirmed ? 1 : 0]);
+
+  /// Asks for the file of [reference] from [offset] (§7.6).
+  static Uint8List fileGet(String reference, int offset) {
+    final w =
+        WireWriter()
+          ..byte(WireKind.fileGet.index)
+          ..string(reference)
+          ..uint(offset);
+    return w.takeBytes();
+  }
+
+  /// The answer to [fileGet]: the file's size and hash, or null when this
+  /// device cannot send it. The chunks follow.
+  static Uint8List fileHeader(String reference, FileMeta? meta) {
+    final w =
+        WireWriter()
+          ..byte(WireKind.fileHeader.index)
+          ..string(reference);
+    if (meta == null) {
+      w.byte(0);
+    } else {
+      w
+        ..byte(1)
+        ..uint(meta.size)
+        ..bytes(meta.sha256);
+    }
+    return w.takeBytes();
+  }
+
+  static Uint8List fileChunk(Uint8List data) {
+    final w =
+        WireWriter()
+          ..byte(WireKind.fileChunk.index)
+          ..bytes(data);
+    return w.takeBytes();
+  }
+
+  /// The device asks for no more files.
+  static Uint8List filesDone() =>
+      Uint8List.fromList([WireKind.filesDone.index]);
 
   static void _block(WireWriter w, BlockChange b) {
     w
@@ -310,8 +361,18 @@ class Wire {
     );
   }
 
+  static FileHeader _readHeader(WireReader r) {
+    final reference = r.string();
+    if (!r._present()) return FileHeader(reference, null);
+    final size = r.uint();
+    final hash = r.bytes();
+    if (hash.length != 32) throw const WireException('bad hash');
+    return FileHeader(reference, FileMeta(size: size, sha256: hash));
+  }
+
   /// Reads one message: a [Hello], a [SyncChanges], `null` for `done`, a
-  /// [WireError], or a [PairReply].
+  /// [WireError], a [PairReply], or one of the file messages ([FileGet],
+  /// [FileHeader], [FileChunk], [FilesDone]).
   static Object? read(Uint8List data) {
     final r = WireReader(data);
     final kind = r.byte();
@@ -328,6 +389,10 @@ class Wire {
       WireKind.done => null,
       WireKind.error => WireError(r.string()),
       WireKind.pairReply => PairReply(r.byte() == 1),
+      WireKind.fileGet => FileGet(r.string(), r.uint()),
+      WireKind.fileHeader => _readHeader(r),
+      WireKind.fileChunk => FileChunk(r.bytes()),
+      WireKind.filesDone => const FilesDone(),
     };
     if (!r.atEnd) throw const WireException('trailing bytes');
     return out;
@@ -414,4 +479,32 @@ class PairReply {
   const PairReply(this.confirmed);
 
   final bool confirmed;
+}
+
+/// Asks for a file from an offset (§7.6).
+class FileGet {
+  const FileGet(this.reference, this.offset);
+
+  final String reference;
+  final int offset;
+}
+
+/// The answer to a [FileGet]: null [meta] when the device cannot send it.
+class FileHeader {
+  const FileHeader(this.reference, this.meta);
+
+  final String reference;
+  final FileMeta? meta;
+}
+
+/// A piece of the file of the last [FileHeader].
+class FileChunk {
+  const FileChunk(this.data);
+
+  final Uint8List data;
+}
+
+/// The device asks for no more files.
+class FilesDone {
+  const FilesDone();
 }

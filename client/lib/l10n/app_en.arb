@@ -613,5 +613,6 @@
       "error": {"type": "String"}
     }
   },
-  "syncRecovered": "Recovered blocks"
+  "syncRecovered": "Recovered blocks",
+  "attachmentWaitingForSync": "Waiting for sync"
 }

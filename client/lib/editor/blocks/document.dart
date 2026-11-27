@@ -1,3 +1,4 @@
+import 'package:Cephal/components/attachment_presence.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/editor/editor_block.dart';
@@ -17,15 +18,35 @@ Widget buildDocument(EditorBlock editorBlock, BuildContext context) {
 
   final fileName = path.split('/').last;
 
+  return AttachmentPresence(
+    reference: path,
+    builder:
+        (context, state) => _card(
+          context,
+          path,
+          fileName,
+          waiting: state == AttachmentState.waiting,
+        ),
+  );
+}
+
+Widget _card(
+  BuildContext context,
+  String path,
+  String fileName, {
+  required bool waiting,
+}) {
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: InkWell(
       onTap:
-          () => PdfViewerPage.open(
-            context,
-            AttachmentStore.instance.resolve(path),
-            fileName,
-          ),
+          waiting
+              ? null
+              : () => PdfViewerPage.open(
+                context,
+                AttachmentStore.instance.resolve(path),
+                fileName,
+              ),
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -56,15 +77,20 @@ Widget buildDocument(EditorBlock editorBlock, BuildContext context) {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    AppLocalizations.of(context).tapToOpen,
+                    waiting
+                        ? AppLocalizations.of(context).attachmentWaitingForSync
+                        : AppLocalizations.of(context).tapToOpen,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
+                      color:
+                          waiting
+                              ? Theme.of(context).colorScheme.onSurfaceVariant
+                              : Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right),
+            Icon(waiting ? Icons.cloud_sync_outlined : Icons.chevron_right),
           ],
         ),
       ),

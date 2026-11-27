@@ -5,17 +5,20 @@
 //   CEPHAL_PEER_ROLE=host CEPHAL_PEER_DIR=/tmp/a build/linux/x64/release/bundle/cephal &
 //   CEPHAL_PEER_ROLE=join CEPHAL_PEER_DIR=/tmp/b build/linux/x64/release/bundle/cephal
 //
-// Each device writes a note, they pair (both confirm the code by
-// themselves), sync, and each waits for the other's note. Exit code 0 when
-// both notes are on both devices. The keys stay in memory: nothing goes to
+// Each device writes a note, the host also an image of 600 KB (attachments,
+// §7.6), they pair (both confirm the code by themselves), sync, and each
+// waits for the other's note and the joining device for the image's file.
+// Exit code 0 when both notes are on both devices and the file arrived. The keys stay in memory: nothing goes to
 // the system's keyring.
 import 'dart:async';
 import 'dart:io';
 
+import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -66,7 +69,32 @@ Future<int> _run(String role, String dir) async {
     'updated_at': now,
   });
 
+  final store = AttachmentStore(dir);
+  const image = 'attachments/peer-image/picture.bin';
+  final picture = List<int>.generate(600 * 1024, (i) => (i * 31) % 251);
+  if (role == 'host') {
+    await db.insert('block', {
+      'id': 'image-host',
+      'parent_id': mine,
+      'type': 'image',
+      'order': 1,
+      'created_at': now,
+      'updated_at': now,
+    });
+    await db.insert('block_content', {
+      'id': 'c-image-host',
+      'block_id': 'image-host',
+      'content': image,
+      'created_at': now,
+      'updated_at': now,
+    });
+    final file = File(store.resolve(image));
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(picture);
+  }
+
   final service = SyncService(
+    attachments: store,
     database: () async => db,
     keys: MemoryKeyStore(),
     discovery: BonsoirNetworkDiscovery(),
@@ -105,6 +133,15 @@ Future<int> _run(String role, String dir) async {
     await Future<void>.delayed(const Duration(milliseconds: 200));
   }
   stdout.writeln('[$role] has the other device\'s note');
+  if (role == 'join') {
+    final file = File(store.resolve(image));
+    while (!file.existsSync()) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    final same = listEquals(await file.readAsBytes(), picture);
+    stdout.writeln('[$role] has the image, same bytes: $same');
+    if (!same) return 1;
+  }
   // Stay a moment for the other side's session to end.
   await Future<void>.delayed(const Duration(seconds: 3));
   final peers = await db.query('sync_peer');

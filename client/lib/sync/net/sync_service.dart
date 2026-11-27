@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/secure_channel.dart';
@@ -101,7 +102,11 @@ class SyncService extends ChangeNotifier {
     required this.recoveredTitle,
     required this.deviceName,
     this.interval = const Duration(seconds: 30),
+    this.attachments,
   });
+
+  /// Where the files are; the app's [AttachmentStore.instance] when null.
+  final AttachmentStore? attachments;
 
   /// The app's, set in `main.dart`.
   static SyncService? instance;
@@ -410,6 +415,7 @@ class SyncService extends ChangeNotifier {
           channel,
           SyncApplier.of(db),
           recoveredTitle: recoveredTitle(),
+          attachments: attachments,
         ).run();
     await SyncPeers(db).recordSession(id, result.peerVector, DateTime.now());
   }

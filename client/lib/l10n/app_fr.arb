@@ -417,5 +417,6 @@
   "syncPairDone": "Appairé avec {name}",
   "syncPairFailed": "L'appairage n'a pas abouti.",
   "syncCannotStart": "La synchronisation n'a pas pu démarrer : {error}",
-  "syncRecovered": "Blocs récupérés"
+  "syncRecovered": "Blocs récupérés",
+  "attachmentWaitingForSync": "En attente de synchronisation"
 }

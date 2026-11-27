@@ -2605,6 +2605,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recovered blocks'**
   String get syncRecovered;
+
+  /// No description provided for @attachmentWaitingForSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for sync'**
+  String get attachmentWaitingForSync;
 }
 
 class _AppLocalizationsDelegate
