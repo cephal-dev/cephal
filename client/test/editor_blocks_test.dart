@@ -89,6 +89,41 @@ void main() {
     await db.close();
   });
 
+  testWidgets('list bullets and numbers line up with paragraph text', (
+    tester,
+  ) async {
+    final note = _note([
+      (BlockType.paragraph, 'A paragraph'),
+      (BlockType.listItem, 'first bullet'),
+      (BlockType.listItem, 'second bullet'),
+      for (var i = 1; i <= 10; i++) (BlockType.numberedItem, 'item $i'),
+      (BlockType.paragraph, 'After the list'),
+    ]);
+    await tester.runAsync(() => _pumpEditor(tester, note));
+    await tester.pump();
+
+    final children = note.children!;
+    Rect fieldOf(int i) => tester.getRect(_field(i));
+    Rect markerOf(int i) =>
+        tester.getRect(find.byKey(ValueKey('list-marker-${children[i].id}')));
+
+    final paragraph = fieldOf(1);
+    final bullet = fieldOf(2);
+    final numbered = fieldOf(4);
+    // The bullet and the number start where paragraph text starts.
+    expect(markerOf(2).left, paragraph.left);
+    expect(markerOf(4).left, paragraph.left);
+    // The text of both kinds of list is indented, by the same amount.
+    expect(bullet.left, greaterThan(paragraph.left));
+    expect(numbered.left, bullet.left);
+    // A two-digit number does not run into its text.
+    expect(markerOf(13).right, lessThanOrEqualTo(fieldOf(13).left));
+    // The marker sits on the first line of its text.
+    expect((markerOf(2).top - bullet.top).abs(), lessThan(2));
+    expect((markerOf(4).top - numbered.top).abs(), lessThan(2));
+    expect(find.text('10.'), findsOneWidget);
+  });
+
   group('shortcuts typed at the start of a block', () {
     testWidgets('"> " makes a quote', (tester) async {
       final note = _note([(BlockType.paragraph, '')]);

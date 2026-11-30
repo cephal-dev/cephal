@@ -74,13 +74,11 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
   }
 
   final type = editorBlock.node.type;
+  if (type == BlockType.listItem || type == BlockType.numberedItem) {
+    return _listItem(editorBlock, context);
+  }
   final Widget marker;
-  if (type == BlockType.listItem) {
-    marker = const Padding(
-      padding: EdgeInsets.only(top: 2),
-      child: Text('•', style: TextStyle(fontSize: 16)),
-    );
-  } else if (type == BlockType.todoItem || type == BlockType.todoDone) {
+  if (type == BlockType.todoItem || type == BlockType.todoDone) {
     marker = SizedBox(
       width: 24,
       height: 24,
@@ -92,14 +90,6 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
         onChanged: (_) => editorBlock.toggleDone(),
       ),
     );
-  } else if (type == BlockType.numberedItem) {
-    marker = Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Text(
-        '${editorBlock.listNumber}.',
-        style: const TextStyle(fontSize: 16),
-      ),
-    );
   } else {
     marker = const SizedBox.shrink();
   }
@@ -107,7 +97,42 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
   return Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      SizedBox(width: type == BlockType.numberedItem ? 32 : 24, child: marker),
+      SizedBox(width: _gutter, child: marker),
+      Expanded(child: buildTextField(editorBlock, context)),
+    ],
+  );
+}
+
+/// The left margin of every text block: paragraph text starts after it.
+const _gutter = 24.0;
+
+/// How far the text of a list item is indented after its bullet or number:
+/// the same for both, so a numbered list lines up with a bulleted one.
+const _listIndent = 30.0;
+
+/// A bulleted or numbered item: the bullet or number starts where the text
+/// of a paragraph starts, and the item's text is indented after it. The
+/// marker has the text's style and line height, so it sits on the first
+/// line of the text.
+Widget _listItem(EditorBlock editorBlock, BuildContext context) {
+  final numbered = editorBlock.node.type == BlockType.numberedItem;
+  final style = textStyleOf(editorBlock, context);
+  final marker = Text(
+    numbered ? '${editorBlock.listNumber}.' : '•',
+    key: ValueKey('list-marker-${editorBlock.node.id}'),
+    style: style.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    ),
+    strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+    softWrap: false,
+    overflow: TextOverflow.visible,
+  );
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SizedBox(width: _gutter),
+      SizedBox(width: _listIndent, child: marker),
       Expanded(child: buildTextField(editorBlock, context)),
     ],
   );
