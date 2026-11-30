@@ -124,6 +124,38 @@ void main() {
     expect(find.text('10.'), findsOneWidget);
   });
 
+  testWidgets('to-do boxes line up with paragraph text and list markers', (
+    tester,
+  ) async {
+    final note = _note([
+      (BlockType.paragraph, 'A paragraph'),
+      (BlockType.todoItem, 'to do'),
+      (BlockType.todoDone, 'done'),
+      (BlockType.listItem, 'a bullet'),
+    ]);
+    await tester.runAsync(() => _pumpEditor(tester, note));
+    await tester.pump();
+
+    final children = note.children!;
+    Rect fieldOf(int i) => tester.getRect(_field(i));
+    Rect boxOf(int i) =>
+        tester.getRect(find.byKey(ValueKey('todo-${children[i].id}')));
+
+    final paragraph = fieldOf(1);
+    // The drawn square (18 px in the middle of the widget) starts where
+    // paragraph text starts.
+    expect(boxOf(2).left + (boxOf(2).width - 18) / 2, paragraph.left);
+    // The text of a to-do is indented like a list item's.
+    expect(fieldOf(2).left, fieldOf(4).left);
+    expect(fieldOf(3).left, fieldOf(4).left);
+    expect(boxOf(2).right, lessThanOrEqualTo(fieldOf(2).left));
+    // The box is centred on the first line of its text.
+    final style = tester.widget<TextField>(_field(2)).style!;
+    final firstLine =
+        fieldOf(2).top + style.fontSize! * (style.height ?? 1.2) / 2;
+    expect((boxOf(2).center.dy - firstLine).abs(), lessThan(3));
+  });
+
   group('shortcuts typed at the start of a block', () {
     testWidgets('"> " makes a quote', (tester) async {
       final note = _note([(BlockType.paragraph, '')]);

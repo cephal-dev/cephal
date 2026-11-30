@@ -77,27 +77,14 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
   if (type == BlockType.listItem || type == BlockType.numberedItem) {
     return _listItem(editorBlock, context);
   }
-  final Widget marker;
   if (type == BlockType.todoItem || type == BlockType.todoDone) {
-    marker = SizedBox(
-      width: 24,
-      height: 24,
-      child: Checkbox(
-        key: ValueKey('todo-${editorBlock.node.id}'),
-        value: type == BlockType.todoDone,
-        visualDensity: VisualDensity.compact,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        onChanged: (_) => editorBlock.toggleDone(),
-      ),
-    );
-  } else {
-    marker = const SizedBox.shrink();
+    return _todoItem(editorBlock, context);
   }
 
   return Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      SizedBox(width: _gutter, child: marker),
+      const SizedBox(width: _gutter),
       Expanded(child: buildTextField(editorBlock, context)),
     ],
   );
@@ -137,6 +124,57 @@ Widget _listItem(EditorBlock editorBlock, BuildContext context) {
     ],
   );
 }
+
+/// A to-do: the box starts where the text of a paragraph starts and is
+/// centred on the first line of the text, which is indented like a list
+/// item's.
+Widget _todoItem(EditorBlock editorBlock, BuildContext context) {
+  final style = textStyleOf(editorBlock, context);
+  final lineHeight =
+      (TextPainter(
+        text: TextSpan(text: 'X', style: style),
+        strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout()).height;
+  final box = SizedBox(
+    width: _checkboxSize,
+    height: _checkboxSize,
+    child: Checkbox(
+      key: ValueKey('todo-${editorBlock.node.id}'),
+      value: editorBlock.node.type == BlockType.todoDone,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      onChanged: (_) => editorBlock.toggleDone(),
+    ),
+  );
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SizedBox(width: _gutter),
+      SizedBox(
+        width: _listIndent,
+        height: lineHeight,
+        child: OverflowBox(
+          alignment: Alignment.centerLeft,
+          minWidth: 0,
+          maxHeight: _checkboxSize,
+          // The drawn square is narrower than the widget: its left edge, not
+          // the widget's, lines up with paragraph text.
+          child: Transform.translate(
+            offset: const Offset(-(_checkboxSize - _checkboxSquare) / 2, 0),
+            child: box,
+          ),
+        ),
+      ),
+      Expanded(child: buildTextField(editorBlock, context)),
+    ],
+  );
+}
+
+/// The checkbox widget, and the square Material draws in its middle.
+const _checkboxSize = 24.0;
+const _checkboxSquare = 18.0;
 
 /// An image or a PDF cannot be selected like text, so it gets a cross to be
 /// removed from the note.
