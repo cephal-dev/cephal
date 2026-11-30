@@ -28,6 +28,11 @@ String? _textFieldHintText(EditorBlock editorBlock, BuildContext context) {
   }
 }
 
+/// The text style of [editorBlock]'s field, for what sits beside it (the
+/// bullet or number of a list item).
+TextStyle textStyleOf(EditorBlock editorBlock, BuildContext context) =>
+    _resolveTextStyle(editorBlock, context);
+
 TextStyle _resolveTextStyle(EditorBlock editorBlock, BuildContext context) {
   final textTheme = Theme.of(context).textTheme;
   switch (editorBlock.node.type) {
