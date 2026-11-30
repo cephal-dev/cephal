@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
+import 'package:Cephal/sync/net/device_name.dart';
 import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
@@ -102,6 +103,51 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
     if (yes == true) await _service.forget(peer.id);
   }
 
+  /// Asks for a name; null when cancelled. [initial] fills the field,
+  /// [helper] explains what the name changes.
+  Future<String?> _askName({
+    required String title,
+    required String initial,
+    required String helper,
+    String? hint,
+  }) => showDialog<String>(
+    context: context,
+    builder:
+        (_) => _NameDialog(
+          title: title,
+          initial: initial,
+          helper: helper,
+          hint: hint,
+        ),
+  );
+
+  Future<void> _renameThis() async {
+    final l10n = AppLocalizations.of(context);
+    final names = DeviceName.instance;
+    final name = await _askName(
+      title: l10n.syncRenameThis,
+      initial: names.isCustom ? names.value : '',
+      hint: DeviceIdentity.defaultName,
+      helper:
+          '${l10n.syncRenameThisHint} '
+          '${l10n.syncNameDefault(DeviceIdentity.defaultName)}',
+    );
+    if (name == null) return;
+    await names.set(name);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _renamePeer(SyncPeer peer) async {
+    final l10n = AppLocalizations.of(context);
+    final name = await _askName(
+      title: l10n.syncRenamePeer,
+      initial: peer.name,
+      helper: l10n.syncRenamePeerHint,
+    );
+    if (name == null || name.trim().isEmpty) return;
+    await _service.renamePeer(peer.id, name);
+  }
+
   static String shortId(String id) =>
       id.length < 8 ? id : '${id.substring(0, 4)} ${id.substring(4, 8)}';
 
@@ -140,8 +186,15 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
                 ),
               _Header(l10n.syncThisDevice),
               ListTile(
+                key: const ValueKey('sync-this-device'),
                 leading: const Icon(Icons.devices_outlined),
                 title: Text(_service.deviceName()),
+                trailing: IconButton(
+                  key: const ValueKey('sync-rename-this'),
+                  tooltip: l10n.syncRenameThis,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: _renameThis,
+                ),
                 subtitle:
                     identity == null
                         ? null
@@ -199,10 +252,21 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
                     ],
                   ),
                   isThreeLine: true,
-                  trailing: IconButton(
-                    tooltip: l10n.syncForget,
-                    icon: const Icon(Icons.link_off),
-                    onPressed: () => _forget(peer),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        key: ValueKey('sync-rename-${peer.id}'),
+                        tooltip: l10n.syncRenamePeer,
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => _renamePeer(peer),
+                      ),
+                      IconButton(
+                        tooltip: l10n.syncForget,
+                        icon: const Icon(Icons.link_off),
+                        onPressed: () => _forget(peer),
+                      ),
+                    ],
                   ),
                 ),
               if (_service.peers.isNotEmpty)
@@ -352,6 +416,66 @@ class _PairingDialogState extends State<_PairingDialog> {
           key: const ValueKey('sync-codes-match'),
           onPressed: _waiting ? null : () => _answer(true),
           child: Text(l10n.syncCodesMatch),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks for a device name; pops it, or null when cancelled.
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({
+    required this.title,
+    required this.initial,
+    required this.helper,
+    this.hint,
+  });
+
+  final String title;
+  final String initial;
+  final String helper;
+  final String? hint;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        key: const ValueKey('sync-name-field'),
+        controller: _controller,
+        autofocus: true,
+        maxLength: DeviceName.maxLength,
+        decoration: InputDecoration(
+          labelText: l10n.syncNameLabel,
+          hintText: widget.hint,
+          helperText: widget.helper,
+          helperMaxLines: 3,
+        ),
+        onSubmitted: (v) => Navigator.pop(context, v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('sync-name-save'),
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: Text(l10n.save),
         ),
       ],
     );

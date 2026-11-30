@@ -611,6 +611,27 @@ class SampleContent {
           'Tags de cette note : #welcome #guide/basics',
         ),
       ),
+      // Added last on purpose: block ids follow the place of a block, so a
+      // section added in the middle would give the blocks after it other ids
+      // than on a device set up before (sync design §5.6).
+      (BlockType.heading2, t('Sync between devices', 'Synchro entre appareils')),
+      (
+        BlockType.paragraph,
+        t(
+          'Settings > Devices and sync pairs this device with another one on '
+              'the same network, after checking a 6-digit code on both '
+              'screens; then they sync by themselves, with no server. The '
+              'home screen then shows when the last sync was, or that it '
+              'failed; a tap opens the list of devices, where each can be '
+              'renamed, synced now or forgotten.',
+          'Réglages > Appareils et synchronisation associe cet appareil à un autre '
+              'sur le même réseau, après vérification d\'un code à 6 chiffres '
+              'sur les deux écrans ; ensuite ils se synchronisent seuls, sans '
+              'serveur. L\'accueil indique alors la dernière synchro, ou son '
+              'échec ; un appui ouvre la liste des appareils, où chacun peut '
+              'être renommé, synchronisé tout de suite ou oublié.',
+        ),
+      ),
     ];
     return _build(noteId, items, {3: transcludedId});
   }

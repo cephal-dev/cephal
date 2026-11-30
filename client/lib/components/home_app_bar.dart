@@ -3,6 +3,7 @@ import 'package:Cephal/components/app_lock_settings.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
 import 'package:Cephal/components/export_actions.dart';
+import 'package:Cephal/components/sync_status.dart';
 import 'package:Cephal/components/semantic_settings.dart';
 import 'package:Cephal/components/sync_devices_page.dart';
 import 'package:Cephal/components/spell_settings.dart';
@@ -289,6 +290,8 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
             () => TasksPage.open(context, context.read<NavigationService>()),
         tooltip: l10n.tasksTitle,
       ),
+      // When a device is paired (FR-12.7).
+      const SyncStatusButton(),
       MenuAnchor(
         alignmentOffset: const Offset(-180, 0),
         menuChildren: [

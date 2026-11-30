@@ -427,7 +427,7 @@ All operations keep block IDs and links valid.
 
 **FR-12.6** Deletions propagate and can be reconciled with concurrent edits (a block edited on one device and deleted on another is not silently lost). Decision: **the CRDT covers the text of each block only**. For everything else the last change wins (a move, a rename, a type change); a deletion made while another device edited the block loses to that edit (the block is kept, and comes back from the trash, FR-2.13). Moves across folders are not merged, which is what keeps the design simple. [ ]
 
-**FR-12.7** The user can see last-sync time per device and any sync error. [ ]
+**FR-12.7** The user can see last-sync time per device and any sync error. [x] *(the "Devices and sync" page lists each paired device with its last sync, whether it is on the network and its last error, with "Sync now" and "Forget"; once a device is paired, the home screen shows when the last sync was or that it failed (an icon in the bar of narrow windows, an entry of the side menu), and opens that page. This device's name, sent at pairing, can be changed for the devices paired after; a paired device can be renamed on this device only)*
 
 > **Design note:** a CRDT for text affects the data model (per-block text history, tombstones for deletions, ordering that remains stable across devices) and must be designed **before** the sync transport. The fractional `order` already supports concurrent insertion; text content and deletions need a CRDT representation. This is the highest-risk item of the specification. The design is in `docs/SYNC_DESIGN.md` (accepted on 2026-11-25).
 

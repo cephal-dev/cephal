@@ -94,6 +94,29 @@ class Pairing {
 ///
 /// It runs only while a device is paired, or while the pairing screen is
 /// open.
+/// What the home screen shows of sync.
+enum SyncState {
+  /// No device paired: nothing shown.
+  off,
+  idle,
+  syncing,
+
+  /// The service could not start, or the last session with a device failed.
+  error,
+}
+
+class SyncStatus {
+  const SyncStatus(this.state, {this.lastSync, this.failing = const []});
+
+  final SyncState state;
+
+  /// The latest session that went through, with any device.
+  final DateTime? lastSync;
+
+  /// The names of the devices whose last session failed.
+  final List<String> failing;
+}
+
 class SyncService extends ChangeNotifier {
   SyncService({
     required this.database,
@@ -265,6 +288,35 @@ class SyncService extends ChangeNotifier {
     // The first session: the device that asked starts it, once the other
     // has stored the pairing.
     if (!pairing.incoming) unawaited(syncWith(pairing.deviceId));
+  }
+
+  /// Renames paired device [id] on this device only (FR-12.7).
+  Future<void> renamePeer(String id, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    await SyncPeers(await database()).rename(id, trimmed);
+    await _reloadPeers();
+  }
+
+  /// The state of sync as a whole, for the home screen (FR-12.7).
+  SyncStatus get status {
+    if (peers.isEmpty) return const SyncStatus(SyncState.off);
+    DateTime? last;
+    for (final p in peers) {
+      final at = p.lastSync;
+      if (at != null && (last == null || at.isAfter(last))) last = at;
+    }
+    if (syncing.isNotEmpty) {
+      return SyncStatus(SyncState.syncing, lastSync: last);
+    }
+    final failing = [
+      for (final p in peers)
+        if (p.lastError != null) p.name,
+    ];
+    if (error != null || failing.isNotEmpty) {
+      return SyncStatus(SyncState.error, lastSync: last, failing: failing);
+    }
+    return SyncStatus(SyncState.idle, lastSync: last);
   }
 
   /// "Forget this device" (§7.2).

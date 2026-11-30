@@ -1703,4 +1703,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lockNext => 'Next';
+
+  @override
+  String get syncStatusTitle => 'Sync';
+
+  @override
+  String get syncStatusRunning => 'Syncing…';
+
+  @override
+  String syncStatusError(String devices) {
+    return 'Sync failed with $devices';
+  }
+
+  @override
+  String get syncStatusCannotStart => 'Sync could not start';
+
+  @override
+  String get syncStatusNever => 'Not synced yet';
+
+  @override
+  String get syncStatusJustNow => 'Synced just now';
+
+  @override
+  String syncStatusMinutes(int n) {
+    return 'Synced $n min ago';
+  }
+
+  @override
+  String syncStatusHours(int n) {
+    return 'Synced $n h ago';
+  }
+
+  @override
+  String syncStatusOn(String date) {
+    return 'Synced on $date';
+  }
+
+  @override
+  String get syncRenameThis => 'Rename this device';
+
+  @override
+  String get syncRenameThisHint =>
+      'The name shown on the devices you pair from now on.';
+
+  @override
+  String get syncRenamePeer => 'Rename';
+
+  @override
+  String get syncRenamePeerHint =>
+      'Only on this device: the other one keeps its own name.';
+
+  @override
+  String get syncNameLabel => 'Name';
+
+  @override
+  String syncNameDefault(String name) {
+    return 'Leave empty for the computer\'s name ($name)';
+  }
 }
