@@ -96,6 +96,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `database/note_aliases.dart` — aliases (FR-6.8): `NoteTitles.findNoteByTitle` and `LinkDatabase.getNoteIdsByTitles` resolve them, so titles and aliases share one name space; UI `components/note_properties_sheet.dart` (sliders button of the editor), which also edits the user's properties (FR-2.9)
   - `note_sections.dart` — the headings and the blocks under a heading of a saved note: links to a heading (FR-5.15) and previews (FR-5.16)
   - `full_screen.dart` — full screen on desktop (`window_manager`) for the focus mode (FR-3.27)
+  - `app_lock_service.dart` — app lock (FR-11.11): code hash (PBKDF2) and settings in `flutter_secure_storage`, delay, wait after wrong codes, biometrics (`local_auth`); `AppLockService.current`; UI `components/app_lock_gate.dart` (`MaterialApp.builder`, lock screen over everything, lifecycle) and `components/app_lock_settings.dart` (settings menu). Android: `MainActivity` is a `FlutterFragmentActivity` with a `cephal/secure_window` channel (FLAG_SECURE); Linux builds need `libsecret-1-dev`
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion); the text is stored in `block_property` and the full-text index
 
 - **`client/lib/graph/`** — graph views (FR-8.x), drawn by the app, no library
@@ -175,6 +176,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `share_handler` — receive shared content from the OS (Android; iOS needs a Share Extension)
 - `flutter_localizations` + `intl` — translations; `shared_preferences` — saved language
 - `quick_actions` — app-icon shortcut "New note" (quick capture)
+- `flutter_secure_storage` + `local_auth` + `crypto` — app lock (FR-11.11)
 - `flutter_local_notifications` (19.5) + `timezone` + `flutter_timezone` — task reminders (FR-3.22)
 - `syncfusion_flutter_pdf` — PDF text extraction
 - `crypto` — SHA-256 of the downloaded embedding model and of the fetched dictionaries

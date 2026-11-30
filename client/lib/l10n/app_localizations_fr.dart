@@ -1607,4 +1607,109 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get attachmentWaitingForSync => 'En attente de synchronisation';
+
+  @override
+  String get lockTitle => 'Cephal est verrouillé';
+
+  @override
+  String get lockEnterCode => 'Saisis ton code';
+
+  @override
+  String get lockUnlock => 'Déverrouiller';
+
+  @override
+  String get lockWrongCode => 'Code incorrect';
+
+  @override
+  String lockWait(String time) {
+    return 'Trop de codes incorrects. Réessaie dans $time.';
+  }
+
+  @override
+  String get lockUseBiometrics => 'Utiliser la biométrie';
+
+  @override
+  String get lockBiometricReason => 'Déverrouiller Cephal';
+
+  @override
+  String get lockForgot => 'Code oublié ?';
+
+  @override
+  String get lockForgotTitle => 'Code oublié';
+
+  @override
+  String get lockForgotBody =>
+      'Le code ne peut pas être retrouvé. Restaurer une sauvegarde rouvre l\'app : elle remplace toutes les notes de cet appareil par celles de la sauvegarde, et retire le verrouillage.';
+
+  @override
+  String get lockRestore => 'Restaurer une sauvegarde';
+
+  @override
+  String get lockMenu => 'Verrouillage';
+
+  @override
+  String get lockSwitch => 'Verrouiller avec un code';
+
+  @override
+  String get lockSwitchHint =>
+      'Demandé à l\'ouverture de l\'app et à son retour';
+
+  @override
+  String get lockNotice =>
+      'Le verrouillage empêche les autres de lire tes notes sur cet écran ; il ne les chiffre pas sur le disque. Un code oublié ne peut pas être retrouvé : seule la restauration d\'une sauvegarde rouvre l\'app, alors garde-en une récente.';
+
+  @override
+  String get lockChooseCode => 'Choisis un code';
+
+  @override
+  String lockCodeHint(int min, int max) {
+    return '$min à $max chiffres';
+  }
+
+  @override
+  String get lockCodeAgain => 'Saisis-le à nouveau';
+
+  @override
+  String get lockCodesDiffer => 'Les deux codes sont différents';
+
+  @override
+  String lockCodeInvalid(int min, int max) {
+    return 'Utilise $min à $max chiffres';
+  }
+
+  @override
+  String get lockCurrentCode => 'Code actuel';
+
+  @override
+  String get lockChangeCode => 'Changer le code';
+
+  @override
+  String get lockDelayTitle => 'Reverrouiller après avoir quitté l\'app';
+
+  @override
+  String get lockDelayImmediately => 'Immédiatement';
+
+  @override
+  String get lockDelayOneMinute => '1 minute';
+
+  @override
+  String get lockDelayFiveMinutes => '5 minutes';
+
+  @override
+  String get lockBiometrics => 'Déverrouiller par biométrie';
+
+  @override
+  String get lockBiometricsUnavailable => 'Pas de biométrie sur cet appareil';
+
+  @override
+  String get lockEnabled => 'Verrouillage activé';
+
+  @override
+  String get lockDisabled => 'Verrouillage désactivé';
+
+  @override
+  String get lockCodeChanged => 'Code modifié';
+
+  @override
+  String get lockNext => 'Suivant';
 }

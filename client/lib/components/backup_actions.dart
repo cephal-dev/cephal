@@ -63,6 +63,17 @@ class BackupActions {
   static Future<void> restore(
     BuildContext context,
     HomeStateManager stateManager,
+  ) => restoreThen(context, () async {
+    stateManager.clearSearch();
+    await stateManager.loadBlocks();
+  });
+
+  /// Asks for a backup file, confirms, restores it and calls [afterRestore]
+  /// (the home screen reloads); the outcome is told in a snackbar. Also used
+  /// by the lock screen when the code is forgotten (FR-11.11).
+  static Future<void> restoreThen(
+    BuildContext context,
+    Future<void> Function() afterRestore,
   ) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -96,10 +107,9 @@ class BackupActions {
 
     try {
       final source = await BackupService.forApp().restore(path);
-      stateManager.clearSearch();
       // Other notes, other vectors (FR-7.8).
       SemanticIndex.instance.reset();
-      await stateManager.loadBlocks();
+      await afterRestore();
       // The restored notes hold other tasks: plan the reminders again.
       TaskReminders.requestResync();
       messenger.showSnackBar(

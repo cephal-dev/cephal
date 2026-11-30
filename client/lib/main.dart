@@ -1,10 +1,13 @@
 import 'dart:io';
 
+import 'package:Cephal/components/app_lock_gate.dart';
 import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
+import 'package:Cephal/services/app_lock_service.dart';
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:Cephal/services/local_notifications_backend.dart';
 import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
@@ -58,6 +61,12 @@ Future<void> main() async {
       });
   final localeProvider = LocaleProvider();
   await localeProvider.load();
+  // The app lock (FR-11.11), read before the first frame so a locked app
+  // never shows its notes.
+  final appLock = AppLockService();
+  await appLock.load();
+  AppLockService.current = appLock;
+  QuickNoteShortcut.blocked = () => appLock.locked;
   // The daily backup (FR-11.8): settings now, first check a few seconds after
   // the home screen is up.
   // The local notifications of the due dates of tasks (FR-3.22).
@@ -103,6 +112,7 @@ Future<void> main() async {
       providers: [
         ChangeNotifierProvider(create: (context) => ThemeProvider()),
         ChangeNotifierProvider.value(value: localeProvider),
+        ChangeNotifierProvider.value(value: appLock),
         ChangeNotifierProvider.value(value: autoBackup),
         ChangeNotifierProvider.value(value: reminders),
         ChangeNotifierProvider.value(value: semantic),
@@ -145,6 +155,8 @@ class Cephal extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeProvider.themeMode,
+      // The lock screen covers every page and dialog (FR-11.11).
+      builder: (context, child) => AppLockGate(child: child!),
       //home: HomePage(),
       home: MultiProvider(
         providers: [

@@ -1,4 +1,5 @@
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/components/app_lock_settings.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
 import 'package:Cephal/components/export_actions.dart';
@@ -182,6 +183,11 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       value: 'sync',
       child: Text(l10n.syncMenu),
     ),
+    PopupMenuItem(
+      key: const ValueKey('lock-settings'),
+      value: 'app-lock',
+      child: Text(l10n.lockMenu),
+    ),
     const PopupMenuDivider(),
     PopupMenuItem(
       key: const ValueKey('shortcuts-help'),
@@ -193,6 +199,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
   static void onSettingsSelected(BuildContext context, String value) {
     if (value == 'daily-format') {
       pickDailyFormat(context);
+      return;
+    }
+    if (value == 'app-lock') {
+      AppLockSettingsPage.open(context);
       return;
     }
     if (value == 'daily-template') {

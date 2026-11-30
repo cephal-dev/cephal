@@ -447,6 +447,23 @@ class SampleContent {
               'que terminer la sélection.',
         ),
       ),
+      (BlockType.heading2, t('App lock', 'Verrouillage')),
+      (
+        BlockType.paragraph,
+        t(
+          'Settings > App lock asks for a code (and, if the device has them, '
+              'your fingerprint or face) when the app opens and when it comes '
+              'back. It hides your notes from others on this screen but does '
+              'not encrypt them. A forgotten code cannot be recovered: only '
+              'restoring a backup opens the app again, so keep a recent one.',
+          'Réglages > Verrouillage demande un code (et, si l\'appareil le '
+              'permet, ton empreinte ou ton visage) à l\'ouverture de l\'app et à '
+              'son retour. Il cache tes notes aux autres sur cet écran mais ne '
+              'les chiffre pas. Un code oublié ne peut pas être retrouvé : seule '
+              'la restauration d\'une sauvegarde rouvre l\'app, alors garde-en '
+              'une récente.',
+        ),
+      ),
       (BlockType.heading2, t('Side menu', 'Menu latéral')),
       (
         BlockType.paragraph,

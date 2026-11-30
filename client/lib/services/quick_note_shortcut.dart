@@ -21,6 +21,9 @@ class QuickNoteShortcut {
     this.allowShift = false,
   });
 
+  /// True while the shortcuts must do nothing (the app is locked, FR-11.11).
+  static bool Function()? blocked;
+
   final VoidCallback onTrigger;
   final LogicalKeyboardKey key;
   final bool commandOnlyOnMac;
@@ -42,6 +45,7 @@ class QuickNoteShortcut {
 
   bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
+    if (blocked?.call() ?? false) return false;
     if (event.logicalKey != key) return false;
 
     final keyboard = HardwareKeyboard.instance;

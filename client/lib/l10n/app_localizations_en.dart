@@ -1598,4 +1598,109 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attachmentWaitingForSync => 'Waiting for sync';
+
+  @override
+  String get lockTitle => 'Cephal is locked';
+
+  @override
+  String get lockEnterCode => 'Enter your code';
+
+  @override
+  String get lockUnlock => 'Unlock';
+
+  @override
+  String get lockWrongCode => 'Wrong code';
+
+  @override
+  String lockWait(String time) {
+    return 'Too many wrong codes. Try again in $time.';
+  }
+
+  @override
+  String get lockUseBiometrics => 'Use biometrics';
+
+  @override
+  String get lockBiometricReason => 'Unlock Cephal';
+
+  @override
+  String get lockForgot => 'Forgot the code?';
+
+  @override
+  String get lockForgotTitle => 'Forgotten code';
+
+  @override
+  String get lockForgotBody =>
+      'The code cannot be recovered. Restoring a backup opens the app again: it replaces every note of this device with the notes of the backup, and removes the lock.';
+
+  @override
+  String get lockRestore => 'Restore a backup';
+
+  @override
+  String get lockMenu => 'App lock';
+
+  @override
+  String get lockSwitch => 'Lock with a code';
+
+  @override
+  String get lockSwitchHint =>
+      'Asked when the app opens and when it comes back';
+
+  @override
+  String get lockNotice =>
+      'The lock keeps others from reading your notes on this screen; it does not encrypt them on the disk. A forgotten code cannot be recovered: only restoring a backup opens the app again, so keep a recent one.';
+
+  @override
+  String get lockChooseCode => 'Choose a code';
+
+  @override
+  String lockCodeHint(int min, int max) {
+    return '$min to $max digits';
+  }
+
+  @override
+  String get lockCodeAgain => 'Type it again';
+
+  @override
+  String get lockCodesDiffer => 'The two codes differ';
+
+  @override
+  String lockCodeInvalid(int min, int max) {
+    return 'Use $min to $max digits';
+  }
+
+  @override
+  String get lockCurrentCode => 'Current code';
+
+  @override
+  String get lockChangeCode => 'Change the code';
+
+  @override
+  String get lockDelayTitle => 'Lock again after the app is left';
+
+  @override
+  String get lockDelayImmediately => 'Immediately';
+
+  @override
+  String get lockDelayOneMinute => '1 minute';
+
+  @override
+  String get lockDelayFiveMinutes => '5 minutes';
+
+  @override
+  String get lockBiometrics => 'Unlock with biometrics';
+
+  @override
+  String get lockBiometricsUnavailable => 'No biometrics on this device';
+
+  @override
+  String get lockEnabled => 'App lock on';
+
+  @override
+  String get lockDisabled => 'App lock off';
+
+  @override
+  String get lockCodeChanged => 'Code changed';
+
+  @override
+  String get lockNext => 'Next';
 }
