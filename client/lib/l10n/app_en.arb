@@ -669,5 +669,7 @@
   "syncRenamePeerHint": "Only on this device: the other one keeps its own name.",
   "syncNameLabel": "Name",
   "syncNameDefault": "Leave empty for the computer's name ({name})",
-  "@syncNameDefault": {"placeholders": {"name": {"type": "String"}}}
+  "@syncNameDefault": {"placeholders": {"name": {"type": "String"}}},
+  "openBeside": "Open beside",
+  "closePane": "Close this pane"
 }

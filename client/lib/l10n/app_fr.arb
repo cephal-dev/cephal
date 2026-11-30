@@ -465,5 +465,7 @@
   "syncRenamePeer": "Renommer",
   "syncRenamePeerHint": "Seulement sur cet appareil : l'autre garde son propre nom.",
   "syncNameLabel": "Nom",
-  "syncNameDefault": "Laisse vide pour le nom de l'ordinateur ({name})"
+  "syncNameDefault": "Laisse vide pour le nom de l'ordinateur ({name})",
+  "openBeside": "Ouvrir à côté",
+  "closePane": "Fermer ce volet"
 }

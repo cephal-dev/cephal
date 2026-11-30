@@ -61,11 +61,15 @@ class LinkPreviewCard extends StatefulWidget {
     super.key,
     required this.target,
     required this.onOpen,
+    this.onOpenBeside,
     this.maxHeight = 320,
   });
 
   final LinkPreviewTarget target;
   final VoidCallback onOpen;
+
+  /// "Open beside" (FR-4.12), on wide windows only.
+  final VoidCallback? onOpenBeside;
   final double maxHeight;
 
   static const width = 360.0;
@@ -161,6 +165,12 @@ class _LinkPreviewCardState extends State<LinkPreviewCard> {
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
+                if (widget.onOpenBeside case final beside?)
+                  TextButton(
+                    key: const ValueKey('preview-open-beside'),
+                    onPressed: beside,
+                    child: Text(l10n.openBeside),
+                  ),
                 TextButton(
                   key: const ValueKey('preview-open'),
                   onPressed: widget.onOpen,
@@ -300,6 +310,7 @@ class LinkPreviewPopup {
     LinkPreviewTarget target,
     Offset global, {
     required VoidCallback Function(LinkPreviewTarget) onOpen,
+    VoidCallback Function(LinkPreviewTarget)? onOpenBeside,
   }) {
     _hideTimer?.cancel();
     if (target == _shown && _entry != null) return;
@@ -310,7 +321,7 @@ class LinkPreviewPopup {
     final now = keyboard.isControlPressed || keyboard.isMetaPressed;
     _showTimer = Timer(now ? Duration.zero : delay, () {
       _pending = null;
-      _show(target, global, onOpen(target));
+      _show(target, global, onOpen(target), onOpenBeside?.call(target));
     });
   }
 
@@ -337,7 +348,12 @@ class LinkPreviewPopup {
 
   void dispose() => hide();
 
-  void _show(LinkPreviewTarget target, Offset global, VoidCallback onOpen) {
+  void _show(
+    LinkPreviewTarget target,
+    Offset global,
+    VoidCallback onOpen, [
+    VoidCallback? onOpenBeside,
+  ]) {
     if (!context.mounted) return;
     hide();
     final overlay = Overlay.of(context);
@@ -378,6 +394,13 @@ class LinkPreviewPopup {
                     hide();
                     onOpen();
                   },
+                  onOpenBeside:
+                      onOpenBeside == null
+                          ? null
+                          : () {
+                            hide();
+                            onOpenBeside();
+                          },
                 ),
               ),
             ),

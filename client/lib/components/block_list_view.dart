@@ -19,6 +19,9 @@ class BlockListView extends StatelessWidget {
   final Set<String> pinnedIds;
   final Future<void> Function(BlockNode node)? onTogglePin;
 
+  /// "Open beside" in a note's right-click menu (FR-4.12).
+  final void Function(BlockNode note)? onOpenBeside;
+
   /// Exports a note or folder as Markdown (FR-11.2).
   final Future<void> Function(BlockNode node)? onExport;
 
@@ -34,6 +37,7 @@ class BlockListView extends StatelessWidget {
     this.pinnedIds = const {},
     this.onTogglePin,
     this.onExport,
+    this.onOpenBeside,
   });
 
   Widget _tile(BlockNode node, int index) => BlockNodeTile(
@@ -50,6 +54,7 @@ class BlockListView extends StatelessWidget {
     isPinned: pinnedIds.contains(node.id),
     onTogglePin: onTogglePin,
     onExport: onExport,
+    onOpenBeside: onOpenBeside,
   );
 
   @override

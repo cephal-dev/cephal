@@ -2893,6 +2893,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Leave empty for the computer\'s name ({name})'**
   String syncNameDefault(String name);
+
+  /// No description provided for @openBeside.
+  ///
+  /// In en, this message translates to:
+  /// **'Open beside'**
+  String get openBeside;
+
+  /// No description provided for @closePane.
+  ///
+  /// In en, this message translates to:
+  /// **'Close this pane'**
+  String get closePane;
 }
 
 class _AppLocalizationsDelegate

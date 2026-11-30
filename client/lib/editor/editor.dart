@@ -37,6 +37,8 @@ import 'package:Cephal/editor/note_outline.dart';
 import 'package:Cephal/services/full_screen.dart';
 import 'package:Cephal/utils/text_stats.dart';
 import 'package:Cephal/editor/widgets/block_drop_targets.dart';
+import 'package:Cephal/editor/note_panes.dart';
+import 'package:Cephal/editor/open_editors.dart';
 
 import 'dart:async';
 
@@ -53,11 +55,16 @@ class Editor extends StatefulWidget {
   /// open (FR-5.15). A heading that is gone leaves the note at its top.
   final String? scrollToHeading;
 
+  /// The two-note page holding this editor (FR-4.12), or null for a note
+  /// on its own page.
+  final PaneHost? pane;
+
   const Editor({
     super.key,
     required this.node,
     this.scrollToBlockId,
     this.scrollToHeading,
+    this.pane,
   });
 
   @override
@@ -82,7 +89,7 @@ class _Saved {
       (node.blockContent.content ?? '') == text;
 }
 
-class _EditorState extends State<Editor> {
+class _EditorState extends State<Editor> implements OpenEditor {
   /// The children as last loaded or saved, by id. A child not in it is new
   /// in this session; one in it but no longer in the note was deleted.
   late Map<String, _Saved> _baseline;
@@ -149,9 +156,100 @@ class _EditorState extends State<Editor> {
     );
     _refactorSubscription = RefactoringEvents.stream.listen(_onRefactored);
     _syncSubscription = SyncEvents.stream.listen(_onRemoteChanges);
+    OpenEditors.add(this);
     if (widget.scrollToBlockId != null || widget.scrollToHeading != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToTarget());
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Open editors and two notes side by side (FR-4.12)
+  // ---------------------------------------------------------------------------
+
+  @override
+  String get noteId => widget.node.id;
+
+  @override
+  bool get isVisible => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+
+  @override
+  Future<void> saveNow() => _save();
+
+  @override
+  Future<bool> saveForLeaving() async {
+    if (!await _ensureUniqueTitle()) return false;
+    await _save();
+    return true;
+  }
+
+  @override
+  Future<void> reveal({String? heading, String? blockId}) async {
+    final editor = _editorKey.currentState;
+    if (editor == null) return;
+    var id = blockId;
+    if (id == null && heading != null) {
+      id = NoteOutline.find(editor.headings, heading)?.blockId;
+    }
+    if (id != null) await editor.scrollToBlock(id);
+  }
+
+  /// Ctrl (Cmd on macOS) is held: a click on a link opens it beside.
+  static bool get _commandHeld {
+    final keyboard = HardwareKeyboard.instance;
+    return keyboard.isControlPressed || keyboard.isMetaPressed;
+  }
+
+  @override
+  Future<void> openBeside(
+    String noteId, {
+    String? heading,
+    String? blockId,
+  }) async {
+    if (noteId == widget.node.id) {
+      return reveal(heading: heading, blockId: blockId);
+    }
+    final pane = widget.pane;
+    if (pane != null) {
+      return pane.openBeside(this, noteId, heading: heading, blockId: blockId);
+    }
+    // A narrow window has one pane: the note opens over this one.
+    if (!NotePanes.fits(context)) {
+      return _onNavigateToNote(
+        noteId,
+        heading: heading,
+        blockId: blockId,
+        beside: false,
+      );
+    }
+    if (!await saveForLeaving()) return;
+    final self = await NotePanes.load(widget.node.id);
+    final target = await NotePanes.load(noteId);
+    if (target == null || !mounted) return;
+    if (self == null) {
+      // This note was never saved (nothing typed): only the other one.
+      return _onNavigateToNote(noteId, heading: heading, blockId: blockId);
+    }
+    _setFocusMode(false);
+    await Navigator.of(context).pushReplacement(
+      NotePanes.route(
+        left: self,
+        right: target,
+        rightHeading: heading,
+        rightBlockId: blockId,
+      ),
+    );
+  }
+
+  /// This note left the screen without a save: deleted by a refactoring or
+  /// on another device.
+  void _closeGone() {
+    final pane = widget.pane;
+    if (pane != null) {
+      pane.gone(this);
+      return;
+    }
+    final route = ModalRoute.of(context);
+    if (route != null) Navigator.of(context).removeRoute(route);
   }
 
   /// Brings the block or heading the note was opened for into view.
@@ -521,7 +619,16 @@ class _EditorState extends State<Editor> {
     String noteId, {
     String? heading,
     String? blockId,
+    bool? beside,
   }) async {
+    // Ctrl/Cmd+click, or "Open beside" (FR-4.12).
+    if (beside ?? _commandHeld) {
+      return openBeside(noteId, heading: heading, blockId: blockId);
+    }
+    final pane = widget.pane;
+    if (pane != null) {
+      return pane.openHere(this, noteId, heading: heading, blockId: blockId);
+    }
     if (!await _ensureUniqueTitle()) return;
     await _save();
 
@@ -559,8 +666,7 @@ class _EditorState extends State<Editor> {
       _deleted = true;
       _autosaveTimer?.cancel();
       if (!mounted) return;
-      final route = ModalRoute.of(context);
-      if (route != null) Navigator.of(context).removeRoute(route);
+      _closeGone();
       return;
     }
     if (!event.changed.contains(id)) return;
@@ -620,8 +726,7 @@ class _EditorState extends State<Editor> {
         return;
       }
       _deleted = true;
-      final route = ModalRoute.of(context);
-      if (route != null) Navigator.of(context).removeRoute(route);
+      _closeGone();
       return;
     }
 
@@ -701,6 +806,9 @@ class _EditorState extends State<Editor> {
     final messenger = ScaffoldMessenger.of(context);
     if (!await _ensureUniqueTitle()) return;
     await _save();
+    // A note this changes may be open elsewhere (the pane beside, a page
+    // under this one): what was typed there is saved before it reloads.
+    await OpenEditors.saveOthers(this);
 
     final RefactoringResult result;
     try {
@@ -821,6 +929,25 @@ class _EditorState extends State<Editor> {
           linked: true,
         ),
     ];
+    // The note of the pane beside comes first (FR-4.12).
+    final beside = widget.pane?.otherNoteId(this);
+    if (beside != null) {
+      targets.removeWhere((t) => t.noteId == beside);
+      final rows = await db.query(
+        'block_content',
+        columns: ['content'],
+        where: 'block_id = ?',
+        whereArgs: [beside],
+      );
+      targets.insert(
+        0,
+        BlockDropTarget(
+          noteId: beside,
+          title: rows.isEmpty ? '' : (rows.first['content'] as String?) ?? '',
+          beside: true,
+        ),
+      );
+    }
     final seen = {id, for (final t in targets) t.noteId};
     for (final n in await NoteSwitcherSearch.find(db, '')) {
       if (targets.length >= 8) break;
@@ -1063,6 +1190,7 @@ class _EditorState extends State<Editor> {
 
   @override
   void dispose() {
+    OpenEditors.remove(this);
     _autosaveTimer?.cancel();
     _renameSubscription?.cancel();
     _refactorSubscription?.cancel();
@@ -1135,22 +1263,14 @@ class _EditorState extends State<Editor> {
       );
     }
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (!didPop) {
-          if (!await _ensureUniqueTitle()) return;
-          await _save();
-          if (!context.mounted) return;
-          _setFocusMode(false);
-          Navigator.pop(context, widget.node);
-        }
-      },
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-              _openFind,
-          const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _openFind,
+    final pane = widget.pane;
+    final page = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            _openFind,
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _openFind,
+        // Focus mode takes the whole screen: not from a pane.
+        if (pane == null) ...{
           const SingleActivator(LogicalKeyboardKey.f11): _toggleFocusMode,
           const SingleActivator(
                 LogicalKeyboardKey.enter,
@@ -1164,149 +1284,281 @@ class _EditorState extends State<Editor> {
                 shift: true,
               ):
               _toggleFocusMode,
-          if (_focusMode)
-            const SingleActivator(LogicalKeyboardKey.escape):
-                () => _setFocusMode(false),
         },
-        child: Scaffold(
-          appBar:
-              _focusMode
-                  ? null
-                  : AppBar(
-                    actions: [
-                      ListenableBuilder(
-                        listenable: _history,
-                        builder:
-                            (context, _) => Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  key: const ValueKey('undo'),
-                                  icon: const Icon(Icons.undo),
-                                  tooltip: l10n.undoTooltip,
-                                  onPressed:
-                                      _history.canUndo
-                                          ? () =>
-                                              _editorKey.currentState?.undo()
-                                          : null,
-                                ),
-                                IconButton(
-                                  key: const ValueKey('redo'),
-                                  icon: const Icon(Icons.redo),
-                                  tooltip: l10n.redoTooltip,
-                                  onPressed:
-                                      _history.canRedo
-                                          ? () =>
-                                              _editorKey.currentState?.redo()
-                                          : null,
-                                ),
-                              ],
-                            ),
-                      ),
-                      if (!wide)
-                        ListenableBuilder(
-                          listenable: _outline,
-                          builder:
-                              (context, _) =>
-                                  _outline.shown
-                                      ? IconButton(
-                                        key: const ValueKey('open-outline'),
-                                        icon: const Icon(Icons.toc),
-                                        tooltip: l10n.outlineTooltip,
+        if (_focusMode)
+          const SingleActivator(LogicalKeyboardKey.escape):
+              () => _setFocusMode(false),
+      },
+      child: Scaffold(
+        appBar:
+            _focusMode
+                ? null
+                : AppBar(
+                  automaticallyImplyLeading: pane == null,
+                  actions:
+                      pane != null
+                          ? _paneActions(pane, wide)
+                          : [
+                            ListenableBuilder(
+                              listenable: _history,
+                              builder:
+                                  (context, _) => Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        key: const ValueKey('undo'),
+                                        icon: const Icon(Icons.undo),
+                                        tooltip: l10n.undoTooltip,
                                         onPressed:
-                                            () => NoteOutlinePanel.showSheet(
-                                              context,
-                                              outline: _outline,
-                                              onSelect: _goToHeading,
-                                            ),
-                                      )
-                                      : const SizedBox.shrink(),
-                        ),
-                      IconButton(
-                        key: const ValueKey('open-find'),
-                        icon: const Icon(Icons.search),
-                        tooltip: l10n.findTooltip,
-                        onPressed: _openFind,
-                      ),
-                      IconButton(
-                        key: const ValueKey('focus-mode'),
-                        icon: const Icon(Icons.center_focus_strong_outlined),
-                        tooltip: l10n.focusModeTooltip,
-                        onPressed: _toggleFocusMode,
-                      ),
-                      IconButton(
-                        key: const ValueKey('open-properties'),
-                        icon: const Icon(Icons.tune),
-                        tooltip: l10n.propertiesTooltip,
-                        onPressed: _openProperties,
-                      ),
-                      IconButton(
-                        key: const ValueKey('open-history'),
-                        icon: const Icon(Icons.history),
-                        tooltip: l10n.historyTooltip,
-                        onPressed: _openHistory,
-                      ),
-                      IconButton(
-                        key: const ValueKey('open-graph'),
-                        icon: const Icon(Icons.hub_outlined),
-                        tooltip: l10n.localGraphTooltip,
-                        onPressed: _openGraph,
-                      ),
-                      IconButton(
-                        key: const ValueKey('export-note'),
-                        icon: const Icon(Icons.file_download_outlined),
-                        tooltip: l10n.exportTooltip,
-                        onPressed: _export,
-                      ),
-                      _refactorMenu(),
-                    ],
+                                            _history.canUndo
+                                                ? () =>
+                                                    _editorKey.currentState
+                                                        ?.undo()
+                                                : null,
+                                      ),
+                                      IconButton(
+                                        key: const ValueKey('redo'),
+                                        icon: const Icon(Icons.redo),
+                                        tooltip: l10n.redoTooltip,
+                                        onPressed:
+                                            _history.canRedo
+                                                ? () =>
+                                                    _editorKey.currentState
+                                                        ?.redo()
+                                                : null,
+                                      ),
+                                    ],
+                                  ),
+                            ),
+                            if (!wide)
+                              ListenableBuilder(
+                                listenable: _outline,
+                                builder:
+                                    (context, _) =>
+                                        _outline.shown
+                                            ? IconButton(
+                                              key: const ValueKey(
+                                                'open-outline',
+                                              ),
+                                              icon: const Icon(Icons.toc),
+                                              tooltip: l10n.outlineTooltip,
+                                              onPressed:
+                                                  () =>
+                                                      NoteOutlinePanel.showSheet(
+                                                        context,
+                                                        outline: _outline,
+                                                        onSelect: _goToHeading,
+                                                      ),
+                                            )
+                                            : const SizedBox.shrink(),
+                              ),
+                            IconButton(
+                              key: const ValueKey('open-find'),
+                              icon: const Icon(Icons.search),
+                              tooltip: l10n.findTooltip,
+                              onPressed: _openFind,
+                            ),
+                            IconButton(
+                              key: const ValueKey('focus-mode'),
+                              icon: const Icon(
+                                Icons.center_focus_strong_outlined,
+                              ),
+                              tooltip: l10n.focusModeTooltip,
+                              onPressed: _toggleFocusMode,
+                            ),
+                            IconButton(
+                              key: const ValueKey('open-properties'),
+                              icon: const Icon(Icons.tune),
+                              tooltip: l10n.propertiesTooltip,
+                              onPressed: _openProperties,
+                            ),
+                            IconButton(
+                              key: const ValueKey('open-history'),
+                              icon: const Icon(Icons.history),
+                              tooltip: l10n.historyTooltip,
+                              onPressed: _openHistory,
+                            ),
+                            IconButton(
+                              key: const ValueKey('open-graph'),
+                              icon: const Icon(Icons.hub_outlined),
+                              tooltip: l10n.localGraphTooltip,
+                              onPressed: _openGraph,
+                            ),
+                            IconButton(
+                              key: const ValueKey('export-note'),
+                              icon: const Icon(Icons.file_download_outlined),
+                              tooltip: l10n.exportTooltip,
+                              onPressed: _export,
+                            ),
+                            _refactorMenu(),
+                          ],
+                ),
+        body: SafeArea(
+          // The bar is gone in focus mode: keep clear of the status bar.
+          top: _focusMode,
+          bottom: _focusMode,
+          left: false,
+          right: false,
+          child: BlockDropOverlay(
+            drag: _drag,
+            loadTargets: _dropTargets,
+            onDrop: _onBlockDropped,
+            child: Column(
+              children: [
+                if (_findOpen)
+                  FindReplaceBar(
+                    key: _findKey,
+                    editor: () => _editorKey.currentState,
+                    onClose: () => setState(() => _findOpen = false),
+                    beforeReplaceAll: _versionBeforeReplace,
                   ),
-          body: SafeArea(
-            // The bar is gone in focus mode: keep clear of the status bar.
-            top: _focusMode,
-            bottom: _focusMode,
-            left: false,
-            right: false,
-            child: BlockDropOverlay(
-              drag: _drag,
-              loadTargets: _dropTargets,
-              onDrop: _onBlockDropped,
-              child: Column(
-                children: [
-                  if (_findOpen)
-                    FindReplaceBar(
-                      key: _findKey,
-                      editor: () => _editorKey.currentState,
-                      onClose: () => setState(() => _findOpen = false),
-                      beforeReplaceAll: _versionBeforeReplace,
+                Expanded(child: editorArea),
+                if (_focusMode)
+                  _FocusBar(stats: _stats, onExit: () => _setFocusMode(false))
+                else ...[
+                  BacklinksPanel(
+                    key: ValueKey(
+                      'backlinks-${widget.node.id}-$_backlinksVersion',
                     ),
-                  Expanded(child: editorArea),
-                  if (_focusMode)
-                    _FocusBar(stats: _stats, onExit: () => _setFocusMode(false))
-                  else ...[
-                    BacklinksPanel(
-                      key: ValueKey(
-                        'backlinks-${widget.node.id}-$_backlinksVersion',
-                      ),
-                      noteId: widget.node.id,
-                      noteTitle: _savedTitle,
-                      onOpenNote: _onNavigateToNote,
+                    noteId: widget.node.id,
+                    noteTitle: _savedTitle,
+                    onOpenNote: _onNavigateToNote,
+                    onOpenBeside:
+                        (id, {blockId}) => _onNavigateToNote(
+                          id,
+                          blockId: blockId,
+                          beside: true,
+                        ),
+                  ),
+                  RelatedNotesPanel(
+                    key: ValueKey(
+                      'related-${widget.node.id}-$_backlinksVersion',
                     ),
-                    RelatedNotesPanel(
-                      key: ValueKey(
-                        'related-${widget.node.id}-$_backlinksVersion',
-                      ),
-                      noteId: widget.node.id,
-                      onOpenNote: _onNavigateToNote,
-                    ),
-                  ],
+                    noteId: widget.node.id,
+                    onOpenNote: _onNavigateToNote,
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ),
       ),
     );
+
+    // A tap in the note makes it the one in use (FR-4.12).
+    final used = Listener(
+      onPointerDown: (_) {
+        OpenEditors.used(this);
+        pane?.makeActive(this);
+      },
+      child: page,
+    );
+    // In a pane, the page holding the panes saves both on back.
+    if (pane != null) return used;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (!didPop) {
+          if (!await _ensureUniqueTitle()) return;
+          await _save();
+          if (!context.mounted) return;
+          _setFocusMode(false);
+          Navigator.pop(context, widget.node);
+        }
+      },
+      child: used,
+    );
+  }
+
+  /// The bar of a pane (FR-4.12): half a window, so the less used actions
+  /// go in a menu; a close button when two notes are shown.
+  List<Widget> _paneActions(PaneHost pane, bool wide) {
+    final l10n = AppLocalizations.of(context);
+    return [
+      ListenableBuilder(
+        listenable: _history,
+        builder:
+            (context, _) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  key: const ValueKey('undo'),
+                  icon: const Icon(Icons.undo),
+                  tooltip: l10n.undoTooltip,
+                  onPressed:
+                      _history.canUndo
+                          ? () => _editorKey.currentState?.undo()
+                          : null,
+                ),
+                IconButton(
+                  key: const ValueKey('redo'),
+                  icon: const Icon(Icons.redo),
+                  tooltip: l10n.redoTooltip,
+                  onPressed:
+                      _history.canRedo
+                          ? () => _editorKey.currentState?.redo()
+                          : null,
+                ),
+              ],
+            ),
+      ),
+      if (!wide)
+        ListenableBuilder(
+          listenable: _outline,
+          builder:
+              (context, _) =>
+                  _outline.shown
+                      ? IconButton(
+                        key: const ValueKey('open-outline'),
+                        icon: const Icon(Icons.toc),
+                        tooltip: l10n.outlineTooltip,
+                        onPressed:
+                            () => NoteOutlinePanel.showSheet(
+                              context,
+                              outline: _outline,
+                              onSelect: _goToHeading,
+                            ),
+                      )
+                      : const SizedBox.shrink(),
+        ),
+      IconButton(
+        key: const ValueKey('open-find'),
+        icon: const Icon(Icons.search),
+        tooltip: l10n.findTooltip,
+        onPressed: _openFind,
+      ),
+      PopupMenuButton<VoidCallback>(
+        key: const ValueKey('pane-more'),
+        tooltip: l10n.moreActions,
+        icon: const Icon(Icons.more_vert),
+        onSelected: (action) => action(),
+        itemBuilder:
+            (_) => [
+              PopupMenuItem(
+                value: _openProperties,
+                child: Text(l10n.propertiesTooltip),
+              ),
+              PopupMenuItem(
+                value: _openHistory,
+                child: Text(l10n.historyTooltip),
+              ),
+              PopupMenuItem(
+                value: _openGraph,
+                child: Text(l10n.localGraphTooltip),
+              ),
+              PopupMenuItem(value: _export, child: Text(l10n.exportTooltip)),
+            ],
+      ),
+      _refactorMenu(),
+      if (pane.split)
+        IconButton(
+          key: const ValueKey('close-pane'),
+          icon: const Icon(Icons.close),
+          tooltip: l10n.closePane,
+          onPressed: () => pane.close(this),
+        ),
+      const SizedBox(width: 4),
+    ];
   }
 }
 

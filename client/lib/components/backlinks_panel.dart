@@ -3,6 +3,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/backlink.dart';
 import 'package:Cephal/services/database/link_database.dart';
 
+import 'package:Cephal/components/open_beside_menu.dart';
 import 'package:flutter/material.dart';
 
 /// Collapsible lists, hidden when empty, of the blocks in other notes that
@@ -15,10 +16,14 @@ class BacklinksPanel extends StatefulWidget {
   /// Opens a note, scrolled to [blockId] when given (FR-5.13).
   final void Function(String noteId, {String? blockId}) onOpenNote;
 
+  /// "Open beside" in an entry's right-click menu (FR-4.12).
+  final void Function(String noteId, {String? blockId})? onOpenBeside;
+
   const BacklinksPanel({
     super.key,
     required this.noteId,
     required this.onOpenNote,
+    this.onOpenBeside,
     this.noteTitle = '',
   });
 
@@ -121,7 +126,17 @@ class _BacklinksPanelState extends State<BacklinksPanel> {
         blockId: backlink.sourceBlockId,
       ),
       onOpen: open,
-      child: _listTile(theme, backlink, showTitle, canLink, open),
+      child: OpenBesideMenu(
+        onOpen: open,
+        onOpenBeside:
+            widget.onOpenBeside == null
+                ? null
+                : () => widget.onOpenBeside!(
+                  backlink.sourceNoteId,
+                  blockId: backlink.sourceBlockId,
+                ),
+        child: _listTile(theme, backlink, showTitle, canLink, open),
+      ),
     );
   }
 
