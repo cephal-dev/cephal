@@ -671,5 +671,20 @@
   "syncNameDefault": "Leave empty for the computer's name ({name})",
   "@syncNameDefault": {"placeholders": {"name": {"type": "String"}}},
   "openBeside": "Open beside",
-  "closePane": "Close this pane"
+  "closePane": "Close this pane",
+  "captureMenu": "Global capture",
+  "captureIntro": "A shortcut that opens a new note in the Inbox from any app, even when Cephal is behind other windows or minimised.",
+  "captureShortcut": "Shortcut",
+  "captureChange": "Change",
+  "captureReset": "Default",
+  "captureReady": "Works from any app",
+  "captureRegistering": "Waiting for the system…",
+  "captureFailed": "The system refused this shortcut: another app may already use it, or this desktop has no global shortcuts (on Wayland they need the GlobalShortcuts portal). Try another one.",
+  "captureRecordTitle": "New shortcut",
+  "captureRecordHint": "Press the new shortcut: a key with Ctrl, Alt or Super (Cmd on macOS). Esc cancels.",
+  "captureTray": "Keep Cephal in the tray",
+  "captureTrayHint": "When its window is closed, Cephal keeps running: the shortcut and task reminders still work. Quit from the tray icon's menu.",
+  "captureTrayOpen": "Open Cephal",
+  "captureTrayQuit": "Quit Cephal",
+  "shortcutGlobalCapture": "New note from any app"
 }

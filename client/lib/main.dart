@@ -5,6 +5,8 @@ import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
+import 'package:Cephal/services/global_capture.dart';
+import 'package:Cephal/services/native_capture_backend.dart';
 import 'package:Cephal/services/app_lock_service.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/quick_note_shortcut.dart';
@@ -107,6 +109,27 @@ Future<void> main() async {
   sync.startIfPaired().catchError((Object e) {
     debugPrint('Sync start failed: $e');
   });
+  // The global capture shortcut and the tray (FR-9.9), on desktop.
+  final capture = GlobalCapture(
+    backend: NativeCaptureBackend(),
+    labels: () {
+      final l10n = lookupAppLocalizations(currentLocale(localeProvider));
+      return (
+        open: l10n.captureTrayOpen,
+        newNote: l10n.newNote,
+        quit: l10n.captureTrayQuit,
+      );
+    },
+  );
+  if (capture.desktop) {
+    await capture.load();
+    GlobalCapture.current = capture;
+    capture.blocked = () => appLock.locked;
+    localeProvider.addListener(capture.refreshLabels);
+    capture.start().catchError((Object e) {
+      debugPrint('Global capture start failed: $e');
+    });
+  }
   // The licences of the spell check dictionaries shipped (FR-3.25).
   LicenseRegistry.addLicense(_dictionaryLicences);
   runApp(

@@ -1,4 +1,5 @@
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/services/global_capture.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -19,8 +20,15 @@ class ShortcutsHelp extends StatelessWidget {
     final alt = mac ? '⌥' : 'Alt';
     String keys(List<String> parts) => parts.join(' + ');
 
+    final capture = GlobalCapture.current;
     final rows = <(String, String)>[
       (keys([cmd, 'N']), l10n.shortcutNewNote),
+      // FR-9.9, as the user set it.
+      if (capture != null && capture.desktop)
+        (
+          GlobalCapture.label(capture.hotKey).replaceAll('+', ' + '),
+          l10n.shortcutGlobalCapture,
+        ),
       (keys([cmd, 'D']), l10n.shortcutToday),
       (keys([cmd, 'K']), l10n.shortcutGoTo),
       (keys([cmd, 'F']), l10n.shortcutSearch),

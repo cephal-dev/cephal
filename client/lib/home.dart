@@ -1,4 +1,5 @@
 import 'package:Cephal/components/template_picker.dart';
+import 'package:Cephal/services/global_capture.dart';
 import 'package:Cephal/services/template_service.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
@@ -77,6 +78,11 @@ class _HomePageState extends State<HomePage> {
         }
       };
     }
+
+    // The global shortcut opens a quick note from any app (FR-9.9).
+    GlobalCapture.current?.onCapture = () {
+      if (mounted) _quickNote();
+    };
 
     // Ctrl/Cmd+N works from anywhere on desktop, whatever has the focus.
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
@@ -573,6 +579,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     TaskReminders.current?.onOpenNote = null;
     AppLockService.current?.onDataReplaced = null;
+    GlobalCapture.current?.onCapture = null;
     _quickNoteShortcut?.detach();
     _dailyNoteShortcut?.detach();
     _switcherShortcut?.detach();

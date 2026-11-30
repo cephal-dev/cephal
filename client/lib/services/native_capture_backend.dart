@@ -1,0 +1,120 @@
+import 'package:Cephal/editor/open_editors.dart';
+import 'package:Cephal/services/global_capture.dart';
+import 'package:flutter/foundation.dart';
+import 'package:hotkey_manager/hotkey_manager.dart';
+import 'package:tray_manager/tray_manager.dart';
+import 'package:window_manager/window_manager.dart';
+
+/// The real system behind [GlobalCapture] (FR-9.9): `hotkey_manager` for the
+/// shortcut (X11 or the GlobalShortcuts portal on Linux), `tray_manager` for
+/// the tray icon (a StatusNotifierItem on Linux), `window_manager` for the
+/// window.
+class NativeCaptureBackend with WindowListener implements CaptureBackend {
+  static const trayIconAsset = 'assets/tray/tray_icon.png';
+
+  bool _windowReady = false;
+  bool _keepRunning = false;
+  TrayIcon? _tray;
+  // The menu and its items, kept so that their native handles and listeners
+  // live as long as the icon.
+  final List<Object> _alive = [];
+
+  Future<void> _ensureWindow() async {
+    if (_windowReady) return;
+    await windowManager.ensureInitialized();
+    windowManager.addListener(this);
+    _windowReady = true;
+  }
+
+  @override
+  Future<void> register(HotKey hotKey, VoidCallback onPressed) =>
+      hotKeyManager.register(hotKey, keyDownHandler: (_) => onPressed());
+
+  @override
+  Future<void> unregister(HotKey hotKey) => hotKeyManager.unregister(hotKey);
+
+  @override
+  Future<void> showWindow() async {
+    await _ensureWindow();
+    if (await windowManager.isMinimized()) await windowManager.restore();
+    await windowManager.show();
+    await windowManager.focus();
+  }
+
+  @override
+  Future<void> setKeepRunning(
+    bool on, {
+    required TrayLabels labels,
+    required VoidCallback onOpen,
+    required VoidCallback onNewNote,
+    required VoidCallback onQuit,
+  }) async {
+    await _ensureWindow();
+    _keepRunning = on;
+    await windowManager.setPreventClose(on);
+    _disposeTray();
+    if (!on) return;
+
+    final tray = TrayIcon.create();
+    if (tray == null) throw StateError('No tray on this desktop');
+    tray.icon = ImageAsset.fromAsset(trayIconAsset);
+    tray.setTooltip('Cephal');
+    final menu = Menu.create()!;
+    for (final (label, action) in [
+      (labels.open, onOpen),
+      (labels.newNote, onNewNote),
+      (null, null),
+      (labels.quit, onQuit),
+    ]) {
+      if (label == null) {
+        menu.addSeparator();
+        continue;
+      }
+      final item = MenuItem.createWithLabelAndType(label, MenuItemType.normal)!;
+      item.addListener((event) {
+        if (event is MenuItemClickedEvent) action!();
+      });
+      _alive.add(item);
+      menu.addItem(item);
+    }
+    tray.setContextMenu(menu);
+    tray.setContextMenuTrigger(ContextMenuTrigger.rightClicked);
+    tray.addListener((event) {
+      if (event is TrayIconClickedEvent ||
+          event is TrayIconDoubleClickedEvent) {
+        onOpen();
+      }
+    });
+    tray.setVisible(true);
+    _tray = tray;
+    _alive.add(menu);
+  }
+
+  void _disposeTray() {
+    _tray?.dispose();
+    _tray = null;
+    _alive.clear();
+  }
+
+  /// Closing the window while Cephal keeps running hides it; the notes open
+  /// are saved first.
+  @override
+  void onWindowClose() {
+    if (!_keepRunning) return;
+    () async {
+      await _saveOpenNotes();
+      await windowManager.hide();
+    }();
+  }
+
+  @override
+  Future<void> quit() async {
+    await _saveOpenNotes();
+    _disposeTray();
+    await _ensureWindow();
+    await windowManager.setPreventClose(false);
+    await windowManager.destroy();
+  }
+
+  static Future<void> _saveOpenNotes() => OpenEditors.saveAll();
+}

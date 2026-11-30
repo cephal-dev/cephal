@@ -242,13 +242,17 @@ class SampleContent {
         t(
           'Quick note (also Ctrl/Cmd+N on desktop, or the app-icon shortcut on '
               'a phone) opens an empty note in the Inbox. Text, links, images '
-              'and PDFs shared from other apps land in the Inbox too. A note '
+              'and PDFs shared from other apps land in the Inbox too. On a '
+              'computer, Ctrl+Alt+N (Cmd+Option+N on a Mac) does the same from '
+              'any other app; change it in Settings › Global capture. A note '
               'you leave empty is not kept.',
           'Note rapide (aussi Ctrl/Cmd+N sur ordinateur, ou le raccourci de '
               'l\'icône sur téléphone) ouvre une note vide dans l\'Inbox. Les '
               'textes, liens, images et PDF partagés depuis d\'autres '
-              'applications arrivent aussi dans l\'Inbox. Une note laissée '
-              'vide n\'est pas conservée.',
+              'applications arrivent aussi dans l\'Inbox. Sur ordinateur, '
+              'Ctrl+Alt+N (Cmd+Option+N sur Mac) fait de même depuis '
+              'n\'importe quelle autre app ; à changer dans Réglages › Capture '
+              'globale. Une note laissée vide n\'est pas conservée.',
         ),
       ),
       (

@@ -467,5 +467,20 @@
   "syncNameLabel": "Nom",
   "syncNameDefault": "Laisse vide pour le nom de l'ordinateur ({name})",
   "openBeside": "Ouvrir à côté",
-  "closePane": "Fermer ce volet"
+  "closePane": "Fermer ce volet",
+  "captureMenu": "Capture globale",
+  "captureIntro": "Un raccourci qui ouvre une nouvelle note dans l'Inbox depuis n'importe quelle app, même quand Cephal est derrière d'autres fenêtres ou réduit.",
+  "captureShortcut": "Raccourci",
+  "captureChange": "Modifier",
+  "captureReset": "Par défaut",
+  "captureReady": "Fonctionne depuis toutes les apps",
+  "captureRegistering": "En attente du système…",
+  "captureFailed": "Le système a refusé ce raccourci : une autre app l'utilise peut-être déjà, ou ce bureau n'a pas de raccourcis globaux (sous Wayland, il leur faut le portail GlobalShortcuts). Essaie-en un autre.",
+  "captureRecordTitle": "Nouveau raccourci",
+  "captureRecordHint": "Appuie sur le nouveau raccourci : une touche avec Ctrl, Alt ou Super (Cmd sur macOS). Échap pour annuler.",
+  "captureTray": "Garder Cephal dans la barre système",
+  "captureTrayHint": "Quand sa fenêtre est fermée, Cephal continue de tourner : le raccourci et les rappels de tâches fonctionnent toujours. Pour quitter, passe par le menu de l'icône.",
+  "captureTrayOpen": "Ouvrir Cephal",
+  "captureTrayQuit": "Quitter Cephal",
+  "shortcutGlobalCapture": "Nouvelle note depuis n'importe quelle app"
 }

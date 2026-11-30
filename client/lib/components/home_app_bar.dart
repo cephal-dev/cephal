@@ -1,4 +1,5 @@
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/components/global_capture_settings.dart';
 import 'package:Cephal/components/app_lock_settings.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
@@ -16,6 +17,7 @@ import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/graph/global_graph_page.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/models/home_sort.dart';
+import 'package:Cephal/services/global_capture.dart';
 import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -184,6 +186,12 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       value: 'sync',
       child: Text(l10n.syncMenu),
     ),
+    if (GlobalCapture.current?.desktop ?? false)
+      PopupMenuItem(
+        key: const ValueKey('capture-settings'),
+        value: 'capture',
+        child: Text(l10n.captureMenu),
+      ),
     PopupMenuItem(
       key: const ValueKey('lock-settings'),
       value: 'app-lock',
@@ -216,6 +224,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     }
     if (value == 'spell') {
       SpellSettings.show(context);
+      return;
+    }
+    if (value == 'capture') {
+      GlobalCaptureSettings.show(context);
       return;
     }
     if (value == 'sync') {

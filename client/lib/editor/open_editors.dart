@@ -49,10 +49,13 @@ class OpenEditors {
   @visibleForTesting
   static List<OpenEditor> get all => List.unmodifiable(_all);
 
+  /// Saves every editor: the window is about to close or hide (FR-9.9).
+  static Future<void> saveAll() => saveOthers(null);
+
   /// Saves every editor but [me]: a refactoring is about to change notes
   /// that may be open elsewhere, which reload afterwards and must not lose
   /// what was typed in them.
-  static Future<void> saveOthers(OpenEditor me) async {
+  static Future<void> saveOthers(OpenEditor? me) async {
     for (final e in List.of(_all)) {
       if (identical(e, me)) continue;
       try {
