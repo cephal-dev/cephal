@@ -36,16 +36,24 @@ class BlockDropTarget {
     required this.noteId,
     required this.title,
     this.linked = false,
+    this.beside = false,
   });
 
   /// "Another note…": the picker with its search.
-  const BlockDropTarget.other() : noteId = null, title = '', linked = false;
+  const BlockDropTarget.other()
+    : noteId = null,
+      title = '',
+      linked = false,
+      beside = false;
 
   final String? noteId;
   final String title;
 
   /// Linked to or from the note being edited (else a recent note).
   final bool linked;
+
+  /// The note open in the pane beside (FR-4.12).
+  final bool beside;
 
   bool get isOther => noteId == null;
 }
@@ -210,6 +218,8 @@ class _BlockDropOverlayState extends State<BlockDropOverlay> {
             Icon(
               t.isOther
                   ? Icons.search
+                  : t.beside
+                  ? Icons.vertical_split_outlined
                   : t.linked
                   ? Icons.link
                   : Icons.description_outlined,

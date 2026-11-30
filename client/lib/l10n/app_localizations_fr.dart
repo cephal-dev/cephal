@@ -1769,4 +1769,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String syncNameDefault(String name) {
     return 'Laisse vide pour le nom de l\'ordinateur ($name)';
   }
+
+  @override
+  String get openBeside => 'Ouvrir à côté';
+
+  @override
+  String get closePane => 'Fermer ce volet';
 }

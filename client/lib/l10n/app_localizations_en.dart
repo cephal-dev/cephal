@@ -1760,4 +1760,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String syncNameDefault(String name) {
     return 'Leave empty for the computer\'s name ($name)';
   }
+
+  @override
+  String get openBeside => 'Open beside';
+
+  @override
+  String get closePane => 'Close this pane';
 }

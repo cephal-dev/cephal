@@ -614,7 +614,10 @@ class SampleContent {
       // Added last on purpose: block ids follow the place of a block, so a
       // section added in the middle would give the blocks after it other ids
       // than on a device set up before (sync design §5.6).
-      (BlockType.heading2, t('Sync between devices', 'Synchro entre appareils')),
+      (
+        BlockType.heading2,
+        t('Sync between devices', 'Synchro entre appareils'),
+      ),
       (
         BlockType.paragraph,
         t(

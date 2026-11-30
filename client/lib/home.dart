@@ -18,6 +18,7 @@ import 'package:Cephal/components/search_results.dart';
 import 'package:Cephal/components/tag_suggestions.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/pin_service.dart';
@@ -126,12 +127,43 @@ class _HomePageState extends State<HomePage> {
     return !dialog;
   }
 
+  /// Ctrl (Cmd on macOS) is held: a click opens the note beside (FR-4.12).
+  static bool get _commandHeld {
+    final keyboard = HardwareKeyboard.instance;
+    return keyboard.isControlPressed || keyboard.isMetaPressed;
+  }
+
+  /// A home tile: a note opens beside the note in use with Ctrl/Cmd.
+  Future<void> _openTile(BuildContext context, int order, BlockNode? node) {
+    if (node != null && node.type == BlockType.note && _commandHeld) {
+      return navigationService.openBeside(context, node.id);
+    }
+    return navigationService.navigateToEditor(context, order, node: node);
+  }
+
+  /// A search result: in a note, beside with Ctrl/Cmd or "Open beside".
+  Future<void> _openResult(SearchResult result, {bool beside = false}) {
+    const notInNote = {'folder', 'document', 'image', 'webbookmark'};
+    if ((beside || _commandHeld) && !notInNote.contains(result.blockType)) {
+      return navigationService.openBeside(
+        context,
+        result.noteId,
+        blockId: result.blockType == 'note' ? null : result.blockId,
+      );
+    }
+    return navigationService.navigateToBlockFromSearch(context, result);
+  }
+
   /// Ctrl/Cmd+K, from the home screen or a note (FR-3.19): pick a note by
   /// its name and open it, over whatever is open.
   Future<void> _switchNote() => _switching.run(() async {
-    final id = await NoteSwitcher.pick(context);
-    if (id == null || !mounted) return;
-    await navigationService.openNoteById(context, id);
+    final picked = await NoteSwitcher.pick(context);
+    if (picked == null || !mounted) return;
+    if (picked.beside) {
+      await navigationService.openBeside(context, picked.id);
+    } else {
+      await navigationService.openNoteById(context, picked.id);
+    }
   });
 
   // ---------------------------------------------------------------------------
@@ -403,9 +435,9 @@ class _HomePageState extends State<HomePage> {
                             hybridResults: stateManager.hybridResults,
                             isSemanticSearching:
                                 stateManager.isSemanticSearching,
-                            onTap:
-                                (result) => navigationService
-                                    .navigateToBlockFromSearch(context, result),
+                            onTap: (result) => _openResult(result),
+                            onOpenBeside:
+                                (result) => _openResult(result, beside: true),
                           )
                           : Column(
                             children: [
@@ -443,11 +475,12 @@ class _HomePageState extends State<HomePage> {
                                     onDelete: _deleteNode,
                                     onTap:
                                         (context, order, {node}) =>
-                                            navigationService.navigateToEditor(
-                                              context,
-                                              order,
-                                              node: node,
-                                            ),
+                                            _openTile(context, order, node),
+                                    onOpenBeside:
+                                        (node) => navigationService.openBeside(
+                                          context,
+                                          node.id,
+                                        ),
                                     onDroppedOntoFolder:
                                         stateManager.onDroppedOntoFolder,
                                     onDroppedToRoot:

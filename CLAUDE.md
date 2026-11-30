@@ -124,7 +124,8 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - **`client/lib/repositories/block_repository.dart`** — database abstraction used by the home screen
 
 - **`client/lib/editor/`** — Rich text editor
-  - `editor.dart` — `Editor` page; title field; persists on back navigation via `PopScope`; the AppBar is empty (the old formatting toolbar was removed)
+  - `editor.dart` — `Editor` page; title field; persists on back navigation via `PopScope`; the AppBar is empty (the old formatting toolbar was removed). With `pane:` it is one of the two notes of `note_panes.dart` (FR-4.12): no `PopScope` (the panes page saves both), a compact bar, links open in its pane, Ctrl/Cmd+click beside
+  - `note_panes.dart` — `NotePanes`, two notes side by side on windows ≥ 1100 px, `PaneHost`; `open_editors.dart` — `OpenEditors` (the editors open, the one in front, `saveOthers` before a refactoring); `components/open_beside_menu.dart` the right-click "Open beside"
   - `rich_text_editor.dart` — `RichTextEditor`; owns the list of `EditorBlock`, handles Enter/Backspace, reorder via `ReorderableListView`, `[[` link overlay and link rendering
   - `editor_block.dart` — UI wrapper for one block; `CustomTextController`, `FocusNode`, formatters; URL detection converts the block to `webbookmark`
   - `blocks/` — per-type renderers: `text`, `bookmark` (`AnyLinkPreview`), `image`, `document` (PDF card), and the `block` dispatcher

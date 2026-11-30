@@ -207,7 +207,7 @@ void main() {
           builder:
               (context) => TextButton(
                 onPressed:
-                    () async => picked = await NoteSwitcher.pick(context),
+                    () async => picked = (await NoteSwitcher.pick(context))?.id,
                 child: const Text('open'),
               ),
         ),

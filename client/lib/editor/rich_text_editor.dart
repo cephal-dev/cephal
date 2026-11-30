@@ -36,6 +36,7 @@ import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'dart:async';
 
+import 'package:Cephal/editor/note_panes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -49,10 +50,13 @@ class RichTextEditor extends StatefulWidget {
   /// Called when the user taps a [[Note Title]] link. Receives the target note
   /// ID, and the heading of a `[[Note#Heading]]` link (FR-5.15) or the block
   /// to scroll to (FR-5.13).
+  /// With [beside], the note opens next to this one (FR-4.12); null lets
+  /// the editor decide from the keys held (Ctrl/Cmd).
   final Future<void> Function(
     String noteId, {
     String? heading,
     String? blockId,
+    bool? beside,
   })?
   onNavigateToNote;
 
@@ -400,7 +404,11 @@ class RichTextEditorState extends State<RichTextEditor> {
     popup.hover(
       LinkPreviewTarget.link(link),
       global,
-      onOpen: (_) => () => _onLinkTapped(link),
+      onOpen: (_) => () => _onLinkTapped(link, beside: false),
+      onOpenBeside:
+          NotePanes.fits(context)
+              ? (_) => () => _onLinkTapped(link, beside: true)
+              : null,
     );
   }
 
@@ -758,9 +766,11 @@ class RichTextEditorState extends State<RichTextEditor> {
           () => showLinkPreviewSheet(
             context,
             LinkPreviewTarget.link(link),
-            onOpen: () => _onLinkTapped(link),
+            onOpen: () => _onLinkTapped(link, beside: false),
           ),
         ),
+      if (link != null && link.isNotEmpty && NotePanes.fits(context))
+        item(l10n.openBeside, () => _onLinkTapped(link, beside: true)),
       if (block.isTodo) ...[
         item(l10n.dueSet, () => _pickDue(block)),
         if (TaskDue.parse(block.controller.text) != null)
@@ -1549,7 +1559,11 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// [link] is the inside of the `[[...]]` tapped: a title, or a title and a
   /// heading (FR-5.15). A link to a heading of this very note scrolls to it.
-  Future<void> _onLinkTapped(String link) async {
+  Future<void> _onLinkTapped(String link, {bool? beside}) async {
+    // Read now: the key may be released before the note is found.
+    final keyboard = HardwareKeyboard.instance;
+    final openBeside =
+        beside ?? (keyboard.isControlPressed || keyboard.isMetaPressed);
     final (:title, :heading) = BlockParser.splitLink(link);
     final ownTitle =
         editorBlocks.isEmpty ? '' : editorBlocks.first.controller.text;
@@ -1561,7 +1575,11 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
     final noteId = await LinkDatabase.instance.getNoteIdByTitle(title);
     if (noteId != null) {
-      widget.onNavigateToNote?.call(noteId, heading: heading);
+      widget.onNavigateToNote?.call(
+        noteId,
+        heading: heading,
+        beside: openBeside,
+      );
       return;
     }
     await _offerToCreateNote(title);

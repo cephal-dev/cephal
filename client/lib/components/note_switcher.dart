@@ -120,15 +120,21 @@ class NoteSwitcherSearch {
   }
 }
 
+/// The note picked in the switcher, and whether to open it beside the note
+/// in use (Shift+Enter, FR-4.12).
+typedef SwitcherPick = ({String id, bool beside});
+
 /// "Go to a note" (FR-3.19): Ctrl/Cmd+K, type part of a title or alias,
-/// arrows and Enter to open. Gives the id of the note picked.
+/// arrows and Enter to open, Shift+Enter (or a Shift / Ctrl / Cmd click) to
+/// open beside.
 class NoteSwitcher extends StatefulWidget {
   const NoteSwitcher({super.key});
 
-  static Future<String?> pick(BuildContext context) => showDialog<String>(
-    context: context,
-    builder: (_) => const NoteSwitcher(),
-  );
+  static Future<SwitcherPick?> pick(BuildContext context) =>
+      showDialog<SwitcherPick>(
+        context: context,
+        builder: (_) => const NoteSwitcher(),
+      );
 
   @override
   State<NoteSwitcher> createState() => _NoteSwitcherState();
@@ -168,9 +174,17 @@ class _NoteSwitcherState extends State<NoteSwitcher> {
     setState(() => _index = (_index + delta) % _notes.length);
   }
 
-  void _open([int? index]) {
+  void _open([int? index, bool? beside]) {
     if (_notes.isEmpty) return;
-    Navigator.pop(context, _notes[index ?? _index].id);
+    final keyboard = HardwareKeyboard.instance;
+    Navigator.pop(context, (
+      id: _notes[index ?? _index].id,
+      beside:
+          beside ??
+          (keyboard.isShiftPressed ||
+              keyboard.isControlPressed ||
+              keyboard.isMetaPressed),
+    ));
   }
 
   @override
@@ -192,6 +206,8 @@ class _NoteSwitcherState extends State<NoteSwitcher> {
                       () => _move(1),
                   const SingleActivator(LogicalKeyboardKey.arrowUp):
                       () => _move(-1),
+                  const SingleActivator(LogicalKeyboardKey.enter, shift: true):
+                      () => _open(null, true),
                 },
                 child: TextField(
                   key: const ValueKey('switcher-field'),
@@ -203,7 +219,7 @@ class _NoteSwitcherState extends State<NoteSwitcher> {
                     border: InputBorder.none,
                   ),
                   onChanged: _search,
-                  onSubmitted: (_) => _open(),
+                  onSubmitted: (_) => _open(null, false),
                 ),
               ),
             ),

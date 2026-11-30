@@ -15,6 +15,9 @@ class CephalSearchResults extends StatelessWidget {
   final List<SearchResult> results;
   final void Function(SearchResult result) onTap;
 
+  /// "Open beside" in a result's right-click menu (FR-4.12).
+  final void Function(SearchResult result)? onOpenBeside;
+
   /// The merged results; null when semantic search is off.
   final List<HybridResult>? hybridResults;
 
@@ -27,6 +30,7 @@ class CephalSearchResults extends StatelessWidget {
     required this.query,
     required this.results,
     required this.onTap,
+    this.onOpenBeside,
     this.hybridResults,
     this.isSemanticSearching = false,
   });
@@ -53,6 +57,10 @@ class CephalSearchResults extends StatelessWidget {
             (context, index) => SearchResultTile(
               result: results[index],
               onTap: () => onTap(results[index]),
+              onOpenBeside:
+                  onOpenBeside == null
+                      ? null
+                      : () => onOpenBeside!(results[index]),
             ),
       );
     }

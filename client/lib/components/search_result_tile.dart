@@ -1,3 +1,4 @@
+import 'package:Cephal/components/open_beside_menu.dart';
 import 'package:Cephal/models/search_result.dart';
 
 import 'package:flutter/material.dart';
@@ -7,9 +8,13 @@ class SearchResultTile extends StatelessWidget {
   final SearchResult result;
   final VoidCallback onTap;
 
+  /// "Open beside" in the right-click menu (FR-4.12), for results in a note.
+  final VoidCallback? onOpenBeside;
+
   const SearchResultTile({
     required this.result,
     required this.onTap,
+    this.onOpenBeside,
     super.key,
   });
 
@@ -18,19 +23,28 @@ class SearchResultTile extends StatelessWidget {
     final icon = iconForType(result.blockType);
     final isNoteTitle = result.blockType == 'note';
 
-    return ListTile(
-      leading: Icon(icon, size: 20),
-      title: Text(result.content, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle:
-          isNoteTitle || result.noteTitle.isEmpty
-              ? null
-              : Text(
-                result.noteTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-      onTap: onTap,
+    const notInNote = {'folder', 'document', 'image', 'webbookmark'};
+    return OpenBesideMenu(
+      onOpen: onTap,
+      onOpenBeside: notInNote.contains(result.blockType) ? null : onOpenBeside,
+      child: ListTile(
+        leading: Icon(icon, size: 20),
+        title: Text(
+          result.content,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle:
+            isNoteTitle || result.noteTitle.isEmpty
+                ? null
+                : Text(
+                  result.noteTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+        onTap: onTap,
+      ),
     );
   }
 

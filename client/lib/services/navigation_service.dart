@@ -1,4 +1,7 @@
+import 'package:Cephal/components/note_switcher.dart';
 import 'package:Cephal/editor/editor.dart';
+import 'package:Cephal/editor/note_panes.dart';
+import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/search_result.dart';
@@ -130,6 +133,35 @@ class NavigationService {
       0,
       node: BlockNode.fromBlockAndContent(block, content),
     );
+  }
+
+  /// Opens [noteId] beside the note in use (FR-4.12); from the home screen,
+  /// beside the note changed last. A narrow window opens it on its own.
+  Future<void> openBeside(
+    BuildContext context,
+    String noteId, {
+    String? blockId,
+  }) async {
+    if (!NotePanes.fits(context)) return openNoteById(context, noteId);
+    final current = OpenEditors.current;
+    if (current != null) return current.openBeside(noteId, blockId: blockId);
+    final db = await BlockDatabase.instance.database;
+    String? recent;
+    for (final n in await NoteSwitcherSearch.find(db, '')) {
+      if (n.id != noteId) {
+        recent = n.id;
+        break;
+      }
+    }
+    final left = recent == null ? null : await NotePanes.load(recent);
+    final right = await NotePanes.load(noteId);
+    if (!context.mounted || right == null) return;
+    if (left == null) return openNoteById(context, noteId);
+    await Navigator.push(
+      context,
+      NotePanes.route(left: left, right: right, rightBlockId: blockId),
+    );
+    await stateManager.refreshCurrentView();
   }
 
   Future<void> navigateToFolder(BlockNode folder) async {

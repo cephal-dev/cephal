@@ -4,6 +4,7 @@ import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/components/import_drop_region.dart';
+import 'package:Cephal/components/open_beside_menu.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 
@@ -118,7 +119,11 @@ class BlockNodeTile extends StatelessWidget {
     this.isPinned = false,
     this.onTogglePin,
     this.onExport,
+    this.onOpenBeside,
   });
+
+  /// "Open beside" in the right-click menu of a note (FR-4.12).
+  final void Function(BlockNode note)? onOpenBeside;
 
   bool get _canPin =>
       onTogglePin != null &&
@@ -427,9 +432,14 @@ class BlockNodeTile extends StatelessWidget {
               subtitle: AppLocalizations.of(context).updatedOn(_date(context)),
               onTap: open,
             );
+    final menu = OpenBesideMenu(
+      onOpen: open,
+      onOpenBeside: onOpenBeside == null ? null : () => onOpenBeside!(node),
+      child: tile,
+    );
     return _draggable(
       context,
-      child: tile,
+      child: menu,
       dragging: tile,
       title: _title,
       icon: Icons.article_outlined,
