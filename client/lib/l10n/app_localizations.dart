@@ -2803,6 +2803,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next'**
   String get lockNext;
+
+  /// No description provided for @syncStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get syncStatusTitle;
+
+  /// No description provided for @syncStatusRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncStatusRunning;
+
+  /// No description provided for @syncStatusError.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed with {devices}'**
+  String syncStatusError(String devices);
+
+  /// No description provided for @syncStatusCannotStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync could not start'**
+  String get syncStatusCannotStart;
+
+  /// No description provided for @syncStatusNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get syncStatusNever;
+
+  /// No description provided for @syncStatusJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced just now'**
+  String get syncStatusJustNow;
+
+  /// No description provided for @syncStatusMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced {n} min ago'**
+  String syncStatusMinutes(int n);
+
+  /// No description provided for @syncStatusHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced {n} h ago'**
+  String syncStatusHours(int n);
+
+  /// No description provided for @syncStatusOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced on {date}'**
+  String syncStatusOn(String date);
+
+  /// No description provided for @syncRenameThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename this device'**
+  String get syncRenameThis;
+
+  /// No description provided for @syncRenameThisHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The name shown on the devices you pair from now on.'**
+  String get syncRenameThisHint;
+
+  /// No description provided for @syncRenamePeer.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get syncRenamePeer;
+
+  /// No description provided for @syncRenamePeerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on this device: the other one keeps its own name.'**
+  String get syncRenamePeerHint;
+
+  /// No description provided for @syncNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get syncNameLabel;
+
+  /// No description provided for @syncNameDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty for the computer\'s name ({name})'**
+  String syncNameDefault(String name);
 }
 
 class _AppLocalizationsDelegate

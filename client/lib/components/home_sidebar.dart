@@ -1,4 +1,6 @@
 import 'package:Cephal/components/home_app_bar.dart';
+import 'package:Cephal/components/sync_devices_page.dart';
+import 'package:Cephal/components/sync_status.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
@@ -148,6 +150,19 @@ class _HomeSidebarState extends State<HomeSidebar> {
                   label: l10n.trashTitle,
                   onTap: () => TrashPage.open(context, stateManager),
                 ),
+                // When a device is paired: when the last sync was (FR-12.7).
+                SyncStatusBuilder(
+                  builder:
+                      (context, view) => _SidebarItem(
+                        key: const ValueKey('sync-status'),
+                        icon: view.icon,
+                        label: view.detail,
+                        tooltip: '${view.label} · ${view.detail}',
+                        iconColor:
+                            view.isError ? theme.colorScheme.error : null,
+                        onTap: () => SyncDevicesPage.show(context),
+                      ),
+                ),
                 const Divider(indent: 12, endIndent: 12),
                 _SidebarItem(
                   icon: Icons.create_new_folder_outlined,
@@ -219,11 +234,17 @@ class _HomeSidebarState extends State<HomeSidebar> {
 /// The icon and, when there is room, the name of one action. Folded, the name
 /// is a tooltip.
 class _ItemContent extends StatelessWidget {
-  const _ItemContent({required this.icon, required this.label, this.style});
+  const _ItemContent({
+    required this.icon,
+    required this.label,
+    this.style,
+    this.iconColor,
+  });
 
   final IconData icon;
   final String label;
   final TextStyle? style;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -238,7 +259,11 @@ class _ItemContent extends StatelessWidget {
             children: [
               SizedBox(
                 width: HomeSidebar.foldedWidth - 16,
-                child: Icon(icon, size: 22, color: scheme.onSurfaceVariant),
+                child: Icon(
+                  icon,
+                  size: 22,
+                  color: iconColor ?? scheme.onSurfaceVariant,
+                ),
               ),
               if (showLabel)
                 Expanded(
@@ -271,6 +296,7 @@ class _SidebarItem extends StatelessWidget {
     required this.onTap,
     this.tooltip,
     this.labelStyle,
+    this.iconColor,
   });
 
   final IconData icon;
@@ -278,6 +304,7 @@ class _SidebarItem extends StatelessWidget {
   final VoidCallback onTap;
   final String? tooltip;
   final TextStyle? labelStyle;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -293,7 +320,12 @@ class _SidebarItem extends StatelessWidget {
             button: true,
             label: tooltip ?? label,
             excludeSemantics: true,
-            child: _ItemContent(icon: icon, label: label, style: labelStyle),
+            child: _ItemContent(
+              icon: icon,
+              label: label,
+              style: labelStyle,
+              iconColor: iconColor,
+            ),
           ),
         ),
       ),

@@ -351,7 +351,7 @@ Each step is one PR, with tests, and leaves the app working with sync off.
 5. ~~**Transport:** mDNS, Noise handshake, pairing screen with the 6-digit code, sessions and batches. Tested between two processes on one machine, then two devices.~~ Done on 2026-11-26 (`lib/sync/net/`, `test/sync/noise_test.dart`, `session_test.dart`, `sync_service_test.dart`), tried between two processes on one Linux machine with real mDNS (`tool/sync_peer/main.dart`). Two devices are still to try.
 6. ~~**Attachments** (§7.6).~~ Done on 2026-11-26 (`lib/sync/attachment_files.dart`, `test/sync/attachment_sync_test.dart`), tried between two processes with real mDNS.
 7. **Background sync on mobile** (§7.4): WorkManager and `BGAppRefreshTask`, checked on devices.
-8. **Status and settings:** list of paired devices, last sync, last error, "Sync now", "Forget" (FR-12.7). Sample content and the spec updated.
+8. ~~**Status and settings:** list of paired devices, last sync, last error, "Sync now", "Forget" (FR-12.7). Sample content and the spec updated.~~ Done on 2026-11-30: the list came with step 5; step 8 added the status of the home screen (`components/sync_status.dart`), renaming this device (for the next pairings) and a paired one (on this side), and a sample note section.
 
 The `local-p2p-sync` branch (TCP server, UDP broadcast) is a sketch that step 5 replaces. It can be deleted once this document is accepted.
 

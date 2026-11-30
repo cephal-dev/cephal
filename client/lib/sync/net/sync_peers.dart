@@ -100,6 +100,14 @@ class SyncPeers {
     whereArgs: [id],
   );
 
+  /// The name this device shows for [id]; the other device is not told.
+  Future<void> rename(String id, String name) => db.update(
+    'sync_peer',
+    {'name': name},
+    where: 'peer_id = ?',
+    whereArgs: [id],
+  );
+
   /// "Forget this device": its next connection is refused.
   Future<void> forget(String id) =>
       db.delete('sync_peer', where: 'peer_id = ?', whereArgs: [id]);

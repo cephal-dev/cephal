@@ -1712,4 +1712,61 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get lockNext => 'Suivant';
+
+  @override
+  String get syncStatusTitle => 'Synchro';
+
+  @override
+  String get syncStatusRunning => 'Synchronisation…';
+
+  @override
+  String syncStatusError(String devices) {
+    return 'La synchro a échoué avec $devices';
+  }
+
+  @override
+  String get syncStatusCannotStart => 'La synchro n\'a pas pu démarrer';
+
+  @override
+  String get syncStatusNever => 'Pas encore synchronisé';
+
+  @override
+  String get syncStatusJustNow => 'Synchronisé à l\'instant';
+
+  @override
+  String syncStatusMinutes(int n) {
+    return 'Synchronisé il y a $n min';
+  }
+
+  @override
+  String syncStatusHours(int n) {
+    return 'Synchronisé il y a $n h';
+  }
+
+  @override
+  String syncStatusOn(String date) {
+    return 'Synchronisé le $date';
+  }
+
+  @override
+  String get syncRenameThis => 'Renommer cet appareil';
+
+  @override
+  String get syncRenameThisHint =>
+      'Le nom affiché sur les appareils que tu associeras désormais.';
+
+  @override
+  String get syncRenamePeer => 'Renommer';
+
+  @override
+  String get syncRenamePeerHint =>
+      'Seulement sur cet appareil : l\'autre garde son propre nom.';
+
+  @override
+  String get syncNameLabel => 'Nom';
+
+  @override
+  String syncNameDefault(String name) {
+    return 'Laisse vide pour le nom de l\'ordinateur ($name)';
+  }
 }

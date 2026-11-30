@@ -450,5 +450,20 @@
   "lockEnabled": "Verrouillage activé",
   "lockDisabled": "Verrouillage désactivé",
   "lockCodeChanged": "Code modifié",
-  "lockNext": "Suivant"
+  "lockNext": "Suivant",
+  "syncStatusTitle": "Synchro",
+  "syncStatusRunning": "Synchronisation…",
+  "syncStatusError": "La synchro a échoué avec {devices}",
+  "syncStatusCannotStart": "La synchro n'a pas pu démarrer",
+  "syncStatusNever": "Pas encore synchronisé",
+  "syncStatusJustNow": "Synchronisé à l'instant",
+  "syncStatusMinutes": "Synchronisé il y a {n} min",
+  "syncStatusHours": "Synchronisé il y a {n} h",
+  "syncStatusOn": "Synchronisé le {date}",
+  "syncRenameThis": "Renommer cet appareil",
+  "syncRenameThisHint": "Le nom affiché sur les appareils que tu associeras désormais.",
+  "syncRenamePeer": "Renommer",
+  "syncRenamePeerHint": "Seulement sur cet appareil : l'autre garde son propre nom.",
+  "syncNameLabel": "Nom",
+  "syncNameDefault": "Laisse vide pour le nom de l'ordinateur ({name})"
 }

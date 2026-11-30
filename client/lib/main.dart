@@ -19,6 +19,7 @@ import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
+import 'package:Cephal/sync/net/device_name.dart';
 import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:Cephal/theme/theme_config.dart';
@@ -90,6 +91,7 @@ Future<void> main() async {
   semantic.init().catchError((Object e) {
     debugPrint('Semantic index start failed: $e');
   });
+  await DeviceName.instance.load();
   // Sync (FR-12.x): runs only once a device is paired; the pairing screen
   // starts it otherwise.
   final sync = SyncService(
@@ -99,7 +101,7 @@ Future<void> main() async {
     recoveredTitle:
         () =>
             lookupAppLocalizations(currentLocale(localeProvider)).syncRecovered,
-    deviceName: () => DeviceIdentity.defaultName,
+    deviceName: () => DeviceName.instance.value,
   );
   SyncService.instance = sync;
   sync.startIfPaired().catchError((Object e) {
