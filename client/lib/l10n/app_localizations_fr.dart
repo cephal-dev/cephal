@@ -1775,4 +1775,54 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get closePane => 'Fermer ce volet';
+
+  @override
+  String get captureMenu => 'Capture globale';
+
+  @override
+  String get captureIntro =>
+      'Un raccourci qui ouvre une nouvelle note dans l\'Inbox depuis n\'importe quelle app, même quand Cephal est derrière d\'autres fenêtres ou réduit.';
+
+  @override
+  String get captureShortcut => 'Raccourci';
+
+  @override
+  String get captureChange => 'Modifier';
+
+  @override
+  String get captureReset => 'Par défaut';
+
+  @override
+  String get captureReady => 'Fonctionne depuis toutes les apps';
+
+  @override
+  String get captureRegistering => 'En attente du système…';
+
+  @override
+  String get captureFailed =>
+      'Le système a refusé ce raccourci : une autre app l\'utilise peut-être déjà, ou ce bureau n\'a pas de raccourcis globaux (sous Wayland, il leur faut le portail GlobalShortcuts). Essaie-en un autre.';
+
+  @override
+  String get captureRecordTitle => 'Nouveau raccourci';
+
+  @override
+  String get captureRecordHint =>
+      'Appuie sur le nouveau raccourci : une touche avec Ctrl, Alt ou Super (Cmd sur macOS). Échap pour annuler.';
+
+  @override
+  String get captureTray => 'Garder Cephal dans la barre système';
+
+  @override
+  String get captureTrayHint =>
+      'Quand sa fenêtre est fermée, Cephal continue de tourner : le raccourci et les rappels de tâches fonctionnent toujours. Pour quitter, passe par le menu de l\'icône.';
+
+  @override
+  String get captureTrayOpen => 'Ouvrir Cephal';
+
+  @override
+  String get captureTrayQuit => 'Quitter Cephal';
+
+  @override
+  String get shortcutGlobalCapture =>
+      'Nouvelle note depuis n\'importe quelle app';
 }

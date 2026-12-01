@@ -2905,6 +2905,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close this pane'**
   String get closePane;
+
+  /// No description provided for @captureMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Global capture'**
+  String get captureMenu;
+
+  /// No description provided for @captureIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A shortcut that opens a new note in the Inbox from any app, even when Cephal is behind other windows or minimised.'**
+  String get captureIntro;
+
+  /// No description provided for @captureShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut'**
+  String get captureShortcut;
+
+  /// No description provided for @captureChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get captureChange;
+
+  /// No description provided for @captureReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get captureReset;
+
+  /// No description provided for @captureReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Works from any app'**
+  String get captureReady;
+
+  /// No description provided for @captureRegistering.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the system…'**
+  String get captureRegistering;
+
+  /// No description provided for @captureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The system refused this shortcut: another app may already use it, or this desktop has no global shortcuts (on Wayland they need the GlobalShortcuts portal). Try another one.'**
+  String get captureFailed;
+
+  /// No description provided for @captureRecordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New shortcut'**
+  String get captureRecordTitle;
+
+  /// No description provided for @captureRecordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Press the new shortcut: a key with Ctrl, Alt or Super (Cmd on macOS). Esc cancels.'**
+  String get captureRecordHint;
+
+  /// No description provided for @captureTray.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Cephal in the tray'**
+  String get captureTray;
+
+  /// No description provided for @captureTrayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When its window is closed, Cephal keeps running: the shortcut and task reminders still work. Quit from the tray icon\'s menu.'**
+  String get captureTrayHint;
+
+  /// No description provided for @captureTrayOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Cephal'**
+  String get captureTrayOpen;
+
+  /// No description provided for @captureTrayQuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit Cephal'**
+  String get captureTrayQuit;
+
+  /// No description provided for @shortcutGlobalCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'New note from any app'**
+  String get shortcutGlobalCapture;
 }
 
 class _AppLocalizationsDelegate

@@ -1766,4 +1766,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get closePane => 'Close this pane';
+
+  @override
+  String get captureMenu => 'Global capture';
+
+  @override
+  String get captureIntro =>
+      'A shortcut that opens a new note in the Inbox from any app, even when Cephal is behind other windows or minimised.';
+
+  @override
+  String get captureShortcut => 'Shortcut';
+
+  @override
+  String get captureChange => 'Change';
+
+  @override
+  String get captureReset => 'Default';
+
+  @override
+  String get captureReady => 'Works from any app';
+
+  @override
+  String get captureRegistering => 'Waiting for the system…';
+
+  @override
+  String get captureFailed =>
+      'The system refused this shortcut: another app may already use it, or this desktop has no global shortcuts (on Wayland they need the GlobalShortcuts portal). Try another one.';
+
+  @override
+  String get captureRecordTitle => 'New shortcut';
+
+  @override
+  String get captureRecordHint =>
+      'Press the new shortcut: a key with Ctrl, Alt or Super (Cmd on macOS). Esc cancels.';
+
+  @override
+  String get captureTray => 'Keep Cephal in the tray';
+
+  @override
+  String get captureTrayHint =>
+      'When its window is closed, Cephal keeps running: the shortcut and task reminders still work. Quit from the tray icon\'s menu.';
+
+  @override
+  String get captureTrayOpen => 'Open Cephal';
+
+  @override
+  String get captureTrayQuit => 'Quit Cephal';
+
+  @override
+  String get shortcutGlobalCapture => 'New note from any app';
 }

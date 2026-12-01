@@ -63,6 +63,8 @@ dependencies:
   cryptography: ^2.9.0
   flutter_secure_storage: ^10.3.4
   local_auth: ^3.0.2  # app lock biometrics (FR-11.11)
+  hotkey_manager: ^0.4.1
+  tray_manager: ^0.9.1
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
@@ -98,6 +100,8 @@ flutter:
   # `dart run tool/fetch_dictionaries.dart`, not kept in git.
   assets:
     - assets/dictionaries/
+    # The tray icon of the global capture (FR-9.9).
+    - assets/tray/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
