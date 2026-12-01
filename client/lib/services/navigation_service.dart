@@ -1,3 +1,4 @@
+import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/components/note_switcher.dart';
 import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/editor/note_panes.dart';
@@ -81,7 +82,7 @@ class NavigationService {
     await stateManager.refreshCurrentView();
   }
 
-  /// Creates a standalone [image] or [document] block at the current level
+  /// Creates a standalone image, PDF or file block at the current level
   /// (root or inside the current folder) and saves it directly to the DB.
   /// No editor is opened — media blocks are first-class home items.
   Future<void> addMediaBlock(String filePath, BlockType fileType) async {
@@ -194,6 +195,12 @@ class NavigationService {
         await navigateToEditor(context, 0, node: node);
       case "document":
         _openDocumentFromSearch(context, result.blockId);
+      case "file":
+        final content = await BlockContentDatabase.instance
+            .selectBlockContent(result.blockId);
+        final reference = content.content;
+        if (reference == null || reference.isEmpty || !context.mounted) return;
+        await FileAttachment.open(context, reference);
       case "image":
         // The image lives in a folder: show that folder (nothing to do at root).
         if (result.noteId != result.blockId) {

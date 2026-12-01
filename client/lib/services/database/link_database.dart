@@ -304,7 +304,7 @@ class LinkDatabase {
       JOIN block_content bc ON bc.block_id = sb.id
       JOIN block_content nc ON nc.block_id = nb.id
       WHERE sb.parent_id != ?
-        AND sb.type NOT IN ('image', 'document', 'webbookmark')
+        AND sb.type NOT IN ('image', 'document', 'file', 'webbookmark')
         AND instr(lower(bc.content), lower(?)) > 0
         AND EXISTS (SELECT 1 FROM block e
                     WHERE e.parent_id = sb.parent_id AND e."order" < sb."order")

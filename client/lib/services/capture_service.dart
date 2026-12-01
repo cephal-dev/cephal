@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/utils/file_kinds.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -182,16 +183,17 @@ class CaptureService {
     return block.id;
   }
 
-  /// Copies the file at [sourcePath] into the app and adds an image or document
-  /// block for it in [parentId] (null = root). Its text (OCR, PDF text) is
-  /// extracted in the background so it becomes searchable. Returns the block id.
+  /// Copies the file at [sourcePath] into the app and adds an image, PDF or
+  /// file block for it in [parentId] (null = root). Its text (OCR, PDF text,
+  /// plain text) is extracted in the background so it becomes searchable.
+  /// Returns the block id.
   Future<String> addMedia(
     String sourcePath,
     BlockType type, {
     String? parentId,
     bool index = true,
   }) async {
-    assert(type == BlockType.image || type == BlockType.document);
+    assert(type.isAttachment);
     final db = await BlockDatabase.instance.database;
     final reference = await AttachmentStore.instance.import(sourcePath);
     final block = BlockFactory.create(
@@ -216,7 +218,8 @@ class CaptureService {
   // ---------------------------------------------------------------------------
 
   /// Saves what another app shared into the Inbox: a URL becomes a bookmark,
-  /// other text a note, images and PDFs media blocks. Other files are skipped.
+  /// other text a note, images, PDFs and any other file attachment blocks
+  /// (FR-9.12).
   Future<CaptureResult> handleShared(SharedMedia media) async {
     final result = CaptureResult();
     final inbox = await ensureInbox();
@@ -250,11 +253,9 @@ class CaptureService {
   }
 
   static BlockType? _mediaTypeOf(SharedAttachment attachment) {
+    if (attachment.path.isEmpty) return null;
     if (attachment.type == SharedAttachmentType.image) return BlockType.image;
-    if (attachment.path.toLowerCase().endsWith('.pdf')) {
-      return BlockType.document;
-    }
-    return null;
+    return FileKinds.blockTypeFor(attachment.path);
   }
 
   // ---------------------------------------------------------------------------

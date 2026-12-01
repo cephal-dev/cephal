@@ -7,7 +7,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 /// Block types whose content is a plain value ([ContentKind.value]).
-const valueTypes = {'folder', 'image', 'document', 'webbookmark'};
+const valueTypes = {'folder', 'image', 'document', 'file', 'webbookmark'};
 
 /// How a block's content syncs (sync design §2).
 enum ContentKind {

@@ -23,7 +23,7 @@ class SearchResultTile extends StatelessWidget {
     final icon = iconForType(result.blockType);
     final isNoteTitle = result.blockType == 'note';
 
-    const notInNote = {'folder', 'document', 'image', 'webbookmark'};
+    const notInNote = {'folder', 'document', 'image', 'file', 'webbookmark'};
     return OpenBesideMenu(
       onOpen: onTap,
       onOpenBeside: notInNote.contains(result.blockType) ? null : onOpenBeside,
@@ -73,6 +73,8 @@ class SearchResultTile extends StatelessWidget {
         return Icons.picture_as_pdf_outlined;
       case 'image':
         return Icons.image_outlined;
+      case 'file':
+        return Icons.insert_drive_file_outlined;
       default:
         return Icons.notes;
     }

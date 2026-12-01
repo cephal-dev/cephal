@@ -686,5 +686,68 @@
   "captureTrayHint": "When its window is closed, Cephal keeps running: the shortcut and task reminders still work. Quit from the tray icon's menu.",
   "captureTrayOpen": "Open Cephal",
   "captureTrayQuit": "Quit Cephal",
-  "shortcutGlobalCapture": "New note from any app"
+  "shortcutGlobalCapture": "New note from any app",
+  "addFile": "Add file",
+  "slashFile": "File",
+  "slashFileHint": "Attach any file",
+  "decimalSeparator": ".",
+  "sizeBytes": "{count} B",
+  "@sizeBytes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sizeKilobytes": "{size} KB",
+  "@sizeKilobytes": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "sizeMegabytes": "{size} MB",
+  "@sizeMegabytes": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "sizeGigabytes": "{size} GB",
+  "@sizeGigabytes": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "fileOpen": "Open",
+  "fileOpenFailed": "No app could open this file",
+  "fileSaveCopy": "Save a copy",
+  "fileSaved": "{name} saved",
+  "@fileSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileSaveFailed": "The copy could not be saved",
+  "fileLargeTitle": "Add a large file?",
+  "fileLargeBody": "{name} is {size}. It will be copied into Cephal, into its backups and onto every synced device.",
+  "@fileLargeBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "fileLargeAdd": "Add",
+  "fileDropHere": "Drop to attach to this note",
+  "attachmentMissing": "File not found"
 }

@@ -65,6 +65,7 @@ Then comes the note, one block per paragraph:
 | Bookmark | `<https://example.com>` |
 | Image | `![file.jpg](attachments/<id>/file.jpg)` |
 | PDF | `[file.pdf](attachments/<id>/file.pdf)` |
+| Any other file (FR-9.12) | `[report.docx](attachments/<id>/report.docx)` |
 
 Inside the text:
 - `[[Title]]` is a link to the note with that title or alias, the same syntax as Obsidian, Logseq and Foam;
@@ -75,11 +76,11 @@ Inside the text:
 
 A block that quotes another one with `((block-id))` is written as **the text of the quoted block**, so the file reads everywhere. A quoted block that was deleted is written as `deleted block`. The ids of quoted blocks are only kept in `cephal.json` and in the database.
 
-Image and PDF links are relative paths to the `attachments/` folder of the export or the archive. With `../` they work from a note in a sub-folder.
+Image, PDF and file links are relative paths to the `attachments/` folder of the export or the archive. With `../` they work from a note in a sub-folder.
 
 ### 1.4 Import
 
-A folder of such files imports back into Cephal: drop it on the home screen, or use **Import Markdown files** in the backup menu. The title, tags and dates of the front matter are read back, and so are relative images and PDFs. `id` is not reused: an imported note is a new note.
+A folder of such files imports back into Cephal: drop it on the home screen, or use **Import Markdown files** in the backup menu. The title, tags and dates of the front matter are read back, and so are relative images, PDFs and files (a whole-line link to a local file other than `.md` or `.html`). `id` is not reused: an imported note is a new note.
 
 ## 2. Export as Markdown
 
@@ -87,8 +88,8 @@ The export is available from the button on a note or folder tile, from the butto
 
 | What | File |
 |---|---|
-| A note with no image or PDF | `Title.md` |
-| A note with images or PDFs | `Title.zip`: `Title.md`, `attachments/…`, `README.txt` |
+| A note with no image, PDF or file | `Title.md` |
+| A note with images, PDFs or files | `Title.zip`: `Title.md`, `attachments/…`, `README.txt` |
 | A folder | `Folder.zip`: `Folder/` with its notes and sub-folders, `attachments/…`, `README.txt` |
 | Everything | `Cephal.zip`: every top-level note and folder, `attachments/…`, `README.txt` |
 
@@ -104,7 +105,7 @@ manifest.json              what this archive is
 pkm_database.db            the SQLite database (section 5)
 cephal.json                the whole block tree (section 4)
 notes/…                    every note as Markdown (section 1), in its folders
-attachments/<id>/<name>    every image and PDF
+attachments/<id>/<name>    every image, PDF and file
 ```
 
 `manifest.json`:
@@ -140,7 +141,7 @@ The complete block tree, with nothing left out (FR-11.5). Cephal can rebuild a w
 ```json
 block = {
   "id": "<uuid>",
-  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | quote | code | image | webbookmark | document",
+  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | quote | code | image | webbookmark | document | file",
   "order": 1.5,
   "createdAt": "<ISO 8601 UTC>",
   "updatedAt": "<ISO 8601 UTC>",
@@ -158,7 +159,7 @@ block = {
   - the title of a note or folder;
   - the text of a text block;
   - the URL of a bookmark;
-  - `attachments/<id>/<name>` for an image or PDF.
+  - `attachments/<id>/<name>` for an image, a PDF or a file.
 - A note's `children` are its blocks, the first one being the title. A folder's `children` are its notes and folders.
 - `properties`, `tags`, `links`, `references` and `children` are left out when empty.
   - `tags` are lowercase and have no `#`.
@@ -169,7 +170,7 @@ block = {
 | Key | Value |
 |---|---|
 | `system` | `inbox`, `journal` or `templates`: Cephal's own folders |
-| `extracted_text` | the text read from an image (OCR) or a PDF |
+| `extracted_text` | the text read from an image (OCR) or a PDF; for a file, its name and, for `.txt` / `.md` / `.csv`, its text |
 | `pinned` | the place of a pinned item |
 | `daily` | the day of a daily note |
 | `aliases` | a JSON list of the note's other names |

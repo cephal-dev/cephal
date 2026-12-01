@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-/// Owns the copies of images and PDFs added to Cephal (FR-2.11, FR-2.12).
+/// Owns the copies of images, PDFs and other files added to Cephal (FR-2.11, FR-2.12).
 ///
 /// A media block stores a **relative** reference (`attachments/<id>/<name>`)
 /// so that it survives a change of the app container path (e.g. iOS updates).
@@ -112,7 +113,7 @@ class AttachmentStore {
       SELECT DISTINCT bc.content AS content FROM block b
       JOIN subtree s ON s.id = b.id
       JOIN block_content bc ON bc.block_id = b.id
-      WHERE b.type IN ('image', 'document') AND bc.content LIKE ?
+      WHERE b.type IN $attachmentTypesSql AND bc.content LIKE ?
     ''',
       [blockId, '$folderName/%'],
     );
@@ -126,7 +127,7 @@ class AttachmentStore {
     final rows = await db.rawQuery('''
       SELECT bc.id AS id, bc.content AS content FROM block b
       JOIN block_content bc ON bc.block_id = b.id
-      WHERE b.type IN ('image', 'document')
+      WHERE b.type IN $attachmentTypesSql
         AND bc.content IS NOT NULL AND bc.content != ''
         AND bc.content NOT LIKE '$folderName/%'
     ''');

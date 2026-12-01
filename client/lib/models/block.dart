@@ -16,6 +16,21 @@ enum BlockType {
   image,
   webbookmark,
   document,
+  // Any other file (FR-9.12): its content is the attachment reference, like
+  // an image or a PDF.
+  file,
+}
+
+/// The block types whose content is an attachment reference
+/// (`attachments/<id>/<name>`, FR-2.11): images, PDFs and other files.
+const attachmentTypes = {BlockType.image, BlockType.document, BlockType.file};
+
+/// [attachmentTypes] as an SQL list, for `type IN $attachmentTypesSql`.
+const attachmentTypesSql = "('image', 'document', 'file')";
+
+extension BlockTypeAttachment on BlockType {
+  /// Whether the content of a block of this type is an attachment reference.
+  bool get isAttachment => attachmentTypes.contains(this);
 }
 
 class Block {

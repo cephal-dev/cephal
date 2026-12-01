@@ -2995,6 +2995,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New note from any app'**
   String get shortcutGlobalCapture;
+
+  /// No description provided for @addFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add file'**
+  String get addFile;
+
+  /// No description provided for @slashFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get slashFile;
+
+  /// No description provided for @slashFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach any file'**
+  String get slashFileHint;
+
+  /// No description provided for @decimalSeparator.
+  ///
+  /// In en, this message translates to:
+  /// **'.'**
+  String get decimalSeparator;
+
+  /// No description provided for @sizeBytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} B'**
+  String sizeBytes(int count);
+
+  /// No description provided for @sizeKilobytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} KB'**
+  String sizeKilobytes(String size);
+
+  /// No description provided for @sizeMegabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String sizeMegabytes(String size);
+
+  /// No description provided for @sizeGigabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} GB'**
+  String sizeGigabytes(String size);
+
+  /// No description provided for @fileOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get fileOpen;
+
+  /// No description provided for @fileOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No app could open this file'**
+  String get fileOpenFailed;
+
+  /// No description provided for @fileSaveCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a copy'**
+  String get fileSaveCopy;
+
+  /// No description provided for @fileSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} saved'**
+  String fileSaved(String name);
+
+  /// No description provided for @fileSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy could not be saved'**
+  String get fileSaveFailed;
+
+  /// No description provided for @fileLargeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a large file?'**
+  String get fileLargeTitle;
+
+  /// No description provided for @fileLargeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is {size}. It will be copied into Cephal, into its backups and onto every synced device.'**
+  String fileLargeBody(String name, String size);
+
+  /// No description provided for @fileLargeAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get fileLargeAdd;
+
+  /// No description provided for @fileDropHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop to attach to this note'**
+  String get fileDropHere;
+
+  /// No description provided for @attachmentMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'File not found'**
+  String get attachmentMissing;
 }
 
 class _AppLocalizationsDelegate

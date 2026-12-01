@@ -195,7 +195,7 @@ class _VersionDiffPageState extends State<VersionDiffPage> {
   }
 
   String _text(VersionBlock b) {
-    if (b.type == BlockType.image || b.type == BlockType.document) {
+    if (b.type.isAttachment) {
       return b.text.split('/').last;
     }
     return b.text;

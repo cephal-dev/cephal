@@ -254,9 +254,7 @@ class TemplateService {
       final raw = (row['content'] as String?) ?? '';
       // A file reference or a code block is copied as it is.
       final text =
-          type == BlockType.code ||
-                  type == BlockType.image ||
-                  type == BlockType.document
+          type == BlockType.code || type.isAttachment
               ? raw
               : fill(raw, now: now, title: title);
       await BlockDatabase.instance.insertBlock(block, txn: txn);

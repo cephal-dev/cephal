@@ -1,4 +1,5 @@
 import 'package:Cephal/components/attachment_presence.dart';
+import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/home_state_manager.dart';
@@ -16,19 +17,24 @@ import 'package:provider/provider.dart';
 import 'dart:io';
 
 /// What a tile stands for, which sets the color of its icon badge.
-enum TileKind { note, folder, pdf }
+enum TileKind { note, folder, pdf, file }
 
-/// The icon of a note, folder or PDF in a small tinted square: amber for
-/// folders, red for PDFs, neutral for notes.
+/// The icon of a note, folder, PDF or file in a small tinted square: amber
+/// for folders, red for PDFs, the tertiary tint for files ([icon] says which
+/// kind), neutral for notes.
 class TileBadge extends StatelessWidget {
   const TileBadge({
     super.key,
     required this.kind,
     this.open = false,
     this.size = 36,
+    this.icon,
   });
 
   final TileKind kind;
+
+  /// The icon of a [TileKind.file], from its kind (FR-9.12).
+  final IconData? icon;
 
   /// A folder something is dragged over shows itself open.
   final bool open;
@@ -47,6 +53,11 @@ class TileBadge extends StatelessWidget {
         Icons.picture_as_pdf_outlined,
         scheme.errorContainer,
         scheme.onErrorContainer,
+      ),
+      TileKind.file => (
+        this.icon ?? Icons.insert_drive_file_outlined,
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
       ),
       TileKind.note => (
         Icons.article_outlined,
@@ -216,6 +227,7 @@ class BlockNodeTile extends StatelessWidget {
   Widget _gridCard(
     BuildContext context, {
     required TileKind kind,
+    IconData? icon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
@@ -263,7 +275,11 @@ class BlockNodeTile extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TileBadge(kind: kind, open: highlight == 2),
+                          TileBadge(
+                            kind: kind,
+                            icon: icon,
+                            open: highlight == 2,
+                          ),
                           const Spacer(),
                           Text(
                             title.isEmpty
@@ -305,6 +321,7 @@ class BlockNodeTile extends StatelessWidget {
   Widget _listRow(
     BuildContext context, {
     required TileKind kind,
+    IconData? icon,
     required String title,
     String? subtitle,
     required VoidCallback onTap,
@@ -335,7 +352,7 @@ class BlockNodeTile extends StatelessWidget {
               ),
             ),
             child: ListTile(
-              leading: TileBadge(kind: kind, open: highlight == 2),
+              leading: TileBadge(kind: kind, icon: icon, open: highlight == 2),
               title: Text(
                 title.isEmpty ? AppLocalizations.of(context).untitled : title,
                 style: theme.textTheme.bodyLarge?.copyWith(
@@ -405,6 +422,8 @@ class BlockNodeTile extends StatelessWidget {
         return _buildImage(context);
       case BlockType.document:
         return _buildDocument(context);
+      case BlockType.file:
+        return _buildFile(context);
       default:
         return const SizedBox.shrink();
     }
@@ -676,6 +695,56 @@ class BlockNodeTile extends StatelessWidget {
       dragging: tile,
       title: fileName,
       icon: Icons.picture_as_pdf_outlined,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // File (FR-9.12)
+  // ---------------------------------------------------------------------------
+
+  Widget _buildFile(BuildContext context) {
+    final reference = node.blockContent.content ?? '';
+    final name = FileAttachment.nameOf(reference);
+    final icon = FileAttachment.iconOf(name);
+    return AttachmentPresence(
+      reference: reference,
+      builder: (context, state) {
+        final l10n = AppLocalizations.of(context);
+        final here = state == AttachmentState.here;
+        void open() {
+          if (here) FileAttachment.open(context, reference);
+        }
+
+        final tile =
+            isGridView
+                ? _gridCard(
+                  context,
+                  kind: TileKind.file,
+                  icon: icon,
+                  title: name,
+                  subtitle: _date(context),
+                  onTap: open,
+                )
+                : _listRow(
+                  context,
+                  kind: TileKind.file,
+                  icon: icon,
+                  title: name,
+                  subtitle: switch (state) {
+                    AttachmentState.waiting => l10n.attachmentWaitingForSync,
+                    AttachmentState.missing => l10n.attachmentMissing,
+                    AttachmentState.here => l10n.tapToOpen,
+                  },
+                  onTap: open,
+                );
+        return _draggable(
+          context,
+          child: tile,
+          dragging: tile,
+          title: name,
+          icon: icon,
+        );
+      },
     );
   }
 

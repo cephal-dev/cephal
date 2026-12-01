@@ -22,6 +22,7 @@ Widget _fab({required Map<String, int> taps}) => MaterialApp(
         onFromTemplate: () {},
         onPickImage: () {},
         onPickPdf: () {},
+        onPickFile: () {},
       ),
     ),
   ),

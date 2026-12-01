@@ -7,6 +7,7 @@ import 'package:Cephal/components/version_history_page.dart';
 import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
+import 'package:Cephal/editor/widgets/file_drop_area.dart';
 import 'package:Cephal/editor/widgets/find_replace_bar.dart';
 import 'package:Cephal/editor/widgets/refactoring_dialogs.dart';
 import 'package:Cephal/models/block.dart';
@@ -375,8 +376,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
         // An image or PDF a save put in the trash, brought back by an undo
         // (FR-3.6): it leaves the trash, its file stays with it.
         if (!baseline.containsKey(childNode.id) &&
-            (childNode.type == BlockType.image ||
-                childNode.type == BlockType.document)) {
+            childNode.type.isAttachment) {
           await TrashService.instance.forgetBlockIn(txn, childNode.id);
         }
         final childBlock = childNode.toBlock(parentId: widget.node.id);
@@ -402,7 +402,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
           whereArgs: [id],
         );
         final name = type.isEmpty ? null : type.first['type'];
-        if (name == BlockType.image.name || name == BlockType.document.name) {
+        if (attachmentTypes.any((t) => t.name == name)) {
           await TrashService.instance.moveToTrashIn(txn, id);
           continue;
         }
@@ -1224,6 +1224,11 @@ class _EditorState extends State<Editor> implements OpenEditor {
         onEdited: _onEdited,
         autofocus: widget.node.blockContent.content == null,
       ),
+    );
+    // Files dropped from the desktop are attached to the note (FR-9.12).
+    editorArea = FileDropArea(
+      onFiles: (paths) => _editorKey.currentState?.insertFiles(paths),
+      child: editorArea,
     );
     if (_focusMode) {
       // A comfortable line length, in the middle of the screen.

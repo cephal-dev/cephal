@@ -107,7 +107,15 @@ class SlashCommand {
       Icons.picture_as_pdf_outlined,
       BlockType.document,
       isMedia: true,
-      keywords: ['document', 'file'],
+      keywords: ['document'],
+    ),
+    SlashCommand(
+      (l) => l.slashFile,
+      (l) => l.slashFileHint,
+      Icons.attach_file,
+      BlockType.file,
+      isMedia: true,
+      keywords: ['file', 'attachment', 'fichier', 'joindre'],
     ),
   ];
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/utils/block_parser.dart';
+import 'package:Cephal/utils/file_kinds.dart';
 
 /// One block read from Markdown.
 class ParsedBlock {
@@ -9,12 +10,12 @@ class ParsedBlock {
 
   final BlockType type;
 
-  /// The text of the block. For an [BlockType.image] or [BlockType.document]
-  /// it is the path or URL written in the link, with `%20`-style escapes
-  /// decoded.
+  /// The text of the block. For an [BlockType.image], [BlockType.document] or
+  /// [BlockType.file] it is the path or URL written in the link, with
+  /// `%20`-style escapes decoded.
   final String text;
 
-  /// The Markdown line the block was read from (set for images and PDFs, so
+  /// The Markdown line the block was read from (set for images, PDFs and files, so
   /// that a file that cannot be found is kept as text instead of lost).
   final String? raw;
 
@@ -114,12 +115,12 @@ class ParsedMarkdown {
 
   /// The blocks to insert when this text is pasted into a note: the document's
   /// own blocks (a front matter is not shown), then the tags it declares that
-  /// the text does not hold. An image or PDF is kept as the Markdown line it
+  /// the text does not hold. An image, PDF or file is kept as the Markdown line it
   /// was, because a pasted path cannot be resolved to a file.
   List<ParsedBlock> get pasteBlocks {
     final body = [
       for (final b in blocks)
-        b.type == BlockType.image || b.type == BlockType.document
+        b.type.isAttachment
             ? ParsedBlock(BlockType.paragraph, b.raw ?? b.text)
             : b,
     ];
@@ -181,16 +182,6 @@ class ParsedMarkdown {
 
 class MarkdownParser {
   MarkdownParser._();
-
-  static const _imageExtensions = {
-    'png',
-    'jpg',
-    'jpeg',
-    'gif',
-    'webp',
-    'bmp',
-    'heic',
-  };
 
   static final _fence = RegExp(r'^(\s*)(`{3,}|~{3,})(.*)$');
   static final _rule = RegExp(r'^\s{0,3}([-*_])(?:\s*\1){2,}\s*$');
@@ -373,14 +364,27 @@ class MarkdownParser {
     final BlockType? type;
     if (extension == 'pdf') {
       type = BlockType.document;
-    } else if (image != null && _imageExtensions.contains(extension)) {
+    } else if (image != null && FileKinds.imageExtensions.contains(extension)) {
       type = BlockType.image;
+    } else if (link != null && _isLocalFile(path, extension)) {
+      // Any other file next to the note (FR-9.12); a link to another note
+      // or to a web page stays text.
+      type = BlockType.file;
     } else {
       type = null;
     }
     if (type == null) return null;
     return ParsedBlock(type, path, raw: line.trim(), alt: m.group(1));
   }
+
+  static const _notFiles = {'md', 'markdown', 'html', 'htm'};
+
+  static bool _isLocalFile(String path, String extension) =>
+      extension.isNotEmpty &&
+      !_notFiles.contains(extension) &&
+      !path.contains('://') &&
+      !path.startsWith('mailto:') &&
+      !path.startsWith('#');
 
   static String _decode(String target) {
     try {

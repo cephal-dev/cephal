@@ -257,7 +257,10 @@ class SampleContent {
       ),
       (
         BlockType.heading2,
-        t('Web links, images and PDFs', 'Liens web, images et PDF'),
+        t(
+          'Web links, images, PDFs and files',
+          'Liens web, images, PDF et fichiers',
+        ),
       ),
       (
         BlockType.paragraph,
@@ -265,11 +268,17 @@ class SampleContent {
           'Paste a web address alone in a block and it becomes a bookmark with '
               'a preview. Images and PDFs are copied into the app, and the text '
               'they contain is read in the background so that search can find '
-              'it.',
+              'it. Any other file can be attached too, with "File" in the slash '
+              'menu or by dropping it on the note on a computer: a tap opens it '
+              'with its usual app, and the download button saves a copy.',
           'Colle une adresse web seule dans un bloc et elle devient un '
               'favori avec un aperçu. Les images et les PDF sont copiés dans '
               'l\'application, et le texte qu\'ils contiennent est lu en '
-              'arrière-plan pour que la recherche le trouve.',
+              'arrière-plan pour que la recherche le trouve. Tu peux aussi '
+              'joindre n\'importe quel autre fichier, avec « Fichier » dans le '
+              'menu slash ou en le déposant sur la note sur ordinateur : un '
+              'appui l\'ouvre avec son app habituelle, et le bouton de '
+              'téléchargement en enregistre une copie.',
         ),
       ),
       (BlockType.heading2, t('Search', 'Recherche')),
