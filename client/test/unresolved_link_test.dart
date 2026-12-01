@@ -1,7 +1,8 @@
+import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/controllers/custom_text_controller.dart';
 import 'package:Cephal/editor/formatters/header.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -15,7 +16,7 @@ void main() {
     late TextSpan span;
     await tester.pumpWidget(
       MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
 
         home: Builder(

@@ -1,6 +1,6 @@
 import 'package:Cephal/models/block.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// The kind of a block beyond headings and bullets: quote, code, numbered item

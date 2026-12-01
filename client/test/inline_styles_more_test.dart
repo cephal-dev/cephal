@@ -3,7 +3,7 @@ import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/formatters/paste.dart';
 import 'package:Cephal/semantic/semantic_text.dart';
 import 'package:Cephal/utils/inline_styles.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Strikethrough, highlight and named links (FR-3.26).

@@ -10,7 +10,7 @@ import 'package:Cephal/models/block_node.dart';
 
 import 'package:any_link_preview/any_link_preview.dart';
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';

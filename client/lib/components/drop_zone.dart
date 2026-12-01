@@ -1,7 +1,7 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block_node.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DropZone extends StatelessWidget {
   final List<BlockNode> nodes;

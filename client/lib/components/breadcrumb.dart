@@ -3,7 +3,7 @@ import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block_node.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The path of the folder being shown, from the root (home icon) to the
 /// folder itself. A long path keeps the root and the last two folders and

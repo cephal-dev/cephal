@@ -5,7 +5,7 @@ import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What an editor shown in a pane asks of the page holding it (FR-4.12).
 abstract interface class PaneHost {

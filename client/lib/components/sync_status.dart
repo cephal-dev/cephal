@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:Cephal/components/sync_devices_page.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 /// How a [SyncStatus] reads on the home screen (FR-12.7).

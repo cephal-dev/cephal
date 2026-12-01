@@ -1,4 +1,5 @@
 import 'package:Cephal/components/template_picker.dart';
+import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -6,7 +7,7 @@ import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/task_service.dart';
 import 'package:Cephal/services/template_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -325,7 +326,7 @@ void main() {
       return () async {
         await tester.pumpWidget(
           MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Builder(
               builder:

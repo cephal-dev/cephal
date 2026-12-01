@@ -2,7 +2,7 @@ import 'package:Cephal/components/attachment_presence.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/services/attachment_store.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'dart:io';
 

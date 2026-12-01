@@ -1,4 +1,5 @@
 import 'package:Cephal/components/tasks_page.dart';
+import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -7,7 +8,7 @@ import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/task_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/trash_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -241,7 +242,7 @@ void main() {
     final opened = <String>[];
 
     Widget app() => MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: TasksPage(navigationService: nav),
     );

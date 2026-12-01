@@ -1,7 +1,7 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_content.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BlockTile extends StatelessWidget {
   final Block block;

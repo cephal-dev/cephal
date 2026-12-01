@@ -6,7 +6,7 @@ import 'package:Cephal/models/referenced_block.dart';
 import 'package:Cephal/services/block_text_events.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// A block whose whole text is `((block-id))`, shown as the content of the

@@ -4,7 +4,7 @@ import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/services/attachment_store.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget buildDocument(EditorBlock editorBlock, BuildContext context) {
   final path = editorBlock.node.blockContent.content;

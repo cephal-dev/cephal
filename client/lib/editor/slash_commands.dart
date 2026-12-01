@@ -1,7 +1,7 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One entry of the `/` menu (FR-3.16).
 class SlashCommand {

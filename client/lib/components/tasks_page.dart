@@ -4,7 +4,7 @@ import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/task_service.dart';
 import 'package:Cephal/utils/task_due.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 /// The open to-do items of every note, grouped by note (FR-3.21).

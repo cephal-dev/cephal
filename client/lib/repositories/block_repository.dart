@@ -5,7 +5,7 @@ import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 
 /// Repository for block-related database operations.

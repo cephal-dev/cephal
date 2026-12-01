@@ -1,6 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/pin_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The pinned notes and folders (FR-4.10): a row at the top of the home
 /// screen, whatever folder is shown. Dragging an item changes its place; its

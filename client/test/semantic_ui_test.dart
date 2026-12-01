@@ -4,13 +4,14 @@ import 'package:Cephal/components/related_notes_panel.dart';
 import 'package:Cephal/components/search_results.dart';
 import 'package:Cephal/components/semantic_settings.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
+import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/hybrid_search.dart';
 import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/database/block_database.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -18,7 +19,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'semantic_index_test.dart' show BagOfWords;
 
 Widget _app(Widget child) => MaterialApp(
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   locale: const Locale('en'),
   home: Scaffold(body: child),

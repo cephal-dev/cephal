@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:Cephal/graph/graph_model.dart';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The graph drawn by the app (FR-8.5): pan with a drag, zoom with a pinch or
 /// the mouse wheel, tap a node to select it (FR-8.3). A new layout moves the

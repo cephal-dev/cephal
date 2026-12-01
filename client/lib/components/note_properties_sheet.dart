@@ -3,7 +3,7 @@ import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:Cephal/utils/text_stats.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The property panel of a note (FR-2.9): its aliases (FR-6.8) and the
 /// key / value properties the user gave it. Every change is saved at once.

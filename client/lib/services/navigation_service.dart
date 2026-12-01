@@ -14,7 +14,7 @@ import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/utils/one_at_a_time.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class NavigationService {
   final HomeStateManager stateManager;

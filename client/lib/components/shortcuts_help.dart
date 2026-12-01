@@ -2,7 +2,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/global_capture.dart';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The keyboard shortcuts (FR-3.19), from the settings menu or Ctrl/Cmd+/.
 class ShortcutsHelp extends StatelessWidget {

@@ -1,3 +1,4 @@
+import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'dart:io';
 
@@ -9,7 +10,7 @@ import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -39,7 +40,7 @@ BlockNode _note(List<(BlockType, String)> blocks, {String id = 'n1'}) =>
 Future<void> _pumpEditor(WidgetTester tester, BlockNode note) async {
   await tester.pumpWidget(
     MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(body: RichTextEditor(node: note)),
     ),
@@ -500,7 +501,7 @@ Future<void> _back(WidgetTester tester) async {
 Future<void> _openRoute(WidgetTester tester, BlockNode node) async {
   await tester.pumpWidget(
     MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
 
       home: Builder(

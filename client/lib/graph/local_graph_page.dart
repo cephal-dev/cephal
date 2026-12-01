@@ -8,7 +8,7 @@ import 'package:Cephal/graph/graph_view.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/database/block_database.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The local graph (FR-8.1): a note and the notes it links to or that link
 /// to it, one or two levels out, with its tags. Selecting a node can open

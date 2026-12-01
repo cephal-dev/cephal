@@ -1,6 +1,6 @@
 import 'package:Cephal/services/database/tag_database.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Autocomplete overlay shown while typing `#` in a block (FR-6.1).
 /// Lists existing tags starting with [query]; selecting one completes it.

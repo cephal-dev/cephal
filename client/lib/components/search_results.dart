@@ -4,7 +4,7 @@ import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/components/search_result_tile.dart';
 import 'package:Cephal/services/hybrid_search.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The search results: the keyword hits, one per block, or, with semantic
 /// search on, one list of notes found by their words, their meaning or both

@@ -11,7 +11,7 @@ import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/navigation_service.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// How far back the global graph looks (FR-8.2).
 enum GraphTimeRange {

@@ -1,7 +1,7 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/expendable_fab.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CephalFab extends StatelessWidget {
   final bool isVisible;

@@ -9,7 +9,7 @@ import 'package:Cephal/editor/formatters/paste.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/utils/block_parser.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// A block that can be edited in the rich text editor.

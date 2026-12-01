@@ -6,7 +6,7 @@ import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/template_service.dart';
 import 'package:Cephal/utils/task_due.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A notification to show at a given time (FR-3.22).

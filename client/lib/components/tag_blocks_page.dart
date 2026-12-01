@@ -3,7 +3,7 @@ import 'package:Cephal/models/tag.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/navigation_service.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The page of a tag (FR-6.4): notes and blocks that carry it or a nested tag,
 /// grouped by note. Tapping an entry opens its note.

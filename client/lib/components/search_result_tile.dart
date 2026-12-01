@@ -1,7 +1,7 @@
 import 'package:Cephal/components/open_beside_menu.dart';
 import 'package:Cephal/models/search_result.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A widget that displays a single search result item.
 class SearchResultTile extends StatelessWidget {

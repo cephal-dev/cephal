@@ -1,7 +1,7 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A note found by meaning, with why (FR-7.12): its closest passage and how
 /// close it is, as a figure and a small bar.
