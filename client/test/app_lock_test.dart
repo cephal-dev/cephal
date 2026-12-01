@@ -2,9 +2,10 @@ import 'dart:convert';
 
 import 'package:Cephal/components/app_lock_gate.dart';
 import 'package:Cephal/components/app_lock_settings.dart';
+import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/app_lock_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -185,7 +186,7 @@ void main() {
         ChangeNotifierProvider.value(
           value: lock,
           child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => AppLockGate(child: child!),
             home: home,

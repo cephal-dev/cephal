@@ -1,5 +1,5 @@
 import 'package:Cephal/models/property_filter.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Tags matching the `#word` being typed in the search bar (FR-6.5), and
 /// property filters for the `key:value` being typed (FR-2.9). Renders

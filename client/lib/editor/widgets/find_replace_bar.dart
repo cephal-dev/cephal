@@ -1,7 +1,7 @@
 import 'package:Cephal/editor/find_replace.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// The find and replace bar of the open note (FR-3.23): searches as the user

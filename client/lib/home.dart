@@ -38,7 +38,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:share_handler/share_handler.dart';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:quick_actions/quick_actions.dart';

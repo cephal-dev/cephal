@@ -19,7 +19,7 @@ import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

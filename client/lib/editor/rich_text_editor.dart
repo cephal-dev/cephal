@@ -37,7 +37,7 @@ import 'package:Cephal/services/factories/id_factory.dart';
 import 'dart:async';
 
 import 'package:Cephal/editor/note_panes.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 class RichTextEditor extends StatefulWidget {

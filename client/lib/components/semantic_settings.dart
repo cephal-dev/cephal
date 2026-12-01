@@ -2,7 +2,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The semantic search settings (FR-7.8, FR-7.13): on or off, the model
 /// download (asked first, with its size), and how far the index is.

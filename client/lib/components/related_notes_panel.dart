@@ -2,7 +2,7 @@ import 'package:Cephal/components/semantic_match_tile.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The notes closest in meaning to [noteId] (FR-7.10), each with its closest
 /// passage and how close (FR-7.12). Folded like the backlinks, and hidden

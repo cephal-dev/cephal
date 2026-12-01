@@ -5,7 +5,7 @@ import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// All tags with their usage (FR-6.4). Nested tags are shown as a tree.
 /// Each tag can be renamed or deleted everywhere (FR-6.6).

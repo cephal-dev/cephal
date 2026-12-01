@@ -3,7 +3,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/trash_service.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 /// The trash (FR-2.13): what was deleted in the last 30 days, with a way to

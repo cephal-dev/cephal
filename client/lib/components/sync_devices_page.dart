@@ -6,7 +6,7 @@ import 'package:Cephal/sync/net/device_name.dart';
 import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 /// The devices of the sync (FR-12.1, FR-12.2, FR-12.7): this device, the

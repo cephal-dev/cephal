@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:Cephal/components/auto_backup_settings.dart';
+import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
 import 'package:Cephal/services/backup_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
@@ -381,7 +382,7 @@ void main() {
         ChangeNotifierProvider<AutoBackupService>.value(
           value: s,
           child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(body: child),
           ),

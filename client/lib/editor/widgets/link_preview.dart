@@ -9,7 +9,7 @@ import 'package:Cephal/services/note_sections.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/utils/inline_styles.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// What a preview shows (FR-5.16): a note found by its title (a `[[link]]`,

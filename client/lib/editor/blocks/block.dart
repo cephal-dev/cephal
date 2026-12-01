@@ -7,7 +7,7 @@ import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/widgets/transclusion_card.dart';
 import 'package:Cephal/models/block.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget buildBlock(EditorBlock editorBlock, BuildContext context) {
   final body = _buildBody(editorBlock, context);

@@ -1,6 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/property_filter.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Search field where tag filters (FR-6.5) and property filters (FR-2.9)
 /// sit as removable chips in front of the text. Typing `#` suggests tags and

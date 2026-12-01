@@ -3,3 +3,7 @@ template-arb-file: app_en.arb
 output-localization-file: app_localizations.dart
 output-class: AppLocalizations
 nullable-getter: false
+# Flutter 3.50's generator still imports flutter_localizations, deprecated in
+# favour of material_ui and cupertino_ui; the app uses appLocalizationsDelegates
+# (lib/l10n/app_delegates.dart) instead of the generated list.
+header: "// ignore_for_file: deprecated_member_use"

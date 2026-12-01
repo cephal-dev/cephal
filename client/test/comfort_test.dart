@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:Cephal/components/note_properties_sheet.dart';
 import 'package:Cephal/components/pinned_section.dart';
+import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/daily_note_service.dart';
@@ -17,7 +18,7 @@ import 'package:Cephal/services/markdown_importer.dart';
 import 'package:Cephal/services/pin_service.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/utils/markdown_parser.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -170,7 +171,7 @@ void main() {
       ];
       await tester.pumpWidget(
         MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: PinnedSection(
@@ -393,7 +394,7 @@ void main() {
       });
       await tester.pumpWidget(
         MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: const Scaffold(body: NotePropertiesSheet(noteId: 'n')),
         ),

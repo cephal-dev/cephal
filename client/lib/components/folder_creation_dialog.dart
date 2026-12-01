@@ -5,7 +5,7 @@ import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A dialog for creating new folders.
 class FolderCreationDialog extends StatefulWidget {

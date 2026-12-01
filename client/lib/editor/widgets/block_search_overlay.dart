@@ -2,7 +2,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Autocomplete overlay shown when the user types `((` in a block (FR-5.10).
 /// Lists the blocks matching the text typed after it; selecting one inserts

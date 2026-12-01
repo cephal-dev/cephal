@@ -3,7 +3,7 @@ import 'package:Cephal/components/semantic_match_tile.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/hybrid_search.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One note of the hybrid search: its title, the passage that explains it
 /// (the block whose words matched, else the closest one in meaning), and how

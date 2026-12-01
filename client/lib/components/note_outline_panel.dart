@@ -1,6 +1,6 @@
 import 'package:Cephal/editor/note_outline.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The outline of a note (FR-4.13): its headings, indented by level, the one
 /// being read highlighted. A side panel on wide windows, a sheet on phones.

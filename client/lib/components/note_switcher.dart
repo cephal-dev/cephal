@@ -2,7 +2,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/note_aliases.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 

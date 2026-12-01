@@ -2,7 +2,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/note_link_suggestion.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The questions a refactoring asks (FR-10.1 to FR-10.4).
 class RefactoringDialogs {

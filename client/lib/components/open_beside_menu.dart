@@ -1,6 +1,6 @@
 import 'package:Cephal/editor/note_panes.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A right click on [child] offers "Open" and "Open beside" (FR-4.12), on
 /// windows wide enough for two notes. [onOpenBeside] null: no menu.

@@ -1,7 +1,7 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block_node.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The block being dragged in the editor, told by the list when a drag
 /// starts and ends. When a drop lands on another note, [consumed] tells the

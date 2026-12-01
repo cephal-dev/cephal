@@ -9,7 +9,7 @@ import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/note_sections.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Autocomplete overlay shown when the user types [[ in a block.
 /// Displays matching notes; selecting one inserts [[Note Title]]. Typing `#`

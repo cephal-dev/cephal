@@ -1,6 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/spell/spell_checker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The spell check settings (FR-3.25): on or off, the languages checked
 /// together, and the words of the personal dictionary.

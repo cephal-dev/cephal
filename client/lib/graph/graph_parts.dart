@@ -4,7 +4,7 @@ import 'package:Cephal/graph/force_layout.dart';
 import 'package:Cephal/graph/graph_model.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Computes a layout; [ForceLayout.compute] in the app, [ForceLayout.run]
 /// wrapped in a future in tests.

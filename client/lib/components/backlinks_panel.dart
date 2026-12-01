@@ -4,7 +4,7 @@ import 'package:Cephal/models/backlink.dart';
 import 'package:Cephal/services/database/link_database.dart';
 
 import 'package:Cephal/components/open_beside_menu.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Collapsible lists, hidden when empty, of the blocks in other notes that
 /// link to [noteId] (FR-5.8) and of those that mention its [noteTitle] without

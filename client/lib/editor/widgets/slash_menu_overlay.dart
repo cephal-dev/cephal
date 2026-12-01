@@ -1,7 +1,7 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/slash_commands.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The `/` menu (FR-3.16): block types to switch to, and image / PDF to
 /// insert. The editor owns the selection so the arrow keys and Enter, which
