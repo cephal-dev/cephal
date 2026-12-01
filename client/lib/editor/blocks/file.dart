@@ -3,7 +3,7 @@ import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A file block (FR-9.12): the icon of its kind, its name and size; a tap
 /// opens it with the system's app, a button saves a copy elsewhere.
