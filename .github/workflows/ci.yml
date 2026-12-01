@@ -19,9 +19,9 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          # The Flutter of the development machines: the locked nativeapi
-          # (FR-9.9) does not build on 3.50, whose versions need newer ones.
-          flutter-version: 3.47.2
+          # The Flutter of the development machines, which the lock file is
+          # built for (nativeapi of FR-9.9 follows the Flutter version).
+          flutter-version: 3.50.1
           cache: true
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
