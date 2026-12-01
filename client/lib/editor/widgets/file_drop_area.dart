@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:Cephal/l10n/app_localizations.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Files dropped on a note from the desktop are attached to it (FR-9.12):
 /// [onFiles] gets their paths. While files are dragged over, the note is
