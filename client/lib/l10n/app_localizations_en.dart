@@ -1817,4 +1817,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutGlobalCapture => 'New note from any app';
+
+  @override
+  String get addFile => 'Add file';
+
+  @override
+  String get slashFile => 'File';
+
+  @override
+  String get slashFileHint => 'Attach any file';
+
+  @override
+  String get decimalSeparator => '.';
+
+  @override
+  String sizeBytes(int count) {
+    return '$count B';
+  }
+
+  @override
+  String sizeKilobytes(String size) {
+    return '$size KB';
+  }
+
+  @override
+  String sizeMegabytes(String size) {
+    return '$size MB';
+  }
+
+  @override
+  String sizeGigabytes(String size) {
+    return '$size GB';
+  }
+
+  @override
+  String get fileOpen => 'Open';
+
+  @override
+  String get fileOpenFailed => 'No app could open this file';
+
+  @override
+  String get fileSaveCopy => 'Save a copy';
+
+  @override
+  String fileSaved(String name) {
+    return '$name saved';
+  }
+
+  @override
+  String get fileSaveFailed => 'The copy could not be saved';
+
+  @override
+  String get fileLargeTitle => 'Add a large file?';
+
+  @override
+  String fileLargeBody(String name, String size) {
+    return '$name is $size. It will be copied into Cephal, into its backups and onto every synced device.';
+  }
+
+  @override
+  String get fileLargeAdd => 'Add';
+
+  @override
+  String get fileDropHere => 'Drop to attach to this note';
+
+  @override
+  String get attachmentMissing => 'File not found';
 }

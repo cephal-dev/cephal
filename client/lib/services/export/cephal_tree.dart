@@ -126,10 +126,7 @@ class CephalTree {
         // A media block is searched through its extracted text, not its
         // file reference (same rule as BlockContentDatabase).
         final type = _type(raw['type']);
-        final searchable =
-            (type == BlockType.image || type == BlockType.document)
-                ? '${extracted ?? ''}'
-                : content;
+        final searchable = type.isAttachment ? '${extracted ?? ''}' : content;
         batch.rawInsert(
           'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
           [searchable, id],

@@ -18,7 +18,7 @@ class HybridResultTile extends StatelessWidget {
   final HybridResult result;
   final VoidCallback onTap;
 
-  static const _titleTypes = {'note', 'folder', 'image', 'document'};
+  static const _titleTypes = {'note', 'folder', 'image', 'document', 'file'};
 
   @override
   Widget build(BuildContext context) {

@@ -265,7 +265,7 @@ void main() {
     });
 
     test(
-      'images and PDFs become media blocks, other files are skipped',
+      'images and PDFs become media blocks, other files file blocks',
       () async {
         final image = await _file('a.png');
         final pdf = await _file('b.pdf');
@@ -285,11 +285,12 @@ void main() {
           ),
         );
 
-        expect((result.files, result.skipped, result.saved), (2, 1, 2));
+        expect((result.files, result.skipped, result.saved), (3, 0, 3));
         final inbox = await capture.ensureInbox();
         expect((await _children(inbox)).map((c) => c['type']), [
           'image',
           'document',
+          'file',
         ]);
       },
     );

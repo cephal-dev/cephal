@@ -279,6 +279,7 @@ class _PreviewBlock extends StatelessWidget {
       ),
       BlockType.image => line('🖼  ', '', body),
       BlockType.document => line('📄  ', '', body),
+      BlockType.file => line('📎  ', block.text.split('/').last, body),
       BlockType.webbookmark => line('🔗  ', block.text, body),
       _ => line('', text, body),
     };

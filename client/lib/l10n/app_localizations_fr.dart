@@ -1827,4 +1827,70 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get shortcutGlobalCapture =>
       'Nouvelle note depuis n\'importe quelle app';
+
+  @override
+  String get addFile => 'Ajouter un fichier';
+
+  @override
+  String get slashFile => 'Fichier';
+
+  @override
+  String get slashFileHint => 'Joindre n\'importe quel fichier';
+
+  @override
+  String get decimalSeparator => ',';
+
+  @override
+  String sizeBytes(int count) {
+    return '$count o';
+  }
+
+  @override
+  String sizeKilobytes(String size) {
+    return '$size Ko';
+  }
+
+  @override
+  String sizeMegabytes(String size) {
+    return '$size Mo';
+  }
+
+  @override
+  String sizeGigabytes(String size) {
+    return '$size Go';
+  }
+
+  @override
+  String get fileOpen => 'Ouvrir';
+
+  @override
+  String get fileOpenFailed => 'Aucune app n\'a pu ouvrir ce fichier';
+
+  @override
+  String get fileSaveCopy => 'Enregistrer une copie';
+
+  @override
+  String fileSaved(String name) {
+    return '$name enregistré';
+  }
+
+  @override
+  String get fileSaveFailed => 'La copie n\'a pas pu être enregistrée';
+
+  @override
+  String get fileLargeTitle => 'Ajouter un gros fichier ?';
+
+  @override
+  String fileLargeBody(String name, String size) {
+    return '$name fait $size. Il sera copié dans Cephal, dans ses sauvegardes et sur chaque appareil synchronisé.';
+  }
+
+  @override
+  String get fileLargeAdd => 'Ajouter';
+
+  @override
+  String get fileDropHere => 'Dépose pour joindre à cette note';
+
+  @override
+  String get attachmentMissing => 'Fichier introuvable';
 }

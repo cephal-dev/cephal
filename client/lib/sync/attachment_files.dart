@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/attachment_store.dart';
 
 /// The size and SHA-256 of an attachment file.
@@ -39,9 +40,9 @@ class AttachmentFiles {
   /// partial file.
   static const partialFolder = '.sync_partial';
 
-  static const _media = "('image', 'document')";
+  static const _media = attachmentTypesSql;
 
-  /// The references of live image and PDF blocks whose file is not here. A
+  /// The references of live image, PDF and file blocks whose file is not here. A
   /// file whose block is deleted is not asked for.
   Future<List<String>> missing() async {
     final rows = await db.rawQuery('''

@@ -477,7 +477,7 @@ class NoteVersions {
       // Out of the note: what the version does not have.
       for (final c in current) {
         if (keep.contains(c.id)) continue;
-        if (c.type == BlockType.image || c.type == BlockType.document) {
+        if (c.type.isAttachment) {
           await TrashService.instance.moveToTrashIn(txn, c.id);
         } else {
           await BlockDatabase.instance.deleteBlock(c.id, txn: txn);

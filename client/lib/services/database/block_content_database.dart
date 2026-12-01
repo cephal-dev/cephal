@@ -71,13 +71,13 @@ class BlockContentDatabase {
 
   /// What is searchable for a block. A media block's content is a file
   /// reference, which is useless to search: index the text extracted from the
-  /// file (OCR, PDF text) instead.
+  /// file (OCR, PDF text, a file's name and plain text) instead.
   Future<String> _ftsContent(
     DatabaseExecutor db,
     Block block,
     String? content,
   ) async {
-    if (block.type != BlockType.image && block.type != BlockType.document) {
+    if (!block.type.isAttachment) {
       return content ?? '';
     }
     return await BlockPropertyDatabase.getValue(
@@ -277,8 +277,7 @@ class BlockContentDatabase {
     List<SearchResult> results,
   ) async {
     bool isMedia(SearchResult r) =>
-        r.blockType == BlockType.image.name ||
-        r.blockType == BlockType.document.name;
+        attachmentTypes.any((t) => t.name == r.blockType);
 
     final media = results.where(isMedia).toList();
     if (media.isEmpty) return results;
@@ -539,8 +538,7 @@ class BlockContentDatabase {
     final seen = <String>{};
     for (final r in ftsResults) {
       // Only notes can be linked: a file found by its text is not a note.
-      if (r.blockType == BlockType.image.name ||
-          r.blockType == BlockType.document.name) {
+      if (attachmentTypes.any((t) => t.name == r.blockType)) {
         continue;
       }
       if (excludeNoteId != null && r.noteId == excludeNoteId) continue;

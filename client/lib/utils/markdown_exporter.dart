@@ -80,7 +80,7 @@ class MarkdownExporter {
             line = '<$raw>';
           case BlockType.image:
             line = '![${_fileName(raw)}](${media(raw)})';
-          case BlockType.document:
+          case BlockType.document || BlockType.file:
             line = '[${_fileName(raw)}](${media(raw)})';
           default:
             final ref = BlockParser.wholeBlockRef(raw);

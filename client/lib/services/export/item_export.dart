@@ -113,12 +113,12 @@ imported back into Cephal (drop them on the home screen, or use
     );
   }
 
-  /// The files of the images and PDFs in [blocks] and under them.
+  /// The files of the images, PDFs and other files in [blocks] and under
+  /// them.
   static Set<String> _attachmentsOf(List<SnapshotBlock> blocks) {
     final found = <String>{};
     void walk(SnapshotBlock b) {
-      if ((b.type == BlockType.image || b.type == BlockType.document) &&
-          AttachmentStore.isManaged(b.content)) {
+      if (b.type.isAttachment && AttachmentStore.isManaged(b.content)) {
         found.add(b.content);
       }
       b.children.forEach(walk);

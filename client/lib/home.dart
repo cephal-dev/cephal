@@ -1,3 +1,5 @@
+import 'package:Cephal/components/file_attachment.dart';
+import 'package:Cephal/utils/file_kinds.dart';
 import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/services/global_capture.dart';
 import 'package:Cephal/services/template_service.dart';
@@ -149,7 +151,7 @@ class _HomePageState extends State<HomePage> {
 
   /// A search result: in a note, beside with Ctrl/Cmd or "Open beside".
   Future<void> _openResult(SearchResult result, {bool beside = false}) {
-    const notInNote = {'folder', 'document', 'image', 'webbookmark'};
+    const notInNote = {'folder', 'document', 'image', 'file', 'webbookmark'};
     if ((beside || _commandHeld) && !notInNote.contains(result.blockType)) {
       return navigationService.openBeside(
         context,
@@ -534,6 +536,19 @@ class _HomePageState extends State<HomePage> {
                   await navigationService.addMediaBlock(
                     path,
                     BlockType.document,
+                  );
+                }
+              },
+              onPickFile: () async {
+                final path = await mediaPickerService.pickFile();
+                if (path == null || !context.mounted) return;
+                final kept = await FileAttachment.confirmLarge(context, [
+                  path,
+                ]);
+                for (final file in kept) {
+                  await navigationService.addMediaBlock(
+                    file,
+                    FileKinds.blockTypeFor(file),
                   );
                 }
               },

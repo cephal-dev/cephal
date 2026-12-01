@@ -90,6 +90,7 @@ class TrashService {
     BlockType.webbookmark,
     BlockType.image,
     BlockType.document,
+    BlockType.file,
   };
 
   Future<Database> get _db => BlockDatabase.instance.database;
@@ -240,8 +241,7 @@ class TrashService {
     for (final r in rows) {
       final t = _typeOf(r['type'] as String?);
       final content = contents[r['id']] ?? '';
-      if ((t == BlockType.image || t == BlockType.document) &&
-          AttachmentStore.isManaged(content)) {
+      if (t.isAttachment && AttachmentStore.isManaged(content)) {
         await txn.insert('trash_attachment', {
           'item_id': itemId,
           'reference': content,
@@ -576,7 +576,7 @@ class TrashService {
 
   String _titleOf(BlockType type, String content) {
     final text = content.trim();
-    if (type == BlockType.image || type == BlockType.document) {
+    if (type.isAttachment) {
       return text.split('/').last;
     }
     final line = text.split('\n').first.trim();

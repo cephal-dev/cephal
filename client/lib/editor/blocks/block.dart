@@ -1,6 +1,7 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/blocks/bookmark.dart';
 import 'package:Cephal/editor/blocks/document.dart';
+import 'package:Cephal/editor/blocks/file.dart';
 import 'package:Cephal/editor/blocks/image.dart';
 import 'package:Cephal/editor/blocks/text.dart';
 import 'package:Cephal/editor/editor_block.dart';
@@ -63,6 +64,10 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
       buildDocument(editorBlock, context),
       context,
     );
+  }
+
+  if (editorBlock.node.type == BlockType.file) {
+    return buildFile(editorBlock, context);
   }
 
   if (editorBlock.node.type == BlockType.image) {

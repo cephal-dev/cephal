@@ -375,7 +375,7 @@ class BlockDatabase {
   );
 
   static const _homeTypes =
-      "'note', 'folder', 'webbookmark', 'image', 'document'";
+      "'note', 'folder', 'webbookmark', 'image', 'document', 'file'";
 
   /// The notes, folders, bookmarks, images and PDFs right inside [parentId]
   /// (null: the root), in order. One level only: the home screen shows one
@@ -417,7 +417,7 @@ class BlockDatabase {
     final db = await database;
     final result = await db.rawQuery('''
       SELECT * FROM block
-      WHERE type IN ('note', 'folder', 'webbookmark', 'image', 'document')
+      WHERE type IN ('note', 'folder', 'webbookmark', 'image', 'document', 'file')
       ORDER BY "order" ASC
     ''');
     return result.map((row) {

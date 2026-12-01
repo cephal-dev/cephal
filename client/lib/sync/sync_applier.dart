@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:Cephal/models/block.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -19,6 +20,9 @@ import 'package:Cephal/sync/sync_recorder.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
+
+/// [attachmentTypes] by name, as the rows hold them.
+final _attachmentTypeNames = {for (final t in attachmentTypes) t.name};
 
 /// Emitted after remote changes were applied: open editors and the home list
 /// reload what they show (sync design §7.5).
@@ -96,6 +100,7 @@ class SyncApplier {
     'webbookmark',
     'image',
     'document',
+    'file',
   };
 
   /// The version vector of this replica, after recording local writes.
@@ -1030,8 +1035,7 @@ class _Merge {
                   )).firstOrNull?['type']
                   as String?;
       final atHome = parentType != 'note';
-      if (type == 'image' ||
-          type == 'document' ||
+      if (_attachmentTypeNames.contains(type) ||
           (atHome && _homeTypes.contains(type))) {
         // What the user would see go: into the local trash, as a local
         // delete would put it (§9).
@@ -1408,8 +1412,7 @@ class _Merge {
         'AND block_id IN (?)',
         [
           for (final r in rows.values)
-            if (r['type'] == 'image' || r['type'] == 'document')
-              r['id'] as String,
+            if (_attachmentTypeNames.contains(r['type'])) r['id'] as String,
         ],
       ))
         r['block_id'] as String: (r['value'] as String?) ?? '',
@@ -1430,7 +1433,7 @@ class _Merge {
       }
       final text = (r['content'] as String?) ?? '';
       final searchable =
-          type == 'image' || type == 'document' ? media[id] ?? '' : text;
+          _attachmentTypeNames.contains(type) ? media[id] ?? '' : text;
       if (!_inserted.contains(id)) {
         _w.delete('block_content_fts', where: 'block_id = ?', whereArgs: [id]);
       }

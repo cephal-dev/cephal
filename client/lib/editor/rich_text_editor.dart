@@ -24,7 +24,9 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/utils/block_orders.dart';
 import 'package:Cephal/services/block_text_events.dart';
+import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/utils/file_kinds.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/media_indexer.dart';
 import 'package:Cephal/services/media_picker_service.dart';
@@ -429,6 +431,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   static bool _holdsWords(BlockType type) => switch (type) {
     BlockType.image ||
     BlockType.document ||
+    BlockType.file ||
     BlockType.webbookmark ||
     BlockType.note ||
     BlockType.folder => false,
@@ -724,8 +727,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (_filesToCheck.isEmpty) return;
     final used = {
       for (final b in editorBlocks)
-        if (b.node.type == BlockType.image || b.node.type == BlockType.document)
-          b.controller.text,
+        if (b.node.type.isAttachment) b.controller.text,
     };
     final unused = _filesToCheck.difference(used);
     _filesToCheck.clear();
@@ -1182,11 +1184,59 @@ class RichTextEditorState extends State<RichTextEditor> {
   Future<void> _insertMedia(EditorBlock after, BlockType type) async {
     final path = await MediaPickerService().pickMedia(type);
     if (path == null || !mounted) return;
-    final reference = await AttachmentStore.instance.import(path);
-    if (!mounted) return;
+    // "File" takes anything: an image or a PDF picked there is shown as one.
+    await insertFiles(
+      [path],
+      after: after,
+      type: type == BlockType.file ? null : type,
+    );
+  }
+
+  /// Copies the files at [paths] into the app and inserts a block for each
+  /// after [after] (the block in use, else the last one): an image, a PDF or
+  /// a file block (FR-9.12), unless [type] says which. A big file asks first.
+  /// Used by the `/` menu and by files dropped on the note.
+  Future<void> insertFiles(
+    List<String> paths, {
+    EditorBlock? after,
+    BlockType? type,
+  }) async {
+    final kept = await FileAttachment.confirmLarge(context, paths);
+    var anchor = after ?? _lastFocusedOrLast();
+    for (final path in kept) {
+      if (!mounted || anchor == null) return;
+      final inserted = await _insertFile(
+        anchor,
+        path,
+        type ?? FileKinds.blockTypeFor(path),
+      );
+      if (inserted != null) anchor = inserted;
+    }
+  }
+
+  EditorBlock? _lastFocusedOrLast() {
+    for (final b in editorBlocks) {
+      if (b.focusNode.hasFocus) return b;
+    }
+    return editorBlocks.isEmpty ? null : editorBlocks.last;
+  }
+
+  Future<EditorBlock?> _insertFile(
+    EditorBlock after,
+    String path,
+    BlockType type,
+  ) async {
+    final String reference;
+    try {
+      reference = await AttachmentStore.instance.import(path);
+    } catch (e) {
+      debugPrint('Adding $path failed: $e');
+      return null;
+    }
+    if (!mounted) return null;
 
     final index = editorBlocks.indexOf(after);
-    if (index == -1) return;
+    if (index == -1) return null;
 
     final id = IdFactory.generate();
     final node = BlockNode(
@@ -1241,6 +1291,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _observeSoon();
     widget.onContentChanged?.call();
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
+    return mediaBlock;
   }
 
   /// Extracts the text of the media inserted since the last save. Call it once
@@ -1715,8 +1766,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// text is only an id). Code blocks are searched.
   bool _isSearchable(EditorBlock block) {
     final type = block.node.type;
-    return type != BlockType.image &&
-        type != BlockType.document &&
+    return !type.isAttachment &&
         type != BlockType.webbookmark &&
         block.referenceId == null;
   }
@@ -2084,8 +2134,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// Blocks that hold no text field: the cursor cannot go into them.
   bool _isProtectedBlock(EditorBlock block) =>
       block.node.type == BlockType.webbookmark ||
-      block.node.type == BlockType.image ||
-      block.node.type == BlockType.document ||
+      block.node.type.isAttachment ||
       block.referenceId != null;
 
   void _focusClosestNonProtectedAbove(int index) {

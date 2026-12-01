@@ -48,6 +48,7 @@ class _TrashPageState extends State<TrashPage> {
     BlockType.note => Icons.description_outlined,
     BlockType.image => Icons.image_outlined,
     BlockType.document => Icons.picture_as_pdf_outlined,
+    BlockType.file => Icons.insert_drive_file_outlined,
     BlockType.webbookmark => Icons.link,
     _ => Icons.notes,
   };

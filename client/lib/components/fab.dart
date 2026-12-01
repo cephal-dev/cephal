@@ -10,6 +10,7 @@ class CephalFab extends StatelessWidget {
   final VoidCallback onFromTemplate;
   final VoidCallback onPickImage;
   final VoidCallback onPickPdf;
+  final VoidCallback onPickFile;
 
   const CephalFab({
     super.key,
@@ -19,6 +20,7 @@ class CephalFab extends StatelessWidget {
     required this.onFromTemplate,
     required this.onPickImage,
     required this.onPickPdf,
+    required this.onPickFile,
   });
 
   @override
@@ -26,7 +28,7 @@ class CephalFab extends StatelessWidget {
     if (!isVisible) return const SizedBox.shrink();
 
     return CephalExpandableFab(
-      distance: 100,
+      distance: 140,
       children: [
         ActionButton(
           icon: const Icon(Icons.note_add_outlined),
@@ -53,6 +55,12 @@ class CephalFab extends StatelessWidget {
           icon: const Icon(Icons.picture_as_pdf_outlined),
           onPressed: onPickPdf,
           tooltip: AppLocalizations.of(context).addPdf,
+        ),
+        ActionButton(
+          key: const ValueKey('fab-file'),
+          icon: const Icon(Icons.attach_file),
+          onPressed: onPickFile,
+          tooltip: AppLocalizations.of(context).addFile,
         ),
       ],
     );
