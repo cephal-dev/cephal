@@ -2,6 +2,7 @@ import 'package:Cephal/models/tag.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Tags (FR-6.x). A tag is attached to the **block** whose text contains it
@@ -159,8 +160,11 @@ class TagDatabase {
   /// its children, so `topic` appears even if only `topic/sub` was typed.
   static Future<List<TagUsage>> allTags(DatabaseExecutor db) async {
     final rows = await db.rawQuery('''
-      SELECT t.tag AS tag, t.block_id AS block_id, b.parent_id AS note_id
+      WITH RECURSIVE ${NoteTreeSql.blockNote('SELECT block_id FROM block_tags')}
+      SELECT t.tag AS tag, t.block_id AS block_id,
+             COALESCE(bn.note_id, b.parent_id) AS note_id
       FROM block_tags t JOIN block b ON b.id = t.block_id
+      LEFT JOIN block_note bn ON bn.block_id = b.id
     ''');
 
     final blocks = <String, Set<String>>{};
@@ -213,17 +217,18 @@ class TagDatabase {
     final wanted = tag.toLowerCase();
     final rows = await db.rawQuery(
       '''
-      SELECT DISTINCT b.id AS block_id, b.parent_id AS note_id,
+      WITH RECURSIVE ${NoteTreeSql.blockNote("SELECT block_id FROM block_tags WHERE tag = ? OR tag LIKE ? ESCAPE '\\'")}
+      SELECT DISTINCT b.id AS block_id, bn.note_id AS note_id,
              bc.content AS content, nc.content AS note_title, b."order" AS ord
       FROM block_tags t
       JOIN block b ON b.id = t.block_id
       JOIN block_content bc ON bc.block_id = b.id
-      JOIN block nb ON nb.id = b.parent_id
-      JOIN block_content nc ON nc.block_id = nb.id
-      WHERE (t.tag = ? OR t.tag LIKE ? ESCAPE '\\') AND nb.type = 'note'
+      JOIN block_note bn ON bn.block_id = b.id
+      JOIN block_content nc ON nc.block_id = bn.note_id
+      WHERE (t.tag = ? OR t.tag LIKE ? ESCAPE '\\')
       ORDER BY nc.content COLLATE NOCASE ASC, b."order" ASC
     ''',
-      [wanted, '${_escapeLike(wanted)}/%'],
+      [wanted, '${_escapeLike(wanted)}/%', wanted, '${_escapeLike(wanted)}/%'],
     );
     return [
       for (final row in rows)
@@ -251,11 +256,8 @@ class TagDatabase {
       final wanted = tag.toLowerCase();
       final rows = await db.rawQuery(
         '''
-        SELECT DISTINCT nb.id AS note_id
-        FROM block_tags t
-        JOIN block b ON b.id = t.block_id
-        JOIN block nb ON nb.id = b.parent_id
-        WHERE (t.tag = ? OR t.tag LIKE ? ESCAPE '\\') AND nb.type = 'note'
+        WITH RECURSIVE ${NoteTreeSql.blockNote("SELECT block_id FROM block_tags WHERE tag = ? OR tag LIKE ? ESCAPE '\\'")}
+        SELECT DISTINCT note_id FROM block_note
         ''',
         [wanted, '${_escapeLike(wanted)}/%'],
       );

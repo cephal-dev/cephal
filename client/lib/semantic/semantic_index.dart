@@ -7,6 +7,7 @@ import 'package:Cephal/semantic/semantic_text.dart';
 import 'package:Cephal/semantic/vectors.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -309,22 +310,25 @@ class SemanticIndex extends ChangeNotifier {
     final dirty = <String>{...?notes};
     final scope = notes?.toList() ?? const <String>[];
     final marks = List.filled(scope.length, '?').join(',');
-    // The blocks of those notes, and the blocks whose vector says they were
-    // in them: two index lookups. An `OR` of the two would read every block.
+    // The blocks of those notes at any depth (FR-3.28), walking down from
+    // them, and the blocks whose vector says they were in them. An `OR` of
+    // the two would read every block.
+    final notesOf = NoteTreeSql.blocksOfNotes(notes == null ? null : marks);
     final inScope =
         notes == null
             ? ''
-            : 'AND b.id IN (SELECT id FROM block WHERE parent_id IN ($marks) '
+            : 'AND b.id IN (SELECT block_id FROM block_note '
                 'UNION SELECT block_id FROM block_embedding '
                 'WHERE note_id IN ($marks))';
 
     // Blocks that no longer qualify (type changed, out of a note).
     final gone = await db.rawQuery(
       '''
+      WITH RECURSIVE $notesOf
       SELECT e.block_id, e.note_id FROM block_embedding e
       JOIN block b ON b.id = e.block_id
-      LEFT JOIN block n ON n.id = b.parent_id
-      WHERE (b.type NOT IN ($_types) OR n.type IS NOT 'note')
+      LEFT JOIN block_note bn ON bn.block_id = b.id
+      WHERE (b.type NOT IN ($_types) OR bn.note_id IS NULL)
       $inScope
     ''',
       [...scope, ...scope],
@@ -361,15 +365,16 @@ class SemanticIndex extends ChangeNotifier {
 
     final rows = await db.rawQuery(
       '''
-      SELECT b.id, b.parent_id AS note_id, c.content, e.hash,
+      WITH RECURSIVE $notesOf
+      SELECT b.id, bn.note_id AS note_id, c.content, e.hash,
              e.note_id AS old_note
-      FROM block b
+      FROM block_note bn
+      CROSS JOIN block b ON b.id = bn.block_id
       JOIN block_content c ON c.block_id = b.id
-      JOIN block n ON n.id = b.parent_id AND n.type = 'note'
       LEFT JOIN block_embedding e ON e.block_id = b.id
       WHERE b.type IN ($_types)
         AND (e.block_id IS NULL OR c.updated_at > e.updated_at
-             OR e.note_id <> b.parent_id)
+             OR e.note_id <> bn.note_id)
         $inScope
     ''',
       [...scope, ...scope],

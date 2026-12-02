@@ -1,5 +1,6 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/template_service.dart';
@@ -69,15 +70,16 @@ class TaskService {
     ];
     // The to-do items of templates are not tasks (FR-6.7).
     final rows = await db.rawQuery('''
-      WITH RECURSIVE ${TemplateService.templateTreeSql}
+      WITH RECURSIVE ${TemplateService.templateTreeSql},
+      ${NoteTreeSql.blockNoteWhere("b.type IN (${List.filled(types.length, '?').join(',')})")}
       SELECT b.id AS id, b.type AS type, b."order" AS ord,
-             bc.content AS text, nb.id AS note_id, nbc.content AS note_title
-      FROM block b
+             bc.content AS text, bn.note_id AS note_id,
+             nbc.content AS note_title
+      FROM block_note bn
+      CROSS JOIN block b ON b.id = bn.block_id
       JOIN block_content bc ON bc.block_id = b.id
-      JOIN block nb ON nb.id = b.parent_id AND nb.type = 'note'
-      LEFT JOIN block_content nbc ON nbc.block_id = nb.id
-      WHERE b.type IN (${List.filled(types.length, '?').join(',')})
-        AND nb.id NOT IN (SELECT id FROM template_tree)
+      LEFT JOIN block_content nbc ON nbc.block_id = bn.note_id
+      WHERE bn.note_id NOT IN (SELECT id FROM template_tree)
     ''', types);
 
     final tagsOf = <String, List<String>>{};
@@ -167,7 +169,7 @@ class TaskService {
       where: 'id = ?',
       whereArgs: [blockId],
     );
-    final noteId = rows.first['parent_id'] as String?;
+    final noteId = await BlockDatabase.noteIdOf(db, blockId);
     if (noteId != null) {
       RefactoringEvents.emit(NotesRefactored(changed: {noteId}));
     }

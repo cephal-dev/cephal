@@ -128,11 +128,20 @@ class MarkdownFiles {
     int depth = 1,
   }) {
     final title = note.content.trim();
-    final nodes = [for (final c in note.children) _node(c)];
+    // Every block at any depth, each after its parent (FR-3.28). Indenting
+    // the nested ones is the Markdown step of the nesting design (§7).
+    final blocks = <SnapshotBlock>[];
+    void walk(SnapshotBlock b) {
+      blocks.add(b);
+      b.children.forEach(walk);
+    }
+
+    note.children.forEach(walk);
+    final nodes = [for (final c in blocks) _node(c)];
 
     final refs = <String, String?>{};
     final tags = <String>{};
-    for (final child in note.children) {
+    for (final child in blocks) {
       tags.addAll(child.tags);
       for (final id in BlockParser.extractBlockRefIds(child.content)) {
         refs[id] = snapshot.byId[id]?.content;

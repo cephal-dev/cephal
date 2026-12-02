@@ -2,6 +2,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
@@ -86,14 +87,14 @@ class RefactoringService {
     await db.transaction((txn) async {
       await _requireNote(txn, targetNoteId);
       final blocks = await _movable(txn, blockIds);
-      if (blocks.any((b) => b.parentId == targetNoteId)) {
+      if (blocks.any((b) => b.noteId == targetNoteId)) {
         throw const RefactoringException(RefactoringProblem.sameNote);
       }
       before = blocks;
       await _append(txn, blocks, targetNoteId);
-      await _touch(txn, {targetNoteId, ...blocks.map((b) => b.parentId)});
+      await _touch(txn, {targetNoteId, ...blocks.map((b) => b.noteId)});
     });
-    _announce({targetNoteId, ...before.map((b) => b.parentId)});
+    _announce({targetNoteId, ...before.map((b) => b.noteId)});
     return RefactoringResult(
       newNoteId: null,
       blockCount: before.length,
@@ -127,7 +128,9 @@ class RefactoringService {
         throw const RefactoringException(RefactoringProblem.titleTaken);
       }
       final blocks = await _movable(txn, blockIds);
+      // The blocks are siblings; the note they are in gives the folder.
       final sourceId = blocks.first.parentId;
+      final sourceNote = blocks.first.noteId;
       if (blocks.any((b) => b.parentId != sourceId)) {
         throw const RefactoringException(RefactoringProblem.notANote);
       }
@@ -138,7 +141,7 @@ class RefactoringService {
             'block',
             columns: ['parent_id'],
             where: 'id = ?',
-            whereArgs: [sourceId],
+            whereArgs: [sourceNote],
           )).first;
       final folderId = source['parent_id'] as String?;
 
@@ -170,9 +173,9 @@ class RefactoringService {
       final text = '[[$wanted]]';
       await _insert(txn, link, text);
       await LinkDatabase.resyncLinks(txn, link.id, text);
-      await _touch(txn, {sourceId});
+      await _touch(txn, {sourceNote});
     });
-    _announce({before.first.parentId});
+    _announce({before.first.noteId});
     return RefactoringResult(
       newNoteId: noteId,
       blockCount: before.length,
@@ -195,7 +198,9 @@ class RefactoringService {
       whereArgs: [noteId],
       orderBy: '"order" ASC',
     );
-    final start = rows.indexWhere((r) => r['id'] == fromBlockId);
+    // A nested block splits at its top-level ancestor (nesting design §6).
+    final top = await _topLevelAncestor(db, fromBlockId, noteId);
+    final start = rows.indexWhere((r) => r['id'] == top);
     if (start == -1) {
       throw const RefactoringException(RefactoringProblem.noBlocks);
     }
@@ -223,9 +228,9 @@ class RefactoringService {
         await BlockDatabase.instance.deleteBlock(r['id'] as String, txn: txn);
       }
       await BlockDatabase.instance.deleteBlock(noteId, txn: txn);
-      await _touch(txn, {before.first.parentId});
+      await _touch(txn, {before.first.noteId});
     });
-    _announce({before.first.parentId}, deleted: {noteId});
+    _announce({before.first.noteId}, deleted: {noteId});
   }
 
   // ---------------------------------------------------------------------------
@@ -380,8 +385,32 @@ class RefactoringService {
     ];
   }
 
+  /// The top-level block of [noteId] that [blockId] is in (itself when it
+  /// is top level, FR-3.28).
+  Future<String> _topLevelAncestor(
+    DatabaseExecutor db,
+    String blockId,
+    String noteId,
+  ) async {
+    var at = blockId;
+    for (var i = 0; i < NoteTreeSql.maxDepth; i++) {
+      final rows = await db.query(
+        'block',
+        columns: ['parent_id'],
+        where: 'id = ?',
+        whereArgs: [at],
+      );
+      final parent = rows.isEmpty ? null : rows.first['parent_id'] as String?;
+      if (parent == null || parent == noteId) return at;
+      at = parent;
+    }
+    return at;
+  }
+
   /// The blocks to move, in the order they have in their note. Refuses a block
-  /// that is missing, outside a note, or the title of its note.
+  /// that is missing, outside a note, or the title of its note. A block moves
+  /// with everything nested under it (FR-3.28), so a block whose ancestor is
+  /// moved too is left where it is, inside that ancestor.
   Future<List<_Position>> _movable(
     DatabaseExecutor db,
     List<String> blockIds,
@@ -389,25 +418,68 @@ class RefactoringService {
     if (blockIds.isEmpty) {
       throw const RefactoringException(RefactoringProblem.noBlocks);
     }
+    final wanted = blockIds.toSet();
     final found = <_Position>[];
-    for (final id in blockIds.toSet()) {
+    final topOrder = <String, double>{};
+    for (final id in wanted) {
       final rows = await db.query('block', where: 'id = ?', whereArgs: [id]);
       if (rows.isEmpty) {
         throw const RefactoringException(RefactoringProblem.noBlocks);
       }
       final parentId = rows.first['parent_id'] as String?;
-      if (parentId == null) {
+      final noteId = await BlockDatabase.noteIdOf(db, id);
+      if (parentId == null || noteId == null || noteId == id) {
         throw const RefactoringException(RefactoringProblem.notANote);
       }
-      await _requireNote(db, parentId);
-      final children = await _children(db, parentId);
-      if (children.first.id == id) {
-        throw const RefactoringException(RefactoringProblem.titleBlock);
+      await _requireNote(db, noteId);
+      if (parentId == noteId) {
+        final children = await _children(db, noteId);
+        if (children.first.id == id) {
+          throw const RefactoringException(RefactoringProblem.titleBlock);
+        }
       }
-      found.add(_Position(id, parentId, rows.first['order'] as double));
+      if (await _hasAncestorIn(db, parentId, noteId, wanted)) continue;
+      found.add(
+        _Position(id, parentId, rows.first['order'] as double, noteId: noteId),
+      );
+      final top = await _topLevelAncestor(db, id, noteId);
+      final topRow = await db.query(
+        'block',
+        columns: ['order'],
+        where: 'id = ?',
+        whereArgs: [top],
+      );
+      topOrder[id] = topRow.first['order'] as double;
     }
-    found.sort((a, b) => a.order.compareTo(b.order));
+    // In the order of the note: by top-level block, then by own order.
+    found.sort((a, b) {
+      final byTop = topOrder[a.id]!.compareTo(topOrder[b.id]!);
+      return byTop != 0 ? byTop : a.order.compareTo(b.order);
+    });
     return found;
+  }
+
+  /// Whether one of the blocks from [parentId] up to [noteId] is in [ids].
+  Future<bool> _hasAncestorIn(
+    DatabaseExecutor db,
+    String parentId,
+    String noteId,
+    Set<String> ids,
+  ) async {
+    var at = parentId;
+    for (var i = 0; i < NoteTreeSql.maxDepth && at != noteId; i++) {
+      if (ids.contains(at)) return true;
+      final rows = await db.query(
+        'block',
+        columns: ['parent_id'],
+        where: 'id = ?',
+        whereArgs: [at],
+      );
+      final parent = rows.isEmpty ? null : rows.first['parent_id'] as String?;
+      if (parent == null) return false;
+      at = parent;
+    }
+    return false;
   }
 
   /// Puts [blocks] at the end of [noteId], in the order given.
@@ -450,9 +522,9 @@ class RefactoringService {
       // The notes the blocks are in now lose them.
       before = await _notesOf(txn, blocks.map((b) => b.id));
       await _put(txn, blocks);
-      await _touch(txn, blocks.map((b) => b.parentId).toSet());
+      await _touch(txn, blocks.map((b) => b.noteId).toSet());
     });
-    _announce({...before, ...blocks.map((b) => b.parentId)});
+    _announce({...before, ...blocks.map((b) => b.noteId)});
   }
 
   /// Tells the open editors which notes changed or went (see
@@ -472,14 +544,8 @@ class RefactoringService {
   ) async {
     final notes = <String>{};
     for (final id in blockIds) {
-      final rows = await db.query(
-        'block',
-        columns: ['parent_id'],
-        where: 'id = ?',
-        whereArgs: [id],
-      );
-      final parent = rows.isEmpty ? null : rows.first['parent_id'] as String?;
-      if (parent != null) notes.add(parent);
+      final note = await BlockDatabase.noteIdOf(db, id);
+      if (note != null && note != id) notes.add(note);
     }
     return notes;
   }
@@ -570,9 +636,15 @@ class RefactoringService {
 /// A block's place: its note and its order in it.
 class _Position {
   final String id;
+
+  /// The note for a top-level block, the block above for a nested one.
   final String parentId;
   final double order;
-  const _Position(this.id, this.parentId, this.order);
+
+  /// The note the block is in (FR-3.28).
+  final String noteId;
+  const _Position(this.id, this.parentId, this.order, {String? noteId})
+    : noteId = noteId ?? parentId;
 }
 
 /// What it takes to bring a merged note back.

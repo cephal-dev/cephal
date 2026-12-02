@@ -9,6 +9,7 @@ import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/task_reminders.dart';
@@ -424,6 +425,9 @@ class _Merge {
       );
     }
     await _commit();
+    // A nested block's parent is a block (FR-3.28): the note above it is
+    // what changed for open editors and the steps below.
+    _notes.addAll(await _owningNotes(_notes));
     result.changed.addAll(_notes);
     // A note's title is derived from its first block (§5.8), not synced.
     var titles = <String, (String, String)>{};
@@ -1229,6 +1233,28 @@ class _Merge {
       parents[last] = null;
       result.changed.add(last);
     }
+  }
+
+  /// The notes [ids] are in, at any depth (FR-3.28); notes and folders have
+  /// none.
+  Future<Set<String>> _owningNotes(Set<String> ids) async {
+    final out = <String>{};
+    final list = ids.toList();
+    for (var i = 0; i < list.length; i += SyncApplier._chunk) {
+      final part = list.sublist(
+        i,
+        (i + SyncApplier._chunk).clamp(0, list.length),
+      );
+      final marks = List.filled(part.length, '?').join(',');
+      for (final r in await txn.rawQuery(
+        'WITH RECURSIVE ${NoteTreeSql.blockNote(marks)} '
+        'SELECT DISTINCT note_id FROM block_note',
+        part,
+      )) {
+        out.add(r['note_id'] as String);
+      }
+    }
+    return out;
   }
 
   /// A note's title is its first child's text (§5.8). Returns the titles

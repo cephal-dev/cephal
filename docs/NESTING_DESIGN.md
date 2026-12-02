@@ -295,6 +295,18 @@ The numbers are checked by a benchmark before the editor work starts (§10, step
 
 If a target is missed, the fallback keeps the `block` table as it is: a derived, unsynced **cache table** `block_note(block_id, note_id)`, rebuilt from the tree and written in the same transactions. It would be decided then, not now.
 
+**Measured on 2026-12-02** (`docs/benchmarks/nesting.md`, 1 000 000 blocks, 36 % nested). The fallback is **not needed**:
+- opening a note, search, tag pages and the tag filter are as fast as before nesting or faster;
+- backlinks take 2 to 3 ms more;
+- the tasks view is 15 to 49 % slower on a set with 50 000 open to-dos.
+
+The common-word search and the tasks view miss their targets as they already did before nesting, which is performance work of its own (FR-15.x).
+
+Three rules came out of it, kept in `note_tree_sql.dart`:
+1. read a walk with `CROSS JOIN` from the walk's side;
+2. carry the parent's type in the upward walk instead of joining notes;
+3. never read a CTE both in a ranking and in a recursive walk (use a temporary table).
+
 ## 10. Implementation steps
 
 One PR each, in this order. Each step is usable and tested on its own:

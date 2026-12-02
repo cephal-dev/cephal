@@ -4,6 +4,7 @@ import 'package:Cephal/models/note_link_suggestion.dart';
 import 'package:Cephal/models/search_result.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 
 import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:Cephal/services/database/note_titles.dart';
@@ -317,11 +318,12 @@ class BlockContentDatabase {
   static const maxParameters = 900;
 
   /// The note a hit belongs to: a note or a folder is its own (in a folder,
-  /// its parent is the folder), a block is its parent's, a top-level image,
-  /// PDF or bookmark is its own.
+  /// its parent is the folder), a block is its note's at any depth (found by
+  /// walking up, `block_note`, FR-3.28), a top-level image, PDF or bookmark
+  /// is its own, and one in a folder is the folder's.
   static const _noteOf =
-      "(CASE WHEN b.type IN ('note', 'folder') OR b.parent_id IS NULL "
-      "THEN b.id ELSE b.parent_id END)";
+      "COALESCE(bn.note_id, CASE WHEN b.type IN ('note', 'folder') "
+      "OR b.parent_id IS NULL THEN b.id ELSE b.parent_id END)";
 
   Future<List<SearchResult>> _searchBlocksRaw(
     String query,
@@ -369,7 +371,10 @@ class BlockContentDatabase {
         return _runSearch(txn, ftsQuery, noteFilter, filterArgs);
       });
     }
-    return _runSearch(db, ftsQuery, noteFilter, filterArgs);
+    // One transaction too: `search_hits` is this search's own.
+    return db.transaction(
+      (txn) => _runSearch(txn, ftsQuery, noteFilter, filterArgs),
+    );
   }
 
   Future<List<SearchResult>> _runSearch(
@@ -379,16 +384,13 @@ class BlockContentDatabase {
     List<String> filterArgs,
   ) async {
     try {
-      // _noteOf gives the note of any block (see there). We join block_content again on that note id to fetch the note title.
-      final rows = await db.rawQuery(
-        '''
-        SELECT
-          fts.block_id                          AS block_id,
-          fts.content                           AS content,
-          b.type                                AS type,
-          $_noteOf AS note_id,
-          note_bc.content                       AS note_title,
-          bm25(block_content_fts) *
+      // The full-text matches are read once into the temporary table
+      // `search_hits` (a CTE read twice would run the full-text query twice:
+      // the recursive walk does not reuse it). Without a note filter, only
+      // the best 50 go in, and only they are walked up to their note
+      // (FR-3.28): a common word matches tens of thousands of blocks. With
+      // one, every match needs its note to be filtered.
+      const weight = '''
             CASE b.type
               WHEN 'note'      THEN 5.0
               WHEN 'heading1'  THEN 4.0
@@ -397,16 +399,44 @@ class BlockContentDatabase {
               WHEN 'listItem'  THEN 1.5
               WHEN 'numberedItem' THEN 1.5
               ELSE                  1.0
-            END                                 AS weighted_rank
-        FROM block_content_fts fts
-        JOIN block b ON b.id = fts.block_id
+            END''';
+      final filtered = noteFilter.isNotEmpty;
+      await db.execute(
+        'CREATE TEMP TABLE IF NOT EXISTS search_hits '
+        '(block_id TEXT PRIMARY KEY, content TEXT, weighted_rank REAL)',
+      );
+      await db.delete('search_hits');
+      await db.rawInsert(
+        '''
+        INSERT OR IGNORE INTO temp.search_hits
+        SELECT fts.block_id, fts.content, bm25(block_content_fts) * $weight
+        FROM block_content_fts fts CROSS JOIN block b ON b.id = fts.block_id
+        WHERE block_content_fts MATCH ?
+        ${filtered ? '' : 'ORDER BY 3 ASC LIMIT 50'}
+        ''',
+        [ftsQuery],
+      );
+      final rows = await db.rawQuery(
+        '''
+        WITH RECURSIVE
+        ${NoteTreeSql.blockNote('SELECT block_id FROM temp.search_hits')}
+        SELECT
+          r.block_id                            AS block_id,
+          r.content                             AS content,
+          b.type                                AS type,
+          $_noteOf AS note_id,
+          note_bc.content                       AS note_title,
+          r.weighted_rank                       AS weighted_rank
+        FROM temp.search_hits r
+        CROSS JOIN block b ON b.id = r.block_id
+        LEFT JOIN block_note bn ON bn.block_id = b.id
         LEFT JOIN block_content note_bc
                ON note_bc.block_id = $_noteOf
-        WHERE block_content_fts MATCH ? $noteFilter
+        WHERE 1 = 1 $noteFilter
         ORDER BY weighted_rank ASC
         LIMIT 50
         ''',
-        [ftsQuery, ...filterArgs],
+        filterArgs,
       );
 
       return rows.map((row) {
@@ -424,6 +454,7 @@ class BlockContentDatabase {
       print("FTS5 not supported");
       final rows = await db.rawQuery(
         '''
+      WITH RECURSIVE ${NoteTreeSql.blockNote('SELECT block_id FROM block_content_fts WHERE block_content_fts MATCH ?')}
       SELECT
         block_content_fts.block_id              AS block_id,
         block_content_fts.content               AS content,
@@ -442,13 +473,14 @@ class BlockContentDatabase {
         END                                     AS type_weight
       FROM block_content_fts
       JOIN block b ON b.id = block_content_fts.block_id
+      LEFT JOIN block_note bn ON bn.block_id = b.id
       LEFT JOIN block_content note_bc
             ON note_bc.block_id = $_noteOf
       WHERE block_content_fts MATCH ? $noteFilter
       ORDER BY type_weight DESC
       LIMIT 50;
         ''',
-        [ftsQuery, ...filterArgs],
+        [ftsQuery, ftsQuery, ...filterArgs],
       );
 
       return rows.map((row) {

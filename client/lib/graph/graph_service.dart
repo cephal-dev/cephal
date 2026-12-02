@@ -1,6 +1,7 @@
 import 'package:Cephal/graph/graph_model.dart';
 import 'package:Cephal/services/template_service.dart';
 
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// What the global graph keeps (FR-8.2).
@@ -67,9 +68,8 @@ class GraphService {
         await txn.rawInsert(
           '''
           INSERT OR IGNORE INTO temp.graph_note
-          SELECT nb.id FROM block_tags t
-          JOIN block b ON b.id = t.block_id
-          JOIN block nb ON nb.id = b.parent_id AND nb.type = 'note'
+          SELECT o.note FROM block_tags t
+          JOIN temp.graph_owner o ON o.block_id = t.block_id
           WHERE t.tag = ? OR t.tag LIKE ? ESCAPE '\\'
           ''',
           [centerTag, '${_escapeLike(centerTag)}/%'],
@@ -130,29 +130,31 @@ class GraphService {
       for (final tag in filter.tags) {
         final wanted = tag.toLowerCase();
         where.write('''
-          AND n.id IN (SELECT b.parent_id FROM block_tags t
-                       JOIN block b ON b.id = t.block_id
+          AND n.id IN (SELECT o.note FROM block_tags t
+                       JOIN temp.graph_owner o ON o.block_id = t.block_id
                        WHERE t.tag = ? OR t.tag LIKE ? ESCAPE '\\')
         ''');
         args.addAll([wanted, '${_escapeLike(wanted)}/%']);
       }
       final since = filter.changedSince;
+      // The notes of the blocks changed since then, at any depth (FR-3.28).
+      var changed = '';
       if (since != null) {
         // Typing changes the blocks of a note and their text, not the
         // note's own row. Plain scans: no index on the dates, but no
         // per-note subquery either.
+        changed =
+            ', ${NoteTreeSql.blockNote('SELECT id FROM block WHERE updated_at >= ? UNION SELECT block_id FROM block_content WHERE updated_at >= ?')}';
         where.write('''
           AND (n.updated_at >= ?
-            OR n.id IN (SELECT parent_id FROM block WHERE updated_at >= ?)
-            OR n.id IN (SELECT c.parent_id FROM block_content cc
-                        JOIN block c ON c.id = cc.block_id
-                        WHERE cc.updated_at >= ?))
+            OR n.id IN (SELECT note_id FROM block_note))
         ''');
         final ms = since.millisecondsSinceEpoch;
-        args.addAll([ms, ms, ms]);
+        args.insertAll(0, [ms, ms]);
+        args.add(ms);
       }
       await txn.rawInsert('''
-        WITH RECURSIVE ${TemplateService.templateTreeSql}
+        WITH RECURSIVE ${TemplateService.templateTreeSql}$changed
         INSERT INTO temp.graph_note
         SELECT n.id FROM block n
         WHERE n.type = 'note'
@@ -198,6 +200,15 @@ class GraphService {
     }
   });
 
+  /// The note of every block a graph edge can start from or point to (link
+  /// sources, reference ends, tagged blocks), at any depth (FR-3.28): read
+  /// once per graph into `graph_owner(block_id, note)`, so the steps below
+  /// join a table instead of walking the tree each time.
+  static Future<void> _fillOwners(Transaction txn) => txn.execute('''
+    WITH RECURSIVE ${NoteTreeSql.blockNote('SELECT source_block_id FROM links UNION SELECT source_block_id FROM block_references UNION SELECT target_block_id FROM block_references UNION SELECT block_id FROM block_tags')}
+    INSERT OR IGNORE INTO temp.graph_owner SELECT block_id, note_id FROM block_note
+  ''');
+
   static const _tables = [
     'graph_note',
     'graph_front',
@@ -225,11 +236,25 @@ class GraphService {
         w INTEGER NOT NULL
       )
     ''');
+    await txn.execute(
+      'CREATE TEMP TABLE IF NOT EXISTS graph_owner '
+      '(block_id TEXT PRIMARY KEY, note TEXT NOT NULL)',
+    );
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS temp.graph_owner_note ON graph_owner(note)',
+    );
     await _clear(txn);
+    await _fillOwners(txn);
   }
 
   static Future<void> _clear(Transaction txn) async {
-    for (final t in [..._tables, 'graph_edge', 'graph_degree', 'graph_tag']) {
+    for (final t in [
+      ..._tables,
+      'graph_edge',
+      'graph_degree',
+      'graph_tag',
+      'graph_owner',
+    ]) {
       await txn.execute('DELETE FROM temp.$t');
     }
   }
@@ -242,29 +267,23 @@ class GraphService {
     final steps = <String>[
       if (kinds.contains(GraphEdgeKind.link)) ...[
         '''SELECT l.target_note_id FROM temp.graph_front f
-           CROSS JOIN block sb ON sb.parent_id = f.id
-           CROSS JOIN links l ON l.source_block_id = sb.id
+           CROSS JOIN temp.graph_owner sb ON sb.note = f.id
+           CROSS JOIN links l ON l.source_block_id = sb.block_id
            CROSS JOIN block tb ON tb.id = l.target_note_id
            WHERE tb.type = 'note' ''',
-        '''SELECT sb.parent_id FROM temp.graph_front f
+        '''SELECT sb.note FROM temp.graph_front f
            CROSS JOIN links l ON l.target_note_id = f.id
-           CROSS JOIN block sb ON sb.id = l.source_block_id
-           CROSS JOIN block nb ON nb.id = sb.parent_id
-           WHERE nb.type = 'note' ''',
+           CROSS JOIN temp.graph_owner sb ON sb.block_id = l.source_block_id''',
       ],
       if (kinds.contains(GraphEdgeKind.reference)) ...[
-        '''SELECT tb.parent_id FROM temp.graph_front f
-           CROSS JOIN block sb ON sb.parent_id = f.id
-           CROSS JOIN block_references r ON r.source_block_id = sb.id
-           CROSS JOIN block tb ON tb.id = r.target_block_id
-           CROSS JOIN block tn ON tn.id = tb.parent_id
-           WHERE tn.type = 'note' ''',
-        '''SELECT sb.parent_id FROM temp.graph_front f
-           CROSS JOIN block tb ON tb.parent_id = f.id
-           CROSS JOIN block_references r ON r.target_block_id = tb.id
-           CROSS JOIN block sb ON sb.id = r.source_block_id
-           CROSS JOIN block nb ON nb.id = sb.parent_id
-           WHERE nb.type = 'note' ''',
+        '''SELECT tb.note FROM temp.graph_front f
+           CROSS JOIN temp.graph_owner sb ON sb.note = f.id
+           CROSS JOIN block_references r ON r.source_block_id = sb.block_id
+           CROSS JOIN temp.graph_owner tb ON tb.block_id = r.target_block_id''',
+        '''SELECT sb.note FROM temp.graph_front f
+           CROSS JOIN temp.graph_owner tb ON tb.note = f.id
+           CROSS JOIN block_references r ON r.target_block_id = tb.block_id
+           CROSS JOIN temp.graph_owner sb ON sb.block_id = r.source_block_id''',
       ],
     ];
     for (final sql in steps) {
@@ -297,38 +316,38 @@ class GraphService {
     if (kinds.contains(GraphEdgeKind.link)) {
       await txn.execute('''
         INSERT INTO temp.graph_edge
-        SELECT sb.parent_id, l.target_note_id, ${GraphEdgeKind.link.index},
+        SELECT sb.note, l.target_note_id, ${GraphEdgeKind.link.index},
                COUNT(*)
         FROM temp.graph_note g
-        CROSS JOIN block sb ON sb.parent_id = g.id
-        CROSS JOIN links l ON l.source_block_id = sb.id
+        CROSS JOIN temp.graph_owner sb ON sb.note = g.id
+        CROSS JOIN links l ON l.source_block_id = sb.block_id
         CROSS JOIN temp.graph_note g2 ON g2.id = l.target_note_id
-        WHERE sb.parent_id != l.target_note_id
-        GROUP BY sb.parent_id, l.target_note_id
+        WHERE sb.note != l.target_note_id
+        GROUP BY sb.note, l.target_note_id
       ''');
     }
     if (kinds.contains(GraphEdgeKind.reference)) {
       await txn.execute('''
         INSERT INTO temp.graph_edge
-        SELECT sb.parent_id, tb.parent_id, ${GraphEdgeKind.reference.index},
+        SELECT sb.note, tb.note, ${GraphEdgeKind.reference.index},
                COUNT(*)
         FROM temp.graph_note g
-        CROSS JOIN block sb ON sb.parent_id = g.id
-        CROSS JOIN block_references r ON r.source_block_id = sb.id
-        CROSS JOIN block tb ON tb.id = r.target_block_id
-        CROSS JOIN temp.graph_note g2 ON g2.id = tb.parent_id
-        WHERE sb.parent_id != tb.parent_id
-        GROUP BY sb.parent_id, tb.parent_id
+        CROSS JOIN temp.graph_owner sb ON sb.note = g.id
+        CROSS JOIN block_references r ON r.source_block_id = sb.block_id
+        CROSS JOIN temp.graph_owner tb ON tb.block_id = r.target_block_id
+        CROSS JOIN temp.graph_note g2 ON g2.id = tb.note
+        WHERE sb.note != tb.note
+        GROUP BY sb.note, tb.note
       ''');
     }
     if (kinds.contains(GraphEdgeKind.tag)) {
       // Read once into a table: the query below looks at it twice.
       await txn.execute('''
         INSERT OR IGNORE INTO temp.graph_tag
-        SELECT b.parent_id, t.tag
+        SELECT b.note, t.tag
         FROM temp.graph_note g
-        CROSS JOIN block b ON b.parent_id = g.id
-        CROSS JOIN block_tags t ON t.block_id = b.id
+        CROSS JOIN temp.graph_owner b ON b.note = g.id
+        CROSS JOIN block_tags t ON t.block_id = b.block_id
       ''');
       // A tag on one note joins nothing, unless it is the centre's.
       await txn.rawInsert(

@@ -16,6 +16,7 @@ import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
@@ -75,16 +76,25 @@ class Editor extends StatefulWidget {
 /// A block as the database had it when the editor last loaded or saved it:
 /// a save writes only the blocks that differ from it (sync design §5.7).
 class _Saved {
-  const _Saved(this.order, this.type, this.text);
+  const _Saved(this.parentId, this.order, this.type, this.text);
 
   _Saved.of(BlockNode node)
-    : this(node.order, node.type, node.blockContent.content ?? '');
+    : this(
+        node.parentId,
+        node.order,
+        node.type,
+        node.blockContent.content ?? '',
+      );
 
+  /// The note for a top-level block, the block above for a nested one
+  /// (FR-3.28): an indent alone is a change.
+  final String? parentId;
   final double order;
   final BlockType type;
   final String text;
 
   bool same(BlockNode node) =>
+      node.parentId == parentId &&
       node.order == order &&
       node.type == type &&
       (node.blockContent.content ?? '') == text;
@@ -299,6 +309,21 @@ class _EditorState extends State<Editor> implements OpenEditor {
     );
   }
 
+  /// The parent each block is saved with (FR-3.28): the block it is nested
+  /// under when that block is still in this note, the note otherwise. The
+  /// title is always a top-level block (nesting design I3).
+  void _settleParents(List<BlockNode> children) {
+    final noteId = widget.node.id;
+    final ids = {for (final c in children) c.id};
+    for (final child in children) {
+      final parent = child.parentId;
+      if (parent == null || parent == child.id || !ids.contains(parent)) {
+        child.parentId = noteId;
+      }
+    }
+    if (children.isNotEmpty) children.first.parentId = noteId;
+  }
+
   /// Persists the note and all its children in a single transaction.
   /// Blocks that were deleted during this session are removed from the DB.
   Future<void> _persistNote() async {
@@ -315,7 +340,14 @@ class _EditorState extends State<Editor> implements OpenEditor {
     }
 
     final children = widget.node.children ?? [];
-    BlockOrders.normalize(children);
+    _settleParents(children);
+    // `order` places a block among its siblings (FR-3.28): each group of
+    // siblings is kept increasing in list order on its own.
+    final siblings = <String, List<BlockNode>>{};
+    for (final child in children) {
+      (siblings[child.parentId!] ??= []).add(child);
+    }
+    siblings.values.forEach(BlockOrders.normalize);
     widget.node.blockContent.content =
         children.isNotEmpty ? children.first.blockContent.content : null;
 
@@ -379,7 +411,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
             childNode.type.isAttachment) {
           await TrashService.instance.forgetBlockIn(txn, childNode.id);
         }
-        final childBlock = childNode.toBlock(parentId: widget.node.id);
+        final childBlock = childNode.toBlock(parentId: childNode.parentId);
         await BlockDatabase.instance.upsertBlock(childBlock, txn: txn);
         await BlockContentDatabase.instance.upsertBlockContent(
           childNode.blockContent,
@@ -906,12 +938,13 @@ class _EditorState extends State<Editor> implements OpenEditor {
     final id = widget.node.id;
     final linked = await db.rawQuery(
       '''
+      WITH RECURSIVE ${NoteTreeSql.noteBlocks()},
+      ${NoteTreeSql.blockNote('SELECT source_block_id FROM links WHERE target_note_id = ?')}
       SELECT n.id AS id, bc.content AS title FROM (
-        SELECT l.target_note_id AS id FROM block b
-        JOIN links l ON l.source_block_id = b.id WHERE b.parent_id = ?
+        SELECT l.target_note_id AS id FROM note_blocks b
+        JOIN links l ON l.source_block_id = b.id
         UNION
-        SELECT b.parent_id FROM links l
-        JOIN block b ON b.id = l.source_block_id WHERE l.target_note_id = ?
+        SELECT note_id FROM block_note
       ) x
       JOIN block n ON n.id = x.id AND n.type = 'note'
       JOIN block_content bc ON bc.block_id = n.id
