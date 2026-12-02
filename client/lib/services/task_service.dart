@@ -18,6 +18,8 @@ class TaskEntry {
     required this.done,
     required this.order,
     required this.tags,
+    this.parentId,
+    this.depth = 0,
   }) : due = TaskDue.parse(text);
 
   final String blockId;
@@ -31,6 +33,11 @@ class TaskEntry {
 
   /// Tags written in the item, lowercase, without `#`.
   final List<String> tags;
+
+  /// The block it is nested under (FR-3.28), and how deep it is shown: a
+  /// sub-task is listed under its parent task when that one is listed too.
+  final String? parentId;
+  final int depth;
   final TaskDue? due;
 
   /// The text without its `@date`, for a list that shows the date apart.
@@ -73,6 +80,7 @@ class TaskService {
       WITH RECURSIVE ${TemplateService.templateTreeSql},
       ${NoteTreeSql.blockNoteWhere("b.type IN (${List.filled(types.length, '?').join(',')})")}
       SELECT b.id AS id, b.type AS type, b."order" AS ord,
+             b.parent_id AS parent_id,
              bc.content AS text, bn.note_id AS note_id,
              nbc.content AS note_title
       FROM block_note bn
@@ -108,6 +116,7 @@ class TaskService {
           done: r['type'] == BlockType.todoDone.name,
           order: (r['ord'] as num).toDouble(),
           tags: tags,
+          parentId: r['parent_id'] as String?,
         ),
       );
     }
@@ -129,11 +138,58 @@ class TaskService {
       });
     }
     final groups = [
-      for (final e in byNote.entries) TaskGroup(e.key, titles[e.key]!, e.value),
+      for (final e in byNote.entries)
+        TaskGroup(e.key, titles[e.key]!, _nested(e.value)),
     ]..sort(
       (a, b) => a.noteTitle.toLowerCase().compareTo(b.noteTitle.toLowerCase()),
     );
     return groups;
+  }
+
+  /// [tasks] (already sorted) with each sub-task right after its parent
+  /// task, deeper, when that parent is listed too (FR-3.28).
+  static List<TaskEntry> _nested(List<TaskEntry> tasks) {
+    final listed = {for (final t in tasks) t.blockId};
+    final under = <String, List<TaskEntry>>{};
+    final top = <TaskEntry>[];
+    for (final t in tasks) {
+      final parent = t.parentId;
+      if (parent != null && parent != t.blockId && listed.contains(parent)) {
+        (under[parent] ??= []).add(t);
+      } else {
+        top.add(t);
+      }
+    }
+    final out = <TaskEntry>[];
+    final seen = <String>{};
+    void add(TaskEntry t, int depth) {
+      if (!seen.add(t.blockId)) return;
+      out.add(
+        depth == t.depth
+            ? t
+            : TaskEntry(
+              blockId: t.blockId,
+              noteId: t.noteId,
+              noteTitle: t.noteTitle,
+              text: t.text,
+              done: t.done,
+              order: t.order,
+              tags: t.tags,
+              parentId: t.parentId,
+              depth: depth,
+            ),
+      );
+      for (final child in under[t.blockId] ?? const <TaskEntry>[]) {
+        add(child, depth + 1);
+      }
+    }
+
+    top.forEach((t) => add(t, 0));
+    // Tasks in a cycle (a merge not repaired yet) are not lost.
+    for (final t in tasks) {
+      add(t, 0);
+    }
+    return out;
   }
 
   /// The tags carried by to-do items, for the filter of the tasks view.

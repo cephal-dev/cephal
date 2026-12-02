@@ -252,6 +252,27 @@ void main() {
       expect(referenceable.map((r) => r.blockId), ['c']);
     });
 
+    test('a sub-task is listed under its parent task', () async {
+      await _block('d2', 'todoItem', 'rent a truck', parent: 'd', order: 0);
+      final tasks = (await TaskService.instance.load()).single.tasks;
+      expect(tasks.map((t) => (t.blockId, t.depth)), [('d', 0), ('d2', 1)]);
+      // Its parent checked (and so not listed): it stands alone.
+      await db.update('block', {'type': 'todoDone'}, where: "id = 'd'");
+      final open = (await TaskService.instance.load()).single.tasks;
+      expect(open.map((t) => (t.blockId, t.depth)), [('d2', 0)]);
+    });
+
+    test('a reference shows its block\'s children', () async {
+      final found = await BlockReferenceDatabase.instance.childrenOf('p');
+      expect(found.children, [
+        'zeppelin crew #crew [[Other]]',
+        'book the hangar',
+      ]);
+      expect(found.deeper, 1);
+      final none = await BlockReferenceDatabase.instance.childrenOf('q');
+      expect(none.children, isEmpty);
+    });
+
     test('a nested to-do is a task of its note', () async {
       final groups = await TaskService.instance.load();
       expect(groups.single.noteId, 'n');

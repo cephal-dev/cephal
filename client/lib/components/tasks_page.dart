@@ -232,6 +232,11 @@ class _TasksPageState extends State<TasksPage> {
     return ListTile(
       key: ValueKey('task-${task.blockId}'),
       dense: true,
+      // A sub-task is shown under its parent task (FR-3.28).
+      contentPadding: EdgeInsetsDirectional.only(
+        start: 16 + 24.0 * task.depth.clamp(0, 6),
+        end: 16,
+      ),
       leading: Checkbox(
         key: ValueKey('task-check-${task.blockId}'),
         value: task.done,

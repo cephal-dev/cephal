@@ -2576,7 +2576,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// follow it, else as its sibling (nesting design §4.2).
   void _reorder(int oldIndex, int newIndex) {
     final block = editorBlocks[oldIndex];
-    final end = _subtreeEnd(oldIndex);
+    // A folded heading takes the section it hides (FR-3.29).
+    final end = block.folded ? _foldEnd(oldIndex) : _subtreeEnd(oldIndex);
     // The block that would follow the dragged one, in the list without it.
     final rest = [...editorBlocks]..removeAt(oldIndex);
     final following = newIndex < rest.length ? rest[newIndex] : null;
@@ -2596,12 +2597,19 @@ class RichTextEditorState extends State<RichTextEditor> {
           following != null &&
           _parentOf(following) == above.node.id &&
           _canHoldChildren(above);
-      block.node.parentId =
+      final oldParent = _parentOf(block);
+      final newParent =
           nextIsChild
               ? above.node.id
               : isTitleBlock(above.node)
               ? widget.node.id
               : _parentOf(above);
+      // The blocks of a folded heading's section are its siblings: they
+      // move to the same parent (FR-3.29).
+      for (final b in moved) {
+        if (b == block || _parentOf(b) == oldParent)
+          b.node.parentId = newParent;
+      }
       _structureChanged();
     });
     _observeSoon();
