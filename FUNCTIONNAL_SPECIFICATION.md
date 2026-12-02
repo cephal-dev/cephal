@@ -211,10 +211,11 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 [ ]
 
-> **Design note:** today about 40 queries assume that a content block is a **direct** child of its note (tags of a note, links, backlinks, search results, tasks, versions, the semantic index, sync fixes). Before any code, a short design (`docs/NESTING_DESIGN.md`, like the sync design) decides:
-> - how a block finds its note: a stored note id per block kept up to date on every write, or recursive queries;
-> - the editor's flat list versus a tree;
-> - the Markdown mapping above.
+> **Design note:** the design is in `docs/NESTING_DESIGN.md` (proposed on 2026-12-02):
+> - `parent_id` stays the note for every content block, and a new `parent_block_id` column holds the structure inside the note, so the ~40 queries that join a block to its note do not change;
+> - `order` is among siblings;
+> - the editor keeps one flat list with depths;
+> - sync treats the place as one register, with protocol 3 and deterministic repairs.
 
 **FR-3.29** **Folding:** a block with children shows a small arrow before it; activating the arrow (or Ctrl/Cmd+. in the block) hides or shows its children. A **heading** folds the blocks under it, up to the next heading of the same or a higher level, whether or not they are its children.
 - **What a fold shows:** a folded block shows a count of what it hides.
@@ -681,7 +682,6 @@ Status: functional, not yet measured or hardened. [ ]
 
 The earlier questions (CRDT scope, embedding model, block-reference export, graph rendering) were decided and moved to §17. Still open:
 
-- **Nested blocks (FR-3.28):** how a block finds its note (a stored note id or recursive queries), to settle in `docs/NESTING_DESIGN.md` before the code.
 - **Encrypted backup library (FR-11.9):** whether the Dart ZIP library in use can write standard AES-256 ZIP files; if not, a different library or dropping FR-11.9.
 - **Trash and sync (FR-2.13, FR-12):** whether the trash and the version history of one device are shared with the others (v1 answer: no, only the live blocks sync, so a deletion on one device reaches the trash of the others as a deletion).
 - **Reminders on mobile (FR-3.22):** exact-time notifications need a permission on recent Android versions and may be delayed by battery saving; to check on devices and decide what the app says when they are not exact.
