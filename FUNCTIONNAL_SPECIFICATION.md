@@ -383,14 +383,15 @@ Templates and the trash are left out. Works without the semantic features. [ ]
 ### 8.2 Queries, calendar, board and canvas (added on 2026-12-02)
 
 **FR-8.6** **Query block:** a block that shows a **live list** computed from a query, inserted from the `/` menu ("Query") or typed as a fenced block opening with ```` ```query ````.
-- **The query** uses the home search bar's syntax (FR-7.x, FR-2.9, FR-6.5): words, `"exact phrase"`, `#tag`, `key:value` and `key:`. It adds:
+- **The query is text only**, typed with the same autocompletion as the search bar (tags, property keys and values, the `is:` / `due:` / `sort:` words); there is no form to build it. It uses the home search bar's syntax (FR-7.x, FR-2.9, FR-6.5): words, `"exact phrase"`, `#tag`, `key:value` and `key:`. It adds:
   - `is:task`, `is:open` and `is:done`: to-do items instead of notes;
+  - `is:block`: the matching blocks themselves (for example every block tagged `#idea`), each with its note;
   - `due:today`, `due:week`, `due:overdue`, `due:2026-12-24` and `due:none`: tasks by due date (FR-3.22);
   - `in:"Folder"`: a folder and its sub-folders;
   - `created:30d` and `modified:7d`: changed in the last days;
   - `sort:title|created|modified|due` with `-` for descending, and `limit:20`.
 - **The result** is drawn under the query and refreshed when the note opens and after each save, sync or change elsewhere.
-  - For notes: title, folder and date. For tasks: the item with its note, and **ticking it updates its note**.
+  - For notes: title, folder and date. For tasks: the item with its note, and **ticking it updates its note**. For blocks: the block's text with its note.
   - A tap opens the note, Ctrl/Cmd+click opens it beside (FR-4.12).
   - An invalid query says what is wrong in place of the result.
 - **Left out of every result:** the query's own note, templates and the trash.
@@ -403,10 +404,12 @@ Templates and the trash are left out. Works without the semantic features. [ ]
 - **What each day shows:**
   - a dot when it has a daily note (FR-4.11);
   - the number of tasks due that day, overdue ones in the error colour;
-  - a faint mark when notes were created that day.
+  - a faint mark when notes were created or modified that day;
+  - the notes whose **date property** falls on that day (`date:2026-12-24` by default; the key can be changed in the settings), for events and appointments.
 - **A tap on a day** shows under the grid:
   - its daily note, made on demand as today's is, with the template;
   - its tasks, which can be ticked;
+  - the notes dated that day by their property;
   - the notes created and modified that day.
 - **Navigation:**
   - arrows move between months, "Today" comes back, and a week view can be chosen on narrow screens;
@@ -438,6 +441,7 @@ Templates and the trash are left out. Works without the semantic features. [ ]
 
 Using it:
 - **Moving around:** pan, zoom and select, as in the graph (FR-8.5).
+- **On every platform:** a phone edits a canvas as fully as a computer, with touch gestures.
 - **Editing:**
   - drag to move and resize;
   - double click (a long press on mobile) on the background to add a text card;
@@ -455,6 +459,8 @@ Storage, sync and export:
 
 **FR-8.10** **Flashcards:** a block whose text holds ` :: ` (with a space on each side, not in code, not inside a link) is a **card**: the front is before, the back after.
 - **Longer answers:** a block that ends with ` ::` has **its children** as the back (FR-3.28).
+- **Reversed cards:** ` ::: ` makes two cards, one each way (for vocabulary).
+- **Cloze cards:** each `{{hidden text}}` in a block makes one card that shows the block with that part hidden; the other gaps stay visible.
 - **In the editor:** a card shows a small card icon, and its menu offers "Suspend" and "Reset".
 - **Decks:** a card's tags (its own and its note's, FR-6.2) are its decks; there is no separate deck structure.
 - **Scheduling** uses **FSRS**, an open algorithm that needs fewer reviews than SM-2 for the same retention, aiming at 90 % recall.
@@ -655,10 +661,11 @@ Status: functional, not yet measured or hardened. [ ]
 | Block reference in Markdown export | The text of the referenced block (FR-11.2) |
 | Graph | Drawn by the app, global graph sampled above about 500 nodes (FR-8.2, FR-8.5) |
 | Mobile and desktop reminders | Local notifications only, no push, no server |
-| Nested blocks | Any text block can hold children (FR-3.28), designed before coded; a heading folds its section (FR-3.29); the folded state syncs |
-| Queries and boards | One query block with the search bar's syntax, shown as a list or a board; a board is a view of a query, not a separate object (FR-8.6, FR-8.8) |
-| Canvas | Cards and arrows are blocks with their place in properties; JSON Canvas for export (FR-8.9) |
-| Flashcards | ` :: ` in a block, FSRS scheduling stored on the block, decks are tags (FR-8.10, FR-8.11) |
+| Nested blocks | Any text block can hold children (FR-3.28), designed before coded; a heading folds its section (FR-3.29); the folded state syncs; a nested non-list block is exported as an indented list item |
+| Queries and boards | One query block, text only, with the search bar's syntax; it returns notes, tasks or blocks, shown as a list or a board; a board is a view of a query, not a separate object (FR-8.6, FR-8.8) |
+| Calendar | Daily notes, due dates, notes created or modified, notes dated by a property (FR-8.7) |
+| Canvas | Cards and arrows are blocks with their place in properties; JSON Canvas for export; full editing on phones too; built last (FR-8.9) |
+| Flashcards | ` :: `, reversed ` ::: `, cloze `{{…}}` and answers as children; FSRS scheduling stored on the block; decks are tags (FR-8.10, FR-8.11) |
 
 ## 18. Success criteria
 
@@ -675,8 +682,6 @@ Status: functional, not yet measured or hardened. [ ]
 The earlier questions (CRDT scope, embedding model, block-reference export, graph rendering) were decided and moved to §17. Still open:
 
 - **Nested blocks (FR-3.28):** how a block finds its note (a stored note id or recursive queries), to settle in `docs/NESTING_DESIGN.md` before the code.
-- **Flashcards (FR-8.10):** whether `{{hidden}}`-style cloze cards and reversed cards (back to front) are worth it after the first version.
-- **Canvas (FR-8.9):** whether a canvas edited on a phone needs more than moving cards and adding notes and text.
 - **Encrypted backup library (FR-11.9):** whether the Dart ZIP library in use can write standard AES-256 ZIP files; if not, a different library or dropping FR-11.9.
 - **Trash and sync (FR-2.13, FR-12):** whether the trash and the version history of one device are shared with the others (v1 answer: no, only the live blocks sync, so a deletion on one device reaches the trash of the others as a deletion).
 - **Reminders on mobile (FR-3.22):** exact-time notifications need a permission on recent Android versions and may be delayed by battery saving; to check on devices and decide what the app says when they are not exact.
