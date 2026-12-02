@@ -186,6 +186,35 @@ class BlockReferenceDatabase {
   Future<int> countTo(String blockId) async =>
       (await countsFor([blockId]))[blockId] ?? 0;
 
+  /// The text of the blocks nested right under [blockId], in order, and how
+  /// many blocks are nested deeper (FR-3.28): a reference shows its block
+  /// with its children (nesting design §6).
+  Future<({List<String> children, int deeper})> childrenOf(
+    String blockId,
+  ) async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT bc.content AS content FROM block b
+      JOIN block_content bc ON bc.block_id = b.id
+      WHERE b.parent_id = ? ORDER BY b."order" ASC, b.id ASC
+    ''',
+      [blockId],
+    );
+    if (rows.isEmpty) return (children: const <String>[], deeper: 0);
+    final all = await db.rawQuery(
+      '''
+      WITH RECURSIVE ${NoteTreeSql.noteBlocks()}
+      SELECT COUNT(*) AS n FROM note_blocks
+    ''',
+      [blockId],
+    );
+    return (
+      children: [for (final r in rows) (r['content'] as String?) ?? ''],
+      deeper: (all.first['n'] as int) - rows.length,
+    );
+  }
+
   /// The blocks that reference [blockId], with their note (FR-5.13).
   Future<List<Backlink>> referencesTo(String blockId) async {
     final db = await database;

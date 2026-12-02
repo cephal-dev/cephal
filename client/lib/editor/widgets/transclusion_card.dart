@@ -33,6 +33,10 @@ class _TransclusionCardState extends State<TransclusionCard> {
   EditorBlock? _local;
   ReferencedBlock? _remote;
   bool _loading = true;
+
+  /// The original's children, shown read-only under it (FR-3.28).
+  List<String> _children = const [];
+  int _deeper = 0;
   Timer? _saveTimer;
   String? _pending;
   StreamSubscription<BlockTextChanged>? _events;
@@ -47,6 +51,7 @@ class _TransclusionCardState extends State<TransclusionCard> {
       _field.text = _local!.controller.text;
       _local!.controller.addListener(_syncFromLocal);
       _loading = false;
+      _loadChildren();
     } else {
       _load();
       _events = BlockTextEvents.stream.listen((e) {
@@ -65,6 +70,20 @@ class _TransclusionCardState extends State<TransclusionCard> {
       _loading = false;
       if (block != null) _field.text = block.text;
     });
+    if (block != null) await _loadChildren();
+  }
+
+  Future<void> _loadChildren() async {
+    try {
+      final found = await BlockReferenceDatabase.instance.childrenOf(_targetId);
+      if (!mounted || found.children.isEmpty) return;
+      setState(() {
+        _children = found.children;
+        _deeper = found.deeper;
+      });
+    } catch (e) {
+      debugPrint('Children of a reference not read: $e');
+    }
   }
 
   void _setField(String text) {
@@ -185,6 +204,37 @@ class _TransclusionCardState extends State<TransclusionCard> {
                 contentPadding: EdgeInsets.zero,
               ),
               style: theme.textTheme.bodyLarge,
+            ),
+          // The original's children, read-only; deeper ones are counted
+          // (nesting design §6). A tap opens the original's note.
+          for (final child in _children)
+            InkWell(
+              onTap:
+                  noteId == null
+                      ? null
+                      : () => widget.host.onReferenceTapped?.call(noteId),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 14, top: 2),
+                child: Text(
+                  '•  $child',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          if (_deeper > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 14, top: 2),
+              child: Text(
+                '+$_deeper',
+                key: const ValueKey('transclusion-deeper'),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.outline,
+                ),
+              ),
             ),
         ],
       ),
