@@ -250,7 +250,12 @@ class RichTextEditorState extends State<RichTextEditor> {
     return NoteSnapshot(
       [
         for (final b in editorBlocks)
-          BlockSnapshot(b.node, b.node.type, b.controller.text),
+          BlockSnapshot(
+            b.node,
+            b.node.type,
+            b.controller.text,
+            parentId: b.node.parentId,
+          ),
       ],
       focusId: focused?.node.id,
       selection: focused?.controller.selection,
@@ -584,6 +589,7 @@ class RichTextEditorState extends State<RichTextEditor> {
             );
           }
           if (block.node.type != snap.type) block.setType(snap.type);
+          block.node.parentId = snap.parentId ?? block.node.parentId;
           block.referenceCount = _refCounts[snap.id] ?? 0;
           blocks.add(block);
         }
@@ -594,7 +600,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         children
           ..clear()
           ..addAll([for (final b in blocks) b.node]);
-        BlockOrders.normalize(children);
+        _structureChanged();
       });
     } finally {
       _quiet = false;
@@ -773,6 +779,9 @@ class RichTextEditorState extends State<RichTextEditor> {
         ),
       if (link != null && link.isNotEmpty && NotePanes.fits(context))
         item(l10n.openBeside, () => _onLinkTapped(link, beside: true)),
+      // Mostly for touch screens, which have no Tab key (FR-3.28).
+      if (canIndent(block)) item(l10n.blockIndent, () => indent(block)),
+      if (canOutdent(block)) item(l10n.blockOutdent, () => outdent(block)),
       if (block.isTodo) ...[
         item(l10n.dueSet, () => _pickDue(block)),
         if (TaskDue.parse(block.controller.text) != null)
@@ -1004,6 +1013,16 @@ class RichTextEditorState extends State<RichTextEditor> {
         _closeSlashOverlay();
         return true;
       }
+    }
+
+    // Tab and Shift+Tab nest a block and take it out (FR-3.28).
+    if (key == LogicalKeyboardKey.tab && !command && !_allSelected) {
+      if (keyboard.isShiftPressed) {
+        outdent(block);
+      } else {
+        indent(block);
+      }
+      return true;
     }
 
     // Bold, italic and inline code around the selection (FR-3.13),
@@ -1238,10 +1257,18 @@ class RichTextEditorState extends State<RichTextEditor> {
     final index = editorBlocks.indexOf(after);
     if (index == -1) return null;
 
+    // An emptied text block is replaced by the media rather than left behind.
+    final replace =
+        index > 0 &&
+        after.node.type == BlockType.paragraph &&
+        after.controller.text.trim().isEmpty;
+    final at = replace ? index : index + 1;
+
     final id = IdFactory.generate();
     final node = BlockNode(
       id: id,
-      parentId: widget.node.id,
+      // Where the block after which it goes would put a new block (FR-3.28).
+      parentId: replace ? _parentOf(after) : _newBlockParent(index),
       type: type,
       order: after.node.order + 1,
       blockContent: BlockContentFactory.create(blockId: id, content: reference),
@@ -1251,15 +1278,10 @@ class RichTextEditorState extends State<RichTextEditor> {
     );
     final mediaBlock = _makeEditorBlock(node);
 
-    // An emptied text block is replaced by the media rather than left behind.
-    final replace =
-        index > 0 &&
-        after.node.type == BlockType.paragraph &&
-        after.controller.text.trim().isEmpty;
-    final at = replace ? index : index + 1;
-
     setState(() {
       if (replace) {
+        // A media block holds no children: the replaced block's go up.
+        _handChildrenTo(after, _parentOf(after));
         widget.node.children!.removeAt(index);
         editorBlocks.removeAt(index);
       }
@@ -2063,6 +2085,15 @@ class RichTextEditorState extends State<RichTextEditor> {
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1) return;
 
+    // Enter on an empty nested block outdents it, as an empty list item
+    // ends the list (FR-3.28).
+    if (editorBlock.controller.text.isEmpty &&
+        textAfterCursor.isEmpty &&
+        editorBlock.depth > 0) {
+      outdent(editorBlock);
+      return;
+    }
+
     final isListType =
         editorBlock.node.type == BlockType.listItem ||
         editorBlock.node.type == BlockType.numberedItem ||
@@ -2091,7 +2122,9 @@ class RichTextEditorState extends State<RichTextEditor> {
     final newId = IdFactory.generate();
     final newNode = BlockNode(
       id: newId,
-      parentId: editorBlock.node.parentId,
+      // A sibling right after it, or its first child when it has children
+      // shown under it (FR-3.28).
+      parentId: _newBlockParent(index),
       type: newType,
       order: editorBlock.node.order + 1,
       blockContent: BlockContentFactory.create(
@@ -2190,7 +2223,13 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (!mounted || index < 1) return;
 
     setState(() {
-      editorBlocks[index - 1].merge(editorBlock);
+      final into = editorBlocks[index - 1];
+      into.merge(editorBlock);
+      // Its children follow its text (FR-3.28); the title holds none.
+      _handChildrenTo(
+        editorBlock,
+        isTitleBlock(into.node) ? widget.node.id : into.node.id,
+      );
       widget.node.children!.removeAt(index);
       editorBlocks.removeAt(index);
       focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
@@ -2235,6 +2274,9 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (!mounted || index == -1) return;
 
     setState(() {
+      // Its children take its place: deleting a block never deletes what
+      // is under it (FR-3.28).
+      _handChildrenTo(editorBlock, _parentOf(editorBlock));
       widget.node.children!.removeAt(index);
       editorBlocks.removeAt(index);
       focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
@@ -2274,21 +2316,215 @@ class RichTextEditorState extends State<RichTextEditor> {
   // Rendering helpers
   // ---------------------------------------------------------------------------
 
-  /// Moves [block] one place up ([delta] -1) or down (1), keeping the
-  /// caret in it. The title block stays first.
-  void moveBlock(EditorBlock block, int delta) {
-    final from = editorBlocks.indexOf(block);
-    if (from < 0 || isTitleBlock(block.node)) return;
-    final to = from + delta;
-    if (to < 1 || to >= editorBlocks.length) return;
+  // ---------------------------------------------------------------------------
+  // Nesting (FR-3.28, nesting design §4)
+  // ---------------------------------------------------------------------------
+  //
+  // The blocks stay one flat list in document order: a block's children
+  // come right after it, deeper. A block's `parentId` is the note at the top
+  // level and the block above it when nested; its depth follows from that.
+
+  /// The parent a block is saved with: the note, or a block of this list.
+  String _parentOf(EditorBlock block) {
+    final parent = block.node.parentId;
+    return parent == null || parent == block.node.id ? widget.node.id : parent;
+  }
+
+  /// Sets every block's depth from its parent; a parent that is not before
+  /// it in the list (gone, or not loaded) makes it a top-level block.
+  void _computeDepths() {
+    final depths = <String, int>{};
+    for (final b in editorBlocks) {
+      final parent = _parentOf(b);
+      final above = depths[parent];
+      if (above == null) {
+        b.node.parentId = widget.node.id;
+        b.depth = 0;
+      } else {
+        b.depth = above + 1;
+      }
+      depths[b.node.id] = b.depth;
+    }
+  }
+
+  /// The index after the last block nested under the block at [index].
+  int _subtreeEnd(int index) {
+    final depth = editorBlocks[index].depth;
+    var end = index + 1;
+    while (end < editorBlocks.length && editorBlocks[end].depth > depth) {
+      end++;
+    }
+    return end;
+  }
+
+  /// The block before [index] with the same parent, or -1.
+  int _previousSibling(int index) {
+    final depth = editorBlocks[index].depth;
+    for (var i = index - 1; i >= 0; i--) {
+      final d = editorBlocks[i].depth;
+      if (d < depth) return -1;
+      if (d == depth) return i;
+    }
+    return -1;
+  }
+
+  /// The index of the block [index] is nested under, or -1 at top level.
+  int _parentIndex(int index) {
+    final depth = editorBlocks[index].depth;
+    if (depth == 0) return -1;
+    for (var i = index - 1; i >= 0; i--) {
+      if (editorBlocks[i].depth < depth) return i;
+    }
+    return -1;
+  }
+
+  /// The parent of a block added right after the one at [index]: that block
+  /// when its children follow it (the new one is its first child), else its
+  /// own parent. Never a media block nor the title (nesting design I3, I4).
+  String _newBlockParent(int index) {
+    final block = editorBlocks[index];
+    final hasChildren =
+        index + 1 < editorBlocks.length &&
+        editorBlocks[index + 1].depth > block.depth;
+    return hasChildren && _canHoldChildren(block)
+        ? block.node.id
+        : _parentOf(block);
+  }
+
+  /// The title and media blocks hold no children (nesting design I3, I4).
+  bool _canHoldChildren(EditorBlock block) =>
+      !isTitleBlock(block.node) &&
+      !block.node.type.isAttachment &&
+      block.node.type != BlockType.webbookmark;
+
+  /// Gives the direct children of [block] to [parentId], in place.
+  void _handChildrenTo(EditorBlock block, String parentId) {
+    for (final b in editorBlocks) {
+      if (b.node.parentId == block.node.id) b.node.parentId = parentId;
+    }
+  }
+
+  /// Moves the blocks `[start, end)` so that they begin at [to], an index of
+  /// the list without them.
+  void _moveRange(int start, int end, int to) {
+    final moved = editorBlocks.sublist(start, end);
+    editorBlocks.removeRange(start, end);
+    editorBlocks.insertAll(to, moved);
+  }
+
+  /// After a change of structure: the note's children follow the list, the
+  /// orders of each group of siblings follow it too (only the blocks that
+  /// need one get a new order, sync design §5.7), depths are worked out.
+  void _structureChanged() {
+    final children =
+        widget.node.children!
+          ..clear()
+          ..addAll([for (final b in editorBlocks) b.node]);
+    final siblings = <String, List<BlockNode>>{};
+    for (final node in children) {
+      (siblings[node.parentId ?? widget.node.id] ??= []).add(node);
+    }
+    siblings.values.forEach(BlockOrders.normalize);
+    _computeDepths();
+  }
+
+  /// Runs a change of structure as one step: redraws, keeps the caret in
+  /// [block], tells the page.
+  void _restructure(EditorBlock block, void Function() change) {
+    _closeOverlays();
     final selection = block.controller.selection;
-    _reorder(from, to);
-    focusedBlockIndex = to;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      block.focusNode.requestFocus();
-      if (selection.isValid) block.controller.selection = selection;
+    final hadFocus = block.focusNode.hasFocus;
+    setState(() {
+      change();
+      _structureChanged();
+      focusedBlockIndex = editorBlocks
+          .indexOf(block)
+          .clamp(0, editorBlocks.length - 1);
     });
+    _observeSoon();
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
+    if (hadFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        block.focusNode.requestFocus();
+        if (selection.isValid) block.controller.selection = selection;
+      });
+    }
+  }
+
+  /// Whether Tab would nest [block] (its previous sibling can hold it).
+  bool canIndent(EditorBlock block) {
+    final index = editorBlocks.indexOf(block);
+    if (index < 1 || isTitleBlock(block.node)) return false;
+    final sibling = _previousSibling(index);
+    return sibling >= 0 && _canHoldChildren(editorBlocks[sibling]);
+  }
+
+  bool canOutdent(EditorBlock block) => block.depth > 0;
+
+  /// Tab: [block] becomes the last child of its previous sibling, with its
+  /// own children (FR-3.28).
+  void indent(EditorBlock block) {
+    if (!canIndent(block)) return;
+    _restructure(block, () {
+      final index = editorBlocks.indexOf(block);
+      block.node.parentId = editorBlocks[_previousSibling(index)].node.id;
+    });
+  }
+
+  /// Shift+Tab: [block] becomes the next sibling of its parent; its younger
+  /// siblings stay with the old parent (nesting design §4.2).
+  void outdent(EditorBlock block) {
+    if (!canOutdent(block)) return;
+    _restructure(block, () {
+      final index = editorBlocks.indexOf(block);
+      final parentIndex = _parentIndex(index);
+      if (parentIndex < 0) return;
+      final parent = editorBlocks[parentIndex];
+      final end = _subtreeEnd(index);
+      final parentEnd = _subtreeEnd(parentIndex);
+      block.node.parentId = _parentOf(parent);
+      _moveRange(index, end, parentEnd - (end - index));
+    });
+  }
+
+  /// Moves [block] with everything under it one place up ([delta] -1) or
+  /// down (1) among its siblings; past the first or last one, it moves out
+  /// to its parent's level (FR-3.19, FR-3.28). The title stays first.
+  void moveBlock(EditorBlock block, int delta) {
+    final index = editorBlocks.indexOf(block);
+    if (index < 0 || isTitleBlock(block.node)) return;
+    final end = _subtreeEnd(index);
+    final size = end - index;
+    if (delta < 0) {
+      final sibling = _previousSibling(index);
+      if (sibling >= 0 && !isTitleBlock(editorBlocks[sibling].node)) {
+        _restructure(block, () => _moveRange(index, end, sibling));
+      } else if (block.depth > 0) {
+        final parentIndex = _parentIndex(index);
+        final parent = editorBlocks[parentIndex];
+        _restructure(block, () {
+          block.node.parentId = _parentOf(parent);
+          _moveRange(index, end, parentIndex);
+        });
+      }
+    } else {
+      final hasNext =
+          end < editorBlocks.length && editorBlocks[end].depth == block.depth;
+      if (hasNext) {
+        final nextEnd = _subtreeEnd(end);
+        _restructure(block, () => _moveRange(index, end, nextEnd - size));
+      } else if (block.depth > 0) {
+        final parentIndex = _parentIndex(index);
+        final parent = editorBlocks[parentIndex];
+        final parentEnd = _subtreeEnd(parentIndex);
+        _restructure(block, () {
+          block.node.parentId = _parentOf(parent);
+          _moveRange(index, end, parentEnd - size);
+        });
+      }
+    }
   }
 
   /// [newIndex] is already adjusted for the removal of the dragged item
@@ -2299,37 +2535,64 @@ class RichTextEditorState extends State<RichTextEditor> {
     _reorder(oldIndex, newIndex);
   }
 
+  /// A dragged block takes everything under it. It lands under the block
+  /// above the drop point: as its first child when that block's children
+  /// follow it, else as its sibling (nesting design §4.2).
   void _reorder(int oldIndex, int newIndex) {
+    final block = editorBlocks[oldIndex];
+    final end = _subtreeEnd(oldIndex);
+    // The block that would follow the dragged one, in the list without it.
+    final rest = [...editorBlocks]..removeAt(oldIndex);
+    final following = newIndex < rest.length ? rest[newIndex] : null;
+    final moved = editorBlocks.sublist(oldIndex, end);
+    if (following != null && moved.contains(following)) return;
     setState(() {
-      final editorBlock = editorBlocks.removeAt(oldIndex);
-      editorBlocks.insert(newIndex, editorBlock);
-
-      final node = widget.node.children!.removeAt(oldIndex);
-      widget.node.children!.insert(newIndex, node);
-
-      // Only the moved block gets a new order (sync design §5.7).
-      BlockOrders.normalize(widget.node.children!);
+      editorBlocks.removeRange(oldIndex, end);
+      var to =
+          following == null
+              ? editorBlocks.length
+              : editorBlocks.indexOf(following);
+      // The title stays first.
+      if (to < 1) to = 1;
+      editorBlocks.insertAll(to, moved);
+      final above = editorBlocks[to - 1];
+      final nextIsChild =
+          following != null &&
+          _parentOf(following) == above.node.id &&
+          _canHoldChildren(above);
+      block.node.parentId =
+          nextIsChild
+              ? above.node.id
+              : isTitleBlock(above.node)
+              ? widget.node.id
+              : _parentOf(above);
+      _structureChanged();
     });
     _observeSoon();
 
     widget.onNodesUpdated?.call(widget.node.children!);
   }
 
-  /// Gives every numbered item its position in the run of numbered items it
-  /// belongs to: 1, 2, 3, then 1 again after anything else.
+  /// Gives every numbered item its position in the run of numbered items
+  /// among its siblings: 1, 2, 3, then 1 again after anything else; nested
+  /// items count apart from their parents (FR-3.28).
   void _numberListItems() {
-    var n = 0;
+    final last = <String, (bool, int)>{};
     for (final b in editorBlocks) {
+      final parent = _parentOf(b);
+      final previous = last[parent];
       if (b.node.type == BlockType.numberedItem) {
-        b.listNumber = ++n;
+        b.listNumber = previous != null && previous.$1 ? previous.$2 + 1 : 1;
+        last[parent] = (true, b.listNumber);
       } else {
-        n = 0;
+        last[parent] = (false, 0);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    _computeDepths();
     _numberListItems();
     if (widget.outline != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _updateOutline());

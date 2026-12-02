@@ -500,5 +500,8 @@
   "fileLargeBody": "{name} fait {size}. Il sera copié dans Cephal, dans ses sauvegardes et sur chaque appareil synchronisé.",
   "fileLargeAdd": "Ajouter",
   "fileDropHere": "Dépose pour joindre à cette note",
-  "attachmentMissing": "Fichier introuvable"
+  "attachmentMissing": "Fichier introuvable",
+  "blockIndent": "Imbriquer",
+  "blockOutdent": "Remonter d'un niveau",
+  "shortcutIndent": "Imbriquer le bloc sous celui du dessus, ou l'en sortir"
 }

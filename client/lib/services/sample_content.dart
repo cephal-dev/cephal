@@ -327,13 +327,17 @@ class SampleContent {
         t(
           'Ctrl/Cmd+K goes to any note by its name, Ctrl/Cmd+Shift with an '
               'arrow moves the block up or down, and Ctrl/Cmd+/ lists every '
-              'shortcut. Drag a block by its handle: a panel of notes opens, '
-              'drop it on one to move it there.',
+              'shortcut. Tab nests a block under the one above it, with '
+              'everything under it, and Shift+Tab takes it out; on a phone, '
+              'the block\'s menu does the same. Drag a block by its handle: a '
+              'panel of notes opens, drop it on one to move it there.',
           'Ctrl/Cmd+K va à n\'importe quelle note par son nom, Ctrl/Cmd+Maj '
               'avec une flèche monte ou descend le bloc, et Ctrl/Cmd+/ liste '
-              'tous les raccourcis. Fais glisser un bloc par sa poignée : un '
-              'panneau de notes s\'ouvre, lâche-le sur l\'une d\'elles pour '
-              'l\'y déplacer.',
+              'tous les raccourcis. Tab imbrique un bloc sous celui du dessus, '
+              'avec tout ce qu\'il contient, et Maj+Tab l\'en sort ; sur '
+              'téléphone, le menu du bloc fait de même. Fais glisser un bloc '
+              'par sa poignée : un panneau de notes s\'ouvre, lâche-le sur '
+              'l\'une d\'elles pour l\'y déplacer.',
         ),
       ),
       (BlockType.heading2, t('Writing comfort', 'Confort d\'écriture')),

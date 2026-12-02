@@ -1893,4 +1893,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get attachmentMissing => 'Fichier introuvable';
+
+  @override
+  String get blockIndent => 'Imbriquer';
+
+  @override
+  String get blockOutdent => 'Remonter d\'un niveau';
+
+  @override
+  String get shortcutIndent =>
+      'Imbriquer le bloc sous celui du dessus, ou l\'en sortir';
 }
