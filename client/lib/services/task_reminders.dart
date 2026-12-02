@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/template_service.dart';
 import 'package:Cephal/utils/task_due.dart';
 
@@ -201,15 +202,15 @@ class TaskReminders with ChangeNotifier {
     final l10n = lookupAppLocalizations(_locale());
     final rows = await db.rawQuery(
       '''
-      WITH RECURSIVE ${TemplateService.templateTreeSql}
-      SELECT b.id AS id, bc.content AS text, nb.id AS note_id,
+      WITH RECURSIVE ${TemplateService.templateTreeSql},
+      ${NoteTreeSql.blockNoteWhere("b.type = ? AND EXISTS (SELECT 1 FROM block_content c WHERE c.block_id = b.id AND c.content LIKE '%@%')")}
+      SELECT b.id AS id, bc.content AS text, bn.note_id AS note_id,
              nbc.content AS note_title
-      FROM block b
+      FROM block_note bn
+      CROSS JOIN block b ON b.id = bn.block_id
       JOIN block_content bc ON bc.block_id = b.id
-      JOIN block nb ON nb.id = b.parent_id AND nb.type = 'note'
-      LEFT JOIN block_content nbc ON nbc.block_id = nb.id
-      WHERE b.type = ? AND bc.content LIKE '%@%'
-        AND nb.id NOT IN (SELECT id FROM template_tree)
+      LEFT JOIN block_content nbc ON nbc.block_id = bn.note_id
+      WHERE bn.note_id NOT IN (SELECT id FROM template_tree)
     ''',
       [BlockType.todoItem.name],
     );

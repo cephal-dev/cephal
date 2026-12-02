@@ -1,5 +1,7 @@
 import 'package:Cephal/editor/note_outline.dart';
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/note_tree.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// One block of a note as read from the database, for a preview.
@@ -23,15 +25,24 @@ class NoteSections {
   ) async {
     final rows = await db.rawQuery(
       '''
-      SELECT b.id AS id, b.type AS type, bc.content AS content
-      FROM block b LEFT JOIN block_content bc ON bc.block_id = b.id
-      WHERE b.parent_id = ?
-      ORDER BY b."order" ASC
+      WITH RECURSIVE ${NoteTreeSql.noteBlocks()}
+      SELECT b.id AS id, b.parent_id AS parent_id, b.type AS type,
+             bc.content AS content
+      FROM note_blocks nb CROSS JOIN block b ON b.id = nb.id
+      LEFT JOIN block_content bc ON bc.block_id = b.id
+      ORDER BY b."order" ASC, b.id ASC
       ''',
       [noteId],
     );
+    // Nested blocks (FR-3.28) come after their parent.
+    final ordered = NoteTree.documentOrder(
+      noteId,
+      rows,
+      id: (r) => r['id'] as String,
+      parent: (r) => r['parent_id'] as String?,
+    );
     return [
-      for (final r in rows)
+      for (final r in ordered)
         SectionBlock(
           r['id'] as String,
           BlockType.values.firstWhere(

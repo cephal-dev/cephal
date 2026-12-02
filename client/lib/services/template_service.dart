@@ -1,6 +1,8 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/models/note_tree.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
@@ -219,13 +221,23 @@ class TemplateService {
     required String title,
     String Function(int index)? idOf,
   }) async {
-    final children = await txn.rawQuery(
+    final rows = await txn.rawQuery(
       '''
-      SELECT b.type AS type, b."order" AS ord, bc.content AS content
-      FROM block b LEFT JOIN block_content bc ON bc.block_id = b.id
-      WHERE b.parent_id = ? ORDER BY b."order" ASC
+      WITH RECURSIVE ${NoteTreeSql.noteBlocks()}
+      SELECT b.id AS id, b.parent_id AS parent_id, b.type AS type,
+             b."order" AS ord, bc.content AS content
+      FROM note_blocks nb CROSS JOIN block b ON b.id = nb.id
+      LEFT JOIN block_content bc ON bc.block_id = b.id
+      ORDER BY b."order" ASC, b.id ASC
     ''',
       [templateId],
+    );
+    // Every block at any depth, each after its parent (FR-3.28).
+    final children = NoteTree.documentOrder(
+      templateId,
+      rows,
+      id: (r) => r['id'] as String,
+      parent: (r) => r['parent_id'] as String?,
     );
     // The first heading is the template's own title.
     final body = [...children];
@@ -237,6 +249,8 @@ class TemplateService {
     final refs = <String, List<String>>{};
     final linked = <(String, String)>[];
     var order = 1.0;
+    // The new id of each copied block, for the nested ones' parents.
+    final copied = <String, String>{};
     if (body.isEmpty) {
       body.add({'type': BlockType.paragraph.name, 'content': ''});
     }
@@ -248,9 +262,11 @@ class TemplateService {
       final block = BlockFactory.create(
         id: idOf?.call(order.toInt()),
         type: type,
-        parent: noteId,
+        parent: copied[row['parent_id']] ?? noteId,
         order: order++,
       );
+      final oldId = row['id'] as String?;
+      if (oldId != null) copied[oldId] = block.id;
       final raw = (row['content'] as String?) ?? '';
       // A file reference or a code block is copied as it is.
       final text =

@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/models/note_tree.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
@@ -47,12 +49,17 @@ class VersionBlock {
     required this.type,
     required this.order,
     required this.text,
+    this.parent,
   });
 
   final String id;
   final BlockType type;
   final double order;
   final String text;
+
+  /// The block this one is nested under (FR-3.28); null at the top level of
+  /// the note, and in versions taken before nesting.
+  final String? parent;
 }
 
 enum DiffKind {
@@ -180,7 +187,13 @@ class NoteVersions {
     if (blocks.isEmpty) return false;
     final json = jsonEncode([
       for (final b in blocks)
-        {'id': b.id, 'type': b.type.name, 'order': b.order, 'text': b.text},
+        {
+          'id': b.id,
+          'type': b.type.name,
+          'order': b.order,
+          'text': b.text,
+          if (b.parent != null) 'parent': b.parent,
+        },
     ]);
     final hash = _hash(json);
     // The same content as the last version is not kept again, unless a
@@ -312,6 +325,7 @@ class NoteVersions {
           type: _typeOf(b['type'] as String?),
           order: (b['order'] as num).toDouble(),
           text: (b['text'] as String?) ?? '',
+          parent: b['parent'] as String?,
         ),
     ];
   }
@@ -328,19 +342,30 @@ class NoteVersions {
   ) async {
     final rows = await db.rawQuery(
       '''
-      SELECT b.id AS id, b.type AS type, b."order" AS ord, bc.content AS text
-      FROM block b LEFT JOIN block_content bc ON bc.block_id = b.id
-      WHERE b.parent_id = ? ORDER BY b."order" ASC, b.created_at, b.id
+      WITH RECURSIVE ${NoteTreeSql.noteBlocks()}
+      SELECT b.id AS id, b.parent_id AS parent_id, b.type AS type,
+             b."order" AS ord, bc.content AS text
+      FROM note_blocks nb CROSS JOIN block b ON b.id = nb.id
+      LEFT JOIN block_content bc ON bc.block_id = b.id
+      ORDER BY b."order" ASC, b.created_at, b.id
     ''',
       [noteId],
     );
+    // Every block at any depth, each after its parent (FR-3.28).
+    final ordered = NoteTree.documentOrder(
+      noteId,
+      rows,
+      id: (r) => r['id'] as String,
+      parent: (r) => r['parent_id'] as String?,
+    );
     return [
-      for (final r in rows)
+      for (final r in ordered)
         VersionBlock(
           id: r['id'] as String,
           type: _typeOf(r['type'] as String?),
           order: (r['ord'] as num).toDouble(),
           text: (r['text'] as String?) ?? '',
+          parent: r['parent_id'] == noteId ? null : r['parent_id'] as String?,
         ),
     ];
   }
@@ -437,6 +462,8 @@ class NoteVersions {
       // The rows, in the order of the version.
       final texts = <String, String>{};
       final types = <String, BlockType>{};
+      // The id each block of the version has now, for its children's parent.
+      final ids = <String, String>{};
       for (var i = 0; i < wanted.length; i++) {
         final v = wanted[i];
         var id = v.id;
@@ -451,9 +478,12 @@ class NoteVersions {
           if (used.isNotEmpty) id = IdFactory.generate();
         }
         keep.add(id);
+        ids[v.id] = id;
         final block = Block(
           id: id,
-          parentId: noteId,
+          // Nested under its parent in the version when that one is back
+          // (it comes first: the version is in document order, FR-3.28).
+          parentId: ids[v.parent] ?? noteId,
           type: v.type,
           order: v.order,
           createdAt: stamp,

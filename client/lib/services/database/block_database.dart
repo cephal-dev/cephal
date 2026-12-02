@@ -1,4 +1,5 @@
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/note_tree.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
@@ -13,6 +14,7 @@ import 'package:Cephal/sync/sync_schema.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -317,33 +319,67 @@ class BlockDatabase {
     });
   }
 
+  /// Every block of the note [noteId], at any depth (FR-3.28), in document
+  /// order: a block's children come right after it. A block's `parentId` is
+  /// the note for a top-level block, its parent block otherwise.
   Future<List<Block>> getBlocksByNoteId(String noteId) async {
     final db = await database;
-    final result = await db.query(
-      'block',
-      where: 'parent_id = ?',
-      whereArgs: [noteId],
-      // Two devices can pick one order (sync design §4.2): the id decides.
-      orderBy: '"order" ASC, id ASC',
+    final result = await db.rawQuery(
+      '''
+      WITH RECURSIVE ${NoteTreeSql.noteBlocks()}
+      SELECT b.* FROM note_blocks nb CROSS JOIN block b ON b.id = nb.id
+      -- Two devices can pick one order (sync design §4.2): the id decides.
+      ORDER BY b."order" ASC, b.id ASC
+    ''',
+      [noteId],
     );
 
-    return result.map((row) {
-      return Block(
-        id: row['id'] as String,
-        parentId: row['parent_id'] as String,
-        type: BlockType.values.firstWhere(
-          (e) => e.name == row['type'],
-          orElse: () => BlockType.paragraph,
-        ),
-        order: row['order'] as double,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(
-          row['created_at'] as int,
-        ),
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(
-          row['updated_at'] as int,
-        ),
+    return documentOrder(
+      noteId,
+      result.map((row) {
+        return Block(
+          id: row['id'] as String,
+          parentId: row['parent_id'] as String,
+          type: BlockType.values.firstWhere(
+            (e) => e.name == row['type'],
+            orElse: () => BlockType.paragraph,
+          ),
+          order: row['order'] as double,
+          createdAt: DateTime.fromMillisecondsSinceEpoch(
+            row['created_at'] as int,
+          ),
+          updatedAt: DateTime.fromMillisecondsSinceEpoch(
+            row['updated_at'] as int,
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  /// [blocks] (already in sibling order) as a depth-first walk from
+  /// [noteId]: each block followed by its children. A block whose parent is
+  /// not among them is read as top level, so none is lost.
+  static List<Block> documentOrder(String noteId, List<Block> blocks) =>
+      NoteTree.documentOrder(
+        noteId,
+        blocks,
+        id: (b) => b.id,
+        parent: (b) => b.parentId,
       );
-    }).toList();
+
+  /// The note [blockId] is in, at any depth (FR-3.28): a note is its own, a
+  /// block outside any note (a home-level image) has none.
+  static Future<String?> noteIdOf(DatabaseExecutor db, String blockId) async {
+    final rows = await db.rawQuery(
+      '''
+      WITH RECURSIVE ${NoteTreeSql.blockNote('?')}
+      SELECT note_id FROM block_note
+      UNION ALL
+      SELECT id FROM block WHERE id = ? AND type = 'note'
+    ''',
+      [blockId, blockId],
+    );
+    return rows.isEmpty ? null : rows.first['note_id'] as String?;
   }
 
   Future<List<Block>> listRootBlocks() async {

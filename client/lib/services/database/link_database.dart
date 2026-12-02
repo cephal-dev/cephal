@@ -6,6 +6,7 @@ import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:sqflite/sqflite.dart';
 
 class LinkDatabase {
@@ -250,17 +251,18 @@ class LinkDatabase {
   ) async {
     final rows = await db.rawQuery(
       '''
-      SELECT sb.id AS block_id, sb.parent_id AS note_id,
+      WITH RECURSIVE ${NoteTreeSql.blockNote('SELECT source_block_id FROM links WHERE target_note_id = ?')}
+      SELECT sb.id AS block_id, bn.note_id AS note_id,
              bc.content AS content, nc.content AS note_title
       FROM links l
       JOIN block sb ON sb.id = l.source_block_id
-      JOIN block nb ON nb.id = sb.parent_id AND nb.type = 'note'
+      JOIN block_note bn ON bn.block_id = sb.id
       JOIN block_content bc ON bc.block_id = sb.id
-      JOIN block_content nc ON nc.block_id = nb.id
-      WHERE l.target_note_id = ? AND sb.parent_id != ?
+      JOIN block_content nc ON nc.block_id = bn.note_id
+      WHERE l.target_note_id = ? AND bn.note_id != ?
       ORDER BY nc.content COLLATE NOCASE ASC, sb."order" ASC
     ''',
-      [noteId, noteId],
+      [noteId, noteId, noteId],
     );
     return [
       for (final row in rows)
@@ -297,20 +299,19 @@ class LinkDatabase {
     if (title.trim().isEmpty) return [];
     final rows = await db.rawQuery(
       '''
-      SELECT sb.id AS block_id, sb.parent_id AS note_id,
+      WITH RECURSIVE ${NoteTreeSql.blockNote('SELECT block_id FROM block_content WHERE instr(lower(content), lower(?)) > 0')}
+      SELECT sb.id AS block_id, bn.note_id AS note_id,
              bc.content AS content, nc.content AS note_title
       FROM block sb
-      JOIN block nb ON nb.id = sb.parent_id AND nb.type = 'note'
+      JOIN block_note bn ON bn.block_id = sb.id
       JOIN block_content bc ON bc.block_id = sb.id
-      JOIN block_content nc ON nc.block_id = nb.id
-      WHERE sb.parent_id != ?
+      JOIN block_content nc ON nc.block_id = bn.note_id
+      WHERE bn.note_id != ?
         AND sb.type NOT IN ('image', 'document', 'file', 'webbookmark')
-        AND instr(lower(bc.content), lower(?)) > 0
-        AND EXISTS (SELECT 1 FROM block e
-                    WHERE e.parent_id = sb.parent_id AND e."order" < sb."order")
+        AND NOT ${NoteTreeSql.isTitle('sb')}
       ORDER BY nc.content COLLATE NOCASE ASC, sb."order" ASC
     ''',
-      [noteId, title.trim()],
+      [title.trim(), noteId],
     );
     return [
       for (final row in rows)

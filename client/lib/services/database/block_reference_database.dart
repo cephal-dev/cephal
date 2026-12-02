@@ -8,6 +8,7 @@ import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
+import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Block references and transclusion (FR-5.10 to FR-5.14). The text of a block
@@ -145,14 +146,17 @@ class BlockReferenceDatabase {
   ) async {
     final rows = await db.rawQuery(
       '''
-      SELECT b.id AS id, b.parent_id AS note_id, b.type AS type,
-             bc.content AS content, nc.content AS note_title
+      WITH RECURSIVE ${NoteTreeSql.blockNote('?')}
+      SELECT b.id AS id, COALESCE(bn.note_id, b.parent_id) AS note_id,
+             b.type AS type, bc.content AS content, nc.content AS note_title
       FROM block b
       JOIN block_content bc ON bc.block_id = b.id
-      LEFT JOIN block_content nc ON nc.block_id = b.parent_id
+      LEFT JOIN block_note bn ON bn.block_id = b.id
+      LEFT JOIN block_content nc
+             ON nc.block_id = COALESCE(bn.note_id, b.parent_id)
       WHERE b.id = ?
     ''',
-      [blockId],
+      [blockId, blockId],
     );
     if (rows.isEmpty) return null;
     final row = rows.first;
@@ -187,16 +191,19 @@ class BlockReferenceDatabase {
     final db = await database;
     final rows = await db.rawQuery(
       '''
-      SELECT sb.id AS block_id, sb.parent_id AS note_id,
+      WITH RECURSIVE ${NoteTreeSql.blockNote('SELECT source_block_id FROM block_references WHERE target_block_id = ?')}
+      SELECT sb.id AS block_id, COALESCE(bn.note_id, sb.parent_id) AS note_id,
              bc.content AS content, nc.content AS note_title
       FROM block_references r
       JOIN block sb ON sb.id = r.source_block_id
       JOIN block_content bc ON bc.block_id = sb.id
-      LEFT JOIN block_content nc ON nc.block_id = sb.parent_id
+      LEFT JOIN block_note bn ON bn.block_id = sb.id
+      LEFT JOIN block_content nc
+             ON nc.block_id = COALESCE(bn.note_id, sb.parent_id)
       WHERE r.target_block_id = ? AND r.source_block_id != r.target_block_id
       ORDER BY nc.content COLLATE NOCASE ASC, sb."order" ASC
     ''',
-      [blockId],
+      [blockId, blockId],
     );
     return [
       for (final row in rows)
@@ -231,7 +238,8 @@ class BlockReferenceDatabase {
   }
 
   /// Blocks matching [query] that a reference can point to (FR-5.10): text
-  /// blocks, never a note title (the first block of a note) nor a reference.
+  /// blocks, never a note title (the first top-level block of a note) nor a
+  /// reference.
   Future<List<SearchResult>> searchReferenceable(
     String query, {
     String? excludeBlockId,
@@ -253,8 +261,7 @@ class BlockReferenceDatabase {
       SELECT b.id AS id FROM block b
       WHERE b.id IN (${List.filled(ids.length, '?').join(',')})
         AND b.type IN (${List.filled(referenceableTypes.length, '?').join(',')})
-        AND EXISTS (SELECT 1 FROM block e
-                    WHERE e.parent_id = b.parent_id AND e."order" < b."order")
+        AND NOT ${NoteTreeSql.isTitle('b')}
     ''',
       [...ids, ...referenceableTypes],
     );
