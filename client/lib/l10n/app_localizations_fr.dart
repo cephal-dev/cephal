@@ -1903,4 +1903,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get shortcutIndent =>
       'Imbriquer le bloc sous celui du dessus, ou l\'en sortir';
+
+  @override
+  String get blockFold => 'Replier';
+
+  @override
+  String get blockUnfold => 'Déplier';
+
+  @override
+  String get shortcutFold => 'Replier ou déplier le bloc';
 }

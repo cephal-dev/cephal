@@ -16,6 +16,7 @@ import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
@@ -443,6 +444,26 @@ class _EditorState extends State<Editor> implements OpenEditor {
         await BlockDatabase.instance.deleteBlock(id, txn: txn);
       }
 
+      // 3b. Folded blocks (FR-3.29): a property, so it syncs.
+      final folds = _editorKey.currentState?.foldChanges;
+      if (folds != null) {
+        for (final id in folds.fold) {
+          await BlockPropertyDatabase.setValue(
+            txn,
+            id,
+            BlockPropertyDatabase.keyCollapsed,
+            '1',
+          );
+        }
+        for (final id in folds.unfold) {
+          await BlockPropertyDatabase.deleteValue(
+            txn,
+            id,
+            BlockPropertyDatabase.keyCollapsed,
+          );
+        }
+      }
+
       // 4. Index the tags of the blocks written (FR-6.2).
       await TagDatabase.syncTags(txn, {
         for (final child in written)
@@ -465,6 +486,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
     });
 
     if (tookVersion) _versionedThisSession = true;
+    _editorKey.currentState?.foldsSaved();
 
     // FR-2.12: a file nobody uses any more is deleted with its last block.
     for (final reference in removedFiles) {
@@ -732,6 +754,10 @@ class _EditorState extends State<Editor> implements OpenEditor {
   bool get _unsaved {
     final children = widget.node.children ?? const <BlockNode>[];
     if (children.length != _baseline.length) return true;
+    final folds = _editorKey.currentState?.foldChanges;
+    if (folds != null && (folds.fold.isNotEmpty || folds.unfold.isNotEmpty)) {
+      return true;
+    }
     return children.any((c) => !(_baseline[c.id]?.same(c) ?? false));
   }
 

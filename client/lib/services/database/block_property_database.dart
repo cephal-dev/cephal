@@ -34,6 +34,7 @@ class BlockPropertyDatabase {
   static const keyPinned = 'pinned'; // place in the pinned section (FR-4.10)
   static const keyDaily = 'daily'; // the day of a daily note, 2026-11-24
   static const keyAliases = 'aliases'; // JSON list of a note's other names
+  static const keyCollapsed = 'collapsed'; // '1' on a folded block (FR-3.29)
 
   /// Keys the app sets itself: not shown or edited in the property panel.
   static const internalKeys = {
@@ -42,6 +43,7 @@ class BlockPropertyDatabase {
     keyPinned,
     keyDaily,
     keyAliases,
+    keyCollapsed,
   };
 
   /// Sets [key] on [blockId], replacing any previous value.

@@ -752,5 +752,8 @@
   "attachmentMissing": "File not found",
   "blockIndent": "Indent",
   "blockOutdent": "Outdent",
-  "shortcutIndent": "Nest the block under the one above, or take it out"
+  "shortcutIndent": "Nest the block under the one above, or take it out",
+  "blockFold": "Fold",
+  "blockUnfold": "Unfold",
+  "shortcutFold": "Fold or unfold the block"
 }

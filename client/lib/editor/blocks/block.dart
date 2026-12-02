@@ -15,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 const maxDrawnDepth = 8;
 
 Widget buildBlock(EditorBlock editorBlock, BuildContext context) {
-  final block = _withReferenceCount(editorBlock, context);
+  final block = _withFold(editorBlock, context);
   final depth = editorBlock.depth.clamp(0, maxDrawnDepth);
   if (depth == 0) return block;
   // A nested block starts where the text of its parent starts (FR-3.28).
@@ -24,6 +24,75 @@ Widget buildBlock(EditorBlock editorBlock, BuildContext context) {
     padding: EdgeInsetsDirectional.only(start: depth * _listIndent),
     child: block,
   );
+}
+
+/// The fold arrow in the gutter of a block that has something to fold, and
+/// after a folded one how many blocks it hides (FR-3.29).
+Widget _withFold(EditorBlock editorBlock, BuildContext context) {
+  final block = _withReferenceCount(editorBlock, context);
+  if (!editorBlock.foldable) return block;
+  final scheme = Theme.of(context).colorScheme;
+  final l10n = AppLocalizations.of(context);
+  final folded = editorBlock.folded;
+  final arrow = SizedBox(
+    width: _gutter,
+    height: _lineHeight(editorBlock, context),
+    child: InkWell(
+      key: ValueKey('fold-${editorBlock.node.id}'),
+      borderRadius: BorderRadius.circular(4),
+      onTap: editorBlock.onToggleFold,
+      child: Tooltip(
+        message: folded ? l10n.blockUnfold : l10n.blockFold,
+        child: Icon(
+          folded ? Icons.chevron_right : Icons.expand_more,
+          size: 18,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+    ),
+  );
+  return Stack(
+    children: [
+      if (folded && editorBlock.hiddenCount > 0)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: block),
+            Padding(
+              padding: const EdgeInsets.only(left: 6, top: 2),
+              child: Container(
+                key: ValueKey('fold-count-${editorBlock.node.id}'),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '+${editorBlock.hiddenCount}',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        )
+      else
+        block,
+      PositionedDirectional(start: 0, top: 0, child: arrow),
+    ],
+  );
+}
+
+/// The height of one line of the block's text, to set a marker on it.
+double _lineHeight(EditorBlock editorBlock, BuildContext context) {
+  final style = textStyleOf(editorBlock, context);
+  return (TextPainter(
+    text: TextSpan(text: 'X', style: style),
+    strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout()).height;
 }
 
 Widget _withReferenceCount(EditorBlock editorBlock, BuildContext context) {
