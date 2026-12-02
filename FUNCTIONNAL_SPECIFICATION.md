@@ -2,7 +2,7 @@
 
 A local-first, block-based personal knowledge management (PKM) app.
 
-- **Document status:** v2.1. Supersedes the previous free-form specification; completed on 2026-11-23 with the safety, tasks, comfort and protection requirements (FR-2.13, FR-2.14, FR-3.20 to FR-3.24, FR-4.10, FR-4.11, FR-6.8, FR-9.8, FR-11.8 to FR-11.11) and the decisions of §17; extended on 2026-11-25 with writing comfort, navigation, rediscovery and capture (FR-3.25 to FR-3.27, FR-4.12 to FR-4.14, FR-5.15, FR-5.16, FR-7.15 to FR-7.17, FR-9.9 to FR-9.12).
+- **Document status:** v2.1. Supersedes the previous free-form specification; completed on 2026-11-23 with the safety, tasks, comfort and protection requirements (FR-2.13, FR-2.14, FR-3.20 to FR-3.24, FR-4.10, FR-4.11, FR-6.8, FR-9.8, FR-11.8 to FR-11.11) and the decisions of §17; extended on 2026-11-25 with writing comfort, navigation, rediscovery and capture (FR-3.25 to FR-3.27, FR-4.12 to FR-4.14, FR-5.15, FR-5.16, FR-7.15 to FR-7.17, FR-9.9 to FR-9.12); extended on 2026-12-02 with nested blocks and folding, query blocks, the calendar, boards, canvases and flashcards (FR-3.28, FR-3.29, FR-8.6 to FR-8.11).
 - **Companion documents:** `TODO.md` (implementation status and remaining work), `CLAUDE.md` (code architecture).
 - **Status legend:** [x] implemented · [~] partial · [ ] not started. Status reflects `main` at the time of writing.
 
@@ -168,7 +168,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-3.23b** **Regular expressions and whole words in find and replace**: a switch makes the query a regular expression (an invalid one is shown as such, `$1`-style groups can be used in the replacement), another one matches whole words only. Off by default, the query is plain text. [ ]
 
-**FR-3.24** **Richer blocks.** Collapsible blocks (a heading or block folded with what follows or what it contains), tables and callouts are **not in v1**. [ ] **Later**
+**FR-3.24** **Richer blocks.** Tables and callouts are **not in v1**. [ ] **Later** *(collapsible blocks moved to FR-3.29 on 2026-12-02)*
 
 ### 3.7 Writing comfort (added on 2026-11-25)
 
@@ -177,6 +177,52 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 **FR-3.26** **More inline styles:** `~~strikethrough~~`, `==highlight==` and named links `[text](https://…)`, alongside FR-3.13. As there, the markers stay in the text and are drawn faint; a named link shows only its text, styled as a link, and opens in the browser (Ctrl/Cmd+click on desktop, a tap on mobile, the markers show while the caret is inside). Shortcuts: Ctrl/Cmd+Shift+X (strikethrough), Ctrl/Cmd+Shift+H (highlight). Pasting a URL over selected text makes a named link. Never in code blocks. Markdown export and import keep them as written (`==…==` is the Obsidian syntax). [x] *(only `http` and `https` addresses make a named link; Ctrl/Cmd+Shift+X or H on text already inside another style wraps it again rather than removing an outer marker)*
 
 **FR-3.27** **Focus mode and counts:** one action (a button of the editor bar, F11 or Ctrl/Cmd+Shift+Enter on desktop) hides the side menu, the editor bar and the panels under the note (backlinks, related notes), centres the text at a comfortable line length, and goes full screen on desktop; Esc leaves it. The note's **word count, character count and reading time** (about 230 words a minute) are shown in focus mode and in the note's properties sheet, and for the selection when there is one. [x] *(a button under the text also leaves it, for phones)*
+
+### 3.8 Nested blocks (added on 2026-12-02)
+
+**FR-3.28** **Nested blocks (outliner):** a text block can hold **child blocks**, drawn indented under it. Note and folder blocks are not nested this way, and media blocks (image, PDF, file, bookmark) can be children but hold none.
+- **Indent and outdent.**
+  - **Tab** makes the block the last child of the block above it; **Shift+Tab** makes it the next sibling of its parent.
+  - Several selected blocks move together.
+  - On mobile, "Indent" and "Outdent" are in the block's menu and in the keyboard's toolbar.
+- **A block moves with its children** everywhere: drag and drop (FR-3.3, FR-3.4), Ctrl/Cmd+Shift+arrows (FR-3.19, which move it among its siblings), move to another note, promote to a note and split (FR-10.x).
+- **Enter and Backspace.**
+  - Enter makes a sibling at the same level.
+  - Enter on an empty nested block outdents it, as Enter on an empty list item ends the list.
+  - Backspace on an empty block deletes it, and **its children move up into its place**: deleting one block never deletes what is under it.
+  - Merging a block into the one above (Backspace at the start) also hands its children over.
+- **Lists.** A numbered item is numbered within its level. A to-do item under a to-do item is a **sub-task**:
+  - checking a parent does not check its children;
+  - the tasks view (FR-3.21) shows sub-tasks under their parent.
+- **What follows from the tree.**
+  - The tags of a nested block count for its note (FR-6.2).
+  - A search result or a backlink opens the note scrolled to the block, unfolding what hides it (FR-3.29).
+  - A reference that is the whole block (FR-5.11) shows the block **with its children**.
+  - The outline (FR-4.13) lists headings at any depth.
+  - Undo (FR-3.6), version history (FR-2.14) and the trash (FR-2.13) keep the tree.
+- **Depth and drawing.** There is no depth limit in the data. The editor indents each level by the width of a list marker and stops adding indent after **8 levels**, so text never becomes unreadable on a phone.
+- **Markdown export and import.**
+  - Children are written indented by four spaces under their parent.
+  - A child of a list item stays a list item. A child of any other block is written as an indented list item (`- `), the only nesting Markdown has, so a round trip through Markdown may turn such a nested paragraph into a list item. `cephal.json` keeps the exact tree (FR-11.2, FR-11.7).
+  - Import reads indented lists as nested blocks.
+- **Sync and storage.**
+  - A block's parent is a last-change-wins value, like a move (FR-12.6). A cycle made by two devices is broken as for folders.
+  - Notes written before nesting are unchanged, and no migration rewrites them.
+
+[ ]
+
+> **Design note:** today about 40 queries assume that a content block is a **direct** child of its note (tags of a note, links, backlinks, search results, tasks, versions, the semantic index, sync fixes). Before any code, a short design (`docs/NESTING_DESIGN.md`, like the sync design) decides:
+> - how a block finds its note: a stored note id per block kept up to date on every write, or recursive queries;
+> - the editor's flat list versus a tree;
+> - the Markdown mapping above.
+
+**FR-3.29** **Folding:** a block with children shows a small arrow before it; activating the arrow (or Ctrl/Cmd+. in the block) hides or shows its children. A **heading** folds the blocks under it, up to the next heading of the same or a higher level, whether or not they are its children.
+- **What a fold shows:** a folded block shows a count of what it hides.
+- **What unfolds it:** find and replace (FR-3.23), a link to a heading (FR-5.15) or a block, the outline and a search result unfold what they need to show.
+- **Where the state lives:** the folded state is kept with the block (a property), so it is the same on every device and survives closing the note.
+- **Export:** it is not part of the Markdown export.
+
+[ ]
 
 ---
 
@@ -321,6 +367,8 @@ Templates and the trash are left out. Works without the semantic features. [ ]
 
 ## 8. Views
 
+### 8.1 Graph
+
 **FR-8.1** **Local graph:** for the current note, show linked notes (outgoing and incoming) as an interactive graph; tapping a node opens it. [x]
 
 **FR-8.2** **Global graph:** all notes and links, filterable by tag, link type (link, block reference, tag) and time range. Above **about 500 nodes** the graph is **sampled** (the most linked notes, or those the filters keep) and says so, with the count shown out of the total; the local graph (FR-8.1) is never sampled. [x]
@@ -329,7 +377,108 @@ Templates and the trash are left out. Works without the semantic features. [ ]
 
 **FR-8.3** The graph is a navigation tool: selecting a node can centre on it, open it, or show its neighbours. [x]
 
-**FR-8.4** Alternative list views: linked notes, tag-based, search-driven. [ ] **Later** (postponed on 2026-11-25)
+**FR-8.4** Alternative list views: linked notes, tag-based, search-driven. [ ] **Later** (postponed on 2026-11-25; query blocks, FR-8.6, cover the search-driven one)
+
+
+### 8.2 Queries, calendar, board and canvas (added on 2026-12-02)
+
+**FR-8.6** **Query block:** a block that shows a **live list** computed from a query, inserted from the `/` menu ("Query") or typed as a fenced block opening with ```` ```query ````.
+- **The query is text only**, typed with the same autocompletion as the search bar (tags, property keys and values, the `is:` / `due:` / `sort:` words); there is no form to build it. It uses the home search bar's syntax (FR-7.x, FR-2.9, FR-6.5): words, `"exact phrase"`, `#tag`, `key:value` and `key:`. It adds:
+  - `is:task`, `is:open` and `is:done`: to-do items instead of notes;
+  - `is:block`: the matching blocks themselves (for example every block tagged `#idea`), each with its note;
+  - `due:today`, `due:week`, `due:overdue`, `due:2026-12-24` and `due:none`: tasks by due date (FR-3.22);
+  - `in:"Folder"`: a folder and its sub-folders;
+  - `created:30d` and `modified:7d`: changed in the last days;
+  - `sort:title|created|modified|due` with `-` for descending, and `limit:20`.
+- **The result** is drawn under the query and refreshed when the note opens and after each save, sync or change elsewhere.
+  - For notes: title, folder and date. For tasks: the item with its note, and **ticking it updates its note**. For blocks: the block's text with its note.
+  - A tap opens the note, Ctrl/Cmd+click opens it beside (FR-4.12).
+  - An invalid query says what is wrong in place of the result.
+- **Left out of every result:** the query's own note, templates and the trash.
+- **Storage.** The query is ordinary text: it is searched, synced, versioned and exported as it is, as a fenced code block in Markdown. Results are never stored.
+- **Views:** a list by default; `view:board` makes it a board (FR-8.8).
+
+[ ]
+
+**FR-8.7** **Calendar:** a month view, opened from the side menu and the bar (and from a tap on the date of a daily note).
+- **What each day shows:**
+  - a dot when it has a daily note (FR-4.11);
+  - the number of tasks due that day, overdue ones in the error colour;
+  - a faint mark when notes were created or modified that day;
+  - the notes whose **date property** falls on that day (`date:2026-12-24` by default; the key can be changed in the settings), for events and appointments.
+- **A tap on a day** shows under the grid:
+  - its daily note, made on demand as today's is, with the template;
+  - its tasks, which can be ticked;
+  - the notes dated that day by their property;
+  - the notes created and modified that day.
+- **Navigation:**
+  - arrows move between months, "Today" comes back, and a week view can be chosen on narrow screens;
+  - the week starts on the locale's first day.
+- **Left out:** tasks without a due date are not on it.
+
+[ ]
+
+**FR-8.8** **Board:** a query block with `view:board` (FR-8.6) shows its notes as cards in **columns**.
+- **Columns of notes:** `group:status` groups notes by the value of that property, one column per value in use plus "No value".
+- **Columns of tasks:**
+  - with `is:task`, `group:state` makes "To do" and "Done";
+  - `group:due` makes "Overdue", "Today", "This week", "Later" and "No date";
+  - `group:#tag` makes one column per child tag of that tag.
+- **Moving a card** to another column **writes that change into the note**: the property's value, the check state, the due date or the tag. An Undo is shown, and the change is undoable.
+- **Order:** the column order and the order of the cards inside a column are kept in the query block's properties.
+- **A card** shows the title (or the task text), the folder and up to three other properties chosen with `show:due,owner`.
+- **On phones**, the columns scroll sideways and a long press drags a card.
+
+[ ]
+
+**FR-8.9** **Canvas:** a canvas is an item of the home list, like a note: it has a unique title shared with the notes (FR-2.6), so `[[Canvas]]` links to it. It holds:
+- **Cards:**
+  - a **note** (its title and start, opening it on a double click);
+  - a **text card** (its own text, edited in place, with links, tags and inline styles);
+  - an **image**, a **file** or a **web link**;
+  - a **group** (a titled frame around cards).
+- **Arrows** between cards, with an optional label.
+
+Using it:
+- **Moving around:** pan, zoom and select, as in the graph (FR-8.5).
+- **On every platform:** a phone edits a canvas as fully as a computer, with touch gestures.
+- **Editing:**
+  - drag to move and resize;
+  - double click (a long press on mobile) on the background to add a text card;
+  - notes are added from the `[[` search or dragged from the home list beside it;
+  - undo works as in a note.
+- **Links:** a note on a canvas shows the canvas in its backlinks (FR-5.8), and the links in text cards count as links.
+
+Storage, sync and export:
+- **Every card and arrow is a block** under the canvas, its place and size kept as properties. So two devices moving different cards both keep their change (FR-12.6), and text cards merge like any text (FR-12.5).
+- **Export and import** use the open **JSON Canvas** format (`.canvas`, the format Obsidian uses), with text cards as their Markdown. Importing a `.canvas` file makes a canvas.
+
+[ ]
+
+### 8.3 Review (added on 2026-12-02)
+
+**FR-8.10** **Flashcards:** a block whose text holds ` :: ` (with a space on each side, not in code, not inside a link) is a **card**: the front is before, the back after.
+- **Longer answers:** a block that ends with ` ::` has **its children** as the back (FR-3.28).
+- **Reversed cards:** ` ::: ` makes two cards, one each way (for vocabulary).
+- **Cloze cards:** each `{{hidden text}}` in a block makes one card that shows the block with that part hidden; the other gaps stay visible.
+- **In the editor:** a card shows a small card icon, and its menu offers "Suspend" and "Reset".
+- **Decks:** a card's tags (its own and its note's, FR-6.2) are its decks; there is no separate deck structure.
+- **Scheduling** uses **FSRS**, an open algorithm that needs fewer reviews than SM-2 for the same retention, aiming at 90 % recall.
+- **The schedule is stored on the card's block** as a property: next date, stability, difficulty, reviews and lapses.
+  - So it is synced: the later review wins when two devices review the same card.
+  - Editing the card's text keeps its schedule.
+- **Export:** the schedule is in the backup and `cephal.json`, not in the Markdown export, where a card stays plain text.
+
+[ ]
+
+**FR-8.11** **Review session:** a "Review" page (side menu, and a count of due cards on its entry) shows the cards that are due, optionally only those of one tag or folder.
+- **For each card:** the front, then the back on a tap or Space, then four answers, "Again", "Hard", "Good" and "Easy" (keys 1 to 4), each showing when the card would come back.
+- **Limits:** new cards are introduced at most **20 a day** (a setting), and reviews are not limited.
+- **The end of a session** shows how many were reviewed and how many are due tomorrow.
+- **An optional daily local notification** at a chosen time (FR-3.22's machinery) says how many cards are due.
+- **Offline:** it works offline, and nothing leaves the device but sync.
+
+[ ]
 
 ---
 
@@ -512,6 +661,11 @@ Status: functional, not yet measured or hardened. [ ]
 | Block reference in Markdown export | The text of the referenced block (FR-11.2) |
 | Graph | Drawn by the app, global graph sampled above about 500 nodes (FR-8.2, FR-8.5) |
 | Mobile and desktop reminders | Local notifications only, no push, no server |
+| Nested blocks | Any text block can hold children (FR-3.28), designed before coded; a heading folds its section (FR-3.29); the folded state syncs; a nested non-list block is exported as an indented list item |
+| Queries and boards | One query block, text only, with the search bar's syntax; it returns notes, tasks or blocks, shown as a list or a board; a board is a view of a query, not a separate object (FR-8.6, FR-8.8) |
+| Calendar | Daily notes, due dates, notes created or modified, notes dated by a property (FR-8.7) |
+| Canvas | Cards and arrows are blocks with their place in properties; JSON Canvas for export; full editing on phones too; built last (FR-8.9) |
+| Flashcards | ` :: `, reversed ` ::: `, cloze `{{…}}` and answers as children; FSRS scheduling stored on the block; decks are tags (FR-8.10, FR-8.11) |
 
 ## 18. Success criteria
 
@@ -527,6 +681,7 @@ Status: functional, not yet measured or hardened. [ ]
 
 The earlier questions (CRDT scope, embedding model, block-reference export, graph rendering) were decided and moved to §17. Still open:
 
+- **Nested blocks (FR-3.28):** how a block finds its note (a stored note id or recursive queries), to settle in `docs/NESTING_DESIGN.md` before the code.
 - **Encrypted backup library (FR-11.9):** whether the Dart ZIP library in use can write standard AES-256 ZIP files; if not, a different library or dropping FR-11.9.
 - **Trash and sync (FR-2.13, FR-12):** whether the trash and the version history of one device are shared with the others (v1 answer: no, only the live blocks sync, so a deletion on one device reaches the trash of the others as a deletion).
 - **Reminders on mobile (FR-3.22):** exact-time notifications need a permission on recent Android versions and may be delayed by battery saving; to check on devices and decide what the app says when they are not exact.
