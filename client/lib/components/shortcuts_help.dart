@@ -36,6 +36,7 @@ class ShortcutsHelp extends StatelessWidget {
       (l10n.keyEnter, l10n.shortcutSplit),
       (l10n.keyBackspace, l10n.shortcutMerge),
       ('Tab  ·  ${keys([shift, 'Tab'])}', l10n.shortcutIndent),
+      (keys([cmd, '.']), l10n.shortcutFold),
       (
         '${keys([cmd, shift, '↑ ↓'])}  ·  ${keys([alt, shift, '↑ ↓'])}',
         l10n.shortcutMoveBlock,

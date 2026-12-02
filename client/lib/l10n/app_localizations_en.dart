@@ -1893,4 +1893,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get shortcutIndent =>
       'Nest the block under the one above, or take it out';
+
+  @override
+  String get blockFold => 'Fold';
+
+  @override
+  String get blockUnfold => 'Unfold';
+
+  @override
+  String get shortcutFold => 'Fold or unfold the block';
 }

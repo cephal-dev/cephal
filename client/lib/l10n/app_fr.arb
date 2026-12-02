@@ -503,5 +503,8 @@
   "attachmentMissing": "Fichier introuvable",
   "blockIndent": "Imbriquer",
   "blockOutdent": "Remonter d'un niveau",
-  "shortcutIndent": "Imbriquer le bloc sous celui du dessus, ou l'en sortir"
+  "shortcutIndent": "Imbriquer le bloc sous celui du dessus, ou l'en sortir",
+  "blockFold": "Replier",
+  "blockUnfold": "Déplier",
+  "shortcutFold": "Replier ou déplier le bloc"
 }

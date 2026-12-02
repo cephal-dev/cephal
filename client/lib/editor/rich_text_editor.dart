@@ -26,6 +26,8 @@ import 'package:Cephal/utils/block_orders.dart';
 import 'package:Cephal/services/block_text_events.dart';
 import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/database/note_tree_sql.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/utils/file_kinds.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/media_indexer.dart';
@@ -201,6 +203,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       if (!mounted) return;
       refreshLinkStatus();
       refreshReferenceCounts();
+      // Last: the reads above come first, as before folding (FR-3.29).
+      _loadFolds();
       _updateCurrentHeading();
       _recheckSpelling();
     });
@@ -1013,6 +1017,12 @@ class RichTextEditorState extends State<RichTextEditor> {
         _closeSlashOverlay();
         return true;
       }
+    }
+
+    // Ctrl/Cmd+. folds or unfolds the block (FR-3.29).
+    if (command && key == LogicalKeyboardKey.period) {
+      if (block.foldable) toggleFold(block);
+      return true;
     }
 
     // Tab and Shift+Tab nest a block and take it out (FR-3.28).
@@ -1853,6 +1863,11 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   Future<void> _reveal(EditorBlock block, {required double alignment}) async {
+    // What has to be shown is unfolded first (FR-3.29).
+    if (_unfoldToShow(block)) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     for (var attempt = 0; attempt < 6; attempt++) {
       final context = block.focusNode.context;
       if (context != null && context.mounted) {
@@ -1863,12 +1878,13 @@ class RichTextEditorState extends State<RichTextEditor> {
         );
         return;
       }
-      if (!_scroll.hasClients || editorBlocks.length < 2) return;
-      final index = editorBlocks.indexOf(block);
+      final shown = _visibleBlocks;
+      if (!_scroll.hasClients || shown.length < 2) return;
+      final index = shown.indexOf(block);
       if (index == -1) return;
       final position = _scroll.position;
       _scroll.jumpTo(
-        (position.maxScrollExtent * index / (editorBlocks.length - 1)).clamp(
+        (position.maxScrollExtent * index / (shown.length - 1)).clamp(
           position.minScrollExtent,
           position.maxScrollExtent,
         ),
@@ -2137,11 +2153,13 @@ class RichTextEditorState extends State<RichTextEditor> {
     );
 
     final newEditorBlock = _makeEditorBlock(newNode);
+    // After a folded block, the new one comes after what it hides.
+    final at = editorBlock.folded ? _foldEnd(index) : index + 1;
 
     setState(() {
-      widget.node.children!.insert(index + 1, newNode);
-      editorBlocks.insert(index + 1, newEditorBlock);
-      focusedBlockIndex = index + 1;
+      widget.node.children!.insert(at, newNode);
+      editorBlocks.insert(at, newEditorBlock);
+      focusedBlockIndex = at;
     });
     _observeSoon();
 
@@ -2172,7 +2190,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   void _focusClosestNonProtectedAbove(int index) {
     for (int i = index - 1; i >= 0; i--) {
-      if (!_isProtectedBlock(editorBlocks[i])) {
+      if (!_isProtectedBlock(editorBlocks[i]) &&
+          !_hidden.contains(editorBlocks[i].node.id)) {
         final target = editorBlocks[i];
         setState(() => focusedBlockIndex = i);
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2190,7 +2209,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   void _focusClosestNonProtectedBelow(int index) {
     for (int i = index + 1; i < editorBlocks.length; i++) {
-      if (!_isProtectedBlock(editorBlocks[i])) {
+      if (!_isProtectedBlock(editorBlocks[i]) &&
+          !_hidden.contains(editorBlocks[i].node.id)) {
         final target = editorBlocks[i];
         setState(() {
           focusedBlockIndex = i;
@@ -2221,6 +2241,8 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (!await _confirmDeleteReferenced(editorBlock)) return;
     index = editorBlocks.indexOf(editorBlock);
     if (!mounted || index < 1) return;
+    // The block it merges into is shown first (FR-3.29).
+    _unfoldToShow(editorBlocks[index - 1]);
 
     setState(() {
       final into = editorBlocks[index - 1];
@@ -2384,6 +2406,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   String _newBlockParent(int index) {
     final block = editorBlocks[index];
     final hasChildren =
+        !block.folded &&
         index + 1 < editorBlocks.length &&
         editorBlocks[index + 1].depth > block.depth;
     return hasChildren && _canHoldChildren(block)
@@ -2532,7 +2555,20 @@ class RichTextEditorState extends State<RichTextEditor> {
   void _onReorder(int oldIndex, int newIndex) {
     // Dropped on another note: the page moves it there (FR-3.4).
     if (widget.drag?.consumed ?? false) return;
-    _reorder(oldIndex, newIndex);
+    // The list shows the blocks that are not folded away (FR-3.29).
+    final shown = _visibleBlocks;
+    final dragged = shown[oldIndex];
+    final rest = [...shown]..removeAt(oldIndex);
+    final following = newIndex < rest.length ? rest[newIndex] : null;
+    _reorder(
+      editorBlocks.indexOf(dragged),
+      following == null
+          ? editorBlocks.length - 1
+          : editorBlocks.indexOf(following) -
+              (editorBlocks.indexOf(following) > editorBlocks.indexOf(dragged)
+                  ? 1
+                  : 0),
+    );
   }
 
   /// A dragged block takes everything under it. It lands under the block
@@ -2573,6 +2609,149 @@ class RichTextEditorState extends State<RichTextEditor> {
     widget.onNodesUpdated?.call(widget.node.children!);
   }
 
+  // ---------------------------------------------------------------------------
+  // Folding (FR-3.29, nesting design §2.3, §4.4)
+  // ---------------------------------------------------------------------------
+
+  /// The blocks folded now, and as the database has them.
+  final Set<String> _folded = {};
+  Set<String> _foldsSaved = {};
+
+  /// The blocks a fold hides, worked out at each build.
+  Set<String> _hidden = {};
+
+  /// The blocks drawn: those no fold hides.
+  List<EditorBlock> get _visibleBlocks => [
+    for (final b in editorBlocks)
+      if (!_hidden.contains(b.node.id)) b,
+  ];
+
+  Future<void> _loadFolds() async {
+    // A note with nothing that can fold has no fold to read.
+    _computeDepths();
+    var foldable = false;
+    for (var i = 0; i < editorBlocks.length && !foldable; i++) {
+      foldable = !isTitleBlock(editorBlocks[i].node) && _foldEnd(i) > i + 1;
+    }
+    if (!foldable) return;
+    try {
+      final db = await BlockDatabase.instance.database;
+      final rows = await db.rawQuery(
+        '''
+        WITH RECURSIVE ${NoteTreeSql.noteBlocks()}
+        SELECT p.block_id AS id FROM note_blocks nb
+        CROSS JOIN block_property p ON p.block_id = nb.id
+        WHERE p.key = ?
+        ''',
+        [widget.node.id, BlockPropertyDatabase.keyCollapsed],
+      );
+      final ids = {for (final r in rows) r['id'] as String};
+      if (!mounted || ids.isEmpty) return;
+      setState(() {
+        _foldsSaved = ids;
+        _folded.addAll(ids);
+      });
+    } catch (e) {
+      debugPrint('Folds not read: $e');
+    }
+  }
+
+  /// The blocks to mark folded and to unmark in the database, for the
+  /// save: only blocks still in the note.
+  ({Set<String> fold, Set<String> unfold}) get foldChanges {
+    final ids = {for (final b in editorBlocks) b.node.id};
+    final now = _folded.intersection(ids);
+    return (
+      fold: now.difference(_foldsSaved),
+      unfold: _foldsSaved.intersection(ids).difference(now),
+    );
+  }
+
+  /// The save wrote [foldChanges].
+  void foldsSaved() => _foldsSaved = {..._folded};
+
+  /// The index after what the block at [index] hides when folded: its
+  /// children, or for a heading its section (up to the next heading of the
+  /// same or a higher level, at its depth).
+  int _foldEnd(int index) {
+    final block = editorBlocks[index];
+    final level = _headingLevel(block.node.type);
+    if (level == null) return _subtreeEnd(index);
+    var end = index + 1;
+    while (end < editorBlocks.length) {
+      final b = editorBlocks[end];
+      if (b.depth < block.depth) break;
+      if (b.depth == block.depth) {
+        final other = _headingLevel(b.node.type);
+        if (other != null && other <= level) break;
+      }
+      end++;
+    }
+    return end;
+  }
+
+  static int? _headingLevel(BlockType type) => switch (type) {
+    BlockType.heading1 => 1,
+    BlockType.heading2 => 2,
+    BlockType.heading3 => 3,
+    _ => null,
+  };
+
+  /// Works out what can fold, what is folded and what that hides.
+  void _computeFolds() {
+    final hidden = <String>{};
+    var hideUntil = -1;
+    for (var i = 0; i < editorBlocks.length; i++) {
+      final b = editorBlocks[i];
+      if (i < hideUntil) {
+        hidden.add(b.node.id);
+        b.foldable = false;
+        b.folded = false;
+        continue;
+      }
+      final end = _foldEnd(i);
+      b.foldable = end > i + 1 && !isTitleBlock(b.node);
+      b.folded = b.foldable && _folded.contains(b.node.id);
+      b.hiddenCount = b.folded ? end - i - 1 : 0;
+      b.onToggleFold = () => toggleFold(b);
+      if (b.folded) hideUntil = end;
+    }
+    _hidden = hidden;
+  }
+
+  /// Folds or unfolds [block]. The caret leaves what gets hidden.
+  void toggleFold(EditorBlock block) {
+    if (!block.foldable) return;
+    setState(() {
+      if (!_folded.remove(block.node.id)) _folded.add(block.node.id);
+    });
+    if (_folded.contains(block.node.id)) {
+      final index = editorBlocks.indexOf(block);
+      final end = _foldEnd(index);
+      final focused = editorBlocks.indexWhere((b) => b.focusNode.hasFocus);
+      if (focused > index && focused < end) block.focusNode.requestFocus();
+    }
+    // Saved with the note, after the usual pause.
+    widget.onContentChanged?.call();
+  }
+
+  /// Unfolds what hides [block]. True when something was unfolded.
+  bool _unfoldToShow(EditorBlock block) {
+    final index = editorBlocks.indexOf(block);
+    if (index < 0) return false;
+    final unfold = <String>{};
+    for (var i = 0; i < index; i++) {
+      final b = editorBlocks[i];
+      if (_folded.contains(b.node.id) && _foldEnd(i) > index) {
+        unfold.add(b.node.id);
+      }
+    }
+    if (unfold.isEmpty) return false;
+    setState(() => _folded.removeAll(unfold));
+    widget.onContentChanged?.call();
+    return true;
+  }
+
   /// Gives every numbered item its position in the run of numbered items
   /// among its siblings: 1, 2, 3, then 1 again after anything else; nested
   /// items count apart from their parents (FR-3.28).
@@ -2593,22 +2772,24 @@ class RichTextEditorState extends State<RichTextEditor> {
   @override
   Widget build(BuildContext context) {
     _computeDepths();
+    _computeFolds();
     _numberListItems();
+    final shown = _visibleBlocks;
     if (widget.outline != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _updateOutline());
     }
     return ReorderableListView.builder(
       scrollController: _scroll,
-      itemCount: editorBlocks.length,
+      itemCount: shown.length,
       onReorderItem: _onReorder,
       onReorderStart: (index) {
-        if (index < editorBlocks.length) {
-          widget.drag?.start(editorBlocks[index].node);
+        if (index < shown.length) {
+          widget.drag?.start(shown[index].node);
         }
       },
       onReorderEnd: (_) => widget.drag?.end(),
       itemBuilder: (context, index) {
-        final editorBlock = editorBlocks[index];
+        final editorBlock = shown[index];
 
         return Padding(
           key: ValueKey(editorBlock.node.id),

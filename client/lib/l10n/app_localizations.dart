@@ -3122,6 +3122,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nest the block under the one above, or take it out'**
   String get shortcutIndent;
+
+  /// No description provided for @blockFold.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold'**
+  String get blockFold;
+
+  /// No description provided for @blockUnfold.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfold'**
+  String get blockUnfold;
+
+  /// No description provided for @shortcutFold.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold or unfold the block'**
+  String get shortcutFold;
 }
 
 class _AppLocalizationsDelegate

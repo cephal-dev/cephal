@@ -58,6 +58,16 @@ class EditorBlock {
   /// by the editor from the block's parent.
   int depth = 0;
 
+  /// Whether it has something to fold (children, or a heading's section),
+  /// whether it is folded and how many blocks that hides (FR-3.29); set by
+  /// the editor.
+  bool foldable = false;
+  bool folded = false;
+  int hiddenCount = 0;
+
+  /// Folds or unfolds it; set by the editor.
+  VoidCallback? onToggleFold;
+
   bool get isCode => node.type == BlockType.code;
 
   /// How many blocks reference this one (FR-5.13); set by the editor.

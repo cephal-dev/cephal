@@ -225,7 +225,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 - **Where the state lives:** the folded state is kept with the block (a property), so it is the same on every device and survives closing the note.
 - **Export:** it is not part of the Markdown export.
 
-[ ]
+[x] *(done on 2026-12-02: the arrow in the gutter, Ctrl/Cmd+., a `+n` count; the outline, references, backlinks, search, find and replace and a merge unfold what they need; dragging a folded heading leaves its section where it was)*
 
 ---
 

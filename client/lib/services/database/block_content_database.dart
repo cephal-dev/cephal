@@ -416,8 +416,7 @@ class BlockContentDatabase {
         ''',
         [ftsQuery],
       );
-      final rows = await db.rawQuery(
-        '''
+      final rows = await db.rawQuery('''
         WITH RECURSIVE
         ${NoteTreeSql.blockNote('SELECT block_id FROM temp.search_hits')}
         SELECT
@@ -435,9 +434,7 @@ class BlockContentDatabase {
         WHERE 1 = 1 $noteFilter
         ORDER BY weighted_rank ASC
         LIMIT 50
-        ''',
-        filterArgs,
-      );
+        ''', filterArgs);
 
       return rows.map((row) {
         return SearchResult(
