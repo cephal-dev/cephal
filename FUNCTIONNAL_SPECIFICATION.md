@@ -211,10 +211,13 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 [ ]
 
-> **Design note:** today about 40 queries assume that a content block is a **direct** child of its note (tags of a note, links, backlinks, search results, tasks, versions, the semantic index, sync fixes). Before any code, a short design (`docs/NESTING_DESIGN.md`, like the sync design) decides:
-> - how a block finds its note: a stored note id per block kept up to date on every write, or recursive queries;
-> - the editor's flat list versus a tree;
-> - the Markdown mapping above.
+> **Design note:** the design is in `docs/NESTING_DESIGN.md` (proposed on 2026-12-02):
+> - the tree is `parent_id` alone: a nested block's parent is the block above it, with no new column (decided with the user);
+> - the note of a block is found by recursive SQL walking up from the query's own matches;
+> - `order` is among siblings;
+> - the editor keeps one flat list with depths;
+> - sync uses the existing place register, with protocol 3 and deterministic repairs;
+> - a benchmark checks the queries before the editor work.
 
 **FR-3.29** **Folding:** a block with children shows a small arrow before it; activating the arrow (or Ctrl/Cmd+. in the block) hides or shows its children. A **heading** folds the blocks under it, up to the next heading of the same or a higher level, whether or not they are its children.
 - **What a fold shows:** a folded block shows a count of what it hides.
@@ -661,7 +664,7 @@ Status: functional, not yet measured or hardened. [ ]
 | Block reference in Markdown export | The text of the referenced block (FR-11.2) |
 | Graph | Drawn by the app, global graph sampled above about 500 nodes (FR-8.2, FR-8.5) |
 | Mobile and desktop reminders | Local notifications only, no push, no server |
-| Nested blocks | Any text block can hold children (FR-3.28), designed before coded; a heading folds its section (FR-3.29); the folded state syncs; a nested non-list block is exported as an indented list item |
+| Nested blocks | Any text block can hold children (FR-3.28), stored with `parent_id` alone and found by recursive queries (`docs/NESTING_DESIGN.md`); a heading folds its section (FR-3.29); the folded state syncs; a nested non-list block is exported as an indented list item |
 | Queries and boards | One query block, text only, with the search bar's syntax; it returns notes, tasks or blocks, shown as a list or a board; a board is a view of a query, not a separate object (FR-8.6, FR-8.8) |
 | Calendar | Daily notes, due dates, notes created or modified, notes dated by a property (FR-8.7) |
 | Canvas | Cards and arrows are blocks with their place in properties; JSON Canvas for export; full editing on phones too; built last (FR-8.9) |
@@ -681,7 +684,6 @@ Status: functional, not yet measured or hardened. [ ]
 
 The earlier questions (CRDT scope, embedding model, block-reference export, graph rendering) were decided and moved to §17. Still open:
 
-- **Nested blocks (FR-3.28):** how a block finds its note (a stored note id or recursive queries), to settle in `docs/NESTING_DESIGN.md` before the code.
 - **Encrypted backup library (FR-11.9):** whether the Dart ZIP library in use can write standard AES-256 ZIP files; if not, a different library or dropping FR-11.9.
 - **Trash and sync (FR-2.13, FR-12):** whether the trash and the version history of one device are shared with the others (v1 answer: no, only the live blocks sync, so a deletion on one device reaches the trash of the others as a deletion).
 - **Reminders on mobile (FR-3.22):** exact-time notifications need a permission on recent Android versions and may be delayed by battery saving; to check on devices and decide what the app says when they are not exact.
