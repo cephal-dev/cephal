@@ -39,18 +39,25 @@ class ParsedBlock {
 /// A Markdown document read into Cephal blocks (FR-11.3).
 ///
 /// One line is one block, as in Cephal's own export: a paragraph is a single
-/// line, consecutive list items or quote lines are separate blocks. Nesting
-/// (indented lists, quotes inside quotes) is flattened; inline styles
+/// line, consecutive list items or quote lines are separate blocks. An
+/// indented list item is nested under the item above it ([ParsedMarkdown.
+/// parents], FR-3.28); other nesting (quotes inside quotes) is flattened;
+/// inline styles
 /// (bold, italic, code, strikethrough, highlight, named links) are left as
 /// typed, which is how Cephal stores them too (FR-3.13, FR-3.26).
 class ParsedMarkdown {
   ParsedMarkdown({
     required this.blocks,
+    List<int?>? parents,
     this.frontMatter = const {},
     this.hasFrontMatter = false,
-  });
+  }) : parents = parents ?? List<int?>.filled(blocks.length, null);
 
   final List<ParsedBlock> blocks;
+
+  /// For each block, the index in [blocks] of the block it is nested under
+  /// (an indented list item, FR-3.28), or null at the top level.
+  final List<int?> parents;
 
   /// The YAML front matter as keys (lowercase) to a string or a list of
   /// strings. Only what Cephal reads is kept in mind: `title`, `tags`,
@@ -86,6 +93,13 @@ class ParsedMarkdown {
         if (_tag(item) case final t? when seen.add(t)) t,
     ];
   }
+
+  /// [parents] for [pasteBlocks]: the tags added after the body are top
+  /// level.
+  List<int?> get pasteParents => [
+    ...parents,
+    ...List<int?>.filled(pasteBlocks.length - parents.length, null),
+  ];
 
   /// Other names of the note (`aliases: [a, b]`, a YAML list, or one name),
   /// as written, without `[` and `]` (FR-6.8).
@@ -148,10 +162,14 @@ class ParsedMarkdown {
   /// when it is a `# heading`, [fallbackTitle]. A first `# heading` that
   /// repeats the title is not kept twice. Front matter tags that the text does
   /// not already contain are added as a last paragraph.
-  ({String title, List<ParsedBlock> body}) asNote({
+  ///
+  /// `parents` gives, for each block of `body`, the index in `body` of the
+  /// block it is nested under (FR-3.28), or null.
+  ({String title, List<ParsedBlock> body, List<int?> parents}) asNote({
     required String fallbackTitle,
   }) {
     var body = List<ParsedBlock>.of(blocks);
+    var parentsOfBody = List<int?>.of(parents);
     var title = frontTitle;
 
     final first = body.isEmpty ? null : body.first;
@@ -159,14 +177,21 @@ class ParsedMarkdown {
       if (title == null || _same(title, first.text)) {
         title ??= first.text;
         body = body.sublist(1);
+        // The title holds no children: what was under it is top level.
+        parentsOfBody = [
+          for (final p in parentsOfBody.skip(1))
+            p == null || p == 0 ? null : p - 1,
+        ];
       }
     }
     title = _cleanTitle(title ?? fallbackTitle);
     if (title.isEmpty) title = _cleanTitle(fallbackTitle);
     if (title.isEmpty) title = 'Untitled';
 
-    body.addAll(_missingTags(body));
-    return (title: title, body: body);
+    final tags = _missingTags(body);
+    body.addAll(tags);
+    parentsOfBody.addAll(List<int?>.filled(tags.length, null));
+    return (title: title, body: body, parents: parentsOfBody);
   }
 
   /// A title is one line without the brackets that would break `[[links]]`.
@@ -224,9 +249,40 @@ class MarkdownParser {
     }
 
     final blocks = <ParsedBlock>[];
+    final parents = <int?>[];
+    // Indented list items nest under the item above (FR-3.28): the list
+    // items still open, deepest last, with their indent.
+    final open = <(int, int)>[];
+    var lineIndent = 0;
+    var lineIsItem = false;
+    void place() {
+      while (parents.length < blocks.length) {
+        final index = parents.length;
+        if (lineIsItem) {
+          while (open.isNotEmpty && open.last.$1 >= lineIndent) {
+            open.removeLast();
+          }
+          parents.add(open.isEmpty ? null : open.last.$2);
+          open.add((lineIndent, index));
+        } else if (lineIndent > 0 && open.isNotEmpty) {
+          // Code or a file under a list item: list content, nested.
+          while (open.isNotEmpty && open.last.$1 >= lineIndent) {
+            open.removeLast();
+          }
+          parents.add(open.isEmpty ? null : open.last.$2);
+        } else {
+          open.clear();
+          parents.add(null);
+        }
+      }
+    }
+
     while (i < lines.length) {
+      place();
       final line = lines[i++];
       if (line.trim().isEmpty) continue;
+      lineIndent = _indentOf(line);
+      lineIsItem = _bullet.hasMatch(line) || _numbered.hasMatch(line);
 
       final fence = _fence.firstMatch(line);
       if (fence != null) {
@@ -301,6 +357,30 @@ class MarkdownParser {
           }
           continue;
         }
+        // A nested heading or quote is written after a bullet (FR-3.28).
+        final heading = _heading.firstMatch(item);
+        if (heading != null && heading.group(1)!.length <= 3) {
+          final text = heading.group(2)!.trim();
+          if (text.isNotEmpty) {
+            blocks.add(
+              ParsedBlock(
+                switch (heading.group(1)!.length) {
+                  1 => BlockType.heading1,
+                  2 => BlockType.heading2,
+                  _ => BlockType.heading3,
+                },
+                text,
+              ),
+            );
+          }
+          continue;
+        }
+        final quote = _quote.firstMatch(item);
+        if (quote != null && item.startsWith('>')) {
+          final text = quote.group(1)!.trim();
+          if (text.isNotEmpty) blocks.add(ParsedBlock(BlockType.quote, text));
+          continue;
+        }
         if (item.isNotEmpty) blocks.add(ParsedBlock(BlockType.listItem, item));
         continue;
       }
@@ -340,8 +420,10 @@ class MarkdownParser {
       );
     }
 
+    place();
     return ParsedMarkdown(
       blocks: blocks,
+      parents: parents,
       frontMatter: front,
       hasFrontMatter: hasFront,
     );
@@ -385,6 +467,21 @@ class MarkdownParser {
       !path.contains('://') &&
       !path.startsWith('mailto:') &&
       !path.startsWith('#');
+
+  /// The width of the leading whitespace of [line], a tab counting 4.
+  static int _indentOf(String line) {
+    var width = 0;
+    for (final unit in line.codeUnits) {
+      if (unit == 0x20) {
+        width++;
+      } else if (unit == 0x09) {
+        width += 4;
+      } else {
+        break;
+      }
+    }
+    return width;
+  }
 
   static String _decode(String target) {
     try {

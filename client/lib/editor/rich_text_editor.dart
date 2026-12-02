@@ -1986,11 +1986,14 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (!mounted) return;
     final index = editorBlocks.indexOf(block);
     if (index == -1) return;
-    final items = MarkdownParser.parse(pasted).pasteBlocks;
+    final parsed = MarkdownParser.parse(pasted);
+    final items = parsed.pasteBlocks;
     if (items.isEmpty) return;
     _closeOverlays();
 
     var inserted = <ParsedBlock>[...items];
+    // Indented list items nest under the item above them (FR-3.28).
+    var parents = parsed.pasteParents;
     final tail = after.trim().isEmpty ? null : after;
     var at = index + 1;
 
@@ -2029,6 +2032,9 @@ class RichTextEditorState extends State<RichTextEditor> {
             selection: TextSelection.collapsed(offset: title.length),
           );
           inserted = inserted.sublist(1);
+          parents = [
+            for (final p in parents.skip(1)) p == null || p == 0 ? null : p - 1,
+          ];
         } else {
           block.controller.value = TextEditingValue(
             text: before,
@@ -2036,6 +2042,8 @@ class RichTextEditorState extends State<RichTextEditor> {
           );
         }
       } else if (before.trim().isEmpty) {
+        // Its children take its place, after what is pasted.
+        _handChildrenTo(block, _parentOf(block));
         children.removeAt(index);
         editorBlocks.removeAt(index);
         at = index;
@@ -2046,10 +2054,23 @@ class RichTextEditorState extends State<RichTextEditor> {
         );
       }
 
+      // Where the pasted blocks go: after the title, at the top level; in
+      // place of an emptied block, where it was; after a block, as it would
+      // put a new block (its first child when its children follow it).
+      final base =
+          index == 0
+              ? widget.node.id
+              : at == index
+              ? _parentOf(block)
+              : _newBlockParent(index);
       final fresh = [
         for (final item in inserted) nodeFor(item),
         if (tail != null) nodeFor(ParsedBlock(BlockType.paragraph, tail)),
       ];
+      for (var k = 0; k < fresh.length; k++) {
+        final p = k < parents.length ? parents[k] : null;
+        fresh[k].parentId = p == null || p >= k ? base : fresh[p].id;
+      }
       for (var k = 0; k < fresh.length; k++) {
         children.insert(at + k, fresh[k]);
         editorBlocks.insert(at + k, _makeEditorBlock(fresh[k]));
@@ -2062,7 +2083,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         children.add(next);
         editorBlocks.add(_makeEditorBlock(next));
       }
-      BlockOrders.normalize(children);
+      _structureChanged();
 
       if (tail != null) {
         caretBlock = editorBlocks[at + fresh.length - 1];

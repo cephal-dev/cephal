@@ -226,7 +226,11 @@ class MarkdownImporter {
       (block(BlockType.heading1, note.id, 0), title),
     ];
     final media = <(String, BlockType, String)>[];
-    for (final item in draft.body) {
+    // The id of each block of the body, for the ones nested under it
+    // (FR-3.28); a file holds none, so its children go to its parent.
+    final made = <String>[];
+    for (var j = 0; j < draft.body.length; j++) {
+      final item = draft.body[j];
       var type = item.type;
       var text = item.text;
       if (type.isAttachment) {
@@ -239,7 +243,16 @@ class MarkdownImporter {
           text = reference;
         }
       }
-      final child = block(type, note.id, children.length.toDouble());
+      var parent = draft.parents[j];
+      while (parent != null && draft.body[parent].type.isAttachment) {
+        parent = draft.parents[parent];
+      }
+      final child = block(
+        type,
+        parent == null ? note.id : made[parent],
+        children.length.toDouble(),
+      );
+      made.add(child.id);
       children.add((child, text));
       if (type.isAttachment) {
         media.add((child.id, type, text));

@@ -67,6 +67,23 @@ Then comes the note, one block per paragraph:
 | PDF | `[file.pdf](attachments/<id>/file.pdf)` |
 | Any other file (FR-9.12) | `[report.docx](attachments/<id>/report.docx)` |
 
+**Nested blocks (FR-3.28).** A block nested under another is written under it, indented by four spaces per level, as a Markdown list item, the only nesting Markdown has:
+- a list item, numbered item or to-do keeps its marker; numbered items count among their siblings;
+- any other nested block, and any block that has nested blocks, is written as a bullet: `- text`, `- ## heading`, `- > quote`;
+- code and files under a block are indented without a marker, as list content.
+
+```markdown
+- Steps
+    - book the hangar
+        - detail
+    - [ ] call
+1. one
+    1. one a
+2. two
+```
+
+So a paragraph that holds nested blocks, or a nested paragraph, comes back as a bulleted item after an import. `cephal.json` keeps the exact tree.
+
 Inside the text:
 - `[[Title]]` is a link to the note with that title or alias, the same syntax as Obsidian, Logseq and Foam;
 - `[[Title#Heading]]` is a link to a heading of that note (FR-5.15), as in Obsidian; the `#` has no space on either side, so `[[C#]]` or `[[Issue #12]]` are plain titles;
@@ -80,7 +97,7 @@ Image, PDF and file links are relative paths to the `attachments/` folder of the
 
 ### 1.4 Import
 
-A folder of such files imports back into Cephal: drop it on the home screen, or use **Import Markdown files** in the backup menu. The title, tags and dates of the front matter are read back, and so are relative images, PDFs and files (a whole-line link to a local file other than `.md` or `.html`). `id` is not reused: an imported note is a new note.
+A folder of such files imports back into Cephal: drop it on the home screen, or use **Import Markdown files** in the backup menu. The title, tags and dates of the front matter are read back, and so are relative images, PDFs and files (a whole-line link to a local file other than `.md` or `.html`). `id` is not reused: an imported note is a new note. An indented list item (two or more spaces, or a tab, deeper than the item above) is nested under that item; `- ## text` and `- > text` give a heading and a quote. Pasting Markdown into a note does the same.
 
 ## 2. Export as Markdown
 
@@ -154,7 +171,7 @@ block = {
 }
 ```
 
-- `blocks` holds the top-level items, in order. `order` is the position among siblings; it is a number with decimals, so that an item can go between two others.
+- `blocks` holds the top-level items, in order. A note's `children` are its blocks, and a block's `children` are the blocks nested under it (FR-3.28). `order` is the position among siblings; it is a number with decimals, so that an item can go between two others.
 - `content` holds a different thing for each type:
   - the title of a note or folder;
   - the text of a text block;
