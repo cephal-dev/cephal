@@ -3104,6 +3104,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'File not found'**
   String get attachmentMissing;
+
+  /// No description provided for @blockIndent.
+  ///
+  /// In en, this message translates to:
+  /// **'Indent'**
+  String get blockIndent;
+
+  /// No description provided for @blockOutdent.
+  ///
+  /// In en, this message translates to:
+  /// **'Outdent'**
+  String get blockOutdent;
+
+  /// No description provided for @shortcutIndent.
+  ///
+  /// In en, this message translates to:
+  /// **'Nest the block under the one above, or take it out'**
+  String get shortcutIndent;
 }
 
 class _AppLocalizationsDelegate

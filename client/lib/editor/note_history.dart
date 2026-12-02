@@ -7,13 +7,16 @@ import 'package:flutter/services.dart';
 
 /// One block as it was at a point of the history.
 class BlockSnapshot {
-  const BlockSnapshot(this.node, this.type, this.text);
+  const BlockSnapshot(this.node, this.type, this.text, {this.parentId});
 
   /// The block itself, so that a block taken out and brought back keeps its
   /// id and the id of its content (references and links point to them).
   final BlockNode node;
   final BlockType type;
   final String text;
+
+  /// The block it was nested under, or the note (FR-3.28).
+  final String? parentId;
 
   String get id => node.id;
 }
@@ -101,7 +104,8 @@ class NoteHistory extends ChangeNotifier {
   /// back something that is gone for good (a renamed note's old title).
   void rewrite(String Function(String text) change) {
     List<BlockSnapshot> map(List<BlockSnapshot> blocks) => [
-      for (final b in blocks) BlockSnapshot(b.node, b.type, change(b.text)),
+      for (final b in blocks)
+        BlockSnapshot(b.node, b.type, change(b.text), parentId: b.parentId),
     ];
     for (final list in [_undo, _redo]) {
       for (var i = 0; i < list.length; i++) {
@@ -196,7 +200,7 @@ class NoteHistory extends ChangeNotifier {
     for (var i = 0; i < a.blocks.length; i++) {
       final x = a.blocks[i];
       final y = b.blocks[i];
-      if (x.id != y.id || x.type != y.type) {
+      if (x.id != y.id || x.type != y.type || x.parentId != y.parentId) {
         return (changed: true, typedIn: null);
       }
       if (x.text != y.text) {
@@ -214,7 +218,12 @@ class NoteHistory extends ChangeNotifier {
     final before = {for (final b in from.blocks) b.id: b};
     for (final b in to.blocks) {
       final old = before[b.id];
-      if (old == null || old.type != b.type || old.text != b.text) return b.id;
+      if (old == null ||
+          old.type != b.type ||
+          old.text != b.text ||
+          old.parentId != b.parentId) {
+        return b.id;
+      }
     }
     // Blocks went: the caret goes to the one before the first that went.
     final kept = {for (final b in to.blocks) b.id};

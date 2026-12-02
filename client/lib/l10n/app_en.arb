@@ -749,5 +749,8 @@
   },
   "fileLargeAdd": "Add",
   "fileDropHere": "Drop to attach to this note",
-  "attachmentMissing": "File not found"
+  "attachmentMissing": "File not found",
+  "blockIndent": "Indent",
+  "blockOutdent": "Outdent",
+  "shortcutIndent": "Nest the block under the one above, or take it out"
 }

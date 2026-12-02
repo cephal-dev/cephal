@@ -1883,4 +1883,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attachmentMissing => 'File not found';
+
+  @override
+  String get blockIndent => 'Indent';
+
+  @override
+  String get blockOutdent => 'Outdent';
+
+  @override
+  String get shortcutIndent =>
+      'Nest the block under the one above, or take it out';
 }

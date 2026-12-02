@@ -10,7 +10,23 @@ import 'package:Cephal/models/block.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+/// How many levels of nesting are drawn: deeper blocks keep the indent of
+/// this level, so text never gets too narrow on a phone (FR-3.28).
+const maxDrawnDepth = 8;
+
 Widget buildBlock(EditorBlock editorBlock, BuildContext context) {
+  final block = _withReferenceCount(editorBlock, context);
+  final depth = editorBlock.depth.clamp(0, maxDrawnDepth);
+  if (depth == 0) return block;
+  // A nested block starts where the text of its parent starts (FR-3.28).
+  return Padding(
+    key: ValueKey('nested-${editorBlock.node.id}'),
+    padding: EdgeInsetsDirectional.only(start: depth * _listIndent),
+    child: block,
+  );
+}
+
+Widget _withReferenceCount(EditorBlock editorBlock, BuildContext context) {
   final body = _buildBody(editorBlock, context);
   if (editorBlock.referenceCount == 0) return body;
 

@@ -54,6 +54,10 @@ class EditorBlock {
   /// Position of this item in its numbered list (1-based); set by the editor.
   int listNumber = 1;
 
+  /// How deep it is nested in its note (FR-3.28): 0 at the top level; set
+  /// by the editor from the block's parent.
+  int depth = 0;
+
   bool get isCode => node.type == BlockType.code;
 
   /// How many blocks reference this one (FR-5.13); set by the editor.
