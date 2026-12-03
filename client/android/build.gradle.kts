@@ -12,6 +12,15 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+// file_picker 11 leaves its Kotlin sources to AGP 9's built-in Kotlin, which
+// android.builtInKotlin=false turns off for the plugins still applying KGP.
+subprojects {
+    if (name == "file_picker") {
+        pluginManager.withPlugin("com.android.library") {
+            pluginManager.apply("org.jetbrains.kotlin.android")
+        }
+    }
+}
 subprojects {
     project.evaluationDependsOn(":app")
 }

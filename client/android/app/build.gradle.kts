@@ -16,18 +16,14 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "io.tilmant.cephal"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = "27.0.12077973"
+    compileSdk = 37
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
         // Needed by flutter_local_notifications (task reminders, FR-3.22).
         isCoreLibraryDesugaringEnabled = true
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
     defaultConfig {
@@ -68,6 +64,12 @@ dependencies {
     // AppCompat launch themes: the biometric prompt of local_auth crashes on
     // Android 8 and below without them (FR-11.11).
     implementation("androidx.appcompat:appcompat:1.7.0")
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+    }
 }
 
 flutter {
