@@ -3140,6 +3140,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fold or unfold the block'**
   String get shortcutFold;
+
+  /// No description provided for @syncUpdateNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'This device and this one run different versions of Cephal: update both to sync'**
+  String get syncUpdateNeeded;
 }
 
 class _AppLocalizationsDelegate

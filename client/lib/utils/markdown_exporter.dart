@@ -35,31 +35,54 @@ class MarkdownExporter {
       (m) => refs[m.group(1)!] ?? deletedBlock,
     );
 
+    // How deep each block is nested (FR-3.28): its parent is the note at
+    // the top level, the block above it otherwise.
+    final depthOf = <String, int>{};
+    for (final block in blocks) {
+      final parent = block.parentId;
+      depthOf[block.id] =
+          parent != null && depthOf.containsKey(parent)
+              ? depthOf[parent]! + 1
+              : 0;
+    }
+    // The last numbered sibling's number, by parent.
+    final numbers = <String?, int>{};
+
     final out = StringBuffer();
     var previousWasList = false;
-    var number = 0;
     var wroteTitle = false;
 
-    for (final block in blocks) {
+    for (var i = 0; i < blocks.length; i++) {
+      final block = blocks[i];
       final raw = (block.blockContent.content ?? '').trim();
       if (raw.isEmpty) continue;
+      final depth = depthOf[block.id]!;
+      final hasChildren =
+          i + 1 < blocks.length && depthOf[blocks[i + 1].id]! > depth;
 
       final isTitle = !wroteTitle;
       wroteTitle = true;
+      // Markdown nests list items only: a nested block, or one with
+      // children, is written as one (nesting design §7.1).
+      final nested = !isTitle && (depth > 0 || hasChildren);
+      final item = nested ? '- ' : '';
 
-      var isList = false;
+      var isList = nested;
       final String line;
-      if (block.type != BlockType.numberedItem || isTitle) number = 0;
+      final parentKey = depth == 0 ? null : block.parentId;
+      if (block.type != BlockType.numberedItem || isTitle) {
+        numbers.remove(parentKey);
+      }
       if (isTitle) {
         line = '# ${resolve(raw)}';
       } else {
         switch (block.type) {
           case BlockType.heading1:
-            line = '# ${resolve(raw)}';
+            line = '$item# ${resolve(raw)}';
           case BlockType.heading2:
-            line = '## ${resolve(raw)}';
+            line = '$item## ${resolve(raw)}';
           case BlockType.heading3:
-            line = '### ${resolve(raw)}';
+            line = '$item### ${resolve(raw)}';
           case BlockType.listItem:
             isList = true;
             line = '- ${resolve(raw)}';
@@ -71,13 +94,16 @@ class MarkdownExporter {
             line = '- [x] ${resolve(raw)}';
           case BlockType.numberedItem:
             isList = true;
-            line = '${++number}. ${resolve(raw)}';
+            final n = (numbers[parentKey] ?? 0) + 1;
+            numbers[parentKey] = n;
+            line = '$n. ${resolve(raw)}';
           case BlockType.quote:
-            line = '> ${resolve(raw)}';
+            line = '$item> ${resolve(raw)}';
+          // Code and files under a list item are its content: no marker.
           case BlockType.code:
             line = '```\n$raw\n```';
           case BlockType.webbookmark:
-            line = '<$raw>';
+            line = '$item<$raw>';
           case BlockType.image:
             line = '![${_fileName(raw)}](${media(raw)})';
           case BlockType.document || BlockType.file:
@@ -85,13 +111,17 @@ class MarkdownExporter {
           default:
             final ref = BlockParser.wholeBlockRef(raw);
             line =
-                ref != null ? '> ${refs[ref] ?? deletedBlock}' : resolve(raw);
+                item +
+                (ref != null ? '> ${refs[ref] ?? deletedBlock}' : resolve(raw));
         }
       }
 
       // Consecutive list items stay together; everything else is a paragraph.
       if (out.isNotEmpty) out.write(isList && previousWasList ? '\n' : '\n\n');
-      out.write(line);
+      final indent = '    ' * depth;
+      out.write(
+        depth == 0 ? line : line.split('\n').map((l) => '$indent$l').join('\n'),
+      );
       previousWasList = isList;
     }
 

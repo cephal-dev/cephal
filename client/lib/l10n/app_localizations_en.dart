@@ -1902,4 +1902,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutFold => 'Fold or unfold the block';
+
+  @override
+  String get syncUpdateNeeded =>
+      'This device and this one run different versions of Cephal: update both to sync';
 }

@@ -50,7 +50,7 @@ class _Fuzz {
     final folders = await ids(r, "type = 'folder'");
     final texts = await ids(r, "type IN ('paragraph', 'todoItem', 'heading1')");
     final id = '${r.name}${_next++}';
-    final op = random.nextInt(13);
+    final op = random.nextInt(15);
     if (Platform.environment['CEPHAL_SYNC_FUZZ_DUMP'] != null) {
       // ignore: avoid_print
       print('op $op on ${r.name}');
@@ -82,9 +82,17 @@ class _Fuzz {
         final paragraphs = await ids(r, "type IN ('paragraph', 'todoItem')");
         if (paragraphs.isEmpty) return;
         final target = pick(paragraphs);
-        await r.db.transaction(
-          (txn) => BlockDatabase.instance.deleteBlock(target, txn: txn),
-        );
+        // As the editor does, its children take its place (FR-3.28).
+        final parent = await r.parentOf(target);
+        await r.db.transaction((txn) async {
+          await txn.update(
+            'block',
+            {'parent_id': parent},
+            where: 'parent_id = ?',
+            whereArgs: [target],
+          );
+          await BlockDatabase.instance.deleteBlock(target, txn: txn);
+        });
       case 5:
         final paragraphs = await ids(r, "type IN ('paragraph', 'todoItem')");
         if (paragraphs.isEmpty || notes.isEmpty) return;
@@ -140,6 +148,57 @@ class _Fuzz {
             'updated_at': 1,
           });
         }
+      case 13:
+        // Tab: nest a block under another block of its note (FR-3.28). The
+        // app never nests a block under itself or below itself: only
+        // crossed nesting on two devices makes a cycle (nesting design §8.3).
+        final paragraphs = await ids(r, "type IN ('paragraph', 'todoItem')");
+        if (paragraphs.length < 2) return;
+        final moved = pick(paragraphs);
+        final under = pick(paragraphs);
+        Future<String?> noteOf(String id) async {
+          String? at = id;
+          for (var i = 0; at != null && i < 64; i++) {
+            final row = await r.db.query(
+              'block',
+              columns: ['type', 'parent_id'],
+              where: 'id = ?',
+              whereArgs: [at],
+            );
+            if (row.isEmpty) return null;
+            if (row.first['type'] == 'note') return at;
+            at = row.first['parent_id'] as String?;
+          }
+          return null;
+        }
+
+        if (await noteOf(moved) != await noteOf(under)) return;
+        for (String? at = under; at != null; at = await r.parentOf(at)) {
+          if (at == moved) return;
+        }
+        await r.move(moved, under, random.nextDouble() * 3);
+      case 14:
+        // Shift+Tab to the top level of its note.
+        final nested = await ids(
+          r,
+          "type IN ('paragraph', 'todoItem') AND parent_id IN "
+          "(SELECT id FROM block WHERE type IN ('paragraph', 'todoItem'))",
+        );
+        if (nested.isEmpty) return;
+        final moved = pick(nested);
+        String? at = await r.parentOf(moved);
+        for (var i = 0; at != null && i < 64; i++) {
+          final row = await r.db.query(
+            'block',
+            columns: ['type', 'parent_id'],
+            where: 'id = ?',
+            whereArgs: [at],
+          );
+          if (row.isEmpty || row.first['type'] == 'note') break;
+          at = row.first['parent_id'] as String?;
+        }
+        if (at == null) return;
+        await r.move(moved, at, 1 + random.nextDouble() * 5);
       case 12:
         final paragraphs = await ids(r, "type IN ('paragraph', 'todoItem')");
         if (paragraphs.isEmpty) return;

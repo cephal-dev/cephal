@@ -91,6 +91,10 @@ class SyncApplier {
 
   static const _chunk = BlockContentDatabase.maxParameters;
 
+  /// The missing parent of a block taken out of a nesting cycle, which
+  /// [repairOrphans] then moves into a recovered note (nesting design §8.3).
+  static const cycleParent = _Merge.cycleParent;
+
   /// Time of each phase of [apply], for benchmarks.
   @visibleForTesting
   static void Function(String phase, Duration took)? onPhase;
@@ -329,6 +333,10 @@ class _Merge {
   /// Blocks that moved: where cycles are looked for.
   final _moved = <String>{};
 
+  /// Content blocks that moved or came in: where nesting is repaired
+  /// (FR-3.28, nesting design §8.3).
+  final _movedContent = <String>{};
+
   /// Notes whose children changed: their title is worked out again.
   final _notes = <String>{};
 
@@ -440,6 +448,7 @@ class _Merge {
 
     await _phase('systemFolders', () => _foldSystemFolders());
     await _phase('cycles', () => _breakCycles());
+    await _phase('nesting', () => _repairNesting());
     if (titles.isNotEmpty) {
       await _phase('dedupe', () => _dedupeTitles(titles));
     }
@@ -763,8 +772,10 @@ class _Merge {
     });
     _reindex.add(id);
     _inserted.add(id);
+    if (b.type != 'note' && b.type != 'folder') _movedContent.add(id);
     if (b.type == 'note' || b.type == 'folder') {
-      // Only notes and folders have children, so only they make cycles.
+      // Notes and folders make the cycles of folders; content blocks, those
+      // of nesting (_repairNesting).
       _moved.add(id);
       _notes.add(id);
       result.changed.add(id);
@@ -814,7 +825,11 @@ class _Merge {
       _reindex.add(id);
     }
     if (moved) {
-      if (b.type == 'note' || b.type == 'folder') _moved.add(id);
+      if (b.type == 'note' || b.type == 'folder') {
+        _moved.add(id);
+      } else {
+        _movedContent.add(id);
+      }
       if (local['parent_id'] != null) _notes.add(local['parent_id'] as String);
     }
     if (moved || retyped || textChanged) {
@@ -1255,6 +1270,139 @@ class _Merge {
       }
     }
     return out;
+  }
+
+  /// The parent that marks a block taken out of a nesting cycle: missing, so
+  /// [SyncApplier.repairOrphans] moves it into a recovered note, with a
+  /// fixed id, after the session (nesting design §8.3).
+  static const cycleParent = 'cephal-nesting-cycle';
+
+  /// What a merge of nested blocks can leave and a device never makes
+  /// (nesting design §8.3), fixed from the merged state only, so every
+  /// device makes the same fix:
+  /// - a cycle (X under Y here, Y under X elsewhere): the block moved last
+  ///   leaves it;
+  /// - children under a note's title, or under an image, PDF, file or
+  ///   bookmark: they move right after it, at its level.
+  /// A child added under a block deleted elsewhere keeps that block alive
+  /// (§5.2), so no block is left under a dead one.
+  Future<void> _repairNesting() async {
+    if (_movedContent.isEmpty && _notes.isEmpty) return;
+
+    // Cycles among content blocks.
+    final parentOf = <String, String?>{};
+    final typeOf = <String, String>{};
+    Future<void> read(String id) async {
+      if (parentOf.containsKey(id)) return;
+      final rows = await txn.query(
+        'block',
+        columns: ['parent_id', 'type'],
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      parentOf[id] = rows.isEmpty ? null : rows.first['parent_id'] as String?;
+      typeOf[id] = rows.isEmpty ? '' : (rows.first['type'] as String? ?? '');
+    }
+
+    final cut = <String>{};
+    for (final start in _movedContent) {
+      final path = <String>[];
+      String? at = start;
+      while (at != null && path.length <= NoteTreeSql.maxDepth) {
+        await read(at);
+        final type = typeOf[at]!;
+        if (type.isEmpty || type == 'note' || type == 'folder') break;
+        if (path.contains(at)) {
+          final cycle = path.sublist(path.indexOf(at));
+          if (cycle.any(cut.contains)) break;
+          final stamps = await _byId(
+            'SELECT block_id, position_stamp FROM block_clock '
+            'WHERE block_id IN (?)',
+            cycle,
+          );
+          final last = cycle.reduce(
+            (a, b) =>
+                (stamps[a]?['position_stamp'] as String? ?? '').compareTo(
+                          stamps[b]?['position_stamp'] as String? ?? '',
+                        ) >=
+                        0
+                    ? a
+                    : b,
+          );
+          await txn.update(
+            'block',
+            {'parent_id': cycleParent},
+            where: 'id = ?',
+            whereArgs: [last],
+          );
+          parentOf[last] = cycleParent;
+          cut.add(last);
+          break;
+        }
+        path.add(at);
+        at = parentOf[at];
+      }
+    }
+
+    // Children under a title (I3) or a media block (I4).
+    final notes = (await _byId(
+      "SELECT id FROM block WHERE type = 'note' AND id IN (?)",
+      _notes,
+      key: 'id',
+    )).keys;
+    final wrongParents = <String>{};
+    for (final note in notes) {
+      final first = await txn.rawQuery(
+        'SELECT id FROM block WHERE parent_id = ? '
+        'ORDER BY "order" ASC, id ASC LIMIT 1',
+        [note],
+      );
+      if (first.isNotEmpty) wrongParents.add(first.first['id'] as String);
+    }
+    final mediaTypes = [..._attachmentTypeNames, 'webbookmark'];
+    for (final r in await txn.rawQuery(
+      'SELECT DISTINCT p.id AS id FROM block p '
+      'CROSS JOIN block c ON c.parent_id = p.id '
+      'WHERE p.type IN (${List.filled(mediaTypes.length, '?').join(',')})',
+      mediaTypes,
+    )) {
+      wrongParents.add(r['id'] as String);
+    }
+    for (final parent in wrongParents) {
+      final kids = await txn.query(
+        'block',
+        columns: ['id'],
+        where: 'parent_id = ?',
+        whereArgs: [parent],
+        orderBy: '"order" ASC, id ASC',
+      );
+      if (kids.isEmpty) continue;
+      final anchor =
+          (await txn.query(
+            'block',
+            columns: ['parent_id', 'order'],
+            where: 'id = ?',
+            whereArgs: [parent],
+          )).first;
+      final level = anchor['parent_id'] as String?;
+      final from = (anchor['order'] as num).toDouble();
+      final next = await txn.rawQuery(
+        'SELECT MIN("order") AS m FROM block '
+        'WHERE parent_id IS ? AND "order" > ?',
+        [level, from],
+      );
+      final to = (next.first['m'] as num?)?.toDouble() ?? from + kids.length + 1;
+      final step = (to - from) / (kids.length + 1);
+      for (var k = 0; k < kids.length; k++) {
+        await txn.update(
+          'block',
+          {'parent_id': level, 'order': from + step * (k + 1)},
+          where: 'id = ?',
+          whereArgs: [kids[k]['id']],
+        );
+      }
+      if (level != null) result.changed.add(level);
+    }
   }
 
   /// A note's title is its first child's text (§5.8). Returns the titles

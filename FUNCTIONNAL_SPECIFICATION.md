@@ -209,7 +209,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
   - A block's parent is a last-change-wins value, like a move (FR-12.6). A cycle made by two devices is broken as for folders.
   - Notes written before nesting are unchanged, and no migration rewrites them.
 
-[ ]
+[x] *(done on 2026-12-03, `docs/NESTING_DESIGN.md`: the tree is `parent_id` alone; an older device is refused by sync until updated; a child added under a block deleted on another device keeps that block alive rather than moving up; the drop point's horizontal position does not choose the depth, Tab does; several selected blocks are not indented at once)*
 
 > **Design note:** the design is in `docs/NESTING_DESIGN.md` (proposed on 2026-12-02):
 > - the tree is `parent_id` alone: a nested block's parent is the block above it, with no new column (decided with the user);

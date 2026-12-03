@@ -244,7 +244,11 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
                       ),
                       if (peer.lastError case final error?)
                         Text(
-                          l10n.syncLastError(error),
+                          // Another protocol: one of the two is an older
+                          // version of Cephal.
+                          error.contains('protocol ')
+                              ? l10n.syncUpdateNeeded
+                              : l10n.syncLastError(error),
                           style: TextStyle(color: theme.colorScheme.error),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

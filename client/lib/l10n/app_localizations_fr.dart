@@ -1912,4 +1912,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get shortcutFold => 'Replier ou déplier le bloc';
+
+  @override
+  String get syncUpdateNeeded =>
+      'Cet appareil et celui-ci n\'ont pas la même version de Cephal : mets les deux à jour pour synchroniser';
 }

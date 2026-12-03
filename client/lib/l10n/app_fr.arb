@@ -506,5 +506,6 @@
   "shortcutIndent": "Imbriquer le bloc sous celui du dessus, ou l'en sortir",
   "blockFold": "Replier",
   "blockUnfold": "Déplier",
-  "shortcutFold": "Replier ou déplier le bloc"
+  "shortcutFold": "Replier ou déplier le bloc",
+  "syncUpdateNeeded": "Cet appareil et celui-ci n'ont pas la même version de Cephal : mets les deux à jour pour synchroniser"
 }
