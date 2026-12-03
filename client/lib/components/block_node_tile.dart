@@ -10,6 +10,8 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 
 import 'package:any_link_preview/any_link_preview.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
@@ -382,7 +384,13 @@ class BlockNodeTile extends StatelessWidget {
     Duration delay = kLongPressTimeout,
   }) {
     final feedback = _DragFeedback(title: title, icon: icon);
-    if (longPress) {
+    // Under a finger a drag that starts at once would take the scroll of the
+    // list and the swipe to the parent folder (FR-4.4): on phones every tile
+    // is held first.
+    final phone =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (longPress || phone) {
       return LongPressDraggable<BlockNode>(
         delay: delay,
         data: node,

@@ -3231,6 +3231,18 @@ abstract class AppLocalizations {
   /// **'Fold or unfold the block'**
   String get shortcutFold;
 
+  /// No description provided for @keySwipeRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe →'**
+  String get keySwipeRight;
+
+  /// No description provided for @shortcutParentFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to the parent folder (home list: one finger, or two on the trackpad)'**
+  String get shortcutParentFolder;
+
   /// No description provided for @syncUpdateNeeded.
   ///
   /// In en, this message translates to:

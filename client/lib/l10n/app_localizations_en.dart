@@ -1972,6 +1972,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutFold => 'Fold or unfold the block';
 
   @override
+  String get keySwipeRight => 'Swipe →';
+
+  @override
+  String get shortcutParentFolder =>
+      'Up to the parent folder (home list: one finger, or two on the trackpad)';
+
+  @override
   String get syncUpdateNeeded =>
       'This device and this one run different versions of Cephal: update both to sync';
 }

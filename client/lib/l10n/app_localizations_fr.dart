@@ -1982,6 +1982,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shortcutFold => 'Replier ou déplier le bloc';
 
   @override
+  String get keySwipeRight => 'Balayage →';
+
+  @override
+  String get shortcutParentFolder =>
+      'Remonter au dossier parent (liste de l\'accueil : un doigt, ou deux sur le pavé tactile)';
+
+  @override
   String get syncUpdateNeeded =>
       'Cet appareil et celui-ci n\'ont pas la même version de Cephal : mets les deux à jour pour synchroniser';
 }

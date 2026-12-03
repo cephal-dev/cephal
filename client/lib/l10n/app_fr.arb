@@ -522,5 +522,7 @@
   "blockFold": "Replier",
   "blockUnfold": "Déplier",
   "shortcutFold": "Replier ou déplier le bloc",
+  "keySwipeRight": "Balayage →",
+  "shortcutParentFolder": "Remonter au dossier parent (liste de l'accueil : un doigt, ou deux sur le pavé tactile)",
   "syncUpdateNeeded": "Cet appareil et celui-ci n'ont pas la même version de Cephal : mets les deux à jour pour synchroniser"
 }

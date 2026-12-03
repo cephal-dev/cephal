@@ -51,6 +51,8 @@ class ShortcutsHelp extends StatelessWidget {
       ),
       (keys([cmd]), l10n.shortcutLinkPreview),
       ('${keys([cmd, 'A'])} ×2, ${keys([cmd, 'C'])}', l10n.shortcutSelectAll),
+      // The one gesture of the list (FR-4.4).
+      (l10n.keySwipeRight, l10n.shortcutParentFolder),
     ];
     final theme = Theme.of(context);
     return AlertDialog(

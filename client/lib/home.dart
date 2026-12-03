@@ -18,6 +18,7 @@ import 'package:Cephal/components/pinned_section.dart';
 import 'package:Cephal/components/note_switcher.dart';
 import 'package:Cephal/components/search_bar.dart';
 import 'package:Cephal/components/shortcuts_help.dart';
+import 'package:Cephal/components/swipe_back.dart';
 import 'package:Cephal/components/search_results.dart';
 import 'package:Cephal/components/tag_suggestions.dart';
 import 'package:Cephal/models/block.dart';
@@ -464,70 +465,80 @@ class _HomePageState extends State<HomePage> {
                             onOpenBeside:
                                 (result) => _openResult(result, beside: true),
                           )
-                          : Column(
-                            children: [
-                              PinnedSection(
-                                items: stateManager.pinned,
-                                onOpen: _openPinned,
-                                onUnpin:
-                                    (item) => stateManager.togglePin(item.id),
-                                onReorder: stateManager.reorderPins,
-                              ),
-                              DropZone(
-                                nodes: stateManager.nodes,
-                                onDroppedToRoot: stateManager.onDroppedToRoot,
-                              ),
-                              Expanded(
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 280),
-                                  switchInCurve: Curves.easeOutCubic,
-                                  switchOutCurve: Curves.easeInCubic,
-                                  transitionBuilder:
-                                      (child, animation) => FadeTransition(
-                                        opacity: animation,
-                                        child: SlideTransition(
-                                          position: Tween<Offset>(
-                                            begin: const Offset(0.04, 0),
-                                            end: Offset.zero,
-                                          ).animate(animation),
-                                          child: child,
+                          : SwipeBack(
+                            // Not under a filter: the list then shows notes
+                            // of every folder.
+                            onBack:
+                                stateManager.currentFolderId == null ||
+                                        stateManager.hasSearchInput
+                                    ? null
+                                    : stateManager.navigateBack,
+                            child: Column(
+                              children: [
+                                PinnedSection(
+                                  items: stateManager.pinned,
+                                  onOpen: _openPinned,
+                                  onUnpin:
+                                      (item) => stateManager.togglePin(item.id),
+                                  onReorder: stateManager.reorderPins,
+                                ),
+                                DropZone(
+                                  nodes: stateManager.nodes,
+                                  onDroppedToRoot: stateManager.onDroppedToRoot,
+                                ),
+                                Expanded(
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 280),
+                                    switchInCurve: Curves.easeOutCubic,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    transitionBuilder:
+                                        (child, animation) => FadeTransition(
+                                          opacity: animation,
+                                          child: SlideTransition(
+                                            position: Tween<Offset>(
+                                              begin: const Offset(0.04, 0),
+                                              end: Offset.zero,
+                                            ).animate(animation),
+                                            child: child,
+                                          ),
                                         ),
+                                    child: BlockListView(
+                                      key: ValueKey(
+                                        stateManager.currentFolderId,
                                       ),
-                                  child: BlockListView(
-                                    key: ValueKey(stateManager.currentFolderId),
-                                    nodes: stateManager.nodes,
-                                    isGridView: stateManager.isGridView,
-                                    onDelete: _deleteNode,
-                                    onTap:
-                                        (context, order, {node}) =>
-                                            _openTile(context, order, node),
-                                    onOpenBeside:
-                                        (node) => navigationService.openBeside(
-                                          context,
-                                          node.id,
-                                        ),
-                                    onDroppedOntoFolder:
-                                        stateManager.onDroppedOntoFolder,
-                                    onDroppedToRoot:
-                                        stateManager.onDroppedToRoot,
-                                    onFolderTap:
-                                        (folder) => navigationService
-                                            .navigateToFolder(folder),
-                                    pinnedIds: {
-                                      for (final p in stateManager.pinned) p.id,
-                                    },
-                                    onTogglePin:
-                                        (node) =>
-                                            stateManager.togglePin(node.id),
-                                    onExport:
-                                        (node) => ExportActions.exportBlock(
-                                          context,
-                                          node.id,
-                                        ),
+                                      nodes: stateManager.nodes,
+                                      isGridView: stateManager.isGridView,
+                                      onDelete: _deleteNode,
+                                      onTap:
+                                          (context, order, {node}) =>
+                                              _openTile(context, order, node),
+                                      onOpenBeside:
+                                          (node) => navigationService
+                                              .openBeside(context, node.id),
+                                      onDroppedOntoFolder:
+                                          stateManager.onDroppedOntoFolder,
+                                      onDroppedToRoot:
+                                          stateManager.onDroppedToRoot,
+                                      onFolderTap:
+                                          (folder) => navigationService
+                                              .navigateToFolder(folder),
+                                      pinnedIds: {
+                                        for (final p in stateManager.pinned)
+                                          p.id,
+                                      },
+                                      onTogglePin:
+                                          (node) =>
+                                              stateManager.togglePin(node.id),
+                                      onExport:
+                                          (node) => ExportActions.exportBlock(
+                                            context,
+                                            node.id,
+                                          ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                 ),
               ],
@@ -559,9 +570,7 @@ class _HomePageState extends State<HomePage> {
               onPickFile: () async {
                 final path = await mediaPickerService.pickFile();
                 if (path == null || !context.mounted) return;
-                final kept = await FileAttachment.confirmLarge(context, [
-                  path,
-                ]);
+                final kept = await FileAttachment.confirmLarge(context, [path]);
                 for (final file in kept) {
                   await navigationService.addMediaBlock(
                     file,
@@ -571,21 +580,38 @@ class _HomePageState extends State<HomePage> {
               },
             ),
           );
-          final scaffold =
-              wide
-                  ? Row(
-                    children: [
-                      HomeSidebar(
-                        stateManager: stateManager,
-                        onCreateFolder: () => _showCreateFolderDialog(context),
-                        onOpenToday:
-                            () => navigationService.openDailyNote(context),
-                      ),
-                      const VerticalDivider(width: 1, thickness: 1),
-                      Expanded(child: page),
-                    ],
-                  )
-                  : page;
+          // The system's back (Android button or gesture) empties the search
+          // bar first, then goes up one folder; at the root it is left to the
+          // system (FR-4.4).
+          final scaffold = PopScope(
+            canPop:
+                !stateManager.hasSearchInput &&
+                stateManager.currentFolderId == null,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              if (stateManager.hasSearchInput) {
+                stateManager.clearSearch();
+              } else {
+                stateManager.navigateBack();
+              }
+            },
+            child:
+                wide
+                    ? Row(
+                      children: [
+                        HomeSidebar(
+                          stateManager: stateManager,
+                          onCreateFolder:
+                              () => _showCreateFolderDialog(context),
+                          onOpenToday:
+                              () => navigationService.openDailyNote(context),
+                        ),
+                        const VerticalDivider(width: 1, thickness: 1),
+                        Expanded(child: page),
+                      ],
+                    )
+                    : page,
+          );
           if (!_canDropFiles) return scaffold;
           return DropTarget(
             // A page on top of this one must not take the drops meant for it.

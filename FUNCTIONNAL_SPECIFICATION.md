@@ -237,7 +237,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.3** Notes and folders can be dragged into a folder, onto a breadcrumb item, or back to the root. [x]
 
-**FR-4.4** Breadcrumbs show the current folder path and each item is a navigation and drop target. [x]
+**FR-4.4** Breadcrumbs show the current folder path and each item is a navigation and drop target. In a sub-folder, a **swipe to the right** over the home list goes up to the parent folder: with a finger on a touch screen, with two fingers on a trackpad on desktop. One gesture goes up one level, and does nothing at the root, during a search or while a tag or property filter is on. Vertical scrolling, dragging tiles and the pinned row keep their gestures; on phones, the tiles of the list view are therefore dragged after a long press, as in the grid. The **system's back** (Android button or gesture) on the home screen first empties the search bar (text, tag and property filters) when it holds anything, at the root too; otherwise it goes up one folder per press, and at the root it is left to the system, which leaves the app. Whatever is open over the home screen (a note, a dialog) is closed first. [x] *(a swipe of 80 px, or a quick flick, decided when the fingers leave; swiping back before that calls it off; the mouse is left out)*
 
 **FR-4.5** The home FAB creates a note, adds an image, or adds a PDF. [x]
 

@@ -802,5 +802,7 @@
   "blockFold": "Fold",
   "blockUnfold": "Unfold",
   "shortcutFold": "Fold or unfold the block",
+  "keySwipeRight": "Swipe →",
+  "shortcutParentFolder": "Up to the parent folder (home list: one finger, or two on the trackpad)",
   "syncUpdateNeeded": "This device and this one run different versions of Cephal: update both to sync"
 }
