@@ -10,6 +10,7 @@ import 'package:Cephal/services/global_capture.dart';
 import 'package:Cephal/services/native_capture_backend.dart';
 import 'package:Cephal/services/app_lock_service.dart';
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/data_folder_startup.dart';
 import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:Cephal/services/local_notifications_backend.dart';
 import 'package:Cephal/services/task_reminders.dart';
@@ -44,6 +45,13 @@ Future<void> main() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   }
+  final localeProvider = LocaleProvider();
+  await localeProvider.load();
+  // On desktop the database lives in one fixed folder, whatever directory the
+  // app is started from (FR-11.12); nothing may open it before this.
+  if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+    await useFixedDataFolder(localeProvider.locale);
+  }
   await AttachmentStore.init();
   // Copy media added before attachments were managed (FR-2.11); no need to wait.
   BlockDatabase.instance.database
@@ -62,8 +70,6 @@ Future<void> main() async {
       .catchError((Object e) {
         debugPrint('Trash and history purge failed: $e');
       });
-  final localeProvider = LocaleProvider();
-  await localeProvider.load();
   // The app lock (FR-11.11), read before the first frame so a locked app
   // never shows its notes.
   final appLock = AppLockService();

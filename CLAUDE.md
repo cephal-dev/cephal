@@ -76,6 +76,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 
 - **`client/lib/services/`** — Data and app services
   - **Nested blocks (FR-3.28, `docs/NESTING_DESIGN.md`)**: a content block's `parent_id` is its note at the top level and **the block above it when nested**. Never read `parent_id` as "the note": use `database/note_tree_sql.dart` (`NoteTreeSql.noteBlocks` down from a note, `blockNote(start)` up from a query's own matches, `blocksOfNotes` for whole-note passes, `isTitle`, depth guard 64), `BlockDatabase.noteIdOf`, `BlockDatabase.getBlocksByNoteId` (the whole subtree in document order) and `models/note_tree.dart` (`NoteTree.of`, `NoteTree.documentOrder`). `order` is among siblings; the title is the note's first direct child
+  - `data_folder.dart` — the fixed data folder of the desktop app (FR-11.12): `<application support>/data`, old `.dart_tool` databases copied there, never overwritten, the user asked when there are several; `data_folder_startup.dart` (`useFixedDataFolder`, in `main` before anything uses `getDatabasesPath`), screens in `components/data_folder_screens.dart`
   - `database/` — `BlockDatabase` (owns the DB, version 14, WAL mode), `BlockContentDatabase` (content + FTS5 + weighted search), `LinkDatabase` (`links`, backlinks, link rewriting), `TagDatabase` (`block_tags`, usage, rename/delete), `NoteTitles` (unique titles), `BlockPropertyDatabase`, `BlockReferenceDatabase` (`block_references`, `((id))` references, transclusion lookups, mentions' sibling of links) — singletons via `instance`
   - `factories/` — `BlockFactory`, `BlockContentFactory`, `BlockPropertyFactory`, `IdFactory` (`named` / `system`: UUID v5, the same id on every device for the Inbox, Journal and Templates folders, the note of a day and the sample content, sync design §5.6; `BlockDatabase.freeId` falls back to a random id when the trash holds the fixed one)
   - `home_state_manager.dart` — home screen state (current folder and chain, drag state, delete, move); it holds **one folder level** (`BlockDatabase.listChildHomeBlocks`), so code that needs a note outside the folder shown uses `nodeById` (reads the database), never `findNodeById` alone
@@ -171,6 +172,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 ### Key Dependencies (pubspec.yaml)
 
 - `sqflite` + `sqflite_common_ffi` — SQLite on mobile + desktop
+- `path_provider` — the application support folder (desktop data folder, FR-11.12)
 - `provider` — state management
 - `uuid` — UUID v4 generation
 - `any_link_preview` — web bookmark preview

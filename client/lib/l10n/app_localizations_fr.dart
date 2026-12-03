@@ -350,6 +350,61 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inbox => 'Inbox';
 
   @override
+  String get dataChoiceTitle => 'Quelles notes Cephal doit-il ouvrir ?';
+
+  @override
+  String dataChoiceBody(String folder) {
+    return 'Plusieurs ensembles de notes ont été trouvés sur cet ordinateur. Cephal garde désormais vos notes dans un seul dossier : $folder. Rien n’est supprimé ni écrasé : les ensembles non choisis restent où ils sont, et des notes remplacées dans ce dossier sont renommées à côté (data-before-…).';
+  }
+
+  @override
+  String get dataChoiceCurrent => 'Notes du dossier de Cephal';
+
+  @override
+  String get dataChoiceFound => 'Notes trouvées dans un autre dossier';
+
+  @override
+  String dataChoiceDetails(int notes, int attachments) {
+    String _temp0 = intl.Intl.pluralLogic(
+      notes,
+      locale: localeName,
+      other: '$notes notes',
+      one: '1 note',
+      zero: 'Aucune note',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      attachments,
+      locale: localeName,
+      other: '$attachments pièces jointes',
+      one: '1 pièce jointe',
+      zero: 'aucune pièce jointe',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String dataChoiceLastChange(String date) {
+    return 'Dernière modification : $date';
+  }
+
+  @override
+  String get dataChoiceUnreadable => 'Impossible de lire cette base';
+
+  @override
+  String get dataChoiceUse => 'Utiliser ces notes';
+
+  @override
+  String get dataMoveFailedTitle => 'Vos notes n’ont pas pu être déplacées';
+
+  @override
+  String dataMoveFailedBody(String folder) {
+    return 'Cephal les ouvre là où elles sont, dans $folder, et réessaiera au prochain démarrage.';
+  }
+
+  @override
+  String get dataMoveFailedContinue => 'Continuer';
+
+  @override
   String get backupMenu => 'Sauvegarde, import et export';
 
   @override

@@ -639,6 +639,72 @@ abstract class AppLocalizations {
   /// **'Inbox'**
   String get inbox;
 
+  /// No description provided for @dataChoiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which notes should Cephal open?'**
+  String get dataChoiceTitle;
+
+  /// No description provided for @dataChoiceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Several sets of notes were found on this computer. Cephal now keeps your notes in one folder: {folder}. Nothing is deleted or overwritten: the sets you do not choose stay where they are, and notes replaced in that folder are renamed beside it (data-before-…).'**
+  String dataChoiceBody(String folder);
+
+  /// No description provided for @dataChoiceCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes in the Cephal folder'**
+  String get dataChoiceCurrent;
+
+  /// No description provided for @dataChoiceFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes found in another folder'**
+  String get dataChoiceFound;
+
+  /// No description provided for @dataChoiceDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'{notes, plural, =0{No note} =1{1 note} other{{notes} notes}}, {attachments, plural, =0{no attachment} =1{1 attachment} other{{attachments} attachments}}'**
+  String dataChoiceDetails(int notes, int attachments);
+
+  /// No description provided for @dataChoiceLastChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Last change: {date}'**
+  String dataChoiceLastChange(String date);
+
+  /// No description provided for @dataChoiceUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This database could not be read'**
+  String get dataChoiceUnreadable;
+
+  /// No description provided for @dataChoiceUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use these notes'**
+  String get dataChoiceUse;
+
+  /// No description provided for @dataMoveFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your notes could not be moved'**
+  String get dataMoveFailedTitle;
+
+  /// No description provided for @dataMoveFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal opens them where they are, in {folder}, and will try again at the next start.'**
+  String dataMoveFailedBody(String folder);
+
+  /// No description provided for @dataMoveFailedContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get dataMoveFailedContinue;
+
   /// No description provided for @backupMenu.
   ///
   /// In en, this message translates to:

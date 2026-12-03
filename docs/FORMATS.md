@@ -196,6 +196,8 @@ block = {
 
 ## 5. The SQLite database
 
+On desktop it lives in `data/` of the application support folder (Linux: `~/.local/share/io.tilmant.cephal/data/`), next to `attachments/` and `backups/` (FR-11.12).
+
 `pkm_database.db` is a SQLite 3 file, opened in WAL mode by Cephal. It is checkpointed before a backup, so the copy in the archive needs no `-wal` file. Its schema version is in `PRAGMA user_version`.
 
 | Table | What it holds |
