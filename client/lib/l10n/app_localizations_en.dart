@@ -1799,6 +1799,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'The system refused this shortcut: another app may already use it, or this desktop has no global shortcuts (on Wayland they need the GlobalShortcuts portal). Try another one.';
 
   @override
+  String get captureCommandHint =>
+      'You can make the shortcut in the system settings instead. On GNOME: Settings › Keyboard › View and Customize Shortcuts › Custom Shortcuts, add one with this command. It opens a new Inbox note, starting Cephal if needed.';
+
+  @override
+  String get captureCommandCopy => 'Copy the command';
+
+  @override
+  String get captureCommandCopied => 'Command copied';
+
+  @override
   String get captureRecordTitle => 'New shortcut';
 
   @override

@@ -1,6 +1,8 @@
+import 'dart:io';
+
 import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/services/global_capture.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
@@ -11,6 +13,9 @@ import 'package:window_manager/window_manager.dart';
 /// window.
 class NativeCaptureBackend with WindowListener implements CaptureBackend {
   static const trayIconAsset = 'assets/tray/tray_icon.png';
+
+  /// `linux/runner/my_application.cc`.
+  static const _commands = MethodChannel('cephal/capture');
 
   bool _windowReady = false;
   bool _keepRunning = false;
@@ -24,6 +29,15 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
     await windowManager.ensureInitialized();
     windowManager.addListener(this);
     _windowReady = true;
+  }
+
+  @override
+  Future<bool> listenForCommands(VoidCallback onCapture) async {
+    if (!Platform.isLinux) return false;
+    _commands.setMethodCallHandler((call) async {
+      if (call.method == 'capture') onCapture();
+    });
+    return await _commands.invokeMethod<bool>('listen') ?? false;
   }
 
   @override

@@ -1808,6 +1808,16 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le système a refusé ce raccourci : une autre app l\'utilise peut-être déjà, ou ce bureau n\'a pas de raccourcis globaux (sous Wayland, il leur faut le portail GlobalShortcuts). Essaie-en un autre.';
 
   @override
+  String get captureCommandHint =>
+      'Vous pouvez créer le raccourci dans les réglages du système. Sous GNOME : Paramètres › Clavier › Voir et personnaliser les raccourcis › Raccourcis personnalisés, ajoutez-en un avec cette commande. Elle ouvre une nouvelle note dans la boîte de réception, en démarrant Cephal au besoin.';
+
+  @override
+  String get captureCommandCopy => 'Copier la commande';
+
+  @override
+  String get captureCommandCopied => 'Commande copiée';
+
+  @override
   String get captureRecordTitle => 'Nouveau raccourci';
 
   @override

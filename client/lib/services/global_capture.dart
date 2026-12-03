@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -47,6 +48,10 @@ abstract class CaptureBackend {
 
   /// Closes the app for good.
   Future<void> quit();
+
+  /// Calls [onCapture] each time `cephal --capture` is run while Cephal runs
+  /// (Linux); true when one is already waiting, the one that started the app.
+  Future<bool> listenForCommands(VoidCallback onCapture);
 }
 
 /// The global capture shortcut (FR-9.9): a system-wide shortcut, Ctrl+Alt+N
@@ -59,7 +64,11 @@ class GlobalCapture extends ChangeNotifier {
     required this.labels,
     bool? desktop,
     TargetPlatform? platform,
-  }) : desktop =
+    Map<String, String>? environment,
+    String? executable,
+  }) : _environment = environment ?? (kIsWeb ? const {} : Platform.environment),
+       _executable = executable,
+       desktop =
            desktop ??
            (!kIsWeb &&
                (Platform.isLinux || Platform.isMacOS || Platform.isWindows)),
@@ -75,9 +84,37 @@ class GlobalCapture extends ChangeNotifier {
   final TrayLabels Function() labels;
   final bool desktop;
   final TargetPlatform _platform;
+  final Map<String, String> _environment;
+  final String? _executable;
 
-  /// Opens a new Inbox note; set by the home screen.
-  VoidCallback? onCapture;
+  VoidCallback? _onCapture;
+  bool _waiting = false;
+
+  /// Opens a new Inbox note; set by the home screen. A capture asked before
+  /// that (`cephal --capture` started the app) runs once it is set.
+  set onCapture(VoidCallback? open) {
+    _onCapture = open;
+    if (open == null || !_waiting) return;
+    _waiting = false;
+    // Not from inside the setter: the home screen is still being set up.
+    scheduleMicrotask(() => _onCapture?.call());
+  }
+
+  /// The command that captures from a shortcut made in the system's settings,
+  /// for the Wayland desktops that give apps no global shortcut (GNOME before
+  /// 48); null elsewhere.
+  String? get fallbackCommand {
+    if (!desktop || _platform != TargetPlatform.linux) return null;
+    final wayland =
+        _environment['XDG_SESSION_TYPE'] == 'wayland' ||
+        (_environment['WAYLAND_DISPLAY']?.isNotEmpty ?? false);
+    if (!wayland) return null;
+    var path = _executable ?? Platform.resolvedExecutable;
+    if (!RegExp(r'^[\w@%+=:,./-]+$').hasMatch(path)) {
+      path = "'${path.replaceAll("'", r"'\''")}'";
+    }
+    return '$path --capture';
+  }
 
   /// True while the app is locked (FR-11.11): the shortcut then only brings
   /// the window forward, on the lock screen.
@@ -121,9 +158,12 @@ class GlobalCapture extends ChangeNotifier {
     }
   }
 
-  /// Registers the shortcut, and the tray when it is on.
+  /// Listens for `cephal --capture`, then registers the shortcut, and the tray
+  /// when it is on.
   Future<void> start() async {
     if (!desktop) return;
+    // First: the system may take a while to answer about the shortcut.
+    await _listen();
     await _register();
     if (_keepRunning) await _applyKeepRunning();
   }
@@ -171,11 +211,25 @@ class GlobalCapture extends ChangeNotifier {
     if (desktop && _keepRunning) await _applyKeepRunning();
   }
 
-  /// The shortcut was pressed: the window comes forward on a new note.
+  /// The shortcut was pressed, or `cephal --capture` run: the window comes
+  /// forward on a new note.
   Future<void> capture() async {
     await backend.showWindow();
     if (blocked?.call() ?? false) return;
-    onCapture?.call();
+    final open = _onCapture;
+    if (open == null) {
+      _waiting = true;
+    } else {
+      open();
+    }
+  }
+
+  Future<void> _listen() async {
+    try {
+      if (await backend.listenForCommands(() => capture())) await capture();
+    } catch (e) {
+      debugPrint('Capture command not listened to: $e');
+    }
   }
 
   Future<void> _register() async {

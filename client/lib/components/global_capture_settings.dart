@@ -138,6 +138,9 @@ class GlobalCaptureSettings extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (capture.status == CaptureStatus.failed &&
+                    capture.fallbackCommand != null)
+                  _CommandFallback(command: capture.fallbackCommand!),
                 const Divider(),
                 SwitchListTile(
                   key: const ValueKey('capture-tray'),
@@ -151,6 +154,64 @@ class GlobalCaptureSettings extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// How to capture anyway when the desktop refuses the shortcut: a shortcut of
+/// the system running [command].
+class _CommandFallback extends StatelessWidget {
+  const _CommandFallback({required this.command});
+
+  final String command;
+
+  Future<void> _copy(BuildContext context) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final copied = AppLocalizations.of(context).captureCommandCopied;
+    await Clipboard.setData(ClipboardData(text: command));
+    messenger?.showSnackBar(SnackBar(content: Text(copied)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      key: const ValueKey('capture-fallback'),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.captureCommandHint, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsetsDirectional.only(start: 12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: theme.colorScheme.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    command,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('capture-copy-command'),
+                  tooltip: l10n.captureCommandCopy,
+                  icon: const Icon(Icons.copy_outlined, size: 18),
+                  onPressed: () => _copy(context),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

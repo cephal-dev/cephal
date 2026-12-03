@@ -53,15 +53,29 @@ class _FakeBackend implements CaptureBackend {
 
   @override
   Future<void> quit() async => events.add('quit');
+
+  bool startedByCommand = false;
+  VoidCallback? command;
+
+  @override
+  Future<bool> listenForCommands(VoidCallback onCapture) async {
+    command = onCapture;
+    return startedByCommand;
+  }
 }
 
-GlobalCapture _capture(_FakeBackend backend, {TargetPlatform? platform}) =>
-    GlobalCapture(
-      backend: backend,
-      labels: () => (open: 'Open', newNote: 'New note', quit: 'Quit'),
-      desktop: true,
-      platform: platform ?? TargetPlatform.linux,
-    );
+GlobalCapture _capture(
+  _FakeBackend backend, {
+  TargetPlatform? platform,
+  Map<String, String> environment = const {},
+}) => GlobalCapture(
+  environment: environment,
+  executable: '/opt/cephal/cephal',
+  backend: backend,
+  labels: () => (open: 'Open', newNote: 'New note', quit: 'Quit'),
+  desktop: true,
+  platform: platform ?? TargetPlatform.linux,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -143,6 +157,85 @@ void main() {
     expect(capture.status, CaptureStatus.failed);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(GlobalCapture.hotKeyKey), isNull);
+  });
+
+  test('cephal --capture brings the window forward on a new note', () async {
+    final backend = _FakeBackend()..refused = {PhysicalKeyboardKey.keyN};
+    final capture = _capture(backend);
+    var notes = 0;
+    capture.onCapture = () => notes++;
+    await capture.load();
+    await capture.start();
+    expect(notes, 0);
+
+    backend.command!();
+    await Future<void>.delayed(Duration.zero);
+    expect(backend.events, ['show']);
+    expect(notes, 1);
+  });
+
+  test('cephal --capture starting the app waits for the home screen', () async {
+    final backend = _FakeBackend()..startedByCommand = true;
+    final capture = _capture(backend);
+    await capture.load();
+    await capture.start();
+    expect(backend.events, ['show']);
+
+    var notes = 0;
+    capture.onCapture = () => notes++;
+    await Future<void>.delayed(Duration.zero);
+    expect(notes, 1);
+
+    // Only once.
+    capture.onCapture = () => notes++;
+    await Future<void>.delayed(Duration.zero);
+    expect(notes, 1);
+  });
+
+  test('the command is offered on Linux under Wayland only', () {
+    const wayland = {'XDG_SESSION_TYPE': 'wayland'};
+    expect(
+      _capture(_FakeBackend(), environment: wayland).fallbackCommand,
+      '/opt/cephal/cephal --capture',
+    );
+    expect(
+      _capture(
+        _FakeBackend(),
+        environment: const {'XDG_SESSION_TYPE': 'x11'},
+      ).fallbackCommand,
+      isNull,
+    );
+    expect(
+      _capture(
+        _FakeBackend(),
+        platform: TargetPlatform.windows,
+        environment: wayland,
+      ).fallbackCommand,
+      isNull,
+    );
+  });
+
+  testWidgets('a shortcut refused under Wayland explains the command', (
+    tester,
+  ) async {
+    final backend = _FakeBackend()..refused = {PhysicalKeyboardKey.keyN};
+    final capture = _capture(
+      backend,
+      environment: const {'WAYLAND_DISPLAY': 'wayland-0'},
+    );
+    await tester.runAsync(() async {
+      await capture.load();
+      await capture.start();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: GlobalCaptureSettings(capture: capture)),
+      ),
+    );
+    expect(find.byKey(const ValueKey('capture-fallback')), findsOneWidget);
+    expect(find.text('/opt/cephal/cephal --capture'), findsOneWidget);
   });
 
   test('keeping Cephal in the tray is off by default, then kept', () async {

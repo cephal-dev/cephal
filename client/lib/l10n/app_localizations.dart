@@ -2961,6 +2961,24 @@ abstract class AppLocalizations {
   /// **'The system refused this shortcut: another app may already use it, or this desktop has no global shortcuts (on Wayland they need the GlobalShortcuts portal). Try another one.'**
   String get captureFailed;
 
+  /// No description provided for @captureCommandHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can make the shortcut in the system settings instead. On GNOME: Settings › Keyboard › View and Customize Shortcuts › Custom Shortcuts, add one with this command. It opens a new Inbox note, starting Cephal if needed.'**
+  String get captureCommandHint;
+
+  /// No description provided for @captureCommandCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the command'**
+  String get captureCommandCopy;
+
+  /// No description provided for @captureCommandCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Command copied'**
+  String get captureCommandCopied;
+
   /// No description provided for @captureRecordTitle.
   ///
   /// In en, this message translates to:
