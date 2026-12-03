@@ -21,6 +21,7 @@ import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
+import 'package:Cephal/sync/background_sync.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/device_name.dart';
 import 'package:Cephal/sync/net/discovery.dart';
@@ -130,6 +131,11 @@ Future<void> main() async {
       debugPrint('Global capture start failed: $e');
     });
   }
+  // In the background on a phone (step 7 of the sync design): a periodic
+  // task while a device is paired.
+  BackgroundSync.attach(sync).catchError((Object e) {
+    debugPrint('Background sync setup failed: $e');
+  });
   // The licences of the spell check dictionaries shipped (FR-3.25).
   LicenseRegistry.addLicense(_dictionaryLicences);
   runApp(

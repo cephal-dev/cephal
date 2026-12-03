@@ -31,16 +31,40 @@ class SecureKeyStore implements KeyStore {
   SecureKeyStore(this.fallbackDirectory);
 
   final String fallbackDirectory;
-  static const _storage = FlutterSecureStorage();
+
+  /// Readable after the first unlock, so that a sync in the background
+  /// (§7.4) reads the key while the phone is locked.
+  static const _storage = FlutterSecureStorage(
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+  );
+
+  /// How the key was written before step 7: readable while unlocked only.
+  static const _unlockedOnly = FlutterSecureStorage();
 
   File _file(String key) => File('$fallbackDirectory/.$key');
+
+  /// On a phone the secure storage is always there: when it fails (locked,
+  /// an error), reading must fail too, never look like "no key yet", or a
+  /// new key would replace the paired one.
+  static bool get _mustHaveStorage => Platform.isIOS || Platform.isAndroid;
 
   @override
   Future<String?> read(String key) async {
     try {
       final value = await _storage.read(key: key);
       if (value != null) return value;
+      if (Platform.isIOS) {
+        final old = await _unlockedOnly.read(key: key);
+        if (old != null) {
+          await _storage.write(key: key, value: old);
+          await _unlockedOnly.delete(key: key);
+          return old;
+        }
+      }
     } catch (e) {
+      if (_mustHaveStorage) rethrow;
       debugPrint('secure storage unavailable: $e');
     }
     final file = _file(key);
@@ -53,6 +77,7 @@ class SecureKeyStore implements KeyStore {
       await _storage.write(key: key, value: value);
       return;
     } catch (e) {
+      if (_mustHaveStorage) rethrow;
       debugPrint('secure storage unavailable, using a file: $e');
     }
     final file = _file(key);
@@ -95,12 +120,19 @@ class DeviceIdentity {
 
   static const _storeKey = 'cephal_sync_private_key';
 
-  static Future<DeviceIdentity> load(KeyStore store) async {
+  /// The device's key, made and saved the first time unless [create] is
+  /// false: a sync in the background never makes one (no key means no
+  /// device paired).
+  static Future<DeviceIdentity> load(
+    KeyStore store, {
+    bool create = true,
+  }) async {
     final saved = await store.read(_storeKey);
     if (saved != null) {
       final pair = await noiseKeyPair(base64Decode(saved));
       return DeviceIdentity._(pair, await publicKeyOf(pair));
     }
+    if (!create) throw StateError('no device key');
     final pair = await newNoiseKeyPair();
     await store.write(
       _storeKey,

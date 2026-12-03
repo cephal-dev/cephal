@@ -1,6 +1,6 @@
 # Sync design (FR-12.1 to FR-12.7)
 
-Status: **accepted**, 2026-11-25 (decisions in §13). Steps 1 (the text CRDT), 2 (clocks and recorder), 3 (the merge engine), 4 (the open editor), 5 (the transport) and 6 (attachments) are done; the rest is not implemented yet.
+Status: **accepted**, 2026-11-25 (decisions in §13). Steps 1 (the text CRDT), 2 (clocks and recorder), 3 (the merge engine), 4 (the open editor), 5 (the transport), 6 (attachments) and 7 (background sync on mobile, not yet tried on devices) are done; the rest is not implemented yet.
 
 This document fixes the data model, the merge rules, the migration and the protocol of the local peer-to-peer sync before any code is written. The spec puts the CRDT design first because it changes the data model (FR-12 design note); the transport comes after.
 
@@ -251,6 +251,8 @@ When a peer is behind the garbage collection of §4.3 (unseen for over 90 days, 
 - Either way, a sync only happens when another device is awake on the same network. A phone in a pocket often meets a computer that is asleep, so the foreground sync stays the main path.
 - The background task uses the same `SyncApplier`. Since it runs with no editor open, it does not depend on §5.7.
 
+Done in step 7 (`lib/sync/background_sync.dart`, `workmanager` 0.10): one periodic task, `io.tilmant.cephal.sync`, at least 15 minutes apart on an unmetered network on Android, a `BGAppRefreshTask` asked for no sooner than 15 minutes on iOS (`AppDelegate.swift`, `Info.plist`: `BGTaskSchedulerPermittedIdentifiers`, `UIBackgroundModes` `fetch`). It is scheduled while a device is paired and cancelled when none is left. A run has 25 seconds on iOS and 2 minutes on Android. If the app is alive in the same process, the run asks the app's own service to sync through a port (`IsolateNameServer`), so that two services never run at once. Otherwise it starts a service of its own, has one session with each paired device it finds, and stops. The device with the smaller id starts a session, as in the foreground. The other waits 3 seconds for it, because the other device may still hold it as seen and not start, then starts itself, and a `busy` is tried again up to 3 times. The device key is readable after the first unlock (Keychain `first_unlock_this_device`), so a locked phone can sync. A run never makes a key, and on a phone a secure storage that fails is an error, never "no key yet", so that a paired key is never replaced. Trying a known peer at its last address without mDNS is not done.
+
 ### 7.5 Applying remote changes
 
 Applying a batch is a single entry point, `SyncApplier.apply(batch)`, which:
@@ -350,7 +352,7 @@ Each step is one PR, with tests, and leaves the app working with sync off.
 4. ~~**Editor writes its session diff** (§5.7) and reloads on remote changes.~~ Done on 2026-11-26 (`test/sync/editor_sync_test.dart`).
 5. ~~**Transport:** mDNS, Noise handshake, pairing screen with the 6-digit code, sessions and batches. Tested between two processes on one machine, then two devices.~~ Done on 2026-11-26 (`lib/sync/net/`, `test/sync/noise_test.dart`, `session_test.dart`, `sync_service_test.dart`), tried between two processes on one Linux machine with real mDNS (`tool/sync_peer/main.dart`). Two devices are still to try.
 6. ~~**Attachments** (§7.6).~~ Done on 2026-11-26 (`lib/sync/attachment_files.dart`, `test/sync/attachment_sync_test.dart`), tried between two processes with real mDNS.
-7. **Background sync on mobile** (§7.4): WorkManager and `BGAppRefreshTask`, checked on devices.
+7. ~~**Background sync on mobile** (§7.4): WorkManager and `BGAppRefreshTask`, checked on devices.~~ Done on 2026-11-27 (`lib/sync/background_sync.dart`, `test/sync/background_sync_test.dart`); **not yet checked on devices**.
 8. ~~**Status and settings:** list of paired devices, last sync, last error, "Sync now", "Forget" (FR-12.7). Sample content and the spec updated.~~ Done on 2026-11-30: the list came with step 5; step 8 added the status of the home screen (`components/sync_status.dart`), renaming this device (for the next pairings) and a paired one (on this side), and a sample note section.
 
 The `local-p2p-sync` branch (TCP server, UDP broadcast) is a sketch that step 5 replaces. It can be deleted once this document is accepted.

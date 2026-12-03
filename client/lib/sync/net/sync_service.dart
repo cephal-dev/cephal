@@ -126,7 +126,18 @@ class SyncService extends ChangeNotifier {
     required this.deviceName,
     this.interval = const Duration(seconds: 30),
     this.attachments,
+    this.createKey = true,
   });
+
+  /// Whether [start] may make this device's key. False in the background
+  /// (§7.4): no key there means nothing is paired.
+  final bool createKey;
+
+  final _synced = StreamController<String>.broadcast();
+
+  /// The id of a device each time a session with it ends well, started by
+  /// either side.
+  Stream<String> get synced => _synced.stream;
 
   /// Where the files are; the app's [AttachmentStore.instance] when null.
   final AttachmentStore? attachments;
@@ -190,7 +201,8 @@ class SyncService extends ChangeNotifier {
   Future<void> start() async {
     if (running) return;
     try {
-      final identity = _identity ??= await DeviceIdentity.load(keys);
+      final identity =
+          _identity ??= await DeviceIdentity.load(keys, create: createKey);
       ServerSocket server;
       try {
         server = await ServerSocket.bind(
@@ -470,6 +482,7 @@ class SyncService extends ChangeNotifier {
           attachments: attachments,
         ).run();
     await SyncPeers(db).recordSession(id, result.peerVector, DateTime.now());
+    _synced.add(id);
   }
 
   Future<void> _failed(String id, Object e) async {
