@@ -58,6 +58,9 @@ class Editor extends StatefulWidget {
   /// open (FR-5.15). A heading that is gone leaves the note at its top.
   final String? scrollToHeading;
 
+  /// Opens with the caret in the first line under the title (FR-4.11).
+  final bool focusBody;
+
   /// The two-note page holding this editor (FR-4.12), or null for a note
   /// on its own page.
   final PaneHost? pane;
@@ -67,6 +70,7 @@ class Editor extends StatefulWidget {
     required this.node,
     this.scrollToBlockId,
     this.scrollToHeading,
+    this.focusBody = false,
     this.pane,
   });
 
@@ -1282,6 +1286,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
         outline: _outline,
         onEdited: _onEdited,
         autofocus: widget.node.blockContent.content == null,
+        focusBody: widget.focusBody,
       ),
     );
     // Files dropped from the desktop are attached to the note (FR-9.12).

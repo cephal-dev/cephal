@@ -1459,6 +1459,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutFocusMode => 'Focus mode';
 
   @override
+  String get shortcutBackHome => 'Leave the note for the home screen';
+
+  @override
   String get linkPreviewAction => 'Preview the note';
 
   @override

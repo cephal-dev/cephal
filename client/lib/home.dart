@@ -1,3 +1,4 @@
+import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/utils/file_kinds.dart';
 import 'package:Cephal/components/template_picker.dart';
@@ -105,6 +106,12 @@ class _HomePageState extends State<HomePage> {
         key: LogicalKeyboardKey.keyF,
         when: _onHomeRoute,
       )..attach();
+      _leaveShortcut = QuickNoteShortcut(
+        _backHome,
+        key: LogicalKeyboardKey.keyW,
+        commandOnlyOnMac: true,
+        when: () => OpenEditors.current != null,
+      )..attach();
       _helpShortcut = QuickNoteShortcut(
         () => ShortcutsHelp.show(context),
         key: LogicalKeyboardKey.slash,
@@ -117,8 +124,18 @@ class _HomePageState extends State<HomePage> {
   QuickNoteShortcut? _switcherShortcut;
   QuickNoteShortcut? _searchShortcut;
   QuickNoteShortcut? _helpShortcut;
+  QuickNoteShortcut? _leaveShortcut;
+  final _leaving = OneAtATime();
   final _searchFocus = FocusNode();
   final _switching = OneAtATime();
+
+  /// Ctrl/Cmd+W in a note (FR-3.19): saves what is open and comes back to the
+  /// home screen, however many notes were opened on top of each other.
+  Future<void> _backHome() => _leaving.run(() async {
+    if (!await OpenEditors.saveAllForLeaving() || !mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    await stateManager.refreshCurrentView();
+  });
 
   /// The home screen is showing, nothing over it: an open note keeps its own
   /// Ctrl/Cmd+F, a dialog its keys.
@@ -600,6 +617,7 @@ class _HomePageState extends State<HomePage> {
     _switcherShortcut?.detach();
     _searchShortcut?.detach();
     _helpShortcut?.detach();
+    _leaveShortcut?.detach();
     _searchFocus.dispose();
     shareHandlerService.dispose();
     super.dispose();

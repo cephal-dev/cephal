@@ -32,6 +32,7 @@ class ShortcutsHelp extends StatelessWidget {
       (keys([cmd, 'D']), l10n.shortcutToday),
       (keys([cmd, 'K']), l10n.shortcutGoTo),
       (keys([cmd, 'F']), l10n.shortcutSearch),
+      (keys([cmd, 'W']), l10n.shortcutBackHome),
       (keys([cmd, '/']), l10n.shortcutHelp),
       (l10n.keyEnter, l10n.shortcutSplit),
       (l10n.keyBackspace, l10n.shortcutMerge),

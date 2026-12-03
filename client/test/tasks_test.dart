@@ -467,7 +467,11 @@ class _FakeNavigation extends NavigationService {
   final List<String> opened;
 
   @override
-  Future<void> openNoteById(BuildContext context, String noteId) async {
+  Future<void> openNoteById(
+    BuildContext context,
+    String noteId, {
+    bool focusBody = false,
+  }) async {
     opened.add(noteId);
   }
 }

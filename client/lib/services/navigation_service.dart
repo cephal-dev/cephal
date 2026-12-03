@@ -27,6 +27,7 @@ class NavigationService {
     int order, {
     BlockNode? node,
     String? parentId,
+    bool focusBody = false,
   }) async {
     BlockNode editorNode;
 
@@ -59,7 +60,8 @@ class NavigationService {
     await Navigator.push(
       context,
       PageRouteBuilder(
-        pageBuilder: (_, __, ___) => Editor(node: editorNode),
+        pageBuilder:
+            (_, __, ___) => Editor(node: editorNode, focusBody: focusBody),
         transitionDuration: const Duration(milliseconds: 350),
         reverseTransitionDuration: const Duration(milliseconds: 300),
         transitionsBuilder: (_, animation, __, child) {
@@ -111,18 +113,23 @@ class NavigationService {
   final _quickNote = OneAtATime();
 
   /// Opens the note of today (FR-4.11), making it (and the Journal folder) the
-  /// first time. Ignored while it is being opened.
+  /// first time, ready to write under its title. Ignored while it is being
+  /// opened.
   Future<void> openDailyNote(BuildContext context) => _daily.run(() async {
     final locale = Localizations.localeOf(context).languageCode;
     final id = await DailyNoteService.instance.today(locale: locale);
     if (!context.mounted) return;
-    await openNoteById(context, id);
+    await openNoteById(context, id, focusBody: true);
   });
 
   final _daily = OneAtATime();
 
   /// Opens the note [noteId] wherever it lives (any folder).
-  Future<void> openNoteById(BuildContext context, String noteId) async {
+  Future<void> openNoteById(
+    BuildContext context,
+    String noteId, {
+    bool focusBody = false,
+  }) async {
     final block = await BlockDatabase.instance.getBlockById(noteId);
     if (block == null || !context.mounted) return;
     final content = await BlockContentDatabase.instance.selectBlockContent(
@@ -133,6 +140,7 @@ class NavigationService {
       context,
       0,
       node: BlockNode.fromBlockAndContent(block, content),
+      focusBody: focusBody,
     );
   }
 
@@ -196,8 +204,9 @@ class NavigationService {
       case "document":
         _openDocumentFromSearch(context, result.blockId);
       case "file":
-        final content = await BlockContentDatabase.instance
-            .selectBlockContent(result.blockId);
+        final content = await BlockContentDatabase.instance.selectBlockContent(
+          result.blockId,
+        );
         final reference = content.content;
         if (reference == null || reference.isEmpty || !context.mounted) return;
         await FileAttachment.open(context, reference);

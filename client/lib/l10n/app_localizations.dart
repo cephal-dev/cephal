@@ -2361,6 +2361,12 @@ abstract class AppLocalizations {
   /// **'Focus mode'**
   String get shortcutFocusMode;
 
+  /// No description provided for @shortcutBackHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the note for the home screen'**
+  String get shortcutBackHome;
+
   /// No description provided for @linkPreviewAction.
   ///
   /// In en, this message translates to:

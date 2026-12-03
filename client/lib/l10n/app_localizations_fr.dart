@@ -1468,6 +1468,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shortcutFocusMode => 'Mode concentration';
 
   @override
+  String get shortcutBackHome => 'Quitter la note pour l’écran principal';
+
+  @override
   String get linkPreviewAction => 'Aperçu de la note';
 
   @override
