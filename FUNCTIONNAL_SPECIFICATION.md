@@ -154,7 +154,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 ### 3.5 Keyboard
 
-**FR-3.19** Desktop: all core actions (new note, search, switch note, split/merge block, indent, move block up/down) have keyboard shortcuts. [ ]
+**FR-3.19** Desktop: all core actions (new note, search, switch note, split/merge block, indent, move block up/down) have keyboard shortcuts. Ctrl/Cmd+W leaves the open note, or notes, for the home screen, after saving. [ ]
 
 ### 3.6 Tasks, find and later blocks
 
@@ -251,7 +251,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.10** **Pinned notes and folders:** any note or folder can be pinned; pinned items are listed in a section at the top of the home screen (in the order the user gives them) and stay reachable whatever folder is shown. Pinning is stored with the item, is not a copy, and a pinned item that goes to the trash (FR-2.13) leaves the section and comes back with it when restored. [x]
 
-**FR-4.11** **Daily note:** one action (a home button and a shortcut, Ctrl/Cmd+D on desktop) opens the note for **today**, creating it if it does not exist. It is titled with the date (`2026-11-23`; the format follows a setting), lives in a `Journal` folder created on first use, and is filled from an optional template (FR-6.7), by default one empty paragraph. It is an ordinary note: it can be renamed, linked and moved. Opening it never creates a second note for the same day. [x]
+**FR-4.11** **Daily note:** one action (a home button and a shortcut, Ctrl/Cmd+D on desktop) opens the note for **today**, creating it if it does not exist. It is titled with the date (`2026-11-23`; the format follows a setting), lives in a `Journal` folder created on first use, and is filled from an optional template (FR-6.7), by default one empty paragraph. It opens ready to write: the caret is at the end of the first line of text under the title (its text is left as it is; images, files, bookmarks and transclusions are passed over), and a note without such a line gets an empty paragraph at its end. It is an ordinary note: it can be renamed, linked and moved. Opening it never creates a second note for the same day. [x]
 
 **FR-4.12** **Two notes side by side (desktop):** on a window at least 1100 px wide, a note can be opened **beside** the current one: Ctrl/Cmd+click on a link, "Open beside" in the menu of a link, a backlink, a search result or a home tile, Shift+Enter in the note switcher (Ctrl/Cmd+K). The two panes are full editors, saved separately, with a draggable divider; each has a close button. Opening a note already shown in the other pane focuses that pane (the same note is never edited twice at once). Dragging a block from one pane onto the other moves it there (FR-3.4, FR-10.4). Below the width the second pane closes and its note stays one back-navigation away. Phones have one pane. **No tabs in v1** (decided on 2026-11-25): the note switcher (Ctrl/Cmd+K) and its recent notes cover going back and forth. [x] *("Open beside" from the home screen, where no note is open, puts the note beside the one changed last; a plain link in a pane opens in that pane; dragging a block "onto the other pane" is the drop panel of FR-3.4, where the note beside comes first; below the width the note in use stays shown and the other is one back-navigation away)*
 

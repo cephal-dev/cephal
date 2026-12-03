@@ -543,6 +543,7 @@
   "@linkHeadingsOf": {"placeholders": {"title": {"type": "String"}}},
   "linkNoHeadings": "No heading matches",
   "shortcutFocusMode": "Focus mode",
+  "shortcutBackHome": "Leave the note for the home screen",
   "linkPreviewAction": "Preview the note",
   "spellAddToDictionary": "Add to dictionary",
   "spellCheckTitle": "Spell check",

@@ -49,6 +49,15 @@ class OpenEditors {
   @visibleForTesting
   static List<OpenEditor> get all => List.unmodifiable(_all);
 
+  /// Asks every editor to check its title and save before they all close,
+  /// the one in front first; false when the user chose to keep editing.
+  static Future<bool> saveAllForLeaving() async {
+    for (final e in List.of(_all.reversed)) {
+      if (!await e.saveForLeaving()) return false;
+    }
+    return true;
+  }
+
   /// Saves every editor: the window is about to close or hide (FR-9.9).
   static Future<void> saveAll() => saveOthers(null);
 

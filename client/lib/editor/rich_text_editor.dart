@@ -73,6 +73,10 @@ class RichTextEditor extends StatefulWidget {
   final VoidCallback? onEdited;
   final bool autofocus;
 
+  /// Puts the caret in the first line under the title once the note is open
+  /// (the daily note, FR-4.11).
+  final bool focusBody;
+
   /// Called when a block's context menu asks to move, promote or split at it.
   final void Function(BlockNode node, RefactorAction action)? onRefactor;
 
@@ -91,6 +95,7 @@ class RichTextEditor extends StatefulWidget {
     this.onContentChanged,
     this.onNavigateToNote,
     this.autofocus = false,
+    this.focusBody = false,
     this.onRefactor,
     this.history,
     this.drag,
@@ -209,7 +214,11 @@ class RichTextEditorState extends State<RichTextEditor> {
       _recheckSpelling();
     });
 
-    if (widget.autofocus) {
+    if (widget.focusBody) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) focusBodyStart();
+      });
+    } else if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) focusFirstBlock();
       });
@@ -1744,6 +1753,55 @@ class RichTextEditorState extends State<RichTextEditor> {
   void focusFirstBlock() {
     if (editorBlocks.isEmpty) return;
     editorBlocks[0].focusNode.requestFocus();
+  }
+
+  /// Puts the caret at the end of the first line of text under the title,
+  /// ready to write. Images, files, bookmarks and transclusions cannot take
+  /// it; a note with no line of text under its title gets an empty paragraph
+  /// at its end.
+  Future<void> focusBodyStart() async {
+    if (editorBlocks.isEmpty) return;
+    var target =
+        editorBlocks.skip(1).where((b) => !_isProtectedBlock(b)).firstOrNull;
+    if (target == null) {
+      final id = IdFactory.generate();
+      final now = DateTime.now();
+      final added = _makeEditorBlock(
+        BlockNode(
+          id: id,
+          parentId: widget.node.id,
+          type: BlockType.paragraph,
+          order: editorBlocks.last.node.order + 1,
+          blockContent: BlockContentFactory.create(blockId: id, content: ''),
+          children: [],
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      // Not an undo step: it is part of opening the note.
+      _changeQuietly(() {
+        setState(() {
+          editorBlocks.add(added);
+          _structureChanged();
+        });
+      });
+      widget.onContentChanged?.call();
+      widget.onNodesUpdated?.call(List.from(widget.node.children!));
+      await WidgetsBinding.instance.endOfFrame;
+      target = added;
+    }
+    if (!mounted) return;
+    final index = editorBlocks.indexOf(target);
+    // Further down than the second line: bring it into view.
+    if (index > 1) await _reveal(target, alignment: 0.5);
+    if (!mounted) return;
+    setState(() => focusedBlockIndex = index);
+    target.focusNode.requestFocus();
+    target.controller.selection = TextSelection.collapsed(
+      offset: target.controller.text.length,
+    );
+    // A caret after a `#tag` or a `[[` must not open the suggestions.
+    _closeOverlays();
   }
 
   /// Rewrites `[[oldTitle]]` to `[[newTitle]]` in the blocks held in memory

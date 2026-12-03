@@ -377,6 +377,7 @@
   "linkHeadingsOf": "Titres de {title}",
   "linkNoHeadings": "Aucun titre ne correspond",
   "shortcutFocusMode": "Mode concentration",
+  "shortcutBackHome": "Quitter la note pour l’écran principal",
   "linkPreviewAction": "Aperçu de la note",
   "spellAddToDictionary": "Ajouter au dictionnaire",
   "spellCheckTitle": "Correcteur d'orthographe",
