@@ -348,6 +348,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inbox => 'Inbox';
 
   @override
+  String get dataChoiceTitle => 'Which notes should Cephal open?';
+
+  @override
+  String dataChoiceBody(String folder) {
+    return 'Several sets of notes were found on this computer. Cephal now keeps your notes in one folder: $folder. Nothing is deleted or overwritten: the sets you do not choose stay where they are, and notes replaced in that folder are renamed beside it (data-before-…).';
+  }
+
+  @override
+  String get dataChoiceCurrent => 'Notes in the Cephal folder';
+
+  @override
+  String get dataChoiceFound => 'Notes found in another folder';
+
+  @override
+  String dataChoiceDetails(int notes, int attachments) {
+    String _temp0 = intl.Intl.pluralLogic(
+      notes,
+      locale: localeName,
+      other: '$notes notes',
+      one: '1 note',
+      zero: 'No note',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      attachments,
+      locale: localeName,
+      other: '$attachments attachments',
+      one: '1 attachment',
+      zero: 'no attachment',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String dataChoiceLastChange(String date) {
+    return 'Last change: $date';
+  }
+
+  @override
+  String get dataChoiceUnreadable => 'This database could not be read';
+
+  @override
+  String get dataChoiceUse => 'Use these notes';
+
+  @override
+  String get dataMoveFailedTitle => 'Your notes could not be moved';
+
+  @override
+  String dataMoveFailedBody(String folder) {
+    return 'Cephal opens them where they are, in $folder, and will try again at the next start.';
+  }
+
+  @override
+  String get dataMoveFailedContinue => 'Continue';
+
+  @override
   String get backupMenu => 'Backup, import and export';
 
   @override

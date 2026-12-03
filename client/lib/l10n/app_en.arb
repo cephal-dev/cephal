@@ -201,6 +201,48 @@
   "linkingTitle": "Linking and organising",
   "gettingStarted": "Getting started",
   "inbox": "Inbox",
+  "dataChoiceTitle": "Which notes should Cephal open?",
+  "dataChoiceBody": "Several sets of notes were found on this computer. Cephal now keeps your notes in one folder: {folder}. Nothing is deleted or overwritten: the sets you do not choose stay where they are, and notes replaced in that folder are renamed beside it (data-before-…).",
+  "@dataChoiceBody": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "dataChoiceCurrent": "Notes in the Cephal folder",
+  "dataChoiceFound": "Notes found in another folder",
+  "dataChoiceDetails": "{notes, plural, =0{No note} =1{1 note} other{{notes} notes}}, {attachments, plural, =0{no attachment} =1{1 attachment} other{{attachments} attachments}}",
+  "@dataChoiceDetails": {
+    "placeholders": {
+      "notes": {
+        "type": "int"
+      },
+      "attachments": {
+        "type": "int"
+      }
+    }
+  },
+  "dataChoiceLastChange": "Last change: {date}",
+  "@dataChoiceLastChange": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "dataChoiceUnreadable": "This database could not be read",
+  "dataChoiceUse": "Use these notes",
+  "dataMoveFailedTitle": "Your notes could not be moved",
+  "dataMoveFailedBody": "Cephal opens them where they are, in {folder}, and will try again at the next start.",
+  "@dataMoveFailedBody": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "dataMoveFailedContinue": "Continue",
   "backupMenu": "Backup, import and export",
   "importMarkdown": "Import Markdown files…",
   "exportEverything": "Export everything as Markdown…",
