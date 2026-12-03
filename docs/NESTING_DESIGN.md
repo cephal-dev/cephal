@@ -254,6 +254,11 @@ Everything that used "the note's blocks by `order`" uses it:
 
 ### 8.3 Repairs after a batch
 
+> **As built (2026-12-03), `SyncApplier._repairNesting`:**
+> - **Rule 1 (dead parent):** not built as written. The existing §5.2 rule already keeps a block alive when a child was added under it elsewhere, so nothing is lost, but the parent comes back instead of the child moving up.
+> - **Rules 2 and 3 (cycle, or a chain that reaches a folder):** the block moved last gets the missing parent `SyncApplier.cycleParent`. `repairOrphans` then puts it into a recovered note with a fixed id after the session, the same on every device.
+> - **Rules 5 and 6:** built as written.
+
 These are §5's rule family. They depend only on the merged state, so every device makes the same fix, written as a local change. They run after the existing folder cycle repair:
 
 1. **Parent block dead.** Device A deletes block P while device B nests a new block C under P.

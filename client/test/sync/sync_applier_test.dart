@@ -254,6 +254,76 @@ void main() {
     expect(pf == null || pg == null, isTrue);
   });
 
+  group('nested blocks (FR-3.28, nesting design §8)', () {
+    test('a nested block reaches the other device under its parent', () async {
+      await a.note('n', 'Plan', ['steps', 'detail']);
+      await _start();
+      await a.move('n-2', 'n-1', 0);
+      await sync(a, b);
+      await expectConverged([a, b]);
+      expect(await b.parentOf('n-2'), 'n-1');
+      // A child follows its parent to another note, with no repair.
+      await a.note('o', 'Other', ['x'], order: 2);
+      await sync(a, b);
+      await b.move('n-1', 'o', 5);
+      await sync(a, b);
+      await expectConverged([a, b]);
+      expect(await a.parentOf('n-1'), 'o');
+      expect(await a.parentOf('n-2'), 'n-1');
+    });
+
+    test('crossed nesting leaves no cycle, and loses no block', () async {
+      await a.note('n', 'Plan', ['x', 'y']);
+      await _start();
+      await a.move('n-1', 'n-2', 0);
+      await b.move('n-2', 'n-1', 0);
+      await sync(a, b);
+      await expectConverged([a, b]);
+      final px = await a.parentOf('n-1');
+      final py = await a.parentOf('n-2');
+      expect(px == 'n-2' && py == 'n-1', isFalse);
+      // The block taken out goes into a recovered note after the session.
+      await a.run(
+        () => a.applier.repairOrphans(recoveredTitle: 'Recovered blocks'),
+      );
+      await b.run(
+        () => b.applier.repairOrphans(recoveredTitle: 'Recovered blocks'),
+      );
+      await sync(a, b);
+      await expectConverged([a, b]);
+      expect(await a.exists('n-1'), isTrue);
+      expect(await a.exists('n-2'), isTrue);
+      final rows = await a.db.rawQuery(
+        "SELECT COUNT(*) AS c FROM block WHERE parent_id = ?",
+        [SyncApplier.cycleParent],
+      );
+      expect(rows.first['c'], 0);
+    });
+
+    test(
+      'children under a title or a file move out, the same on both',
+      () async {
+        await a.note('n', 'Plan', ['x']);
+        await a.block(
+          'img',
+          'image',
+          'attachments/i/a.png',
+          parentId: 'n',
+          order: 2,
+        );
+        await _start();
+        // Something a device never makes: blocks nested under the title and
+        // under an image.
+        await a.move('n-1', 'n-t', 0);
+        await b.block('k', 'paragraph', 'kid', parentId: 'img', order: 0);
+        await sync(a, b);
+        await expectConverged([a, b]);
+        expect(await a.parentOf('n-1'), 'n');
+        expect(await a.parentOf('k'), 'n');
+      },
+    );
+  });
+
   test(
     'two notes made with one title: the later is renamed, once (§5.5)',
     () async {

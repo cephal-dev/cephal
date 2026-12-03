@@ -250,7 +250,14 @@ void _watch(String what, SyncChanges changes) {
 
 /// Sessions between [a] and [b], each way, until neither has anything new
 /// for the other. Returns the number of rounds.
-Future<int> sync(Replica a, Replica b, {int maxRounds = 10}) async {
+/// With [repair], what is left without a parent is repaired once both are
+/// equal, as a session does (sync design §5.3).
+Future<int> sync(
+  Replica a,
+  Replica b, {
+  int maxRounds = 10,
+  bool repair = false,
+}) async {
   for (var round = 1; round <= maxRounds; round++) {
     final ab = await a.applier.changesFor(await b.applier.vector());
     _watch('${a.name}->${b.name}', ab);
@@ -258,7 +265,18 @@ Future<int> sync(Replica a, Replica b, {int maxRounds = 10}) async {
     final ba = await b.applier.changesFor(await a.applier.vector());
     _watch('${b.name}->${a.name}', ba);
     if (!ba.isEmpty) await a.applier.apply(ba);
-    if (ab.isEmpty && ba.isEmpty) return round;
+    if (ab.isEmpty && ba.isEmpty) {
+      if (!repair) return round;
+      // As a session does after its batches (sync design §5.3): what is
+      // left without a parent goes to the Inbox, and that is synced too.
+      var repaired = 0;
+      for (final r in [a, b]) {
+        repaired += await r.run(
+          () => r.applier.repairOrphans(recoveredTitle: 'Recovered blocks'),
+        );
+      }
+      if (repaired == 0) return round;
+    }
   }
   fail('${a.name} and ${b.name} did not settle in $maxRounds rounds');
 }
@@ -270,7 +288,9 @@ Future<void> settle(List<Replica> replicas) async {
     var quiet = true;
     for (var i = 0; i < replicas.length; i++) {
       for (var j = i + 1; j < replicas.length; j++) {
-        if (await sync(replicas[i], replicas[j]) > 1) quiet = false;
+        if (await sync(replicas[i], replicas[j], repair: true) > 1) {
+          quiet = false;
+        }
       }
     }
     if (quiet) break;
