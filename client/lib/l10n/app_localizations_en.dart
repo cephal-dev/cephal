@@ -83,7 +83,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageSystem => 'System language';
 
   @override
-  String get moveToRoot => 'Move to root level';
+  String get moveTo => 'Move to…';
+
+  @override
+  String get moveToTitle => 'Move to a folder';
 
   @override
   String get newNote => 'New note';

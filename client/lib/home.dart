@@ -7,9 +7,9 @@ import 'package:Cephal/services/template_service.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/block_list_view.dart';
-import 'package:Cephal/components/drop_zone.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/fab.dart';
+import 'package:Cephal/components/move_dialog.dart';
 import 'package:Cephal/components/folder_creation_dialog.dart';
 import 'package:Cephal/components/home_app_bar.dart';
 import 'package:Cephal/components/home_sidebar.dart';
@@ -358,6 +358,14 @@ class _HomePageState extends State<HomePage> {
       );
   }
 
+  /// Moves a note, folder or file to the folder picked (FR-4.3), without
+  /// dragging it.
+  Future<void> _moveNode(BlockNode node) async {
+    final target = await MoveDialog.pick(context, node);
+    if (target == null || !mounted) return;
+    await stateManager.moveNodeToParent(node, target.folderId);
+  }
+
   // ---------------------------------------------------------------------------
   // Pinned items (FR-4.10)
   // ---------------------------------------------------------------------------
@@ -483,10 +491,6 @@ class _HomePageState extends State<HomePage> {
                                       (item) => stateManager.togglePin(item.id),
                                   onReorder: stateManager.reorderPins,
                                 ),
-                                DropZone(
-                                  nodes: stateManager.nodes,
-                                  onDroppedToRoot: stateManager.onDroppedToRoot,
-                                ),
                                 Expanded(
                                   child: AnimatedSwitcher(
                                     duration: const Duration(milliseconds: 280),
@@ -527,6 +531,7 @@ class _HomePageState extends State<HomePage> {
                                         for (final p in stateManager.pinned)
                                           p.id,
                                       },
+                                      onMove: _moveNode,
                                       onTogglePin:
                                           (node) =>
                                               stateManager.togglePin(node.id),

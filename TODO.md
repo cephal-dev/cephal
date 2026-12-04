@@ -95,7 +95,7 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 
 - [x] FR-4.1 Home lists root folders and notes
 - [x] FR-4.2 Expandable nested folders
-- [x] FR-4.3 Drag into folder, onto breadcrumb, back to root
+- [x] FR-4.3 Drag into folder, or onto a breadcrumb to move up (the bar shows the whole path while dragging, `Breadcrumb.expanded`); "Move to…" button of the tiles (`components/move_dialog.dart`)
 - [x] FR-4.4 Breadcrumbs as navigation and drop targets; swipe right on the home list to go up one folder (`components/swipe_back.dart`: touch, stylus and trackpad pan gesture, a horizontal drag in the gesture arena; list-view tiles drag after a long press on Android / iOS). **Not tried on a phone nor with a real trackpad** (widget tests only); a horizontal scroll sent as a plain scroll event, not as a pan gesture, is ignored. The system's back (Android) empties the search bar, then goes up one folder, and leaves the app at the root (`PopScope` in `home.dart`, `test/system_back_test.dart`); **not tried on a phone** (nor the predictive back animation)
 - [x] FR-4.5 FAB: new note, quick note (Inbox); on desktop also template, image, PDF, file (on Android / iOS a tap opens a quick note, a long press unfolds the two notes, and the template is in the home menu or sidebar); it folds back after any action
 - [x] FR-4.6 Light / dark theme
