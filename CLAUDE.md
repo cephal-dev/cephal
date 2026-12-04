@@ -161,7 +161,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `swipe_back.dart` — `SwipeBack`: a swipe right over the home list (finger, or two fingers on a trackpad) goes up one folder (FR-4.4); a tile that drags at once on touch would take the swipe, so on Android / iOS every home tile drags after a long press
   - `search_bar.dart`, `search_results.dart`, `search_result_tile.dart` — full-text search UI (the bar takes a `focusNode`: Ctrl/Cmd+F)
   - `note_switcher.dart` — Ctrl/Cmd+K, go to a note by title or alias (`NoteSwitcherSearch.find`); `shortcuts_help.dart` — the list of shortcuts (Ctrl/Cmd+/, settings menu). The app-wide keys are `QuickNoteShortcut`s (`services/quick_note_shortcut.dart`, `when:` leaves a key to the page on top) attached in `home.dart`
-  - `fab.dart` + `expendable_fab.dart` — expandable FAB (new note, image, PDF)
+  - `fab.dart` — the add button (tap: quick note; long press or right click: a note in the folder shown) and the microphone button above it (voice note)
   - `folder_creation_dialog.dart`, `pdf_viewer_page.dart`, `block_tile.dart`
   - `draggable_block_tile.dart` — empty file
 

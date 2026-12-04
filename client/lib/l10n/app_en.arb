@@ -860,5 +860,6 @@
   "queryErrorNegatedKind": "{word} cannot be excluded.",
   "@queryErrorNegatedKind": {"placeholders": {"word": {"type": "String"}}},
   "queryErrorMixed": "A query lists tasks or blocks, not both.",
-  "queryErrorBlockTerm": "is:block needs a word, a phrase or a #tag to look for."
+  "queryErrorBlockTerm": "is:block needs a word, a phrase or a #tag to look for.",
+  "addButtonTooltip": "Quick note · hold for a note in this folder"
 }

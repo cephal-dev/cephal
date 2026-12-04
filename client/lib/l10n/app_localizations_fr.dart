@@ -2159,4 +2159,8 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get queryErrorBlockTerm =>
       'is:block a besoin d\'un mot, d\'une expression ou d\'un #tag à chercher.';
+
+  @override
+  String get addButtonTooltip =>
+      'Note rapide · appui long : note dans ce dossier';
 }

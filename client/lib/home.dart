@@ -1,6 +1,4 @@
 import 'package:Cephal/editor/open_editors.dart';
-import 'package:Cephal/components/file_attachment.dart';
-import 'package:Cephal/utils/file_kinds.dart';
 import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/services/global_capture.dart';
 import 'package:Cephal/services/template_service.dart';
@@ -30,7 +28,6 @@ import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/pin_service.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/markdown_importer.dart';
-import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:Cephal/services/capture_service.dart';
@@ -56,7 +53,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late HomeStateManager stateManager;
   late NavigationService navigationService;
-  late MediaPickerService mediaPickerService;
   late ShareHandlerService shareHandlerService;
 
   @override
@@ -435,7 +431,6 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     stateManager = context.watch<HomeStateManager>();
     navigationService = context.read<NavigationService>();
-    mediaPickerService = context.read<MediaPickerService>();
 
     return ChangeNotifierProvider<HomeStateManager>(
       create: (_) => stateManager,
@@ -449,7 +444,7 @@ class _HomePageState extends State<HomePage> {
               stateManager: stateManager,
               onCreateFolder: () => _showCreateFolderDialog(context),
               onOpenToday: () => navigationService.openDailyNote(context),
-              onNewFromTemplate: CephalFab.onPhone ? _newFromTemplate : null,
+              onNewFromTemplate: _newFromTemplate,
               showActions: !wide,
             ),
             body: Column(
@@ -570,33 +565,6 @@ class _HomePageState extends State<HomePage> {
                   ),
               onQuickNote: _quickNote,
               onVoiceNote: _voiceNote,
-              onFromTemplate: _newFromTemplate,
-              onPickImage: () async {
-                final path = await mediaPickerService.pickImage();
-                if (path != null) {
-                  await navigationService.addMediaBlock(path, BlockType.image);
-                }
-              },
-              onPickPdf: () async {
-                final path = await mediaPickerService.pickPdf();
-                if (path != null) {
-                  await navigationService.addMediaBlock(
-                    path,
-                    BlockType.document,
-                  );
-                }
-              },
-              onPickFile: () async {
-                final path = await mediaPickerService.pickFile();
-                if (path == null || !context.mounted) return;
-                final kept = await FileAttachment.confirmLarge(context, [path]);
-                for (final file in kept) {
-                  await navigationService.addMediaBlock(
-                    file,
-                    FileKinds.blockTypeFor(file),
-                  );
-                }
-              },
             ),
           );
           // The system's back (Android button or gesture) empties the search
@@ -620,8 +588,7 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         HomeSidebar(
                           stateManager: stateManager,
-                          onNewFromTemplate:
-                              CephalFab.onPhone ? _newFromTemplate : null,
+                          onNewFromTemplate: _newFromTemplate,
                           onCreateFolder:
                               () => _showCreateFolderDialog(context),
                           onOpenToday:
