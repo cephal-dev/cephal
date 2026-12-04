@@ -2,7 +2,7 @@
 
 A local-first, block-based personal knowledge management (PKM) app.
 
-- **Document status:** v2.1. Supersedes the previous free-form specification; completed on 2026-11-23 with the safety, tasks, comfort and protection requirements (FR-2.13, FR-2.14, FR-3.20 to FR-3.24, FR-4.10, FR-4.11, FR-6.8, FR-9.8, FR-11.8 to FR-11.11) and the decisions of §17; extended on 2026-11-25 with writing comfort, navigation, rediscovery and capture (FR-3.25 to FR-3.27, FR-4.12 to FR-4.14, FR-5.15, FR-5.16, FR-7.15 to FR-7.17, FR-9.9 to FR-9.12); extended on 2026-12-02 with nested blocks and folding, query blocks, the calendar, boards, canvases and flashcards (FR-3.28, FR-3.29, FR-8.6 to FR-8.11).
+- **Document status:** v2.1. Supersedes the previous free-form specification; completed on 2026-11-23 with the safety, tasks, comfort and protection requirements (FR-2.13, FR-2.14, FR-3.20 to FR-3.24, FR-4.10, FR-4.11, FR-6.8, FR-9.8, FR-11.8 to FR-11.11) and the decisions of §17; extended on 2026-11-25 with writing comfort, navigation, rediscovery and capture (FR-3.25 to FR-3.27, FR-4.12 to FR-4.14, FR-5.15, FR-5.16, FR-7.15 to FR-7.17, FR-9.9 to FR-9.12); extended on 2026-12-02 with nested blocks and folding, query blocks, the calendar, boards, canvases and flashcards (FR-3.28, FR-3.29, FR-8.6 to FR-8.11); query syntax aligned on GitHub's search syntax on 2026-12-04 (FR-8.6).
 - **Companion documents:** `TODO.md` (implementation status and remaining work), `CLAUDE.md` (code architecture).
 - **Status legend:** [x] implemented · [~] partial · [ ] not started. Status reflects `main` at the time of writing.
 
@@ -96,7 +96,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-2.8** Each block records creation and modification dates, visible on demand. [x] *(stored; no UI)*
 
-**FR-2.9** A block can carry optional custom properties (key/value). Properties are searchable and shown in a note's property panel. In the home search bar, `key:value` (or `key:"two words"`) followed by a space becomes a removable filter chip when a note uses that key: it keeps the notes whose property value contains the text (case ignored, key case ignored too); `key:` alone keeps the notes that have the property. After `key:` the values in use are suggested. Filters combine with each other and with tag filters (AND), limit the text search, and without text show the matching notes from every folder. The keys the app sets itself and the notes of the Templates folder are not searched. A `key:` whose key no note uses stays plain text. [x] *(properties are set on notes only; values are plain text)*
+**FR-2.9** A block can carry optional custom properties (key/value). Properties are searchable and shown in a note's property panel. In the home search bar, `key:value` (or `key:"two words"`) followed by a space becomes a removable filter chip when a note uses that key: it keeps the notes whose property value contains the text (case ignored, key case ignored too); `key:` alone keeps the notes that have the property. After `key:` the values in use are suggested. Filters combine with each other and with tag filters (AND; exclusion, `OR` and comparisons are in FR-8.6), limit the text search, and without text show the matching notes from every folder. The keys the app sets itself and the notes of the Templates folder are not searched. A `key:` whose key no note uses stays plain text. [x] *(properties are set on notes only; values are plain text)*
 
 **FR-2.10** Media blocks and notes can record a **source reference** (original URL or file name, and import date). [ ]
 
@@ -386,13 +386,20 @@ Templates and the trash are left out. Works without the semantic features. [ ]
 ### 8.2 Queries, calendar, board and canvas (added on 2026-12-02)
 
 **FR-8.6** **Query block:** a block that shows a **live list** computed from a query, inserted from the `/` menu ("Query") or typed as a fenced block opening with ```` ```query ````.
-- **The query is text only**, typed with the same autocompletion as the search bar (tags, property keys and values, the `is:` / `due:` / `sort:` words); there is no form to build it. It uses the home search bar's syntax (FR-7.x, FR-2.9, FR-6.5): words, `"exact phrase"`, `#tag`, `key:value` and `key:`. It adds:
+- **The query is text only**, typed with the same autocompletion as the search bar (tags, property keys and values, the `is:` / `due:` / `sort:` words); there is no form to build it.
+- **The syntax is the search syntax of GitHub and Gmail**, not a language of our own (decided on 2026-12-04: no two note apps share a query language, Dataview, Obsidian Bases, Logseq and SilverBullet each have theirs, and this one is the most widely known). It is the home search bar's syntax (FR-7.x, FR-2.9, FR-6.5), extended as follows; the search bar accepts the extensions too (an excluded tag or property is a chip marked as excluded).
+  - **Terms**, separated by spaces, must all match: words, `"exact phrase"`, `#tag`, `key:value`, `key:"two words"` and `key:` (has the property).
+  - **Exclusion:** `-` before a term leaves out what matches it: `-#archive`, `-status:done`, `-draft`, `-key:` (does not have the property). In quotes, `"-draft"` is plain text.
+  - **Or:** `OR`, in upper case, between two terms keeps what matches either. As in Gmail it binds tighter than the spaces: `#idea OR #question -#archive` is (`#idea` or `#question`) without `#archive`. Parentheses group terms: `(#book OR #article) status:reading`.
+  - **Comparisons and ranges**, written as on GitHub, on dates (`YYYY-MM-DD`) and numbers: `created:>2026-11-01`, `>=`, `<`, `<=`, and `created:2026-11-01..2026-11-30`, open-ended with `*` (`due:2026-12-01..*`). They work on `created:`, `modified:`, `due:` and on property values (`date:>=2026-12-01`, `pages:>300`); a property value is compared as a date or a number when both sides are one, as text otherwise.
+  - **Relative dates**, a shortcut of Cephal's own (GitHub has none): `created:30d` and `modified:7d` mean in the last 30 or 7 days.
+- **Words of a query only** (not in the search bar):
   - `is:task`, `is:open` and `is:done`: to-do items instead of notes;
   - `is:block`: the matching blocks themselves (for example every block tagged `#idea`), each with its note;
-  - `due:today`, `due:week`, `due:overdue`, `due:2026-12-24` and `due:none`: tasks by due date (FR-3.22);
+  - `due:` for tasks by due date (FR-3.22): a date, a comparison or a range as above, or `due:today`, `due:week`, `due:overdue` and `due:none`;
   - `in:"Folder"`: a folder and its sub-folders;
-  - `created:30d` and `modified:7d`: changed in the last days;
-  - `sort:title|created|modified|due` with `-` for descending, and `limit:20`.
+  - `sort:title`, `sort:created`, `sort:modified` and `sort:due`, with `-asc` or `-desc` as on GitHub (`sort:created-desc`); without it, title and due ascend and created and modified descend (newest first); several `sort:` apply in the order typed;
+  - `limit:20`.
 - **The result** is drawn under the query and refreshed when the note opens and after each save, sync or change elsewhere.
   - For notes: title, folder and date. For tasks: the item with its note, and **ticking it updates its note**. For blocks: the block's text with its note.
   - A tap opens the note, Ctrl/Cmd+click opens it beside (FR-4.12).
@@ -667,7 +674,7 @@ Status: functional, not yet measured or hardened. [ ]
 | Graph | Drawn by the app, global graph sampled above about 500 nodes (FR-8.2, FR-8.5) |
 | Mobile and desktop reminders | Local notifications only, no push, no server |
 | Nested blocks | Any text block can hold children (FR-3.28), stored with `parent_id` alone and found by recursive queries (`docs/NESTING_DESIGN.md`); a heading folds its section (FR-3.29); the folded state syncs; a nested non-list block is exported as an indented list item |
-| Queries and boards | One query block, text only, with the search bar's syntax; it returns notes, tasks or blocks, shown as a list or a board; a board is a view of a query, not a separate object (FR-8.6, FR-8.8) |
+| Queries and boards | One query block, text only, with the search bar's syntax, which follows GitHub's search syntax (exclusion `-`, `OR` and parentheses, comparisons and `..` ranges, `sort:field-desc`; decided on 2026-12-04, no note app's query language being a shared standard); it returns notes, tasks or blocks, shown as a list or a board; a board is a view of a query, not a separate object (FR-8.6, FR-8.8) |
 | Calendar | Daily notes, due dates, notes created or modified, notes dated by a property (FR-8.7) |
 | Canvas | Cards and arrows are blocks with their place in properties; JSON Canvas for export; full editing on phones too; built last (FR-8.9) |
 | Flashcards | ` :: `, reversed ` ::: `, cloze `{{…}}` and answers as children; FSRS scheduling stored on the block; decks are tags (FR-8.10, FR-8.11) |
