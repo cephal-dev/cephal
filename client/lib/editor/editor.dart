@@ -892,6 +892,8 @@ class _EditorState extends State<Editor> implements OpenEditor {
         SnackBar(
           content: Text(message(l10n, result)),
           duration: const Duration(seconds: 10),
+          // With an action a bar would stay until dismissed, hours later.
+          persist: false,
           action: SnackBarAction(
             label: l10n.refactorUndo,
             onPressed: () async {

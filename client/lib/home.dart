@@ -340,6 +340,8 @@ class _HomePageState extends State<HomePage> {
             l10n.movedToTrash(item.title.isEmpty ? l10n.untitled : item.title),
           ),
           duration: const Duration(seconds: 8),
+          // With an action a bar would stay until dismissed, hours later.
+          persist: false,
           action: SnackBarAction(
             label: l10n.undo,
             onPressed: () async {
