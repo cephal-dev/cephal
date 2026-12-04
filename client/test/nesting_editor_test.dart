@@ -98,10 +98,7 @@ void main() {
     await db.close();
   });
 
-  Future<BlockNode> open(
-    WidgetTester tester, {
-    List<BlockNode>? blocks,
-  }) async {
+  Future<BlockNode> open(WidgetTester tester, {List<BlockNode>? blocks}) async {
     final note = _node('n', BlockType.note, 'Plan', 0);
     note.children!.addAll(
       blocks ??
@@ -190,13 +187,7 @@ void main() {
     );
     await focus(tester, 'beta');
     await _key(tester, LogicalKeyboardKey.tab, shift: true);
-    expect(_tree(note), [
-      'Plan@0',
-      'alpha@0',
-      'gamma@1',
-      'beta@0',
-      'delta@0',
-    ]);
+    expect(_tree(note), ['Plan@0', 'alpha@0', 'gamma@1', 'beta@0', 'delta@0']);
     await close(tester);
   });
 
@@ -236,9 +227,8 @@ void main() {
         _node('c', BlockType.paragraph, 'gamma', 1, parent: 'e'),
       ],
     );
-    final empty = tester
-        .widgetList<TextField>(find.byType(TextField))
-        .toList()[2];
+    final empty =
+        tester.widgetList<TextField>(find.byType(TextField)).toList()[2];
     await tester.tap(find.byWidget(empty));
     await tester.pump();
     await _key(tester, LogicalKeyboardKey.backspace);

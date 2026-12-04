@@ -266,10 +266,14 @@ class BlockContentDatabase {
   ///   others      × 1.0
   ///
   /// With [noteIds], only blocks of those notes are returned (tag filter).
+  /// With [any], a block holding any of the words matches (the words of a
+  /// search bar query, FR-8.6, whose notes [noteIds] already chose).
   Future<List<SearchResult>> searchBlocks(
     String query, {
     Set<String>? noteIds,
-  }) async => _withMediaTitles(await _searchBlocksRaw(query, noteIds));
+    bool any = false,
+  }) async =>
+      _withMediaTitles(await _searchBlocksRaw(query, noteIds, any: any));
 
   /// For an image or a PDF the indexed text is its OCR / extracted content,
   /// which is no use as a result line, and its note title is the file
@@ -327,8 +331,9 @@ class BlockContentDatabase {
 
   Future<List<SearchResult>> _searchBlocksRaw(
     String query,
-    Set<String>? noteIds,
-  ) async {
+    Set<String>? noteIds, {
+    bool any = false,
+  }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return [];
     if (noteIds != null && noteIds.isEmpty) return [];
@@ -353,7 +358,7 @@ class BlockContentDatabase {
             .toList();
 
     if (words.isEmpty) return [];
-    final ftsQuery = words.join(' ');
+    final ftsQuery = words.join(any ? ' OR ' : ' ');
 
     final db = await database;
     if (large) {

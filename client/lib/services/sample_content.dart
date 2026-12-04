@@ -321,12 +321,19 @@ class SampleContent {
           'The search bar looks in every block. Type a hash sign there to pick '
               'a tag: it stays in the bar as a chip you can remove with its '
               'cross. Add several tags, and the words you type are searched '
-              'only in the notes that carry all of them. Try the tag below.',
+              'only in the notes that carry all of them. A minus before a word, '
+              'a tag or key:value leaves it out (an excluded chip is crossed '
+              'out), OR keeps either side, parentheses group, and created:7d '
+              'keeps the notes of the last week. Try the tag below.',
           'La barre de recherche cherche dans tous les blocs. Tape un dièse '
               'pour choisir un tag : il reste dans la barre sous forme de '
               'pastille que tu peux retirer avec sa croix. Ajoute plusieurs '
               'tags, et les mots que tu tapes ne sont cherchés que dans les '
-              'notes qui les portent tous. Essaie avec le tag ci-dessous.',
+              'notes qui les portent tous. Un moins devant un mot, un tag ou '
+              'clé:valeur l\'exclut (une pastille exclue est barrée), OR garde '
+              'l\'un ou l\'autre, les parenthèses regroupent, et created:7d '
+              'garde les notes de la dernière semaine. Essaie avec le tag '
+              'ci-dessous.',
         ),
       ),
       (BlockType.heading2, t('Inline styles', 'Styles dans le texte')),

@@ -183,9 +183,7 @@ void main() {
     });
   }
 
-  testWidgets('a large window keeps every action as a button', (
-    tester,
-  ) async {
+  testWidgets('a large window keeps every action as a button', (tester) async {
     await open(tester, const Size(1280, 800));
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('editor-more')), findsNothing);

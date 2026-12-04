@@ -452,6 +452,8 @@ class _HomePageState extends State<HomePage> {
                 CephalSearchBar(
                   query: stateManager.searchQuery,
                   tags: stateManager.activeTags,
+                  excludedTags: stateManager.excludedTags,
+                  onRemoveExcludedTag: stateManager.removeExcludedTag,
                   onChanged: stateManager.onSearchChanged,
                   onSubmitted: stateManager.submitSearch,
                   onRemoveTag: stateManager.removeTagFilter,

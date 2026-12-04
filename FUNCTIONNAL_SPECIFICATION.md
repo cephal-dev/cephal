@@ -408,7 +408,7 @@ Templates and the trash are left out. Works without the semantic features. [ ]
 - **Storage.** The query is ordinary text: it is searched, synced, versioned and exported as it is, as a fenced code block in Markdown. Results are never stored.
 - **Views:** a list by default; `view:board` makes it a board (FR-8.8).
 
-[~] *(the block, the syntax, the engine and the autocompletion are done: the word under the caret is completed in a list under the query, arrows to choose, Enter or Tab to take, Escape to put it away; `in:` suggests the folders. Not yet: the extensions in the home search bar, `view:board`)*
+[x] *(the word under the caret is completed in a list under the query, arrows to choose, Enter or Tab to take, Escape to put it away; `in:` suggests the folders. In the search bar a finished `-#tag` or `-key:value` becomes a crossed-out chip and `key:>300` a chip that compares; the rest of the syntax stays in the text and chooses the notes, the full-text search showing their blocks holding any of the words looked for. A tag or property after `OR` or in an open parenthesis stays text, and `OR` typed right after a chip brings that chip back into the text, so both sides of the `OR` are there. `view:board` is FR-8.8)*
 
 **FR-8.7** **Calendar:** a month view, opened from the side menu and the bar (and from a tap on the date of a daily note).
 - **What each day shows:**

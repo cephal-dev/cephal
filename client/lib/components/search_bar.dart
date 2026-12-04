@@ -4,10 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 /// Search field where tag filters (FR-6.5) and property filters (FR-2.9)
 /// sit as removable chips in front of the text. Typing `#` suggests tags and
-/// `key:` suggests values, see `TagSuggestions`.
+/// `key:` suggests values, see `TagSuggestions`. An excluded tag or property
+/// (`-#tag`, `-key:value`, FR-8.6) is a chip crossed out.
 class CephalSearchBar extends StatefulWidget {
   final String query;
   final List<String> tags;
+
+  /// Tags typed `-#tag` (FR-8.6), drawn crossed out.
+  final List<String> excludedTags;
+  final void Function(String tag)? onRemoveExcludedTag;
   final ValueChanged<String> onChanged;
   final VoidCallback onSubmitted;
   final void Function(String tag) onRemoveTag;
@@ -22,6 +27,8 @@ class CephalSearchBar extends StatefulWidget {
     super.key,
     required this.query,
     required this.tags,
+    this.excludedTags = const [],
+    this.onRemoveExcludedTag,
     required this.onChanged,
     required this.onSubmitted,
     required this.onRemoveTag,
@@ -67,7 +74,19 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final hasChips = widget.tags.isNotEmpty || widget.properties.isNotEmpty;
+    final hasChips =
+        widget.tags.isNotEmpty ||
+        widget.excludedTags.isNotEmpty ||
+        widget.properties.isNotEmpty;
+    final crossed = TextStyle(
+      decoration: TextDecoration.lineThrough,
+      color: scheme.onSurfaceVariant,
+    );
+    final excludedMark = Icon(
+      Icons.remove_circle_outline,
+      size: 16,
+      color: scheme.error,
+    );
     final hasInput = widget.query.isNotEmpty || hasChips;
 
     return Padding(
@@ -106,15 +125,36 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
                               context,
                             ).removeTagFilter(tag),
                           ),
+                        for (final tag in widget.excludedTags)
+                          InputChip(
+                            key: ValueKey('excluded-tag-chip-$tag'),
+                            avatar: excludedMark,
+                            label: Text('#$tag', style: crossed),
+                            visualDensity: VisualDensity.compact,
+                            onDeleted:
+                                () => widget.onRemoveExcludedTag?.call(tag),
+                            deleteButtonTooltipMessage: AppLocalizations.of(
+                              context,
+                            ).removeTagFilter(tag),
+                          ),
                         for (final filter in widget.properties)
                           InputChip(
-                            key: ValueKey('property-chip-${filter.label}'),
-                            avatar: Icon(
-                              Icons.tune,
-                              size: 16,
-                              color: scheme.onSurfaceVariant,
+                            key: ValueKey(
+                              '${filter.negated ? 'excluded-' : ''}'
+                              'property-chip-${filter.label}',
                             ),
-                            label: Text(filter.label),
+                            avatar:
+                                filter.negated
+                                    ? excludedMark
+                                    : Icon(
+                                      Icons.tune,
+                                      size: 16,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                            label: Text(
+                              filter.label,
+                              style: filter.negated ? crossed : null,
+                            ),
                             visualDensity: VisualDensity.compact,
                             onDeleted:
                                 () => widget.onRemoveProperty?.call(filter),

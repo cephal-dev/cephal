@@ -4,6 +4,8 @@ import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/models/property_filter.dart';
 import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/query/query_engine.dart';
+import 'package:Cephal/query/query_syntax.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/hybrid_search.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
@@ -13,6 +15,7 @@ import 'package:Cephal/services/pin_service.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/sync/sync_applier.dart';
+import 'package:Cephal/utils/search_syntax.dart';
 import 'package:Cephal/utils/search_tokens.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -47,7 +50,16 @@ class HomeStateManager with ChangeNotifier {
   bool _isDragging = false;
   Timer? _searchDebounce;
   final List<String> _activeTags = [];
+  final List<String> _excludedTags = [];
   List<String> _tagSuggestions = [];
+
+  /// The chip made last from what was typed, and how to take it away: an
+  /// `OR` typed after it brings it back into the text (FR-8.6).
+  ({String text, VoidCallback remove})? _lastChip;
+
+  /// The property keys in use, lower case, while the text uses the query
+  /// syntax (a `key:value` of another key is plain text); null until read.
+  Set<String>? _keys;
   final List<PropertyFilter> _activeProperties = [];
   List<PropertyFilter> _propertySuggestions = [];
   List<PinnedItem> _pinned = [];
@@ -69,6 +81,9 @@ class HomeStateManager with ChangeNotifier {
   bool get isGridView => _isGridView;
   bool get isDragging => _isDragging;
   List<String> get activeTags => List.unmodifiable(_activeTags);
+
+  /// The tags typed `-#tag`: notes carrying them are left out (FR-8.6).
+  List<String> get excludedTags => List.unmodifiable(_excludedTags);
   List<String> get tagSuggestions => _tagSuggestions;
 
   /// The `key:value` filters of the search bar (FR-2.9).
@@ -78,8 +93,22 @@ class HomeStateManager with ChangeNotifier {
   /// Filters offered for the `key:` word being typed.
   List<PropertyFilter> get propertySuggestions => _propertySuggestions;
 
-  bool get _hasFilters =>
-      _activeTags.isNotEmpty || _activeProperties.isNotEmpty;
+  bool get _hasFilters => _hasChips || _textQuery != null;
+
+  bool get _hasChips =>
+      _activeTags.isNotEmpty ||
+      _excludedTags.isNotEmpty ||
+      _activeProperties.isNotEmpty;
+
+  /// The text read as a query (`-word`, `OR`, parentheses, `created:`,
+  /// FR-8.6), or null when it is plain words.
+  ParsedQuery? get _textQuery =>
+      SearchSyntax.parse(_searchQuery, keys: _keys ?? const {});
+
+  /// What the filters are, to tell a stale search from the current one.
+  String get _filterKey =>
+      '$_activeTags|$_excludedTags|$_activeProperties|'
+      '${_textQuery == null ? '' : _searchQuery.trim()}';
 
   /// The pinned notes and folders, in the order of their section (FR-4.10).
   List<PinnedItem> get pinned => _pinned;
@@ -88,8 +117,13 @@ class HomeStateManager with ChangeNotifier {
   HomeSort get sort => _sort;
   bool isPinned(String id) => _pinned.any((p) => p.id == id);
 
-  /// Words to search for, once the `#tag` words are left out.
-  String get searchText => SearchTokens.text(_searchQuery);
+  /// Words to search for, once the `#tag` words are left out; with the
+  /// query syntax, the words it looks for and does not exclude.
+  String get searchText {
+    final query = _textQuery;
+    if (query == null) return SearchTokens.text(_searchQuery);
+    return SearchSyntax.wantedWords(query).join(' ');
+  }
 
   /// Anything typed or filtered in the search bar (text, tags, properties).
   bool get hasSearchInput => _searchQuery.isNotEmpty || _hasFilters;
@@ -204,15 +238,28 @@ class HomeStateManager with ChangeNotifier {
 
   /// Adds [tag] to the search filters (FR-6.5). With several tags a note must
   /// carry all of them. Without text the home list shows the matching notes
-  /// from every folder; with text, the search is limited to them.
-  Future<void> addTagFilter(String tag) async {
-    if (_activeTags.contains(tag)) return;
-    _activeTags.add(tag);
+  /// from every folder; with text, the search is limited to them. An
+  /// [excluded] tag leaves out the notes carrying it (FR-8.6).
+  Future<void> addTagFilter(String tag, {bool excluded = false}) async {
+    final list = excluded ? _excludedTags : _activeTags;
+    if (list.contains(tag)) return;
+    list.add(tag);
+    _lastChip = (
+      text: excluded ? '-#$tag' : '#$tag',
+      remove: () => list.remove(tag),
+    );
     await _filtersChanged();
   }
 
   Future<void> removeTagFilter(String tag) async {
     if (!_activeTags.remove(tag)) return;
+    _lastChip = null;
+    await _filtersChanged();
+  }
+
+  Future<void> removeExcludedTag(String tag) async {
+    if (!_excludedTags.remove(tag)) return;
+    _lastChip = null;
     await _filtersChanged();
   }
 
@@ -222,37 +269,111 @@ class HomeStateManager with ChangeNotifier {
   Future<void> addPropertyFilter(PropertyFilter filter) async {
     if (_activeProperties.contains(filter)) return;
     _activeProperties.add(filter);
+    final value =
+        filter.value.contains(RegExp(r'\s'))
+            ? '"${filter.value}"'
+            : filter.value;
+    _lastChip = (
+      text: '${filter.negated ? '-' : ''}${filter.key}:$value',
+      remove: () => _activeProperties.remove(filter),
+    );
     await _filtersChanged();
   }
 
   Future<void> removePropertyFilter(PropertyFilter filter) async {
     if (!_activeProperties.remove(filter)) return;
+    _lastChip = null;
     await _filtersChanged();
   }
 
   /// A property suggestion was picked: the `key:...` being typed becomes a
-  /// filter.
+  /// filter, or, inside an `OR` or a parenthesis, the word written whole.
   Future<void> selectPropertySuggestion(PropertyFilter filter) async {
-    _searchQuery = SearchTokens.dropProperty(_searchQuery);
+    final rest = SearchTokens.dropProperty(_searchQuery);
+    if (!SearchTokens.chipAllowed(_searchQuery)) {
+      final value =
+          filter.value.contains(RegExp(r'\s'))
+              ? '"${filter.value}"'
+              : filter.value;
+      // The `-` and the parentheses typed before the key stay.
+      final last = _searchQuery.substring(rest.length).trimLeft();
+      final before = RegExp(r'^-?\(*').firstMatch(last)![0]!;
+      _writeText('$rest$before${filter.key}:$value ');
+      return;
+    }
+    _searchQuery = rest;
     await addPropertyFilter(filter);
   }
 
-  /// The ids of the notes passing every tag and property filter.
+  /// Puts [text] in the search bar, as if typed.
+  void _writeText(String text) {
+    _propertySuggestions = [];
+    _tagSuggestions = [];
+    onSearchChanged(text);
+  }
+
+  /// The ids of the notes passing every filter: tags, properties, and the
+  /// text's query (FR-8.6). Excluded tags and properties take their notes
+  /// away from the others, or from every note when they are alone.
   Future<Set<String>> _filteredNoteIds() async {
     Set<String>? ids;
+    bool some() => ids?.isNotEmpty ?? true;
     if (_activeTags.isNotEmpty) {
       ids = await TagDatabase.instance.getNoteIdsForTags(_activeTags);
     }
-    if (_activeProperties.isNotEmpty && (ids == null || ids.isNotEmpty)) {
-      final byProperty = await PropertySearch.noteIds(_activeProperties);
-      ids = ids == null ? byProperty : ids.intersection(byProperty);
+    final kept = [
+      for (final f in _activeProperties)
+        if (!f.negated) f,
+    ];
+    if (kept.isNotEmpty && some()) {
+      final byProperty = await PropertySearch.noteIds(kept);
+      ids = ids?.intersection(byProperty) ?? byProperty;
+    }
+    final query = _textQuery;
+    if (query != null && some()) {
+      final byQuery = await _queryNoteIds(query);
+      ids = ids?.intersection(byQuery) ?? byQuery;
+    }
+    final left = [
+      for (final f in _activeProperties)
+        if (f.negated) f.withNegated(false),
+    ];
+    if ((_excludedTags.isNotEmpty || left.isNotEmpty) && some()) {
+      var rest = ids ?? await _queryNoteIds(_everyNote);
+      for (final tag in _excludedTags) {
+        rest = rest.difference(
+          await TagDatabase.instance.getNoteIdsForTags([tag]),
+        );
+      }
+      for (final filter in left) {
+        rest = rest.difference(await PropertySearch.noteIds([filter]));
+      }
+      ids = rest;
     }
     return ids ?? {};
+  }
+
+  static const _everyNote = ParsedQuery(
+    kind: QueryKind.notes,
+    filter: Everything(),
+  );
+
+  /// The notes [query] keeps, templates left out.
+  Future<Set<String>> _queryNoteIds(ParsedQuery query) async {
+    final db = await BlockDatabase.instance.database;
+    final result = await QueryEngine(db).run(query);
+    return {for (final hit in result.hits) hit.noteId};
   }
 
   Future<void> _filtersChanged() async {
     _tagSuggestions = [];
     _propertySuggestions = [];
+    await _refilter();
+  }
+
+  /// Searches again, or shows the filtered list again, after a filter
+  /// changed.
+  Future<void> _refilter() async {
     if (isTextSearch) {
       _runSearch(immediately: true);
     } else {
@@ -263,10 +384,21 @@ class HomeStateManager with ChangeNotifier {
     }
   }
 
-  /// A suggestion was picked: the `#word` being typed becomes a tag filter.
+  /// A suggestion was picked: the `#word` being typed becomes a tag filter
+  /// (excluded after a `-`), or, inside an `OR` or a parenthesis, the tag
+  /// written whole.
   Future<void> selectTagSuggestion(String tag) async {
-    _searchQuery = SearchTokens.dropLastWord(_searchQuery);
-    await addTagFilter(tag);
+    final query = _searchQuery;
+    final excluded = SearchTokens.lastExcluded(query);
+    final rest = SearchTokens.dropLastWord(query);
+    if (!SearchTokens.chipAllowed(query)) {
+      final last = query.trimRight().substring(rest.trimRight().length).trim();
+      final opening = RegExp(r'^-?\(*').firstMatch(last)![0]!;
+      _writeText('$rest$opening#$tag ');
+      return;
+    }
+    _searchQuery = rest;
+    await addTagFilter(tag, excluded: excluded);
   }
 
   /// Enter in the search bar accepts the first suggestion, if any, or turns
@@ -280,8 +412,14 @@ class HomeStateManager with ChangeNotifier {
       final typing = SearchTokens.typingProperty(_searchQuery);
       if (typing == null) return;
       final key = await PropertySearch.existingKey(typing.key);
-      if (key == null) return;
-      await selectPropertySuggestion(PropertyFilter(key, typing.value));
+      if (key == null || !PropertyFilter.valid(typing.value)) return;
+      await selectPropertySuggestion(
+        PropertyFilter(
+          key,
+          typing.value,
+          SearchTokens.lastExcluded(_searchQuery),
+        ),
+      );
     }
   }
 
@@ -412,8 +550,19 @@ class HomeStateManager with ChangeNotifier {
   }
 
   void onSearchChanged(String query) {
+    // `OR` right after a chip: the chip goes back into the text, so that
+    // the two sides of the `OR` are both there (FR-8.6).
+    final chip = _lastChip;
+    if (chip != null && RegExp(r'^OR\s').hasMatch(query)) {
+      _lastChip = null;
+      chip.remove();
+      onSearchChanged('${chip.text} $query');
+      return;
+    }
+    final before = _filterKey;
     _searchQuery = query;
     _searchDebounce?.cancel();
+    if (_keys == null && SearchSyntax.isStructured(query)) _loadKeys();
     _updateTagSuggestions(query);
     _updatePropertySuggestions(query);
 
@@ -422,9 +571,29 @@ class HomeStateManager with ChangeNotifier {
       _hybridResults = null;
       _isSearching = false;
       notifyListeners();
+      // The text's query changed: the filtered list follows.
+      if (_filterKey != before) {
+        _searchDebounce = Timer(
+          const Duration(milliseconds: 300),
+          refreshCurrentView,
+        );
+      }
       return;
     }
     _runSearch();
+  }
+
+  /// Reads the property keys in use, then searches again with them.
+  Future<void> _loadKeys() async {
+    _keys = const {};
+    try {
+      final keys = await PropertySearch.keys();
+      _keys = {for (final k in keys) k.toLowerCase()};
+    } catch (e) {
+      debugPrint('Could not read the property keys: $e');
+      return;
+    }
+    if (_textQuery != null) await _refilter();
   }
 
   void _runSearch({bool immediately = false}) {
@@ -434,15 +603,16 @@ class HomeStateManager with ChangeNotifier {
 
     Future<void> search() async {
       final text = searchText;
-      final filters = _activeTags.length + _activeProperties.length;
+      final filters = _filterKey;
       final noteIds = _hasFilters ? await _filteredNoteIds() : null;
       final results = await BlockContentDatabase.instance.searchBlocks(
         text,
         noteIds: noteIds,
+        // The query chose the notes; a block shows with any of its words.
+        any: _textQuery != null,
       );
       // The input moved on while the query ran: a newer search owns the state.
-      if (text != searchText ||
-          filters != _activeTags.length + _activeProperties.length) {
+      if (text != searchText || filters != _filterKey) {
         return;
       }
       _searchResults = results;
@@ -459,8 +629,7 @@ class HomeStateManager with ChangeNotifier {
         semanticWait,
         onTimeout: () => null,
       );
-      if (text != searchText ||
-          filters != _activeTags.length + _activeProperties.length) {
+      if (text != searchText || filters != _filterKey) {
         return;
       }
       _isSearching = false;
@@ -473,8 +642,7 @@ class HomeStateManager with ChangeNotifier {
       _hybridResults = HybridSearch.wordsOnly(results);
       notifyListeners();
       final late = await semantic;
-      if (text != searchText ||
-          filters != _activeTags.length + _activeProperties.length) {
+      if (text != searchText || filters != _filterKey) {
         return;
       }
       _hybridResults = HybridSearch.appendLate(
@@ -523,7 +691,9 @@ class HomeStateManager with ChangeNotifier {
   Future<void> _updateTagSuggestions(String query) async {
     final typing = SearchTokens.typingTag(query);
     final finished = SearchTokens.finishedTag(query);
-    if (typing == null && finished == null) {
+    if (typing == null &&
+        finished == null &&
+        SearchTokens.finishedExcludedTag(query) == null) {
       if (_tagSuggestions.isNotEmpty) {
         _tagSuggestions = [];
         notifyListeners();
@@ -534,9 +704,15 @@ class HomeStateManager with ChangeNotifier {
     final all = await TagDatabase.instance.getAllTags();
     if (query != _searchQuery) return; // stale
 
-    if (finished != null && all.any((u) => u.tag == finished)) {
+    // A finished tag in use becomes a chip, unless it belongs to an `OR`
+    // or a parenthesis of the text.
+    final excluded = SearchTokens.finishedExcludedTag(query);
+    final done = finished ?? excluded;
+    if (done != null &&
+        SearchTokens.chipAllowed(query) &&
+        all.any((u) => u.tag == done)) {
       _searchQuery = SearchTokens.dropLastWord(query);
-      await addTagFilter(finished);
+      await addTagFilter(done, excluded: excluded != null);
       return;
     }
 
@@ -545,7 +721,8 @@ class HomeStateManager with ChangeNotifier {
           if (typing != null)
             for (final usage in all)
               if (usage.tag.startsWith(typing) &&
-                  !_activeTags.contains(usage.tag))
+                  !_activeTags.contains(usage.tag) &&
+                  !_excludedTags.contains(usage.tag))
                 usage.tag,
         ].take(8).toList();
     notifyListeners();
@@ -564,8 +741,14 @@ class HomeStateManager with ChangeNotifier {
       return;
     }
 
-    final key = await PropertySearch.existingKey((typing ?? finished)!.key);
+    final typed = (typing ?? finished)!.key.toLowerCase();
+    // `created:` and `modified:` are dates of the query syntax (FR-8.6).
+    final key =
+        typed == 'created' || typed == 'modified'
+            ? null
+            : await PropertySearch.existingKey(typed);
     if (query != _searchQuery) return; // stale
+    final negated = SearchTokens.lastExcluded(query);
     if (key == null) {
       if (_propertySuggestions.isNotEmpty) {
         _propertySuggestions = [];
@@ -575,8 +758,17 @@ class HomeStateManager with ChangeNotifier {
     }
 
     if (finished != null) {
+      // Inside an `OR` or a parenthesis, or not a whole comparison: text.
+      if (!SearchTokens.chipAllowed(query) ||
+          !PropertyFilter.valid(finished.value)) {
+        if (_propertySuggestions.isNotEmpty) {
+          _propertySuggestions = [];
+          notifyListeners();
+        }
+        return;
+      }
       _searchQuery = SearchTokens.dropProperty(query);
-      await addPropertyFilter(PropertyFilter(key, finished.value));
+      await addPropertyFilter(PropertyFilter(key, finished.value, negated));
       return;
     }
 
@@ -584,8 +776,8 @@ class HomeStateManager with ChangeNotifier {
     if (query != _searchQuery) return; // stale
     _propertySuggestions =
         [
-          if (typing.value.isEmpty) PropertyFilter(key),
-          for (final v in values) PropertyFilter(key, v),
+          if (typing.value.isEmpty) PropertyFilter(key, '', negated),
+          for (final v in values) PropertyFilter(key, v, negated),
         ].where((f) => !_activeProperties.contains(f)).take(8).toList();
     notifyListeners();
   }
@@ -595,7 +787,10 @@ class HomeStateManager with ChangeNotifier {
     _searchDebounce?.cancel();
     final hadTags = _hasFilters;
     _activeTags.clear();
+    _excludedTags.clear();
     _activeProperties.clear();
+    _lastChip = null;
+    _keys = null;
     _propertySuggestions = [];
     _searchQuery = "";
     _tagSuggestions = [];
@@ -606,8 +801,18 @@ class HomeStateManager with ChangeNotifier {
     if (hadTags) refreshCurrentView();
   }
 
+  var _disposed = false;
+
+  /// A search or a refresh still running when the home screen goes away
+  /// ends without telling anyone.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _searchDebounce?.cancel();
     _syncSubscription?.cancel();
     _syncRefresh?.cancel();
