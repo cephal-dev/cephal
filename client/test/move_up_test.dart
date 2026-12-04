@@ -17,7 +17,7 @@ import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
 import 'package:Cephal/theme/theme_provider.dart';
-import 'package:flutter/gestures.dart' show kLongPressTimeout;
+import 'package:flutter/gestures.dart' show kLongPressTimeout, kSecondaryButton;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -184,14 +184,24 @@ void main() {
       await _close(tester);
     });
 
-    testWidgets('"Move to…" moves a note without dragging ($view)', (
+    testWidgets('"Move to…" of the right-click menu moves a note ($view)', (
       tester,
     ) async {
       final manager = await _open(tester, notes: 1);
       if (grid != manager.isGridView) manager.toggleViewMode();
       await _settle(tester);
 
-      await tester.tap(find.byTooltip('Move to…'));
+      // No button on the tile: it is in the menu.
+      expect(find.byTooltip('Move to…'), findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BlockListView),
+          matching: find.text('Note 0'),
+        ),
+        buttons: kSecondaryButton,
+      );
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('menu-move')));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('move-to-root')));
       await _settle(tester);
@@ -201,6 +211,34 @@ void main() {
       await _close(tester);
     });
   }
+
+  testWidgets('the dragged card sits under the pointer, its icon under it', (
+    tester,
+  ) async {
+    await _open(tester, notes: 1);
+    final tile = find.descendant(
+      of: find.byType(BlockListView),
+      matching: find.text('Note 0'),
+    );
+    // Grabbed far from the tile's top-left corner.
+    final start = tester.getCenter(tile) + const Offset(60, 0);
+    final gesture = await tester.startGesture(start);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(-40, 30));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final pointer = start + const Offset(-40, 30);
+    final icon = find.byWidgetPredicate(
+      (w) => w is Icon && w.icon == Icons.article_outlined && w.size == 18,
+    );
+    expect(icon, findsOneWidget);
+    final centre = tester.getCenter(icon);
+    expect((centre - pointer).distance, lessThan(4));
+
+    await gesture.up();
+    await _settle(tester);
+    await _close(tester);
+  });
 
   testWidgets('a folder cannot go into itself or its sub-folders', (
     tester,
