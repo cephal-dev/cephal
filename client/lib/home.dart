@@ -429,6 +429,7 @@ class _HomePageState extends State<HomePage> {
               stateManager: stateManager,
               onCreateFolder: () => _showCreateFolderDialog(context),
               onOpenToday: () => navigationService.openDailyNote(context),
+              onNewFromTemplate: CephalFab.onPhone ? _newFromTemplate : null,
               showActions: !wide,
             ),
             body: Column(
@@ -601,6 +602,8 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         HomeSidebar(
                           stateManager: stateManager,
+                          onNewFromTemplate:
+                              CephalFab.onPhone ? _newFromTemplate : null,
                           onCreateFolder:
                               () => _showCreateFolderDialog(context),
                           onOpenToday:
