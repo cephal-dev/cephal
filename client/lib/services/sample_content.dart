@@ -220,6 +220,30 @@ class SampleContent {
         ),
       ),
       (BlockType.query, t('is:open sort:due', 'is:open sort:due')),
+      (
+        BlockType.paragraph,
+        t(
+          'Add view:board and the result becomes a board of cards in '
+              'columns: group:status makes one column per value of a '
+              'property, group: then a tag one per child tag, and for tasks '
+              'group:state or group:due. Drag a card to another column and '
+              'its note changes (Undo is offered); drag it inside a column or '
+              'drag a column by its title to choose their order. On a phone, '
+              'press a card a moment before dragging it.',
+          'Ajoute view:board et le résultat devient un tableau de cartes en '
+              'colonnes : group:statut fait une colonne par valeur d\'une '
+              'propriété, group: puis un tag une par tag enfant, et pour des tâches '
+              'group:state ou group:due. Glisse une carte dans une autre '
+              'colonne et sa note change (Annuler est proposé) ; glisse-la '
+              'dans sa colonne ou glisse une colonne par son titre pour '
+              'choisir leur ordre. Sur un téléphone, appuie un instant sur une '
+              'carte avant de la glisser.',
+        ),
+      ),
+      (
+        BlockType.query,
+        t('is:task view:board group:due', 'is:task view:board group:due'),
+      ),
       (BlockType.heading2, t('The slash menu', 'Le menu slash')),
       (
         BlockType.paragraph,

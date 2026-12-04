@@ -82,7 +82,7 @@ void main() {
     });
 
     test("the query's words and the property keys", () async {
-      expect(await _suggest('s'), ['sort:', 'status:', 'Stage:']);
+      expect(await _suggest('s'), ['sort:', 'show:', 'status:', 'Stage:']);
       expect(await _suggest('i'), ['is:', 'in:'], reason: 'no key "is:"');
       expect(await _suggest('two'), isEmpty, reason: 'a key with a space');
     });
@@ -108,6 +108,30 @@ void main() {
         'sort:created-desc',
       ]);
       expect(await _suggest('limit:'), isEmpty);
+      expect(await _suggest('view:'), ['view:list', 'view:board']);
+    });
+
+    test("a board's columns and what its cards show", () async {
+      expect(await _suggest('group:s'), [
+        'group:state',
+        'group:status',
+        'group:Stage',
+      ]);
+      expect(await _suggest('group:#id'), [
+        'group:#idea',
+        'group:#ideas/later',
+      ]);
+      expect(await _suggest('show:'), [
+        'show:due',
+        'show:created',
+        'show:modified',
+        'show:status',
+        'show:Stage',
+      ]);
+      expect(await _suggest('show:due,st'), [
+        'show:due,status',
+        'show:due,Stage',
+      ]);
     });
 
     test('folders, quoted when they hold a space', () async {

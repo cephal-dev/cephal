@@ -5,8 +5,10 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/utils/markdown_exporter.dart';
 import 'package:Cephal/utils/markdown_parser.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -295,6 +297,83 @@ void main() {
 
     expect(note.children![1].blockContent.content, '#drinks ');
     expect(find.byKey(const ValueKey('query-hit-a')), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('a card dragged to another column writes the note, and undoes', (
+    tester,
+  ) async {
+    late BlockNode note;
+    await tester.runAsync(() async {
+      await _saved('a', 'Alpha', []);
+      await _saved('b', 'Beta', []);
+      await BlockPropertyDatabase.setValue(db, 'a', 'status', 'todo');
+      await BlockPropertyDatabase.setValue(db, 'b', 'status', 'done');
+      note = await _queryNote([(BlockType.query, 'view:board group:status')]);
+    });
+    await _open(tester, note);
+
+    expect(find.byKey(const ValueKey('query-board')), findsOneWidget);
+    expect(find.text('No value'), findsOneWidget);
+    final card = find.byKey(const ValueKey('board-card-a'));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('board-column-v:todo')),
+        matching: card,
+      ),
+      findsOneWidget,
+    );
+
+    // A long press picks the card up (as on phones), then it is dropped.
+    final gesture = await tester.startGesture(tester.getCenter(card));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await gesture.moveTo(
+      tester.getBottomLeft(find.byKey(const ValueKey('board-column-v:done'))) +
+          const Offset(20, -10),
+    );
+    await tester.pump();
+    await gesture.up();
+    await _settle(tester);
+
+    Future<String?> status() async {
+      String? value;
+      await tester.runAsync(
+        () async =>
+            value = await BlockPropertyDatabase.getValue(db, 'a', 'status'),
+      );
+      return value;
+    }
+
+    expect(await status(), 'done');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('board-column-v:done')),
+        matching: find.byKey(const ValueKey('board-card-a')),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Moved to done'), findsOneWidget);
+    late String? layout;
+    await tester.runAsync(
+      () async =>
+          layout = await BlockPropertyDatabase.getValue(
+            db,
+            'q-1',
+            BlockPropertyDatabase.keyBoard,
+          ),
+    );
+    expect(layout, contains('"v:done":["b","a"]'));
+
+    await tester.tap(find.byKey(const ValueKey('board-undo')));
+    await _settle(tester);
+    expect(await status(), 'todo');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('board-column-v:todo')),
+        matching: find.byKey(const ValueKey('board-card-a')),
+      ),
+      findsOneWidget,
+    );
     await _finish(tester);
   });
 

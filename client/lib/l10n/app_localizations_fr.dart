@@ -2139,8 +2139,27 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get queryErrorBoard =>
-      'Les tableaux ne sont pas encore disponibles : la requête s\'affiche en liste.';
+  String queryErrorGroup(String word) {
+    return '$word : groupez par une propriété (group:statut), par group:#tag, ou pour des tâches par group:state ou group:due.';
+  }
+
+  @override
+  String get queryErrorBoardGroup =>
+      'Un tableau de notes a besoin de ses colonnes : ajoutez group:statut (une propriété) ou group:#tag.';
+
+  @override
+  String get queryErrorBoardBlocks =>
+      'Un tableau montre des notes ou des tâches, pas des blocs.';
+
+  @override
+  String queryErrorGroupTasks(String word) {
+    return '$word groupe des tâches : ajoutez is:task.';
+  }
+
+  @override
+  String queryErrorShow(String word) {
+    return '$word : une carte montre trois propriétés au plus.';
+  }
 
   @override
   String queryErrorOption(String word) {
@@ -2188,4 +2207,62 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get queryHintProperty => 'propriété';
+
+  @override
+  String get queryHintView => 'liste ou tableau';
+
+  @override
+  String get queryHintGroup => 'les colonnes d\'un tableau';
+
+  @override
+  String get queryHintShow => 'ce que montrent les cartes d\'un tableau';
+
+  @override
+  String get boardNoValue => 'Sans valeur';
+
+  @override
+  String get boardNoTag => 'Sans tag';
+
+  @override
+  String get boardToDo => 'À faire';
+
+  @override
+  String get boardDone => 'Fait';
+
+  @override
+  String get boardOverdue => 'En retard';
+
+  @override
+  String get boardToday => 'Aujourd\'hui';
+
+  @override
+  String get boardThisWeek => 'Cette semaine';
+
+  @override
+  String get boardLater => 'Plus tard';
+
+  @override
+  String get boardNoDate => 'Sans date';
+
+  @override
+  String boardMoved(String column) {
+    return 'Déplacée dans $column';
+  }
+
+  @override
+  String get boardMoveFailed => 'La carte n\'a pas pu être déplacée.';
+
+  @override
+  String get boardUndo => 'Annuler';
+
+  @override
+  String get boardUndone => 'Déplacement annulé';
+
+  @override
+  String get boardEmptyColumn => 'Déposez une carte ici';
+
+  @override
+  String boardMore(int count) {
+    return '$count de plus';
+  }
 }
