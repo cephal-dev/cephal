@@ -43,7 +43,7 @@ class TagSuggestions extends StatelessWidget {
                   size: 16,
                   color: scheme.onSurfaceVariant,
                 ),
-                label: Text(filter.label),
+                label: Text(filter.toString()),
                 onPressed: () => onPropertySelected?.call(filter),
               ),
           ],
