@@ -270,7 +270,7 @@ class TemplateService {
       final raw = (row['content'] as String?) ?? '';
       // A file reference or a code block is copied as it is.
       final text =
-          type == BlockType.code || type.isAttachment
+          type.isVerbatim || type.isAttachment
               ? raw
               : fill(raw, now: now, title: title);
       await BlockDatabase.instance.insertBlock(block, txn: txn);
@@ -279,7 +279,7 @@ class TemplateService {
         block,
         txn: txn,
       );
-      if (type == BlockType.code) continue;
+      if (type.isVerbatim) continue;
       tags[block.id] = BlockParser.extractTags(text);
       refs[block.id] = BlockParser.extractBlockRefIds(text);
       if (text.contains('[[')) linked.add((block.id, text));

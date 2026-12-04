@@ -1,0 +1,247 @@
+import 'package:Cephal/editor/editor.dart';
+import 'package:Cephal/l10n/app_delegates.dart';
+import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_content.dart';
+import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/utils/markdown_exporter.dart';
+import 'package:Cephal/utils/markdown_parser.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+late Database db;
+
+Future<void> _row(
+  String id,
+  String type,
+  String content, {
+  String? parentId,
+  double order = 1,
+}) async {
+  await db.insert('block', {
+    'id': id,
+    'parent_id': parentId,
+    'type': type,
+    'order': order,
+    'created_at': 1,
+    'updated_at': 1,
+  });
+  await db.insert('block_content', {
+    'id': 'c-$id',
+    'block_id': id,
+    'content': content,
+    'created_at': 1,
+    'updated_at': 1,
+  });
+  await db.rawInsert(
+    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+    [content, id],
+  );
+}
+
+/// A saved note [id] with its title and (type, text) blocks `id-1`...
+Future<void> _saved(
+  String id,
+  String title,
+  List<(String, String)> blocks,
+) async {
+  await _row(id, 'note', title);
+  await _row('$id-t', 'heading1', title, parentId: id, order: 0);
+  for (var i = 0; i < blocks.length; i++) {
+    await _row(
+      '$id-${i + 1}',
+      blocks[i].$1,
+      blocks[i].$2,
+      parentId: id,
+      order: i + 1.0,
+    );
+  }
+}
+
+BlockNode _node(String id, BlockType type, String text, double order) {
+  final now = DateTime.now();
+  return BlockNode(
+    id: id,
+    parentId: type == BlockType.note ? null : 'q',
+    type: type,
+    order: order,
+    blockContent: BlockContent(
+      id: 'c-$id',
+      blockId: id,
+      content: text,
+      createdAt: now,
+      updatedAt: now,
+    ),
+    children: type == BlockType.note ? [] : null,
+    createdAt: now,
+    updatedAt: now,
+  );
+}
+
+/// The note `q`, titled Board, holding [blocks] (saved too).
+Future<BlockNode> _queryNote(List<(BlockType, String)> blocks) async {
+  await _saved('q', 'Board', [for (final b in blocks) (b.$1.name, b.$2)]);
+  final note = _node('q', BlockType.note, 'Board', 0);
+  note.children!.add(_node('q-t', BlockType.heading1, 'Board', 0));
+  for (var i = 0; i < blocks.length; i++) {
+    note.children!.add(
+      _node('q-${i + 1}', blocks[i].$1, blocks[i].$2, i + 1.0),
+    );
+  }
+  return note;
+}
+
+Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+}
+
+Future<void> _open(WidgetTester tester, BlockNode node) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Editor(node: node),
+    ),
+  );
+  await _settle(tester);
+}
+
+Future<void> _type(WidgetTester tester, String text) async {
+  tester.testTextInput.updateEditingValue(
+    TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    ),
+  );
+  await tester.pump();
+}
+
+Future<void> _finish(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await _settle(tester, rounds: 8);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+
+  setUp(() async {
+    db = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(
+        version: BlockDatabase.schemaVersion,
+        onCreate: BlockDatabase.onCreate,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      ),
+    );
+    BlockDatabase.useDatabaseForTesting(db);
+  });
+
+  tearDown(() async {
+    BlockDatabase.useDatabaseForTesting(null);
+    await db.close();
+  });
+
+  testWidgets('the result is drawn under the query and follows its text', (
+    tester,
+  ) async {
+    late BlockNode note;
+    await tester.runAsync(() async {
+      await _saved('a', 'Alpha', [('paragraph', 'green tea')]);
+      await _saved('b', 'Beta', [('paragraph', 'black coffee')]);
+      note = await _queryNote([(BlockType.query, 'tea OR coffee sort:title')]);
+    });
+    await _open(tester, note);
+
+    expect(find.text('2 results'), findsOneWidget);
+    expect(find.byKey(const ValueKey('query-hit-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('query-hit-b')), findsOneWidget);
+    // The query's own note is not in it, though its text holds the words.
+    expect(find.byKey(const ValueKey('query-hit-q')), findsNothing);
+
+    await tester.tap(find.byType(TextField).at(1));
+    await _type(tester, 'coffee');
+    await _settle(tester);
+    expect(find.text('1 result'), findsOneWidget);
+    expect(find.byKey(const ValueKey('query-hit-a')), findsNothing);
+
+    await _type(tester, 'is:nothing');
+    await _settle(tester);
+    expect(
+      find.text('is:nothing: use is:task, is:open, is:done or is:block.'),
+      findsOneWidget,
+    );
+    await _finish(tester);
+  });
+
+  testWidgets('ticking a task of the result updates its note', (tester) async {
+    late BlockNode note;
+    await tester.runAsync(() async {
+      await _saved('w', 'Work', [('todoItem', 'send the report')]);
+      note = await _queryNote([(BlockType.query, 'is:task')]);
+    });
+    await _open(tester, note);
+
+    expect(find.text('send the report'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('query-todo-w-1')));
+    await _settle(tester);
+
+    late String type;
+    await tester.runAsync(() async {
+      final rows = await db.query('block', where: 'id = ?', whereArgs: ['w-1']);
+      type = rows.single['type'] as String;
+    });
+    expect(type, 'todoDone');
+    expect(
+      tester
+          .widget<Checkbox>(find.byKey(const ValueKey('query-todo-w-1')))
+          .value,
+      isTrue,
+    );
+    await _finish(tester);
+  });
+
+  testWidgets('```query then Enter makes a query block', (tester) async {
+    late BlockNode note;
+    await tester.runAsync(
+      () async => note = await _queryNote([(BlockType.paragraph, '')]),
+    );
+    await _open(tester, note);
+
+    await tester.tap(find.byType(TextField).at(1));
+    await _type(tester, '```');
+    expect(note.children![1].type, BlockType.code);
+    await _type(tester, 'query');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester);
+
+    expect(note.children![1].type, BlockType.query);
+    expect(note.children![1].blockContent.content, '');
+    expect(find.byKey(const ValueKey('query-error')), findsOneWidget);
+    await _finish(tester);
+  });
+
+  test('a query goes to Markdown as a fenced block and comes back', () {
+    final note = _node('n', BlockType.note, 'N', 0);
+    final blocks = [
+      _node('t', BlockType.heading1, 'N', 0),
+      _node('x', BlockType.query, '#idea is:block', 1),
+    ];
+    note.children!.addAll(blocks);
+    final md = MarkdownExporter.note(blocks);
+    expect(md, contains('```query\n#idea is:block\n```'));
+
+    final parsed = MarkdownParser.parse(md);
+    expect([
+      for (final b in parsed.blocks) (b.type, b.text),
+    ], contains((BlockType.query, '#idea is:block')));
+  });
+}

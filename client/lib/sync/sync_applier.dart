@@ -1345,11 +1345,12 @@ class _Merge {
     }
 
     // Children under a title (I3) or a media block (I4).
-    final notes = (await _byId(
-      "SELECT id FROM block WHERE type = 'note' AND id IN (?)",
-      _notes,
-      key: 'id',
-    )).keys;
+    final notes =
+        (await _byId(
+          "SELECT id FROM block WHERE type = 'note' AND id IN (?)",
+          _notes,
+          key: 'id',
+        )).keys;
     final wrongParents = <String>{};
     for (final note in notes) {
       final first = await txn.rawQuery(
@@ -1391,7 +1392,8 @@ class _Merge {
         'WHERE parent_id IS ? AND "order" > ?',
         [level, from],
       );
-      final to = (next.first['m'] as num?)?.toDouble() ?? from + kids.length + 1;
+      final to =
+          (next.first['m'] as num?)?.toDouble() ?? from + kids.length + 1;
       final step = (to - from) / (kids.length + 1);
       for (var k = 0; k < kids.length; k++) {
         await txn.update(
@@ -1568,7 +1570,10 @@ class _Merge {
                 "WHERE c.content LIKE '%[[%'",
               );
       for (final r in linking) {
-        if (r['type'] == 'code' || r['type'] == 'note') continue;
+        if (r['type'] == 'note' ||
+            verbatimTypes.any((t) => t.name == r['type'])) {
+          continue;
+        }
         final text = (r['content'] as String?) ?? '';
         final named = BlockParser.extractLinkTitles(
           text,
@@ -1622,7 +1627,8 @@ class _Merge {
           );
       }
       final indexed =
-          type == 'code' || ContentKind.of(type) != ContentKind.text
+          verbatimTypes.any((t) => t.name == type) ||
+                  ContentKind.of(type) != ContentKind.text
               ? ''
               : text;
       for (final tag in BlockParser.extractTags(indexed).toSet()) {

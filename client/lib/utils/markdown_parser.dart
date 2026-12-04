@@ -144,7 +144,7 @@ class ParsedMarkdown {
   List<ParsedBlock> _missingTags(List<ParsedBlock> body) {
     final present = {
       for (final b in body)
-        if (b.type != BlockType.code) ...BlockParser.extractTags(b.text),
+        if (!b.type.isVerbatim) ...BlockParser.extractTags(b.text),
     };
     final missing = [
       for (final t in tags)
@@ -288,6 +288,8 @@ class MarkdownParser {
       if (fence != null) {
         final indent = fence.group(1)!.length;
         final marker = fence.group(2)!;
+        // ```query opens a query block (FR-8.6); any other fence is code.
+        final isQuery = fence.group(3)!.trim().toLowerCase() == 'query';
         final code = <String>[];
         while (i < lines.length) {
           final next = lines[i++];
@@ -304,7 +306,11 @@ class MarkdownParser {
           );
         }
         final text = code.join('\n').trimRight();
-        if (text.isNotEmpty) blocks.add(ParsedBlock(BlockType.code, text));
+        if (text.isNotEmpty) {
+          blocks.add(
+            ParsedBlock(isQuery ? BlockType.query : BlockType.code, text),
+          );
+        }
         continue;
       }
 
@@ -363,14 +369,11 @@ class MarkdownParser {
           final text = heading.group(2)!.trim();
           if (text.isNotEmpty) {
             blocks.add(
-              ParsedBlock(
-                switch (heading.group(1)!.length) {
-                  1 => BlockType.heading1,
-                  2 => BlockType.heading2,
-                  _ => BlockType.heading3,
-                },
-                text,
-              ),
+              ParsedBlock(switch (heading.group(1)!.length) {
+                1 => BlockType.heading1,
+                2 => BlockType.heading2,
+                _ => BlockType.heading3,
+              }, text),
             );
           }
           continue;

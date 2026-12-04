@@ -573,7 +573,7 @@ class NoteVersions {
 
       // The indexes follow the text, as a save does (code is not read).
       String indexed(String id) =>
-          types[id] == BlockType.code ? '' : (texts[id] ?? '');
+          (types[id]?.isVerbatim ?? false) ? '' : (texts[id] ?? '');
       await TagDatabase.syncTags(txn, {
         for (final id in keep) id: BlockParser.extractTags(indexed(id)),
       });

@@ -1,3 +1,4 @@
+import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/backlink.dart';
 import 'package:Cephal/services/block_text_events.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -308,6 +309,7 @@ class LinkDatabase {
       JOIN block_content nc ON nc.block_id = bn.note_id
       WHERE bn.note_id != ?
         AND sb.type NOT IN ('image', 'document', 'file', 'audio', 'webbookmark')
+        AND sb.type NOT IN $verbatimTypesSql
         AND NOT ${NoteTreeSql.isTitle('sb')}
       ORDER BY nc.content COLLATE NOCASE ASC, sb."order" ASC
     ''',

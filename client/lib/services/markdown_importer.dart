@@ -262,7 +262,7 @@ class MarkdownImporter {
     // Links, tags and references are read from the text, as a save does;
     // code is not read.
     String indexed(Block b, String text) =>
-        b.type == BlockType.code || b.type.isAttachment ? '' : text;
+        b.type.isVerbatim || b.type.isAttachment ? '' : text;
 
     await db.transaction((txn) async {
       await BlockDatabase.instance.insertBlock(note, txn: txn);

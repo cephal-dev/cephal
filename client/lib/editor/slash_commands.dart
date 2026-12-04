@@ -94,6 +94,13 @@ class SlashCommand {
       keywords: ['snippet', 'monospace'],
     ),
     SlashCommand(
+      (l) => l.slashQuery,
+      (l) => l.slashQueryHint,
+      Icons.manage_search,
+      BlockType.query,
+      keywords: ['query', 'search', 'filter', 'list', 'requête', 'recherche'],
+    ),
+    SlashCommand(
       (l) => l.slashImage,
       (l) => l.slashImageHint,
       Icons.image_outlined,

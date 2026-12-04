@@ -102,6 +102,9 @@ class MarkdownExporter {
           // Code and files under a list item are its content: no marker.
           case BlockType.code:
             line = '```\n$raw\n```';
+          // A query is kept as its text, never its result (FR-8.6).
+          case BlockType.query:
+            line = '```query\n$raw\n```';
           case BlockType.webbookmark:
             line = '$item<$raw>';
           case BlockType.image:

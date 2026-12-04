@@ -67,6 +67,8 @@ class SearchResultTile extends StatelessWidget {
         return Icons.format_quote;
       case 'code':
         return Icons.code;
+      case 'query':
+        return Icons.manage_search;
       case 'folder':
         return Icons.folder;
       case 'document':
