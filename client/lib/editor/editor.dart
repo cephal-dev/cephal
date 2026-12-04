@@ -1238,17 +1238,19 @@ class _EditorState extends State<Editor> implements OpenEditor {
       tooltip: l10n.refactorMenu,
       icon: const Icon(Icons.account_tree_outlined),
       onSelected: (action) => action(),
-      itemBuilder:
-          (context) => [
-            PopupMenuItem(value: _moveBlock, child: Text(l10n.moveBlockAction)),
-            PopupMenuItem(
-              value: _promoteBlock,
-              child: Text(l10n.promoteBlockAction),
-            ),
-            PopupMenuItem(value: _splitNote, child: Text(l10n.splitNoteAction)),
-            PopupMenuItem(value: _mergeNote, child: Text(l10n.mergeNoteAction)),
-          ],
+      itemBuilder: (context) => _refactorItems(),
     );
+  }
+
+  /// The refactorings (FR-10.x), in their own menu or in "More".
+  List<PopupMenuEntry<VoidCallback>> _refactorItems() {
+    final l10n = AppLocalizations.of(context);
+    return [
+      PopupMenuItem(value: _moveBlock, child: Text(l10n.moveBlockAction)),
+      PopupMenuItem(value: _promoteBlock, child: Text(l10n.promoteBlockAction)),
+      PopupMenuItem(value: _splitNote, child: Text(l10n.splitNoteAction)),
+      PopupMenuItem(value: _mergeNote, child: Text(l10n.mergeNoteAction)),
+    ];
   }
 
   @override
@@ -1269,7 +1271,6 @@ class _EditorState extends State<Editor> implements OpenEditor {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final wide =
         MediaQuery.sizeOf(context).width >= NoteOutlinePanel.sideMinWidth;
     Widget editorArea = Padding(
@@ -1367,100 +1368,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
                   actions:
                       pane != null
                           ? _paneActions(pane, wide)
-                          : [
-                            ListenableBuilder(
-                              listenable: _history,
-                              builder:
-                                  (context, _) => Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        key: const ValueKey('undo'),
-                                        icon: const Icon(Icons.undo),
-                                        tooltip: l10n.undoTooltip,
-                                        onPressed:
-                                            _history.canUndo
-                                                ? () =>
-                                                    _editorKey.currentState
-                                                        ?.undo()
-                                                : null,
-                                      ),
-                                      IconButton(
-                                        key: const ValueKey('redo'),
-                                        icon: const Icon(Icons.redo),
-                                        tooltip: l10n.redoTooltip,
-                                        onPressed:
-                                            _history.canRedo
-                                                ? () =>
-                                                    _editorKey.currentState
-                                                        ?.redo()
-                                                : null,
-                                      ),
-                                    ],
-                                  ),
-                            ),
-                            if (!wide)
-                              ListenableBuilder(
-                                listenable: _outline,
-                                builder:
-                                    (context, _) =>
-                                        _outline.shown
-                                            ? IconButton(
-                                              key: const ValueKey(
-                                                'open-outline',
-                                              ),
-                                              icon: const Icon(Icons.toc),
-                                              tooltip: l10n.outlineTooltip,
-                                              onPressed:
-                                                  () =>
-                                                      NoteOutlinePanel.showSheet(
-                                                        context,
-                                                        outline: _outline,
-                                                        onSelect: _goToHeading,
-                                                      ),
-                                            )
-                                            : const SizedBox.shrink(),
-                              ),
-                            IconButton(
-                              key: const ValueKey('open-find'),
-                              icon: const Icon(Icons.search),
-                              tooltip: l10n.findTooltip,
-                              onPressed: _openFind,
-                            ),
-                            IconButton(
-                              key: const ValueKey('focus-mode'),
-                              icon: const Icon(
-                                Icons.center_focus_strong_outlined,
-                              ),
-                              tooltip: l10n.focusModeTooltip,
-                              onPressed: _toggleFocusMode,
-                            ),
-                            IconButton(
-                              key: const ValueKey('open-properties'),
-                              icon: const Icon(Icons.tune),
-                              tooltip: l10n.propertiesTooltip,
-                              onPressed: _openProperties,
-                            ),
-                            IconButton(
-                              key: const ValueKey('open-history'),
-                              icon: const Icon(Icons.history),
-                              tooltip: l10n.historyTooltip,
-                              onPressed: _openHistory,
-                            ),
-                            IconButton(
-                              key: const ValueKey('open-graph'),
-                              icon: const Icon(Icons.hub_outlined),
-                              tooltip: l10n.localGraphTooltip,
-                              onPressed: _openGraph,
-                            ),
-                            IconButton(
-                              key: const ValueKey('export-note'),
-                              icon: const Icon(Icons.file_download_outlined),
-                              tooltip: l10n.exportTooltip,
-                              onPressed: _export,
-                            ),
-                            _refactorMenu(),
-                          ],
+                          : _pageActions(wide),
                 ),
         body: SafeArea(
           // The bar is gone in focus mode: keep clear of the status bar.
@@ -1539,63 +1447,162 @@ class _EditorState extends State<Editor> implements OpenEditor {
     );
   }
 
+  /// Below this width the bar of a page cannot hold every action (ten
+  /// buttons of 48 px and the back button): the less used ones go in a
+  /// "More" menu.
+  static const compactBarWidth = 600.0;
+
+  /// The bar of a page: every action as a button on a large window; on a
+  /// phone, the less used ones and the refactorings in a "More" menu.
+  List<Widget> _pageActions(bool wide) {
+    final l10n = AppLocalizations.of(context);
+    final compact = MediaQuery.sizeOf(context).width < compactBarWidth;
+    return [
+      _undoRedo(),
+      if (!wide) _outlineButton(),
+      _findButton(),
+      if (compact)
+        PopupMenuButton<VoidCallback>(
+          key: const ValueKey('editor-more'),
+          tooltip: l10n.moreActions,
+          icon: const Icon(Icons.more_vert),
+          onSelected: (action) => action(),
+          itemBuilder:
+              (_) => [
+                PopupMenuItem(
+                  key: const ValueKey('more-focus-mode'),
+                  value: _toggleFocusMode,
+                  child: Text(l10n.focusModeTooltip),
+                ),
+                PopupMenuItem(
+                  key: const ValueKey('more-properties'),
+                  value: _openProperties,
+                  child: Text(l10n.propertiesTooltip),
+                ),
+                PopupMenuItem(
+                  key: const ValueKey('more-history'),
+                  value: _openHistory,
+                  child: Text(l10n.historyTooltip),
+                ),
+                PopupMenuItem(
+                  key: const ValueKey('more-graph'),
+                  value: _openGraph,
+                  child: Text(l10n.localGraphTooltip),
+                ),
+                PopupMenuItem(
+                  key: const ValueKey('more-export'),
+                  value: _export,
+                  child: Text(l10n.exportTooltip),
+                ),
+                const PopupMenuDivider(),
+                ..._refactorItems(),
+              ],
+        )
+      else ...[
+        IconButton(
+          key: const ValueKey('focus-mode'),
+          icon: const Icon(Icons.center_focus_strong_outlined),
+          tooltip: l10n.focusModeTooltip,
+          onPressed: _toggleFocusMode,
+        ),
+        IconButton(
+          key: const ValueKey('open-properties'),
+          icon: const Icon(Icons.tune),
+          tooltip: l10n.propertiesTooltip,
+          onPressed: _openProperties,
+        ),
+        IconButton(
+          key: const ValueKey('open-history'),
+          icon: const Icon(Icons.history),
+          tooltip: l10n.historyTooltip,
+          onPressed: _openHistory,
+        ),
+        IconButton(
+          key: const ValueKey('open-graph'),
+          icon: const Icon(Icons.hub_outlined),
+          tooltip: l10n.localGraphTooltip,
+          onPressed: _openGraph,
+        ),
+        IconButton(
+          key: const ValueKey('export-note'),
+          icon: const Icon(Icons.file_download_outlined),
+          tooltip: l10n.exportTooltip,
+          onPressed: _export,
+        ),
+        _refactorMenu(),
+      ],
+    ];
+  }
+
+  Widget _undoRedo() {
+    final l10n = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: _history,
+      builder:
+          (context, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                key: const ValueKey('undo'),
+                icon: const Icon(Icons.undo),
+                tooltip: l10n.undoTooltip,
+                onPressed:
+                    _history.canUndo
+                        ? () => _editorKey.currentState?.undo()
+                        : null,
+              ),
+              IconButton(
+                key: const ValueKey('redo'),
+                icon: const Icon(Icons.redo),
+                tooltip: l10n.redoTooltip,
+                onPressed:
+                    _history.canRedo
+                        ? () => _editorKey.currentState?.redo()
+                        : null,
+              ),
+            ],
+          ),
+    );
+  }
+
+  /// The outline as a sheet, when the window has no room for its panel.
+  Widget _outlineButton() {
+    final l10n = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: _outline,
+      builder:
+          (context, _) =>
+              _outline.shown
+                  ? IconButton(
+                    key: const ValueKey('open-outline'),
+                    icon: const Icon(Icons.toc),
+                    tooltip: l10n.outlineTooltip,
+                    onPressed:
+                        () => NoteOutlinePanel.showSheet(
+                          context,
+                          outline: _outline,
+                          onSelect: _goToHeading,
+                        ),
+                  )
+                  : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _findButton() => IconButton(
+    key: const ValueKey('open-find'),
+    icon: const Icon(Icons.search),
+    tooltip: AppLocalizations.of(context).findTooltip,
+    onPressed: _openFind,
+  );
+
   /// The bar of a pane (FR-4.12): half a window, so the less used actions
   /// go in a menu; a close button when two notes are shown.
   List<Widget> _paneActions(PaneHost pane, bool wide) {
     final l10n = AppLocalizations.of(context);
     return [
-      ListenableBuilder(
-        listenable: _history,
-        builder:
-            (context, _) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  key: const ValueKey('undo'),
-                  icon: const Icon(Icons.undo),
-                  tooltip: l10n.undoTooltip,
-                  onPressed:
-                      _history.canUndo
-                          ? () => _editorKey.currentState?.undo()
-                          : null,
-                ),
-                IconButton(
-                  key: const ValueKey('redo'),
-                  icon: const Icon(Icons.redo),
-                  tooltip: l10n.redoTooltip,
-                  onPressed:
-                      _history.canRedo
-                          ? () => _editorKey.currentState?.redo()
-                          : null,
-                ),
-              ],
-            ),
-      ),
-      if (!wide)
-        ListenableBuilder(
-          listenable: _outline,
-          builder:
-              (context, _) =>
-                  _outline.shown
-                      ? IconButton(
-                        key: const ValueKey('open-outline'),
-                        icon: const Icon(Icons.toc),
-                        tooltip: l10n.outlineTooltip,
-                        onPressed:
-                            () => NoteOutlinePanel.showSheet(
-                              context,
-                              outline: _outline,
-                              onSelect: _goToHeading,
-                            ),
-                      )
-                      : const SizedBox.shrink(),
-        ),
-      IconButton(
-        key: const ValueKey('open-find'),
-        icon: const Icon(Icons.search),
-        tooltip: l10n.findTooltip,
-        onPressed: _openFind,
-      ),
+      _undoRedo(),
+      if (!wide) _outlineButton(),
+      _findButton(),
       PopupMenuButton<VoidCallback>(
         key: const ValueKey('pane-more'),
         tooltip: l10n.moreActions,
