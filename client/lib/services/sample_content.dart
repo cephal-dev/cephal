@@ -223,8 +223,8 @@ class SampleContent {
               'move it in. In a folder, drag it onto a parent folder in the '
               'path at the top to move it up, or use the "Move to…" button of '
               'its tile. Swipe right (two fingers on a trackpad) to go back up. '
-              'The + button adds a note, a '
-              'quick note, an image or a PDF. What you delete is not lost: it '
+              'The + button adds a note or a quick note; on a computer it also '
+              'adds an image, a PDF or a file. What you delete is not lost: it '
               'waits 30 days in the trash (the bin button), from where you '
               'can restore it.',
           'Le bouton dossier crée un dossier. Glisse une note sur un dossier '
@@ -232,7 +232,8 @@ class SampleContent {
               'parent du chemin, en haut, pour la remonter, ou utilise le '
               'bouton « Déplacer vers… » de sa tuile. Balaie vers la droite (à '
               'deux doigts sur le pavé tactile) pour remonter. Le bouton + '
-              'ajoute une note, une note rapide, une image ou un PDF. Ce que tu '
+              'ajoute une note ou une note rapide ; sur ordinateur, aussi une '
+              'image, un PDF ou un fichier. Ce que tu '
               'supprimes n\'est pas perdu : il attend 30 jours dans la '
               'corbeille (le bouton poubelle), d\'où tu peux le restaurer.',
         ),
@@ -533,12 +534,14 @@ class SampleContent {
         BlockType.paragraph,
         t(
           'A template is a note of the Templates folder. The page button of '
-              'the + menu makes a new note from one: its blocks and properties '
+              'the + menu (on a phone, "New note from a template" in the More '
+              'menu) makes a new note from one: its blocks and properties '
               'are copied, and {{date}}, {{time}} and {{title}} are filled in. '
               'The settings menu can also choose the template of the daily '
               'note.',
           'Un modèle est une note du dossier Templates. Le bouton page du menu '
-              '+ crée une note à partir d\'un modèle : ses blocs et ses '
+              '+ (sur téléphone, « Nouvelle note depuis un modèle » dans le '
+              'menu Plus) crée une note à partir d\'un modèle : ses blocs et ses '
               'propriétés sont copiés, et {{date}}, {{time}} et {{title}} sont '
               'remplis. Le menu des réglages peut aussi choisir le modèle de la '
               'note du jour.',

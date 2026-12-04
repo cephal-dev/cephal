@@ -1,9 +1,16 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/expendable_fab.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The add button of the home screen (FR-4.5). Phones keep it to the two kinds
+/// of note; the rest is offered on desktop only.
 class CephalFab extends StatelessWidget {
+  static bool get onPhone =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
   final bool isVisible;
   final VoidCallback onAddNote;
   final VoidCallback onQuickNote;
@@ -28,7 +35,7 @@ class CephalFab extends StatelessWidget {
     if (!isVisible) return const SizedBox.shrink();
 
     return CephalExpandableFab(
-      distance: 140,
+      distance: onPhone ? 80 : 140,
       children: [
         ActionButton(
           icon: const Icon(Icons.note_add_outlined),
@@ -40,28 +47,30 @@ class CephalFab extends StatelessWidget {
           onPressed: onQuickNote,
           tooltip: AppLocalizations.of(context).quickNoteInbox,
         ),
-        ActionButton(
-          key: const ValueKey('fab-template'),
-          icon: const Icon(Icons.description_outlined),
-          onPressed: onFromTemplate,
-          tooltip: AppLocalizations.of(context).newFromTemplate,
-        ),
-        ActionButton(
-          icon: const Icon(Icons.image_outlined),
-          onPressed: onPickImage,
-          tooltip: AppLocalizations.of(context).addImage,
-        ),
-        ActionButton(
-          icon: const Icon(Icons.picture_as_pdf_outlined),
-          onPressed: onPickPdf,
-          tooltip: AppLocalizations.of(context).addPdf,
-        ),
-        ActionButton(
-          key: const ValueKey('fab-file'),
-          icon: const Icon(Icons.attach_file),
-          onPressed: onPickFile,
-          tooltip: AppLocalizations.of(context).addFile,
-        ),
+        if (!onPhone) ...[
+          ActionButton(
+            key: const ValueKey('fab-template'),
+            icon: const Icon(Icons.description_outlined),
+            onPressed: onFromTemplate,
+            tooltip: AppLocalizations.of(context).newFromTemplate,
+          ),
+          ActionButton(
+            icon: const Icon(Icons.image_outlined),
+            onPressed: onPickImage,
+            tooltip: AppLocalizations.of(context).addImage,
+          ),
+          ActionButton(
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: onPickPdf,
+            tooltip: AppLocalizations.of(context).addPdf,
+          ),
+          ActionButton(
+            key: const ValueKey('fab-file'),
+            icon: const Icon(Icons.attach_file),
+            onPressed: onPickFile,
+            tooltip: AppLocalizations.of(context).addFile,
+          ),
+        ],
       ],
     );
   }

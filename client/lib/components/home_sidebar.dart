@@ -22,7 +22,11 @@ class HomeSidebar extends StatefulWidget {
     required this.stateManager,
     required this.onCreateFolder,
     this.onOpenToday,
+    this.onNewFromTemplate,
   });
+
+  /// "New note from a template" (large phones and tablets); null leaves it out.
+  final VoidCallback? onNewFromTemplate;
 
   final HomeStateManager stateManager;
   final VoidCallback onCreateFolder;
@@ -169,6 +173,13 @@ class _HomeSidebarState extends State<HomeSidebar> {
                   label: l10n.createFolder,
                   onTap: widget.onCreateFolder,
                 ),
+                if (widget.onNewFromTemplate != null)
+                  _SidebarItem(
+                    key: const ValueKey('menu-template'),
+                    icon: Icons.description_outlined,
+                    label: l10n.newFromTemplate,
+                    onTap: widget.onNewFromTemplate!,
+                  ),
                 const Spacer(),
                 _SidebarItem(
                   icon:

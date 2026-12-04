@@ -38,8 +38,13 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.stateManager,
     required this.onCreateFolder,
     this.onOpenToday,
+    this.onNewFromTemplate,
     this.showActions = true,
   });
+
+  /// "New note from a template" in the menu, where the add button does not
+  /// offer it (phones); null leaves it out.
+  final VoidCallback? onNewFromTemplate;
 
   /// False when the sidebar holds the actions (wide windows): the bar then
   /// shows the breadcrumb only.
@@ -332,6 +337,13 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
             l10n.createFolder,
             onCreateFolder,
           ),
+          if (onNewFromTemplate != null)
+            entry(
+              Icons.description_outlined,
+              l10n.newFromTemplate,
+              onNewFromTemplate!,
+              key: const ValueKey('menu-template'),
+            ),
           const Divider(height: 8),
           entry(
             stateManager.isGridView ? Icons.view_list : Icons.grid_view,
