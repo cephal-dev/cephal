@@ -23,6 +23,7 @@ import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/note_rename_events.dart';
+import 'package:Cephal/services/note_saved_events.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/refactoring_events.dart';
@@ -532,12 +533,15 @@ class _EditorState extends State<Editor> implements OpenEditor {
 
     // The changed blocks get their vector again, in the background (FR-7.14).
     SemanticIndex.instance.requestUpdate(noteId: widget.node.id);
+
+    // Query blocks of open notes compute their list again (FR-8.6).
+    NoteSavedEvents.emit(NoteSaved(widget.node.id));
   }
 
   /// The text of [child] that links, tags and references are read from. Code
   /// is not: `#include` or `[[1, 2]]` in it are not a tag or a link.
   String _indexedText(BlockNode child) =>
-      child.type == BlockType.code ? '' : child.blockContent.content ?? '';
+      child.type.isVerbatim ? '' : child.blockContent.content ?? '';
 
   Future<void> _save() {
     _autosaveTimer?.cancel();

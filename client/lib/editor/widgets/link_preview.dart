@@ -268,7 +268,7 @@ class _PreviewBlock extends StatelessWidget {
         ),
         child: Text(text, style: body?.copyWith(fontStyle: FontStyle.italic)),
       ),
-      BlockType.code => Container(
+      BlockType.code || BlockType.query => Container(
         margin: const EdgeInsets.symmetric(vertical: 2),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(

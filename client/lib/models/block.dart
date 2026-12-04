@@ -22,6 +22,9 @@ enum BlockType {
   // A recording (FR-9.7): its content is the attachment reference of a WAV
   // file; the transcript follows it as ordinary text blocks.
   audio,
+  // A query (FR-8.6): its text is a query, its result is drawn under it and
+  // never stored.
+  query,
 }
 
 /// The block types whose content is an attachment reference
@@ -40,7 +43,19 @@ const attachmentTypesSql = "('image', 'document', 'file', 'audio')";
 extension BlockTypeAttachment on BlockType {
   /// Whether the content of a block of this type is an attachment reference.
   bool get isAttachment => attachmentTypes.contains(this);
+
+  /// Whether the text of a block of this type is kept as typed (FR-3.11,
+  /// FR-8.6): no tag, link or reference is read in it, no Markdown shortcut
+  /// applies, Enter adds a line.
+  bool get isVerbatim => verbatimTypes.contains(this);
 }
+
+/// The block types whose text is kept as typed: code, and queries (a
+/// `#tag` in a query asks for the tag, it does not tag the note).
+const verbatimTypes = {BlockType.code, BlockType.query};
+
+/// [verbatimTypes] as an SQL list, for `type IN $verbatimTypesSql`.
+const verbatimTypesSql = "('code', 'query')";
 
 class Block {
   final String id;

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
@@ -208,7 +209,7 @@ class NoteAliases {
     final rows = await db.rawQuery('''
       SELECT bc.block_id AS block_id, bc.content AS content
       FROM block_content bc JOIN block b ON b.id = bc.block_id
-      WHERE bc.content LIKE '%[[%' AND b.type != 'code'
+      WHERE bc.content LIKE '%[[%' AND b.type NOT IN $verbatimTypesSql
     ''');
     for (final r in rows) {
       final text = (r['content'] as String?) ?? '';

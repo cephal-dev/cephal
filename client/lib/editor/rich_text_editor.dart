@@ -891,6 +891,10 @@ class RichTextEditorState extends State<RichTextEditor> {
       onArrowChange: _onArrowChanged,
     );
     block.referenceCount = _refCounts[node.id] ?? 0;
+    block.hostNoteId = widget.node.id;
+    block.onOpenNote =
+        (noteId, {blockId}) =>
+            widget.onNavigateToNote?.call(noteId, blockId: blockId);
     // Clicking or typing anywhere ends the selection of the whole note.
     block.controller.addListener(_clearAllSelected);
     block.controller.addListener(_observeSoon);
@@ -2084,7 +2088,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         // The title is one line: the first pasted line goes in it, unless the
         // text opens with code, which cannot.
         final first = inserted.first;
-        if (first.type != BlockType.code) {
+        if (!first.type.isVerbatim) {
           final title = oneLine('$before${first.text}');
           block.controller.value = TextEditingValue(
             text: title,

@@ -84,10 +84,10 @@ class SampleContent {
       }
 
       // The indexes are rebuilt from the text, like a save of the note does.
-      // Code is not read for tags, links or references.
+      // Code and queries are not read for tags, links or references.
       final texts = [
         for (final entry in [...welcomeBlocks, ...linkingBlocks])
-          if (entry.$1.type != BlockType.code) entry,
+          if (!entry.$1.type.isVerbatim) entry,
       ];
       await TagDatabase.syncTags(txn, {
         for (final (b, t) in texts) b.id: BlockParser.extractTags(t),
@@ -198,6 +198,26 @@ class SampleContent {
           'print("bonjour")\n# ni un titre, ni un tag',
         ),
       ),
+      (BlockType.heading2, t('Query blocks', 'Blocs de requête')),
+      (
+        BlockType.paragraph,
+        t(
+          'Type /query, or three backticks then "query" and Enter, for a '
+              'block that lists notes, tasks or blocks and follows them as they '
+              'change. It reads the words of the search bar, as on GitHub: '
+              'tags, key:value, -word to leave something out, OR, is:open, '
+              'due:week, created:>2026-12-01, sort:modified-desc. Tick a task '
+              'in the list and its note is ticked too.',
+          'Tape /requête, ou trois accents graves puis « query » et Entrée, '
+              'pour un bloc qui liste des notes, des tâches ou des blocs et les '
+              'suit quand ils changent. Il lit les mots de la barre de '
+              'recherche, comme sur GitHub : des tags, clé:valeur, -mot pour '
+              'exclure, OR, is:open, due:week, created:>2026-12-01, '
+              'sort:modified-desc. Coche une tâche dans la liste et elle est '
+              'cochée dans sa note.',
+        ),
+      ),
+      (BlockType.query, t('is:open sort:due', 'is:open sort:due')),
       (BlockType.heading2, t('The slash menu', 'Le menu slash')),
       (
         BlockType.paragraph,

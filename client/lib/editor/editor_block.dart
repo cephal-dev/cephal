@@ -68,10 +68,16 @@ class EditorBlock {
   /// Folds or unfolds it; set by the editor.
   VoidCallback? onToggleFold;
 
-  bool get isCode => node.type == BlockType.code;
+  /// Code or a query (FR-8.6): its text is kept as typed.
+  bool get isCode => node.type.isVerbatim;
 
   /// How many blocks reference this one (FR-5.13); set by the editor.
   int referenceCount = 0;
+
+  /// The note this block is in, and how a query block (FR-8.6) opens a note
+  /// of its result, scrolled to [blockId] when given; set by the editor.
+  String? hostNoteId;
+  void Function(String noteId, {String? blockId})? onOpenNote;
 
   /// The block this one is a transclusion of (FR-5.11), when its whole text
   /// is a single `((block-id))`; such a block is drawn as a card, not a field.
@@ -384,6 +390,15 @@ class EditorBlock {
           final start =
               sel.isValid ? sel.start.clamp(0, text.length) : text.length;
           final end = sel.isValid ? sel.end.clamp(0, text.length) : text.length;
+          // ```query then Enter: the code block becomes a query (FR-8.6).
+          if (this.node.type == BlockType.code && text.trim() == 'query') {
+            this.node.blockContent.content = '';
+            controller.value = const TextEditingValue(
+              selection: TextSelection.collapsed(offset: 0),
+            );
+            setType(BlockType.query);
+            return KeyEventResult.handled;
+          }
           if (sel.isCollapsed && start == text.length && text.endsWith('\n')) {
             final kept = text.substring(0, text.length - 1);
             this.node.blockContent.content = kept;
@@ -458,7 +473,7 @@ class EditorBlock {
           kindState.kind == BlockType.todoDone;
       if ((headerState.isHeader > 0 || (listState.isList == 1 && !todo)) &&
           kindState.kind != null &&
-          kindState.kind != BlockType.code) {
+          !(kindState.kind?.isVerbatim ?? false)) {
         _syncing = true;
         kindState.kind = null;
         _syncing = false;
@@ -627,7 +642,7 @@ class EditorBlock {
 
   static BlockType? _kindOf(BlockType type) =>
       type == BlockType.quote ||
-              type == BlockType.code ||
+              type.isVerbatim ||
               type == BlockType.numberedItem ||
               type == BlockType.todoItem ||
               type == BlockType.todoDone

@@ -23,6 +23,8 @@ String? _textFieldHintText(EditorBlock editorBlock, BuildContext context) {
       return AppLocalizations.of(context).heading2;
     case BlockType.heading3:
       return AppLocalizations.of(context).heading3;
+    case BlockType.query:
+      return AppLocalizations.of(context).queryHint;
     default:
       return null;
   }
@@ -43,6 +45,7 @@ TextStyle _resolveTextStyle(EditorBlock editorBlock, BuildContext context) {
     case BlockType.heading3:
       return textTheme.headlineSmall ?? const TextStyle(fontSize: 24);
     case BlockType.code:
+    case BlockType.query:
       return (textTheme.bodyMedium ?? const TextStyle(fontSize: 14)).copyWith(
         fontFamily: 'monospace',
         fontFamilyFallback: const ['Menlo', 'Consolas', 'Courier'],
@@ -126,7 +129,7 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   final type = editorBlock.node.type;
   final isQuote = type == BlockType.quote;
-  final isCode = type == BlockType.code;
+  final isCode = type.isVerbatim;
   return DecoratedBox(
     decoration: BoxDecoration(
       color: isCode ? scheme.surfaceContainerHighest : null,

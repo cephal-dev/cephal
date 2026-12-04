@@ -439,7 +439,7 @@ class TrashService {
       // in the restored blocks, and the ones elsewhere that name a restored
       // note.
       for (final b in blocks) {
-        if (b['type'] == BlockType.code.name) continue;
+        if (verbatimTypes.any((t) => t.name == b['type'])) continue;
         final text = (b['content'] as String?) ?? '';
         if (text.contains('[[')) {
           await LinkDatabase.resyncLinks(txn, b['id'] as String, text);

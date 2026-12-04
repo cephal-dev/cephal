@@ -408,7 +408,7 @@ Templates and the trash are left out. Works without the semantic features. [ ]
 - **Storage.** The query is ordinary text: it is searched, synced, versioned and exported as it is, as a fenced code block in Markdown. Results are never stored.
 - **Views:** a list by default; `view:board` makes it a board (FR-8.8).
 
-[ ]
+[~] *(the block, the syntax and the engine are done; not yet: the autocompletion in the query, the extensions in the home search bar, `view:board`)*
 
 **FR-8.7** **Calendar:** a month view, opened from the side menu and the bar (and from a tap on the date of a daily note).
 - **What each day shows:**

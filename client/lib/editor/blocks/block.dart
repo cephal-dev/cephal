@@ -4,6 +4,7 @@ import 'package:Cephal/editor/blocks/bookmark.dart';
 import 'package:Cephal/editor/blocks/document.dart';
 import 'package:Cephal/editor/blocks/file.dart';
 import 'package:Cephal/editor/blocks/image.dart';
+import 'package:Cephal/editor/blocks/query.dart';
 import 'package:Cephal/editor/blocks/text.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/widgets/transclusion_card.dart';
@@ -164,6 +165,22 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
         reference: editorBlock.node.blockContent.content ?? '',
       ),
       context,
+    );
+  }
+
+  if (editorBlock.node.type == BlockType.query) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(width: _gutter),
+        Expanded(
+          child: QueryBlockView(
+            key: ValueKey('query-${editorBlock.node.id}'),
+            editorBlock: editorBlock,
+            field: buildTextField(editorBlock, context),
+          ),
+        ),
+      ],
     );
   }
 

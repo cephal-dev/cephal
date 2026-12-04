@@ -2048,4 +2048,115 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get audioMissing => 'L\'enregistrement manque sur cet appareil.';
+
+  @override
+  String get slashQuery => 'Requête';
+
+  @override
+  String get slashQueryHint =>
+      'Une liste vivante de notes, de tâches ou de blocs';
+
+  @override
+  String get queryHint => 'Tapez une requête : #tag is:open due:week sort:due';
+
+  @override
+  String queryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count résultats',
+      one: '1 résultat',
+      zero: 'Aucun résultat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String queryCountOf(int shown, int total) {
+    return '$shown résultats sur $total';
+  }
+
+  @override
+  String queryShowMore(int count) {
+    return 'Afficher $count de plus';
+  }
+
+  @override
+  String get queryFailed => 'La requête n\'a pas pu s\'exécuter.';
+
+  @override
+  String get queryErrorEmpty =>
+      'Tapez une requête : des mots, des #tags, clé:valeur, is:task…';
+
+  @override
+  String get queryErrorUnclosedQuote => 'Un guillemet n\'est pas fermé.';
+
+  @override
+  String get queryErrorParentheses => 'Les parenthèses ne correspondent pas.';
+
+  @override
+  String get queryErrorEmptyGroup => 'Il n\'y a rien entre les parenthèses.';
+
+  @override
+  String get queryErrorOr => 'OR doit avoir un terme de chaque côté.';
+
+  @override
+  String queryErrorIs(String word) {
+    return '$word : utilisez is:task, is:open, is:done ou is:block.';
+  }
+
+  @override
+  String queryErrorDate(String word) {
+    return '$word : écrivez une date 2026-12-24, >2026-12-01, 2026-12-01..2026-12-31 ou 30d.';
+  }
+
+  @override
+  String queryErrorDue(String word) {
+    return '$word : utilisez une date (2026-12-24, <2026-12-24, 2026-12-01..2026-12-31), today, week, overdue ou none.';
+  }
+
+  @override
+  String queryErrorComparison(String word) {
+    return '$word : il n\'y a rien à comparer.';
+  }
+
+  @override
+  String queryErrorSort(String word) {
+    return '$word : triez par title, created, modified ou due, avec -asc ou -desc.';
+  }
+
+  @override
+  String get queryErrorSortDue => 'sort:due trie des tâches : ajoutez is:task.';
+
+  @override
+  String queryErrorLimit(String word) {
+    return '$word : la limite est un nombre plus grand que 0.';
+  }
+
+  @override
+  String queryErrorView(String word) {
+    return '$word : utilisez view:list ou view:board.';
+  }
+
+  @override
+  String get queryErrorBoard =>
+      'Les tableaux ne sont pas encore disponibles : la requête s\'affiche en liste.';
+
+  @override
+  String queryErrorOption(String word) {
+    return '$word se place hors des parenthèses, des OR et des -.';
+  }
+
+  @override
+  String queryErrorNegatedKind(String word) {
+    return '$word ne peut pas être exclu.';
+  }
+
+  @override
+  String get queryErrorMixed =>
+      'Une requête liste des tâches ou des blocs, pas les deux.';
+
+  @override
+  String get queryErrorBlockTerm =>
+      'is:block a besoin d\'un mot, d\'une expression ou d\'un #tag à chercher.';
 }

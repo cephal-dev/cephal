@@ -3350,6 +3350,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The recording is missing on this device.'**
   String get audioMissing;
+
+  /// No description provided for @slashQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Query'**
+  String get slashQuery;
+
+  /// No description provided for @slashQueryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A live list of notes, tasks or blocks'**
+  String get slashQueryHint;
+
+  /// No description provided for @queryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a query: #tag is:open due:week sort:due'**
+  String get queryHint;
+
+  /// No description provided for @queryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing matches} =1{1 result} other{{count} results}}'**
+  String queryCount(int count);
+
+  /// No description provided for @queryCountOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total} results'**
+  String queryCountOf(int shown, int total);
+
+  /// No description provided for @queryShowMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} more'**
+  String queryShowMore(int count);
+
+  /// No description provided for @queryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The query could not run.'**
+  String get queryFailed;
+
+  /// No description provided for @queryErrorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a query: words, #tags, key:value, is:task…'**
+  String get queryErrorEmpty;
+
+  /// No description provided for @queryErrorUnclosedQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'A quote is not closed.'**
+  String get queryErrorUnclosedQuote;
+
+  /// No description provided for @queryErrorParentheses.
+  ///
+  /// In en, this message translates to:
+  /// **'The parentheses do not match.'**
+  String get queryErrorParentheses;
+
+  /// No description provided for @queryErrorEmptyGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing between the parentheses.'**
+  String get queryErrorEmptyGroup;
+
+  /// No description provided for @queryErrorOr.
+  ///
+  /// In en, this message translates to:
+  /// **'OR needs a term on each side.'**
+  String get queryErrorOr;
+
+  /// No description provided for @queryErrorIs.
+  ///
+  /// In en, this message translates to:
+  /// **'{word}: use is:task, is:open, is:done or is:block.'**
+  String queryErrorIs(String word);
+
+  /// No description provided for @queryErrorDate.
+  ///
+  /// In en, this message translates to:
+  /// **'{word}: write a date as 2026-12-24, >2026-12-01, 2026-12-01..2026-12-31 or 30d.'**
+  String queryErrorDate(String word);
+
+  /// No description provided for @queryErrorDue.
+  ///
+  /// In en, this message translates to:
+  /// **'{word}: use a date (2026-12-24, <2026-12-24, 2026-12-01..2026-12-31), today, week, overdue or none.'**
+  String queryErrorDue(String word);
+
+  /// No description provided for @queryErrorComparison.
+  ///
+  /// In en, this message translates to:
+  /// **'{word}: there is nothing to compare with.'**
+  String queryErrorComparison(String word);
+
+  /// No description provided for @queryErrorSort.
+  ///
+  /// In en, this message translates to:
+  /// **'{word}: sort by title, created, modified or due, with -asc or -desc.'**
+  String queryErrorSort(String word);
+
+  /// No description provided for @queryErrorSortDue.
+  ///
+  /// In en, this message translates to:
+  /// **'sort:due sorts tasks: add is:task.'**
+  String get queryErrorSortDue;
+
+  /// No description provided for @queryErrorLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'{word}: the limit is a number above 0.'**
+  String queryErrorLimit(String word);
+
+  /// No description provided for @queryErrorView.
+  ///
+  /// In en, this message translates to:
+  /// **'{word}: use view:list or view:board.'**
+  String queryErrorView(String word);
+
+  /// No description provided for @queryErrorBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Boards are not available yet: the query is shown as a list.'**
+  String get queryErrorBoard;
+
+  /// No description provided for @queryErrorOption.
+  ///
+  /// In en, this message translates to:
+  /// **'{word} goes outside parentheses, OR and -.'**
+  String queryErrorOption(String word);
+
+  /// No description provided for @queryErrorNegatedKind.
+  ///
+  /// In en, this message translates to:
+  /// **'{word} cannot be excluded.'**
+  String queryErrorNegatedKind(String word);
+
+  /// No description provided for @queryErrorMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'A query lists tasks or blocks, not both.'**
+  String get queryErrorMixed;
+
+  /// No description provided for @queryErrorBlockTerm.
+  ///
+  /// In en, this message translates to:
+  /// **'is:block needs a word, a phrase or a #tag to look for.'**
+  String get queryErrorBlockTerm;
 }
 
 class _AppLocalizationsDelegate

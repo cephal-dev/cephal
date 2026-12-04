@@ -62,6 +62,7 @@ Then comes the note, one block per paragraph:
 | To-do | `- [ ] task`, `- [x] done` |
 | Quote | `> text` |
 | Code | a fenced block between three backticks |
+| Query (FR-8.6) | a fenced block opening with ```` ```query ````, holding the query as typed; its result is never written |
 | Bookmark | `<https://example.com>` |
 | Image | `![file.jpg](attachments/<id>/file.jpg)` |
 | PDF | `[file.pdf](attachments/<id>/file.pdf)` |
@@ -159,7 +160,7 @@ The complete block tree, with nothing left out (FR-11.5). Cephal can rebuild a w
 ```json
 block = {
   "id": "<uuid>",
-  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | quote | code | image | webbookmark | document | file | audio",
+  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | quote | code | query | image | webbookmark | document | file | audio",
   "order": 1.5,
   "createdAt": "<ISO 8601 UTC>",
   "updatedAt": "<ISO 8601 UTC>",
