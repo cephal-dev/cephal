@@ -2252,4 +2252,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String boardMore(int count) {
     return '$count more';
   }
+
+  @override
+  String get calendarTitle => 'Calendar';
+
+  @override
+  String get calendarToday => 'Today';
+
+  @override
+  String get calendarPrevious => 'Previous month';
+
+  @override
+  String get calendarNext => 'Next month';
+
+  @override
+  String get calendarPreviousWeek => 'Previous week';
+
+  @override
+  String get calendarNextWeek => 'Next week';
+
+  @override
+  String get calendarWeekView => 'Show a week';
+
+  @override
+  String get calendarMonthView => 'Show the month';
+
+  @override
+  String get calendarDailyNote => 'Daily note';
+
+  @override
+  String get calendarWriteDaily => 'Write the note of this day';
+
+  @override
+  String get calendarTasks => 'Tasks due';
+
+  @override
+  String get calendarDated => 'Dated this day';
+
+  @override
+  String get calendarCreated => 'Created';
+
+  @override
+  String get calendarModified => 'Modified';
+
+  @override
+  String get calendarNothing => 'Nothing on this day.';
+
+  @override
+  String calendarTasksDue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks due',
+      one: '1 task due',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get calendarShow => 'Show the calendar';
+
+  @override
+  String get calendarShowHint =>
+      'Turned off, the calendar leaves the menus and the bar.';
+
+  @override
+  String get calendarDateKey => 'Property that dates a note';
+
+  @override
+  String calendarDateKeyHint(String key) {
+    return 'A note with $key:2026-12-24 shows on that day.';
+  }
+
+  @override
+  String get calendarDateKeyInvalid => 'One word, without spaces, colons or #.';
+
+  @override
+  String get calendarOpenDay => 'This day in the calendar';
 }

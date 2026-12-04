@@ -22,8 +22,12 @@ class HomeSidebar extends StatefulWidget {
     required this.stateManager,
     required this.onCreateFolder,
     this.onOpenToday,
+    this.onOpenCalendar,
     this.onNewFromTemplate,
   });
+
+  /// Opens the calendar (FR-8.7); null when it is turned off.
+  final VoidCallback? onOpenCalendar;
 
   /// "New note from a template" (large phones and tablets); null leaves it out.
   final VoidCallback? onNewFromTemplate;
@@ -118,6 +122,13 @@ class _HomeSidebarState extends State<HomeSidebar> {
                     label: l10n.sidebarToday,
                     tooltip: l10n.todayNote,
                     onTap: widget.onOpenToday!,
+                  ),
+                if (widget.onOpenCalendar != null)
+                  _SidebarItem(
+                    key: const ValueKey('open-calendar'),
+                    icon: Icons.calendar_month_outlined,
+                    label: l10n.calendarTitle,
+                    onTap: widget.onOpenCalendar!,
                   ),
                 _SidebarItem(
                   key: const ValueKey('open-tasks'),

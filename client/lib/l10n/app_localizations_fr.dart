@@ -2265,4 +2265,82 @@ class AppLocalizationsFr extends AppLocalizations {
   String boardMore(int count) {
     return '$count de plus';
   }
+
+  @override
+  String get calendarTitle => 'Calendrier';
+
+  @override
+  String get calendarToday => 'Aujourd\'hui';
+
+  @override
+  String get calendarPrevious => 'Mois précédent';
+
+  @override
+  String get calendarNext => 'Mois suivant';
+
+  @override
+  String get calendarPreviousWeek => 'Semaine précédente';
+
+  @override
+  String get calendarNextWeek => 'Semaine suivante';
+
+  @override
+  String get calendarWeekView => 'Afficher une semaine';
+
+  @override
+  String get calendarMonthView => 'Afficher le mois';
+
+  @override
+  String get calendarDailyNote => 'Note du jour';
+
+  @override
+  String get calendarWriteDaily => 'Écrire la note de ce jour';
+
+  @override
+  String get calendarTasks => 'Tâches à faire ce jour';
+
+  @override
+  String get calendarDated => 'Datées de ce jour';
+
+  @override
+  String get calendarCreated => 'Créées';
+
+  @override
+  String get calendarModified => 'Modifiées';
+
+  @override
+  String get calendarNothing => 'Rien ce jour-là.';
+
+  @override
+  String calendarTasksDue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tâches à faire',
+      one: '1 tâche à faire',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get calendarShow => 'Afficher le calendrier';
+
+  @override
+  String get calendarShowHint =>
+      'Désactivé, le calendrier quitte les menus et la barre.';
+
+  @override
+  String get calendarDateKey => 'Propriété qui date une note';
+
+  @override
+  String calendarDateKeyHint(String key) {
+    return 'Une note avec $key:2026-12-24 apparaît ce jour-là.';
+  }
+
+  @override
+  String get calendarDateKeyInvalid =>
+      'Un seul mot, sans espace, deux-points ni #.';
+
+  @override
+  String get calendarOpenDay => 'Ce jour dans le calendrier';
 }

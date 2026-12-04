@@ -3,6 +3,7 @@ import 'package:Cephal/components/global_capture_settings.dart';
 import 'package:Cephal/components/app_lock_settings.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
+import 'package:Cephal/components/calendar_page.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/sync_status.dart';
 import 'package:Cephal/components/semantic_settings.dart';
@@ -38,9 +39,13 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.stateManager,
     required this.onCreateFolder,
     this.onOpenToday,
+    this.onOpenCalendar,
     this.onNewFromTemplate,
     this.showActions = true,
   });
+
+  /// Opens the calendar (FR-8.7); null when it is turned off.
+  final VoidCallback? onOpenCalendar;
 
   /// "New note from a template" in the menu, where the add button does not
   /// offer it (phones); null leaves it out.
@@ -175,6 +180,11 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     const PopupMenuDivider(),
     PopupMenuItem(value: 'daily-format', child: Text(l10n.dailyFormatMenu)),
     PopupMenuItem(value: 'daily-template', child: Text(l10n.dailyTemplateMenu)),
+    PopupMenuItem(
+      key: const ValueKey('calendar-settings'),
+      value: 'calendar',
+      child: Text(l10n.calendarTitle),
+    ),
     const PopupMenuDivider(),
     PopupMenuItem(
       key: const ValueKey('semantic-settings'),
@@ -213,6 +223,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
   static void onSettingsSelected(BuildContext context, String value) {
     if (value == 'daily-format') {
       pickDailyFormat(context);
+      return;
+    }
+    if (value == 'calendar') {
+      CalendarSettingsDialog.show(context);
       return;
     }
     if (value == 'app-lock') {
@@ -299,6 +313,13 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
           icon: const Icon(Icons.today),
           onPressed: onOpenToday,
           tooltip: l10n.todayNote,
+        ),
+      if (onOpenCalendar != null)
+        IconButton(
+          key: const ValueKey('open-calendar'),
+          icon: const Icon(Icons.calendar_month_outlined),
+          onPressed: onOpenCalendar,
+          tooltip: l10n.calendarTitle,
         ),
       IconButton(
         key: const ValueKey('open-tasks'),

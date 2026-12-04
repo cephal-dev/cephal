@@ -425,8 +425,9 @@ Templates and the trash are left out. Works without the semantic features. [ ]
   - arrows move between months, "Today" comes back, and a week view can be chosen on narrow screens;
   - the week starts on the locale's first day.
 - **Left out:** tasks without a due date are not on it.
+- **Turned off:** a setting shows or hides the calendar (on by default); turned off, its buttons leave the menus, the bar and the daily notes.
 
-[ ]
+[x] *(the page is `CalendarPage`: the month grid, the chosen day's detail under it, or beside it on wide windows; a swipe sideways goes to the month beside, a double click opens the daily note of a day on desktop. A daily note's bar has a calendar button that opens its day. The task count is of the open tasks; a note "modified" on a day is one with a block last changed that day, the database keeping only the last change of each block. The settings menu's "Calendar" holds the switch and the date property)*
 
 **FR-8.8** **Board:** a query block with `view:board` (FR-8.6) shows its notes as cards in **columns**.
 - **Columns of notes:** `group:status` groups notes by the value of that property, one column per value in use plus "No value".
