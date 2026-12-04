@@ -102,6 +102,39 @@ void main() {
   }
 
   for (final width in [360.0, 320.0]) {
+    testWidgets('a ${width.toInt()} px screen: back and undo side by side', (
+      tester,
+    ) async {
+      await open(tester, Size(width, 800));
+      expect(tester.takeException(), isNull);
+      final back = tester.getRect(find.byType(BackButton));
+      final undo = tester.getRect(find.byKey(const ValueKey('undo')));
+      expect(back.left, greaterThanOrEqualTo(0));
+      expect(back.right, lessThanOrEqualTo(undo.left), reason: '$back $undo');
+      // Every action stays inside the screen, right of the back button.
+      for (final key in ['undo', 'redo', 'open-outline', 'open-find']) {
+        final rect = tester.getRect(find.byKey(ValueKey(key)));
+        expect(rect.left, greaterThanOrEqualTo(back.right), reason: key);
+        expect(rect.right, lessThanOrEqualTo(width), reason: key);
+      }
+      final more = tester.getRect(find.byKey(const ValueKey('editor-more')));
+      expect(more.right, lessThanOrEqualTo(width));
+
+      // Both are tappable: a tap at the centre of each reaches that button.
+      bool hits(Offset point, Finder button) {
+        final target = tester.renderObject(button);
+        return tester
+            .hitTestOnBinding(point)
+            .path
+            .any((entry) => entry.target == target);
+      }
+
+      expect(hits(back.center, find.byType(BackButton)), isTrue);
+      expect(hits(back.center, find.byKey(const ValueKey('undo'))), isFalse);
+      expect(hits(undo.center, find.byKey(const ValueKey('undo'))), isTrue);
+      expect(hits(undo.center, find.byType(BackButton)), isFalse);
+    });
+
     testWidgets('a ${width.toInt()} px screen folds the bar into "More"', (
       tester,
     ) async {
