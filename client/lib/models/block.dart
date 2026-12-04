@@ -19,14 +19,23 @@ enum BlockType {
   // Any other file (FR-9.12): its content is the attachment reference, like
   // an image or a PDF.
   file,
+  // A recording (FR-9.7): its content is the attachment reference of a WAV
+  // file; the transcript follows it as ordinary text blocks.
+  audio,
 }
 
 /// The block types whose content is an attachment reference
-/// (`attachments/<id>/<name>`, FR-2.11): images, PDFs and other files.
-const attachmentTypes = {BlockType.image, BlockType.document, BlockType.file};
+/// (`attachments/<id>/<name>`, FR-2.11): images, PDFs, other files and
+/// recordings.
+const attachmentTypes = {
+  BlockType.image,
+  BlockType.document,
+  BlockType.file,
+  BlockType.audio,
+};
 
 /// [attachmentTypes] as an SQL list, for `type IN $attachmentTypesSql`.
-const attachmentTypesSql = "('image', 'document', 'file')";
+const attachmentTypesSql = "('image', 'document', 'file', 'audio')";
 
 extension BlockTypeAttachment on BlockType {
   /// Whether the content of a block of this type is an attachment reference.

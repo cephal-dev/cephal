@@ -112,7 +112,7 @@ void main() {
     await db.close();
   });
 
-  testWidgets('a phone offers the two kinds of note only', (tester) async {
+  testWidgets('a phone offers the kinds of note only', (tester) async {
     await _open(tester);
 
     await tester.longPress(find.byIcon(Icons.create));
@@ -124,9 +124,10 @@ void main() {
           .isOpen,
       isTrue,
     );
-    expect(find.byType(ActionButton), findsNWidgets(2));
+    expect(find.byType(ActionButton), findsNWidgets(3));
     expect(find.byTooltip('New note'), findsOneWidget);
     expect(find.byTooltip('Quick note (Inbox)'), findsOneWidget);
+    expect(find.byTooltip('Voice note'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _close(tester);
   });
@@ -173,7 +174,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.create));
     await _settle(tester);
 
-    expect(find.byType(ActionButton), findsNWidgets(6));
+    expect(find.byType(ActionButton), findsNWidgets(7));
     await tester.tapAt(const Offset(10, 400));
     await tester.tap(find.byKey(const ValueKey('more-actions')));
     await _settle(tester);

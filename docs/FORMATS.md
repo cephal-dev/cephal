@@ -66,6 +66,7 @@ Then comes the note, one block per paragraph:
 | Image | `![file.jpg](attachments/<id>/file.jpg)` |
 | PDF | `[file.pdf](attachments/<id>/file.pdf)` |
 | Any other file (FR-9.12) | `[report.docx](attachments/<id>/report.docx)` |
+| Recording of a voice note (FR-9.7) | `[voice-20261204-143200.wav](attachments/<id>/voice-20261204-143200.wav)` |
 
 **Nested blocks (FR-3.28).** A block nested under another is written under it, indented by four spaces per level, as a Markdown list item, the only nesting Markdown has:
 - a list item, numbered item or to-do keeps its marker; numbered items count among their siblings;
@@ -158,7 +159,7 @@ The complete block tree, with nothing left out (FR-11.5). Cephal can rebuild a w
 ```json
 block = {
   "id": "<uuid>",
-  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | quote | code | image | webbookmark | document | file",
+  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | quote | code | image | webbookmark | document | file | audio",
   "order": 1.5,
   "createdAt": "<ISO 8601 UTC>",
   "updatedAt": "<ISO 8601 UTC>",

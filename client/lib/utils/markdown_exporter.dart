@@ -106,7 +106,7 @@ class MarkdownExporter {
             line = '$item<$raw>';
           case BlockType.image:
             line = '![${_fileName(raw)}](${media(raw)})';
-          case BlockType.document || BlockType.file:
+          case BlockType.document || BlockType.file || BlockType.audio:
             line = '[${_fileName(raw)}](${media(raw)})';
           default:
             final ref = BlockParser.wholeBlockRef(raw);

@@ -75,6 +75,8 @@ class SearchResultTile extends StatelessWidget {
         return Icons.image_outlined;
       case 'file':
         return Icons.insert_drive_file_outlined;
+      case 'audio':
+        return Icons.mic_none;
       default:
         return Icons.notes;
     }

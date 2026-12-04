@@ -20,6 +20,7 @@ Widget _fab({required Map<String, int> taps}) => MaterialApp(
         onAddNote: () => taps.update('note', (n) => n + 1, ifAbsent: () => 1),
         onQuickNote:
             () => taps.update('quick', (n) => n + 1, ifAbsent: () => 1),
+        onVoiceNote: () {},
         onFromTemplate: () {},
         onPickImage: () {},
         onPickPdf: () {},

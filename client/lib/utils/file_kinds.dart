@@ -81,12 +81,14 @@ class FileKinds {
     return FileKind.other;
   }
 
-  /// The block a file added to Cephal becomes: an image, a PDF, or a file
-  /// block for anything else.
+  /// The block a file added to Cephal becomes: an image, a PDF, a WAV
+  /// recording, or a file block for anything else.
   static BlockType blockTypeFor(String path) {
     final extension = extensionOf(path);
     if (imageExtensions.contains(extension)) return BlockType.image;
     if (extension == 'pdf') return BlockType.document;
+    // A recording made by Cephal (FR-9.7) plays in the note.
+    if (extension == 'wav') return BlockType.audio;
     return BlockType.file;
   }
 }

@@ -525,5 +525,21 @@
   "shortcutFold": "Replier ou déplier le bloc",
   "keySwipeRight": "Balayage →",
   "shortcutParentFolder": "Remonter au dossier parent (liste de l'accueil : un doigt, ou deux sur le pavé tactile)",
-  "syncUpdateNeeded": "Cet appareil et celui-ci n'ont pas la même version de Cephal : mets les deux à jour pour synchroniser"
+  "syncUpdateNeeded": "Cet appareil et celui-ci n'ont pas la même version de Cephal : mets les deux à jour pour synchroniser",
+  "voiceNote": "Note vocale",
+  "voiceNoteTitle": "Note vocale {when}",
+  "voiceStop": "Arrêter",
+  "voiceClose": "Fermer",
+  "voiceNoMicrophone": "Cephal n'a pas accès au micro. Autorise-le dans les réglages du système.",
+  "voiceRecordingFailed": "L'enregistrement n'a pas pu démarrer.",
+  "voiceSaveFailed": "La note vocale n'a pas pu être enregistrée.",
+  "voiceDownloadAsk": "Pour écrire ce que tu as dit, Cephal a besoin d'un modèle de parole de {mb} Mo, téléchargé une fois depuis huggingface.co. L'enregistrement et son texte restent sur cet appareil.",
+  "voiceDownload": "Télécharger",
+  "voiceWithoutText": "Garder seulement l'audio",
+  "voiceDownloading": "Téléchargement du modèle de parole…",
+  "voiceDownloadFailed": "Le téléchargement a échoué. Vérifie la connexion et réessaie.",
+  "voiceTranscribing": "Écriture de ce que tu as dit…",
+  "audioPlay": "Lire",
+  "audioPause": "Pause",
+  "audioMissing": "L'enregistrement manque sur cet appareil."
 }

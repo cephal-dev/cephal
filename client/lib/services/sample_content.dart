@@ -253,14 +253,18 @@ class SampleContent {
               'and PDFs shared from other apps land in the Inbox too. On a '
               'computer, Ctrl+Alt+N (Cmd+Option+N on a Mac) does the same from '
               'any other app; change it in Settings › Global capture. A note '
-              'you leave empty is not kept.',
+              'you leave empty is not kept. Voice note, in the + button, '
+              'records you and writes out what you said, on the device: the '
+              'note keeps the recording and its text.',
           'Note rapide (aussi Ctrl/Cmd+N sur ordinateur, ou le raccourci de '
               'l\'icône sur téléphone) ouvre une note vide dans l\'Inbox. Les '
               'textes, liens, images et PDF partagés depuis d\'autres '
               'applications arrivent aussi dans l\'Inbox. Sur ordinateur, '
               'Ctrl+Alt+N (Cmd+Option+N sur Mac) fait de même depuis '
               'n\'importe quelle autre app ; à changer dans Réglages › Capture '
-              'globale. Une note laissée vide n\'est pas conservée.',
+              'globale. Une note laissée vide n\'est pas conservée. Note '
+              'vocale, dans le bouton +, t\'enregistre et écrit ce que tu as '
+              'dit, sur l\'appareil : la note garde l\'audio et son texte.',
         ),
       ),
       (

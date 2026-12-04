@@ -64,8 +64,9 @@ void main() {
     test('attachment types', () {
       expect(BlockType.file.isAttachment, isTrue);
       expect(BlockType.document.isAttachment, isTrue);
+      expect(BlockType.audio.isAttachment, isTrue);
       expect(BlockType.paragraph.isAttachment, isFalse);
-      expect(attachmentTypesSql, "('image', 'document', 'file')");
+      expect(attachmentTypesSql, "('image', 'document', 'file', 'audio')");
     });
 
     test('sizes read in the app language', () {

@@ -307,7 +307,7 @@ class LinkDatabase {
       JOIN block_content bc ON bc.block_id = sb.id
       JOIN block_content nc ON nc.block_id = bn.note_id
       WHERE bn.note_id != ?
-        AND sb.type NOT IN ('image', 'document', 'file', 'webbookmark')
+        AND sb.type NOT IN ('image', 'document', 'file', 'audio', 'webbookmark')
         AND NOT ${NoteTreeSql.isTitle('sb')}
       ORDER BY nc.content COLLATE NOCASE ASC, sb."order" ASC
     ''',

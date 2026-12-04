@@ -66,7 +66,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 ### Key Layers
 
 - **`client/lib/models/`** — Domain models
-  - `Block` + `BlockType` enum (note, folder, paragraph, heading1-3, listItem, numberedItem, quote, code, todoItem, todoDone, image, webbookmark, document, file); `attachmentTypes` / `attachmentTypesSql` / `BlockType.isAttachment` list the types whose content is an attachment reference (image, document, file): use them, never a list of your own
+  - `Block` + `BlockType` enum (note, folder, paragraph, heading1-3, listItem, numberedItem, quote, code, todoItem, todoDone, image, webbookmark, document, file, audio); `attachmentTypes` / `attachmentTypesSql` / `BlockType.isAttachment` list the types whose content is an attachment reference (image, document, file, audio): use them, never a list of your own
   - `BlockNode` — tree wrapper; `BlockNode.buildRootNodes()` converts flat DB list → tree; factories `NoteFromScratch`, `paragraphFromScratch`, `heading1FromScratch`
   - `BlockContent` — text content of a block (separate table for FTS support)
   - `BlockProperty` — key-value metadata; app keys in `BlockPropertyDatabase` (`system`, `extracted_text`, `pinned`, `daily`, `aliases`, see `internalKeys`), the user's own shown in the property panel
@@ -101,6 +101,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `global_capture.dart` — the global capture shortcut and the tray (FR-9.9): `GlobalCapture.current` (desktop only, set in `main.dart`), shortcut and tray setting in `shared_preferences`, `CaptureStatus` shown in `components/global_capture_settings.dart` (settings menu, with `HotKeyRecorderDialog`); `onCapture` is set by `home.dart` (quick note), `blocked` by the app lock. on Linux the app is a single instance and `cephal --capture` (the fallback for Wayland desktops without global shortcuts, `fallbackCommand`) reaches it through `GApplication` actions and the `cephal/capture` channel of `linux/runner/my_application.cc`; `native_capture_backend.dart` is the system side (`hotkey_manager` 0.4, `tray_manager` 0.9 on the nativeapi core, built by a native-assets hook, the first build or test run takes minutes; `window_manager` for show / hide / prevent close); tests use a fake `CaptureBackend`
   - `full_screen.dart` — full screen on desktop (`window_manager`) for the focus mode (FR-3.27)
   - `app_lock_service.dart` — app lock (FR-11.11): code hash (PBKDF2) and settings in `flutter_secure_storage`, delay, wait after wrong codes, biometrics (`local_auth`); `AppLockService.current`; UI `components/app_lock_gate.dart` (`MaterialApp.builder`, lock screen over everything, lifecycle) and `components/app_lock_settings.dart` (settings menu). Android: `MainActivity` is a `FlutterFragmentActivity` with a `cephal/secure_window` channel (FLAG_SECURE); Linux builds need `libsecret-1-dev`
+  - Voice notes (FR-9.7): `lib/voice/` — `wav.dart` (`WavWriter`, `WavAudio`: 16 kHz mono 16-bit, the wave's peaks), `voice_recorder.dart` (`VoiceRecorder.create`, `MicrophoneRecorder` on `record`'s PCM stream), `transcriber.dart` (`Transcriber.current`, `WhisperTranscriber`: `whisper_ggml`, model `ggml-base-q5_1.bin` pinned in `<db dir>/models/whisper-base-q5_1/` through `ModelStore`), `transcript.dart` (paragraphs at pauses), `voice_note_service.dart` (the note: title, `BlockType.audio`, the transcript as paragraphs), `audio_playback.dart` (`AudioPlayback.create` on `audioplayers`); UI `components/voice_note_sheet.dart` (add button) and `editor/blocks/audio.dart` (`AudioCard`). Tests replace the recorder, transcriber and player with fakes. Linux: recording needs `parecord` (`pulseaudio-utils`) at run time, playback `libgstreamer1.0-dev` and `libgstreamer-plugins-base1.0-dev` to build
   - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion), a file's name and the text of `.txt` / `.md` / `.csv`; the text is stored in `block_property` and the full-text index
 
 - **`client/lib/graph/`** — graph views (FR-8.x), drawn by the app, no library
@@ -197,6 +198,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `hotkey_manager` (0.4) + `tray_manager` (0.9) — global capture shortcut and tray icon (FR-9.9); Linux builds need `libgtk-3-dev`, `libx11-dev`, `libxi-dev`
 - `workmanager` (0.10) — background sync on Android (WorkManager) and iOS (`BGAppRefreshTask`)
 - `google_mlkit_text_recognition` — OCR on Android/iOS
+- `record` (7) + `audioplayers` (6) + `whisper_ggml` (2, whisper.cpp built from source by CMake, brings `ffmpeg_kit_flutter_new_min` on mobile) — voice notes (FR-9.7)
 - `open_filex` — opens a file block with the system's app on Android / iOS (its media permissions are removed in `AndroidManifest.xml`)
 
 ### State Management

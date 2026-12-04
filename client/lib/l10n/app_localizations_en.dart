@@ -1984,4 +1984,58 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncUpdateNeeded =>
       'This device and this one run different versions of Cephal: update both to sync';
+
+  @override
+  String get voiceNote => 'Voice note';
+
+  @override
+  String voiceNoteTitle(String when) {
+    return 'Voice note $when';
+  }
+
+  @override
+  String get voiceStop => 'Stop';
+
+  @override
+  String get voiceClose => 'Close';
+
+  @override
+  String get voiceNoMicrophone =>
+      'Cephal may not use the microphone. Allow it in the system settings.';
+
+  @override
+  String get voiceRecordingFailed => 'The recording could not start.';
+
+  @override
+  String get voiceSaveFailed => 'The voice note could not be saved.';
+
+  @override
+  String voiceDownloadAsk(String mb) {
+    return 'To write out what you said, Cephal needs a speech model of $mb MB, downloaded once from huggingface.co. The recording and its text stay on this device.';
+  }
+
+  @override
+  String get voiceDownload => 'Download';
+
+  @override
+  String get voiceWithoutText => 'Keep the recording only';
+
+  @override
+  String get voiceDownloading => 'Downloading the speech model…';
+
+  @override
+  String get voiceDownloadFailed =>
+      'The download failed. Check the connection and try again.';
+
+  @override
+  String get voiceTranscribing => 'Writing out what you said…';
+
+  @override
+  String get audioPlay => 'Play';
+
+  @override
+  String get audioPause => 'Pause';
+
+  @override
+  String get audioMissing => 'The recording is missing on this device.';
 }
