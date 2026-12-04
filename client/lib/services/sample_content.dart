@@ -206,15 +206,17 @@ class SampleContent {
               'block that lists notes, tasks or blocks and follows them as they '
               'change. It reads the words of the search bar, as on GitHub: '
               'tags, key:value, -word to leave something out, OR, is:open, '
-              'due:week, created:>2026-12-01, sort:modified-desc. Tick a task '
-              'in the list and its note is ticked too.',
+              'due:week, created:>2026-12-01, sort:modified-desc. As you type, '
+              'the word is completed in a list: arrows, then Enter or Tab. '
+              'Tick a task in the list and its note is ticked too.',
           'Tape /requête, ou trois accents graves puis « query » et Entrée, '
               'pour un bloc qui liste des notes, des tâches ou des blocs et les '
               'suit quand ils changent. Il lit les mots de la barre de '
               'recherche, comme sur GitHub : des tags, clé:valeur, -mot pour '
               'exclure, OR, is:open, due:week, created:>2026-12-01, '
-              'sort:modified-desc. Coche une tâche dans la liste et elle est '
-              'cochée dans sa note.',
+              'sort:modified-desc. Pendant la frappe, le mot est complété dans '
+              'une liste : les flèches, puis Entrée ou Tab. Coche une tâche '
+              'dans la liste et elle est cochée dans sa note.',
         ),
       ),
       (BlockType.query, t('is:open sort:due', 'is:open sort:due')),

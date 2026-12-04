@@ -2163,4 +2163,29 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get addButtonTooltip =>
       'Note rapide · appui long : note dans ce dossier';
+
+  @override
+  String get queryHintKind => 'des tâches (task, open, done) ou des blocs';
+
+  @override
+  String get queryHintDue => 'tâches par échéance';
+
+  @override
+  String get queryHintFolder => 'un dossier et ses sous-dossiers';
+
+  @override
+  String get queryHintCreated => 'créé le, avant, après, ces derniers jours';
+
+  @override
+  String get queryHintModified =>
+      'modifié le, avant, après, ces derniers jours';
+
+  @override
+  String get queryHintSort => 'ordre de la liste';
+
+  @override
+  String get queryHintLimit => 'combien au plus';
+
+  @override
+  String get queryHintProperty => 'propriété';
 }

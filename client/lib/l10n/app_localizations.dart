@@ -3506,6 +3506,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Quick note · hold for a note in this folder'**
   String get addButtonTooltip;
+
+  /// No description provided for @queryHintKind.
+  ///
+  /// In en, this message translates to:
+  /// **'tasks (task, open, done) or blocks'**
+  String get queryHintKind;
+
+  /// No description provided for @queryHintDue.
+  ///
+  /// In en, this message translates to:
+  /// **'tasks by due date'**
+  String get queryHintDue;
+
+  /// No description provided for @queryHintFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'a folder and its sub-folders'**
+  String get queryHintFolder;
+
+  /// No description provided for @queryHintCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'created on, before, after, in the last days'**
+  String get queryHintCreated;
+
+  /// No description provided for @queryHintModified.
+  ///
+  /// In en, this message translates to:
+  /// **'changed on, before, after, in the last days'**
+  String get queryHintModified;
+
+  /// No description provided for @queryHintSort.
+  ///
+  /// In en, this message translates to:
+  /// **'order of the list'**
+  String get queryHintSort;
+
+  /// No description provided for @queryHintLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'how many at most'**
+  String get queryHintLimit;
+
+  /// No description provided for @queryHintProperty.
+  ///
+  /// In en, this message translates to:
+  /// **'property'**
+  String get queryHintProperty;
 }
 
 class _AppLocalizationsDelegate

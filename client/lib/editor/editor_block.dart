@@ -79,6 +79,10 @@ class EditorBlock {
   String? hostNoteId;
   void Function(String noteId, {String? blockId})? onOpenNote;
 
+  /// Keys the block's own view takes before the editor (the suggestions of a
+  /// query block); true when it used the key. Set by that view.
+  bool Function(LogicalKeyboardKey key)? onViewKey;
+
   /// The block this one is a transclusion of (FR-5.11), when its whole text
   /// is a single `((block-id))`; such a block is drawn as a card, not a field.
   String? get referenceId => BlockParser.wholeBlockRef(controller.text);
@@ -346,6 +350,12 @@ class EditorBlock {
 
         final keyboard = HardwareKeyboard.instance;
         final command = keyboard.isControlPressed || keyboard.isMetaPressed;
+        if (!command &&
+            !keyboard.isShiftPressed &&
+            !keyboard.isAltPressed &&
+            onViewKey?.call(event.logicalKey) == true) {
+          return KeyEventResult.handled;
+        }
         if (onCommandKey?.call(this, event.logicalKey, command) == true) {
           return KeyEventResult.handled;
         }

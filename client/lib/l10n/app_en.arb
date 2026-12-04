@@ -861,5 +861,13 @@
   "@queryErrorNegatedKind": {"placeholders": {"word": {"type": "String"}}},
   "queryErrorMixed": "A query lists tasks or blocks, not both.",
   "queryErrorBlockTerm": "is:block needs a word, a phrase or a #tag to look for.",
-  "addButtonTooltip": "Quick note · hold for a note in this folder"
+  "addButtonTooltip": "Quick note · hold for a note in this folder",
+  "queryHintKind": "tasks (task, open, done) or blocks",
+  "queryHintDue": "tasks by due date",
+  "queryHintFolder": "a folder and its sub-folders",
+  "queryHintCreated": "created on, before, after, in the last days",
+  "queryHintModified": "changed on, before, after, in the last days",
+  "queryHintSort": "order of the list",
+  "queryHintLimit": "how many at most",
+  "queryHintProperty": "property"
 }
