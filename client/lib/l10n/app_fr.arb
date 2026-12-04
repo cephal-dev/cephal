@@ -567,5 +567,13 @@
   "queryErrorNegatedKind": "{word} ne peut pas être exclu.",
   "queryErrorMixed": "Une requête liste des tâches ou des blocs, pas les deux.",
   "queryErrorBlockTerm": "is:block a besoin d'un mot, d'une expression ou d'un #tag à chercher.",
-  "addButtonTooltip": "Note rapide · appui long : note dans ce dossier"
+  "addButtonTooltip": "Note rapide · appui long : note dans ce dossier",
+  "queryHintKind": "des tâches (task, open, done) ou des blocs",
+  "queryHintDue": "tâches par échéance",
+  "queryHintFolder": "un dossier et ses sous-dossiers",
+  "queryHintCreated": "créé le, avant, après, ces derniers jours",
+  "queryHintModified": "modifié le, avant, après, ces derniers jours",
+  "queryHintSort": "ordre de la liste",
+  "queryHintLimit": "combien au plus",
+  "queryHintProperty": "propriété"
 }

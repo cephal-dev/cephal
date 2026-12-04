@@ -2151,4 +2151,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addButtonTooltip => 'Quick note · hold for a note in this folder';
+
+  @override
+  String get queryHintKind => 'tasks (task, open, done) or blocks';
+
+  @override
+  String get queryHintDue => 'tasks by due date';
+
+  @override
+  String get queryHintFolder => 'a folder and its sub-folders';
+
+  @override
+  String get queryHintCreated => 'created on, before, after, in the last days';
+
+  @override
+  String get queryHintModified => 'changed on, before, after, in the last days';
+
+  @override
+  String get queryHintSort => 'order of the list';
+
+  @override
+  String get queryHintLimit => 'how many at most';
+
+  @override
+  String get queryHintProperty => 'property';
 }

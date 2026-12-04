@@ -229,6 +229,75 @@ void main() {
     await _finish(tester);
   });
 
+  testWidgets('the word typed is completed from the keyboard', (tester) async {
+    late BlockNode note;
+    await tester.runAsync(
+      () async => note = await _queryNote([(BlockType.query, '')]),
+    );
+    await _open(tester, note);
+    final query = note.children![1];
+
+    await tester.tap(find.byType(TextField).at(1));
+    await _type(tester, 'i');
+    await _settle(tester, rounds: 3);
+    expect(find.byKey(const ValueKey('query-suggestion-is:')), findsOneWidget);
+    expect(find.byKey(const ValueKey('query-suggestion-in:')), findsOneWidget);
+    expect(find.text('a folder and its sub-folders'), findsOneWidget);
+
+    // Down to in:, back up to is:, then Tab takes it and waits for a value.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await _settle(tester, rounds: 3);
+    expect(query.blockContent.content, 'is:');
+    expect(
+      find.byKey(const ValueKey('query-suggestion-is:open')),
+      findsOneWidget,
+    );
+
+    await _type(tester, 'is:o');
+    await _settle(tester, rounds: 3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester);
+    expect(query.blockContent.content, 'is:open ');
+    expect(note.children!.length, 2, reason: 'Enter made no new block');
+    expect(find.byKey(const ValueKey('query-suggestions')), findsNothing);
+
+    // Escape puts the list away until the text changes.
+    await _type(tester, 'is:open du');
+    await _settle(tester, rounds: 3);
+    expect(find.byKey(const ValueKey('query-suggestions')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('query-suggestions')), findsNothing);
+    await _type(tester, 'is:open due');
+    await _settle(tester, rounds: 3);
+    expect(find.byKey(const ValueKey('query-suggestions')), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('a tag of the workspace is suggested and taken by a tap', (
+    tester,
+  ) async {
+    late BlockNode note;
+    await tester.runAsync(() async {
+      await _saved('a', 'Alpha', [('paragraph', 'green tea #drinks')]);
+      await db.insert('block_tags', {'block_id': 'a-1', 'tag': 'drinks'});
+      note = await _queryNote([(BlockType.query, '')]);
+    });
+    await _open(tester, note);
+
+    await tester.tap(find.byType(TextField).at(1));
+    await _type(tester, '#dr');
+    await _settle(tester, rounds: 3);
+    await tester.tap(find.byKey(const ValueKey('query-suggestion-#drinks')));
+    await _settle(tester);
+
+    expect(note.children![1].blockContent.content, '#drinks ');
+    expect(find.byKey(const ValueKey('query-hit-a')), findsOneWidget);
+    await _finish(tester);
+  });
+
   test('a query goes to Markdown as a fenced block and comes back', () {
     final note = _node('n', BlockType.note, 'N', 0);
     final blocks = [

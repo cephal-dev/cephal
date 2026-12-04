@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/query/query_completion.dart';
 import 'package:Cephal/query/query_engine.dart';
 import 'package:Cephal/query/query_syntax.dart';
 import 'package:Cephal/services/block_text_events.dart';
@@ -11,6 +12,7 @@ import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/task_service.dart';
 import 'package:Cephal/sync/sync_applier.dart';
 
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,18 +41,36 @@ String queryErrorText(AppLocalizations l10n, QueryError error) {
   };
 }
 
+/// The help shown beside a suggested word of a query.
+String queryHintText(AppLocalizations l10n, QueryHint hint) => switch (hint) {
+  QueryHint.kind => l10n.queryHintKind,
+  QueryHint.due => l10n.queryHintDue,
+  QueryHint.folder => l10n.queryHintFolder,
+  QueryHint.created => l10n.queryHintCreated,
+  QueryHint.modified => l10n.queryHintModified,
+  QueryHint.sort => l10n.queryHintSort,
+  QueryHint.limit => l10n.queryHintLimit,
+  QueryHint.property => l10n.queryHintProperty,
+};
+
 /// A query block (FR-8.6): the query, typed in [field], and under it the
 /// list it computes. The list is worked out again when the text changes,
 /// and after a save, a sync or a change made elsewhere; it is never stored.
+/// While the query is typed, the word under the caret is completed: tags,
+/// property keys and values, the query's own words ([QueryCompletion]).
 class QueryBlockView extends StatefulWidget {
   const QueryBlockView({
     super.key,
     required this.editorBlock,
     required this.field,
+    this.completion,
   });
 
   final EditorBlock editorBlock;
   final Widget field;
+
+  /// Where suggestions come from; the workspace when null.
+  final QueryCompletion? completion;
 
   /// How many lines are shown before "Show more".
   static const page = 50;
@@ -72,12 +92,26 @@ class _QueryBlockViewState extends State<QueryBlockView> {
   Timer? _again;
   final _subscriptions = <StreamSubscription<Object?>>[];
 
+  // The autocompletion.
+  late final QueryCompletion _completion =
+      widget.completion ?? QueryCompletion();
+  CompletionSlot? _slot;
+  var _suggestions = const <QuerySuggestion>[];
+  var _index = 0;
+  var _asks = 0;
+
+  /// The text on which Escape put the suggestions away, until it changes.
+  String? _dismissedFor;
+
   TextEditingController get _controller => widget.editorBlock.controller;
+  FocusNode get _focus => widget.editorBlock.focusNode;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onText);
+    _focus.addListener(_complete);
+    widget.editorBlock.onViewKey = _onKey;
     _subscriptions.addAll([
       NoteSavedEvents.stream.listen((_) => _runSoon()),
       RefactoringEvents.stream.listen((_) => _runSoon()),
@@ -97,6 +131,10 @@ class _QueryBlockViewState extends State<QueryBlockView> {
   @override
   void dispose() {
     _controller.removeListener(_onText);
+    _focus.removeListener(_complete);
+    if (widget.editorBlock.onViewKey == _onKey) {
+      widget.editorBlock.onViewKey = null;
+    }
     _again?.cancel();
     for (final s in _subscriptions) {
       s.cancel();
@@ -105,8 +143,90 @@ class _QueryBlockViewState extends State<QueryBlockView> {
   }
 
   void _onText() {
+    _complete();
     if (_controller.text == _ranText) return;
     _runSoon(after: QueryBlockView.typingPause);
+  }
+
+  /// Looks for suggestions for the word under the caret.
+  Future<void> _complete() async {
+    final value = _controller.value;
+    final selection = value.selection;
+    final slot =
+        _focus.hasFocus &&
+                selection.isValid &&
+                selection.isCollapsed &&
+                value.text != _dismissedFor
+            ? CompletionSlot.at(value.text, selection.baseOffset)
+            : null;
+    if (value.text != _dismissedFor) _dismissedFor = null;
+    final ask = ++_asks;
+    if (slot == null) {
+      if (_suggestions.isNotEmpty && mounted) _hideSuggestions();
+      return;
+    }
+    List<QuerySuggestion> found;
+    try {
+      found = await _completion.suggest(slot);
+    } catch (e) {
+      debugPrint('Query suggestions failed: $e');
+      found = const [];
+    }
+    if (!mounted || ask != _asks) return;
+    setState(() {
+      // Keep the line chosen when it is still there.
+      final chosen = _index < _suggestions.length ? _suggestions[_index] : null;
+      _slot = slot;
+      _suggestions = found;
+      final again = chosen == null ? -1 : found.indexOf(chosen);
+      _index = again < 0 ? 0 : again;
+    });
+  }
+
+  void _hideSuggestions() => setState(() {
+    _slot = null;
+    _suggestions = const [];
+    _index = 0;
+  });
+
+  /// The arrows choose a suggestion, Enter or Tab takes it, Escape puts the
+  /// list away; other keys go to the editor.
+  bool _onKey(LogicalKeyboardKey key) {
+    if (_suggestions.isEmpty) return false;
+    final count = _suggestions.length;
+    if (key == LogicalKeyboardKey.arrowDown) {
+      setState(() => _index = (_index + 1) % count);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      setState(() => _index = (_index - 1 + count) % count);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.tab) {
+      _accept(_suggestions[_index.clamp(0, count - 1)]);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      _dismissedFor = _controller.text;
+      _hideSuggestions();
+      return true;
+    }
+    return false;
+  }
+
+  void _accept(QuerySuggestion suggestion) {
+    final slot = _slot;
+    if (slot == null) return;
+    final (text, caret) = QueryCompletion.apply(
+      _controller.text,
+      slot,
+      suggestion,
+    );
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: caret),
+    );
+    if (!_focus.hasFocus) _focus.requestFocus();
   }
 
   void _runSoon({Duration after = const Duration(milliseconds: 200)}) {
@@ -218,8 +338,74 @@ class _QueryBlockViewState extends State<QueryBlockView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         widget.field,
+        if (_suggestions.isNotEmpty) _suggestionList(context),
         Padding(padding: const EdgeInsets.fromLTRB(10, 6, 0, 4), child: body),
       ],
+    );
+  }
+
+  /// The suggestions for the word under the caret, under the query. A tap
+  /// on one keeps the focus in the field ([TextFieldTapRegion]).
+  Widget _suggestionList(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    return TextFieldTapRegion(
+      child: Container(
+        key: const ValueKey('query-suggestions'),
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, suggestion) in _suggestions.indexed)
+              InkWell(
+                key: ValueKey('query-suggestion-${suggestion.insert}'),
+                onTap: () => _accept(suggestion),
+                child: Container(
+                  color: i == _index ? scheme.secondaryContainer : null,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        suggestion.label,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          color:
+                              i == _index
+                                  ? scheme.onSecondaryContainer
+                                  : scheme.onSurface,
+                        ),
+                      ),
+                      if (suggestion.hint case final hint?) ...[
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            queryHintText(l10n, hint),
+                            style: small,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
