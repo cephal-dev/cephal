@@ -4,8 +4,9 @@ import 'package:Cephal/components/expendable_fab.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The add button of the home screen (FR-4.5). Phones keep it to the two kinds
-/// of note; the rest is offered on desktop only.
+/// The add button of the home screen (FR-4.5). On phones a tap makes a quick
+/// note at once, and a long press unfolds the two kinds of note; the rest is
+/// offered on desktop only, where a tap unfolds it.
 class CephalFab extends StatelessWidget {
   static bool get onPhone =>
       defaultTargetPlatform == TargetPlatform.android ||
@@ -36,6 +37,7 @@ class CephalFab extends StatelessWidget {
 
     return CephalExpandableFab(
       distance: onPhone ? 80 : 140,
+      onTap: onPhone ? onQuickNote : null,
       children: [
         ActionButton(
           icon: const Icon(Icons.note_add_outlined),

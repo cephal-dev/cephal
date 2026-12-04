@@ -31,6 +31,31 @@ Widget _fab({required Map<String, int> taps}) => MaterialApp(
 
 void main() {
   group('expandable FAB', () {
+    final desktop = TargetPlatformVariant.only(TargetPlatform.linux);
+
+    testWidgets('on a phone a tap is a quick note, a long press unfolds', (
+      tester,
+    ) async {
+      final taps = <String, int>{};
+      await tester.pumpWidget(_fab(taps: taps));
+      final fab = tester.state<CephalExpandableFabState>(
+        find.byType(CephalExpandableFab),
+      );
+
+      await tester.tap(find.byIcon(Icons.create));
+      await tester.pumpAndSettle();
+      expect(taps, {'quick': 1});
+      expect(fab.isOpen, isFalse);
+
+      await tester.longPress(find.byIcon(Icons.create));
+      await tester.pumpAndSettle();
+      expect(fab.isOpen, isTrue);
+      await tester.tap(find.byTooltip('New note'));
+      await tester.pumpAndSettle();
+      expect(taps, {'quick': 1, 'note': 1});
+      expect(fab.isOpen, isFalse);
+    });
+
     testWidgets('folds back after an action is chosen', (tester) async {
       final taps = <String, int>{};
       await tester.pumpWidget(_fab(taps: taps));
@@ -47,7 +72,7 @@ void main() {
 
       expect(taps['quick'], 1);
       expect(fab.isOpen, isFalse);
-    });
+    }, variant: desktop);
 
     testWidgets('every action folds it back, not only the first', (
       tester,
@@ -66,7 +91,7 @@ void main() {
         expect(fab.isOpen, isFalse, reason: tooltip);
       }
       expect(taps, {'note': 1, 'quick': 1});
-    });
+    }, variant: desktop);
   });
 
   group('QuickNoteShortcut', () {
