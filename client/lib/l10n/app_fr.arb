@@ -566,5 +566,6 @@
   "queryErrorOption": "{word} se place hors des parenthèses, des OR et des -.",
   "queryErrorNegatedKind": "{word} ne peut pas être exclu.",
   "queryErrorMixed": "Une requête liste des tâches ou des blocs, pas les deux.",
-  "queryErrorBlockTerm": "is:block a besoin d'un mot, d'une expression ou d'un #tag à chercher."
+  "queryErrorBlockTerm": "is:block a besoin d'un mot, d'une expression ou d'un #tag à chercher.",
+  "addButtonTooltip": "Note rapide · appui long : note dans ce dossier"
 }

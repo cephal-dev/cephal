@@ -1,25 +1,20 @@
 import 'package:Cephal/l10n/app_localizations.dart';
-import 'package:Cephal/components/expendable_fab.dart';
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The add button of the home screen (FR-4.5). On phones a tap makes a quick
-/// note at once, and a long press unfolds the two kinds of note; the rest is
-/// offered on desktop only, where a tap unfolds it.
+/// The add buttons of the home screen (FR-4.5), the same on phones and
+/// desktop:
+/// - a tap on the big one opens a quick note in the Inbox at once (FR-4.8);
+/// - a long press on it, or a right click, a new note in the folder shown;
+/// - the small microphone above it records a voice note at once (FR-9.7).
+///
+/// Nothing else: templates are in the bar's menu, images, PDFs and files are
+/// added inside a note or dropped on the window.
 class CephalFab extends StatelessWidget {
-  static bool get onPhone =>
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
-
   final bool isVisible;
   final VoidCallback onAddNote;
   final VoidCallback onQuickNote;
   final VoidCallback onVoiceNote;
-  final VoidCallback onFromTemplate;
-  final VoidCallback onPickImage;
-  final VoidCallback onPickPdf;
-  final VoidCallback onPickFile;
 
   const CephalFab({
     super.key,
@@ -27,60 +22,45 @@ class CephalFab extends StatelessWidget {
     required this.onAddNote,
     required this.onQuickNote,
     required this.onVoiceNote,
-    required this.onFromTemplate,
-    required this.onPickImage,
-    required this.onPickPdf,
-    required this.onPickFile,
   });
 
   @override
   Widget build(BuildContext context) {
     if (!isVisible) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
 
-    return CephalExpandableFab(
-      distance: onPhone ? 80 : 140,
-      onTap: onPhone ? onQuickNote : null,
+    void noteHere() {
+      Feedback.forLongPress(context);
+      onAddNote();
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        ActionButton(
-          icon: const Icon(Icons.note_add_outlined),
-          onPressed: onAddNote,
-          tooltip: AppLocalizations.of(context).newNote,
-        ),
-        ActionButton(
-          icon: const Icon(Icons.bolt),
-          onPressed: onQuickNote,
-          tooltip: AppLocalizations.of(context).quickNoteInbox,
-        ),
-        ActionButton(
+        FloatingActionButton.small(
           key: const ValueKey('fab-voice'),
-          icon: const Icon(Icons.mic_none),
+          heroTag: 'fab-voice',
+          tooltip: l10n.voiceNote,
           onPressed: onVoiceNote,
-          tooltip: AppLocalizations.of(context).voiceNote,
+          child: const Icon(Icons.mic_none),
         ),
-        if (!onPhone) ...[
-          ActionButton(
-            key: const ValueKey('fab-template'),
-            icon: const Icon(Icons.description_outlined),
-            onPressed: onFromTemplate,
-            tooltip: AppLocalizations.of(context).newFromTemplate,
+        const SizedBox(height: 16),
+        // The hint shows on hover only: a held finger means "a note here".
+        Tooltip(
+          message: l10n.addButtonTooltip,
+          triggerMode: TooltipTriggerMode.manual,
+          child: GestureDetector(
+            onLongPress: noteHere,
+            onSecondaryTap: noteHere,
+            child: FloatingActionButton(
+              key: const ValueKey('fab-add'),
+              heroTag: 'fab-add',
+              onPressed: onQuickNote,
+              child: const Icon(Icons.create),
+            ),
           ),
-          ActionButton(
-            icon: const Icon(Icons.image_outlined),
-            onPressed: onPickImage,
-            tooltip: AppLocalizations.of(context).addImage,
-          ),
-          ActionButton(
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            onPressed: onPickPdf,
-            tooltip: AppLocalizations.of(context).addPdf,
-          ),
-          ActionButton(
-            key: const ValueKey('fab-file'),
-            icon: const Icon(Icons.attach_file),
-            onPressed: onPickFile,
-            tooltip: AppLocalizations.of(context).addFile,
-          ),
-        ],
+        ),
       ],
     );
   }

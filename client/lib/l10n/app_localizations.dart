@@ -3500,6 +3500,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'is:block needs a word, a phrase or a #tag to look for.'**
   String get queryErrorBlockTerm;
+
+  /// No description provided for @addButtonTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick note · hold for a note in this folder'**
+  String get addButtonTooltip;
 }
 
 class _AppLocalizationsDelegate

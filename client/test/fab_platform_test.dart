@@ -1,4 +1,3 @@
-import 'package:Cephal/components/expendable_fab.dart';
 import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
@@ -112,22 +111,41 @@ void main() {
     await db.close();
   });
 
-  testWidgets('a phone offers the kinds of note only', (tester) async {
-    await _open(tester);
+  testWidgets(
+    'two buttons and no menu of actions, on phones and desktop',
+    (tester) async {
+      await _open(tester);
 
-    await tester.longPress(find.byIcon(Icons.create));
+      expect(find.byKey(const ValueKey('fab-add')), findsOneWidget);
+      expect(find.byKey(const ValueKey('fab-voice')), findsOneWidget);
+      await tester.longPress(find.byKey(const ValueKey('fab-add')));
+      await _settle(tester, rounds: 20);
+      expect(find.byTooltip('Add image'), findsNothing);
+      expect(find.byTooltip('New note from a template'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await _close(tester);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets('a long press opens a new note in the folder shown', (
+    tester,
+  ) async {
+    final manager = await _open(tester);
+    tester.view.physicalSize = const Size(480, 844);
     await _settle(tester);
 
+    await tester.longPress(find.byKey(const ValueKey('fab-add')));
+    await _settle(tester, rounds: 20);
+
+    expect(find.byType(Editor), findsOneWidget);
     expect(
-      tester
-          .state<CephalExpandableFabState>(find.byType(CephalExpandableFab))
-          .isOpen,
-      isTrue,
+      tester.widget<Editor>(find.byType(Editor)).node.parentId,
+      manager.currentFolderId,
     );
-    expect(find.byType(ActionButton), findsNWidgets(3));
-    expect(find.byTooltip('New note'), findsOneWidget);
-    expect(find.byTooltip('Quick note (Inbox)'), findsOneWidget);
-    expect(find.byTooltip('Voice note'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _close(tester);
   });
@@ -141,7 +159,7 @@ void main() {
     tester.view.physicalSize = const Size(480, 844);
     await _settle(tester);
 
-    await tester.tap(find.byIcon(Icons.create));
+    await tester.tap(find.byKey(const ValueKey('fab-add')));
     await _settle(tester, rounds: 20);
 
     expect(find.byType(Editor), findsOneWidget);
@@ -168,17 +186,14 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a computer keeps every action in the button', (tester) async {
+  testWidgets('a computer makes a note from a template from the menu too', (
+    tester,
+  ) async {
     await _open(tester);
 
-    await tester.tap(find.byIcon(Icons.create));
-    await _settle(tester);
-
-    expect(find.byType(ActionButton), findsNWidgets(7));
-    await tester.tapAt(const Offset(10, 400));
     await tester.tap(find.byKey(const ValueKey('more-actions')));
     await _settle(tester);
-    expect(find.byKey(const ValueKey('menu-template')), findsNothing);
+    expect(find.byKey(const ValueKey('menu-template')), findsOneWidget);
     await _close(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }
