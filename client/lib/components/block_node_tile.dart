@@ -133,7 +133,11 @@ class BlockNodeTile extends StatelessWidget {
     this.onTogglePin,
     this.onExport,
     this.onOpenBeside,
+    this.onMove,
   });
+
+  /// Moves this tile to another folder (FR-4.3); null hides the button.
+  final Future<void> Function(BlockNode node)? onMove;
 
   /// "Open beside" in the right-click menu of a note (FR-4.12).
   final void Function(BlockNode note)? onOpenBeside;
@@ -200,6 +204,14 @@ class BlockNodeTile extends StatelessWidget {
             color: isPinned ? scheme.primary : null,
             onPressed: () => onTogglePin!(node),
             visible: hovered || isPinned,
+          ),
+        if (onMove != null)
+          button(
+            key: ValueKey('move-${node.id}'),
+            icon: Icons.drive_file_move_outlined,
+            tooltip: l10n.moveTo,
+            onPressed: () => onMove!(node),
+            visible: hovered,
           ),
         if (onExport != null &&
             (node.type == BlockType.note || node.type == BlockType.folder))
@@ -307,10 +319,19 @@ class BlockNodeTile extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // Right of the badge; scaled down on the narrow cards of a
+                  // phone rather than drawn over it.
                   Positioned(
                     top: 6,
+                    left: 56,
                     right: 6,
-                    child: _actions(context, hovered: hovered),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _actions(context, hovered: hovered),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -621,11 +642,27 @@ class BlockNodeTile extends StatelessWidget {
                   child: AnimatedOpacity(
                     opacity: hovered ? 1 : 0,
                     duration: const Duration(milliseconds: 120),
-                    child: IconButton.filledTonal(
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      tooltip: l10n.delete,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => onDelete(node),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (onMove != null)
+                          IconButton.filledTonal(
+                            key: ValueKey('move-${node.id}'),
+                            icon: const Icon(
+                              Icons.drive_file_move_outlined,
+                              size: 18,
+                            ),
+                            tooltip: l10n.moveTo,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => onMove!(node),
+                          ),
+                        IconButton.filledTonal(
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                          tooltip: l10n.delete,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => onDelete(node),
+                        ),
+                      ],
                     ),
                   ),
                 ),

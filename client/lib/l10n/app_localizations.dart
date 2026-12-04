@@ -231,11 +231,17 @@ abstract class AppLocalizations {
   /// **'System language'**
   String get languageSystem;
 
-  /// No description provided for @moveToRoot.
+  /// No description provided for @moveTo.
   ///
   /// In en, this message translates to:
-  /// **'Move to root level'**
-  String get moveToRoot;
+  /// **'Move to…'**
+  String get moveTo;
+
+  /// No description provided for @moveToTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to a folder'**
+  String get moveToTitle;
 
   /// No description provided for @newNote.
   ///

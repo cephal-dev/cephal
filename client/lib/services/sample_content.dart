@@ -220,17 +220,18 @@ class SampleContent {
         BlockType.paragraph,
         t(
           'The folder button creates a folder. Drag a note onto a folder to '
-              'move it in, onto a breadcrumb to move it up, or onto the drop '
-              'zone to send it back to the root. In a folder, swipe right (two '
-              'fingers on a trackpad) to go back up. The + button adds a note, a '
+              'move it in. In a folder, drag it onto a parent folder in the '
+              'path at the top to move it up, or use the "Move to…" button of '
+              'its tile. Swipe right (two fingers on a trackpad) to go back up. '
+              'The + button adds a note, a '
               'quick note, an image or a PDF. What you delete is not lost: it '
               'waits 30 days in the trash (the bin button), from where you '
               'can restore it.',
           'Le bouton dossier crée un dossier. Glisse une note sur un dossier '
-              'pour l\'y ranger, sur le fil d\'Ariane pour la remonter, ou sur '
-              'la zone de dépôt pour la remettre à la racine. Dans un dossier, '
-              'balaie vers la droite (à deux doigts sur le pavé tactile) pour '
-              'remonter. Le bouton + '
+              'pour l\'y ranger. Dans un dossier, glisse-la sur un dossier '
+              'parent du chemin, en haut, pour la remonter, ou utilise le '
+              'bouton « Déplacer vers… » de sa tuile. Balaie vers la droite (à '
+              'deux doigts sur le pavé tactile) pour remonter. Le bouton + '
               'ajoute une note, une note rapide, une image ou un PDF. Ce que tu '
               'supprimes n\'est pas perdu : il attend 30 jours dans la '
               'corbeille (le bouton poubelle), d\'où tu peux le restaurer.',
