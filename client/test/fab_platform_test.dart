@@ -1,4 +1,5 @@
 import 'package:Cephal/components/expendable_fab.dart';
+import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
@@ -114,12 +115,39 @@ void main() {
   testWidgets('a phone offers the two kinds of note only', (tester) async {
     await _open(tester);
 
-    await tester.tap(find.byIcon(Icons.create));
+    await tester.longPress(find.byIcon(Icons.create));
     await _settle(tester);
 
+    expect(
+      tester
+          .state<CephalExpandableFabState>(find.byType(CephalExpandableFab))
+          .isOpen,
+      isTrue,
+    );
     expect(find.byType(ActionButton), findsNWidgets(2));
     expect(find.byTooltip('New note'), findsOneWidget);
     expect(find.byTooltip('Quick note (Inbox)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _close(tester);
+  });
+
+  testWidgets('one tap on a phone opens a quick note, ready to type', (
+    tester,
+  ) async {
+    await _open(tester);
+
+    // Wide enough for the editor's bar, which overflows below about 440 px.
+    tester.view.physicalSize = const Size(480, 844);
+    await _settle(tester);
+
+    await tester.tap(find.byIcon(Icons.create));
+    await _settle(tester, rounds: 20);
+
+    expect(find.byType(Editor), findsOneWidget);
+    final focused = tester
+        .widgetList<EditableText>(find.byType(EditableText))
+        .where((field) => field.focusNode.hasFocus);
+    expect(focused, hasLength(1));
     expect(tester.takeException(), isNull);
     await _close(tester);
   });

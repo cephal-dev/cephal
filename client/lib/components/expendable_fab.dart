@@ -8,7 +8,12 @@ class CephalExpandableFab extends StatefulWidget {
     this.initialOpen,
     required this.distance,
     required this.children,
+    this.onTap,
   });
+
+  /// What a tap on the closed button does; a long press then unfolds the
+  /// actions. Null: a tap unfolds them.
+  final VoidCallback? onTap;
 
   final bool? initialOpen;
   final double distance;
@@ -146,9 +151,18 @@ class CephalExpandableFabState extends State<CephalExpandableFab>
           opacity: _open ? 0.0 : 1.0,
           curve: const Interval(0.25, 1.0, curve: Curves.easeInOut),
           duration: const Duration(milliseconds: 250),
-          child: FloatingActionButton(
-            onPressed: _toggle,
-            child: const Icon(Icons.create),
+          child: GestureDetector(
+            onLongPress:
+                widget.onTap == null
+                    ? null
+                    : () {
+                      Feedback.forLongPress(context);
+                      _toggle();
+                    },
+            child: FloatingActionButton(
+              onPressed: widget.onTap ?? _toggle,
+              child: const Icon(Icons.create),
+            ),
           ),
         ),
       ),
