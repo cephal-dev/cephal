@@ -221,8 +221,8 @@ class SampleContent {
         t(
           'The folder button creates a folder. Drag a note onto a folder to '
               'move it in. In a folder, drag it onto a parent folder in the '
-              'path at the top to move it up, or use the "Move to…" button of '
-              'its tile. Swipe right (two fingers on a trackpad) to go back up. '
+              'path at the top to move it up, or, on a computer, right-click it '
+              'and choose "Move to…". Swipe right (two fingers on a trackpad) to go back up. '
               'On a phone, a tap on the + button opens a quick note, and holding '
               'it also offers a new note; on a computer the button adds a note, '
               'a quick note, an image, a PDF or a file. What you delete is not lost: it '
@@ -230,8 +230,8 @@ class SampleContent {
               'can restore it.',
           'Le bouton dossier crée un dossier. Glisse une note sur un dossier '
               'pour l\'y ranger. Dans un dossier, glisse-la sur un dossier '
-              'parent du chemin, en haut, pour la remonter, ou utilise le '
-              'bouton « Déplacer vers… » de sa tuile. Balaie vers la droite (à '
+              'parent du chemin, en haut, pour la remonter, ou, sur ordinateur, '
+              'fais un clic droit et choisis « Déplacer vers… ». Balaie vers la droite (à '
               'deux doigts sur le pavé tactile) pour remonter. Sur téléphone, un '
               'appui sur le bouton + ouvre une note rapide, et un appui long '
               'propose aussi une nouvelle note ; sur ordinateur, le bouton '

@@ -136,7 +136,8 @@ class BlockNodeTile extends StatelessWidget {
     this.onMove,
   });
 
-  /// Moves this tile to another folder (FR-4.3); null hides the button.
+  /// Moves this tile to another folder (FR-4.3): "Move to…" in its
+  /// right-click menu; null leaves it out.
   final Future<void> Function(BlockNode node)? onMove;
 
   /// "Open beside" in the right-click menu of a note (FR-4.12).
@@ -204,14 +205,6 @@ class BlockNodeTile extends StatelessWidget {
             color: isPinned ? scheme.primary : null,
             onPressed: () => onTogglePin!(node),
             visible: hovered || isPinned,
-          ),
-        if (onMove != null)
-          button(
-            key: ValueKey('move-${node.id}'),
-            icon: Icons.drive_file_move_outlined,
-            tooltip: l10n.moveTo,
-            onPressed: () => onMove!(node),
-            visible: hovered,
           ),
         if (onExport != null &&
             (node.type == BlockType.note || node.type == BlockType.folder))
@@ -404,7 +397,24 @@ class BlockNodeTile extends StatelessWidget {
     bool longPress = false,
     Duration delay = kLongPressTimeout,
   }) {
-    final feedback = _DragFeedback(title: title, icon: icon);
+    // The card follows the pointer with its icon right under it, wherever
+    // the tile was grabbed.
+    final feedback = Transform.translate(
+      offset: const Offset(-_DragFeedback.iconCentre, 0),
+      child: FractionalTranslation(
+        translation: const Offset(0, -0.5),
+        child: _DragFeedback(title: title, icon: icon),
+      ),
+    );
+    // Notes have their own menu, with "Open beside".
+    if (node.type != BlockType.note && onMove != null) {
+      child = OpenBesideMenu(
+        onOpen: () {},
+        onOpenBeside: null,
+        onMove: () => onMove!(node),
+        child: child,
+      );
+    }
     // Under a finger a drag that starts at once would take the scroll of the
     // list and the swipe to the parent folder (FR-4.4): on phones every tile
     // is held first.
@@ -416,6 +426,7 @@ class BlockNodeTile extends StatelessWidget {
         delay: delay,
         data: node,
         feedback: feedback,
+        dragAnchorStrategy: pointerDragAnchorStrategy,
         onDragStarted: () => _setDragging(context, true),
         onDragEnd: (_) => _setDragging(context, false),
         onDraggableCanceled: (_, __) => _setDragging(context, false),
@@ -426,6 +437,7 @@ class BlockNodeTile extends StatelessWidget {
     return Draggable<BlockNode>(
       data: node,
       feedback: feedback,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
       onDragStarted: () => _setDragging(context, true),
       onDragEnd: (_) => _setDragging(context, false),
       onDraggableCanceled: (_, __) => _setDragging(context, false),
@@ -483,6 +495,7 @@ class BlockNodeTile extends StatelessWidget {
     final menu = OpenBesideMenu(
       onOpen: open,
       onOpenBeside: onOpenBeside == null ? null : () => onOpenBeside!(node),
+      onMove: onMove == null ? null : () => onMove!(node),
       child: tile,
     );
     return _draggable(
@@ -645,17 +658,6 @@ class BlockNodeTile extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (onMove != null)
-                          IconButton.filledTonal(
-                            key: ValueKey('move-${node.id}'),
-                            icon: const Icon(
-                              Icons.drive_file_move_outlined,
-                              size: 18,
-                            ),
-                            tooltip: l10n.moveTo,
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => onMove!(node),
-                          ),
                         IconButton.filledTonal(
                           icon: const Icon(Icons.delete_outline, size: 18),
                           tooltip: l10n.delete,
@@ -841,6 +843,12 @@ class _DragFeedback extends StatelessWidget {
 
   const _DragFeedback({required this.title, required this.icon});
 
+  static const _padding = 16.0;
+  static const _iconSize = 18.0;
+
+  /// How far the middle of the icon is from the left edge of the card.
+  static const iconCentre = _padding + _iconSize / 2;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -850,7 +858,7 @@ class _DragFeedback extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: Container(
         constraints: const BoxConstraints(maxWidth: 280),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: _padding, vertical: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: scheme.outlineVariant),
@@ -858,7 +866,7 @@ class _DragFeedback extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+            Icon(icon, size: _iconSize, color: scheme.onSurfaceVariant),
             const SizedBox(width: 10),
             Flexible(
               child: Text(
