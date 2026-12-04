@@ -98,7 +98,7 @@ class SlashCommand {
       (l) => l.slashQueryHint,
       Icons.manage_search,
       BlockType.query,
-      keywords: ['query', 'search', 'filter', 'list', 'requête', 'recherche'],
+      keywords: ['query', 'search', 'filter', 'requête', 'recherche'],
     ),
     SlashCommand(
       (l) => l.slashImage,
