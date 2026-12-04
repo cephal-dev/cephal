@@ -439,7 +439,7 @@ Templates and the trash are left out. Works without the semantic features. [ ]
 - **A card** shows the title (or the task text), the folder and up to three other properties chosen with `show:due,owner`.
 - **On phones**, the columns scroll sideways and a long press drags a card.
 
-[ ]
+[x] *(a board of tasks without `group:` is grouped by state; a board of notes needs one. Property columns are the values in use in the workspace, numbers in their order; tag columns are the child tags one level down. "Overdue" takes no card; a card moved to "Today" is due today, "This week" tomorrow, "Later" in seven days, keeping its time of day. A note moved between tag columns has the tag renamed in its blocks, its title left as it is; a note without the tag gets a paragraph with it at its end. `show:` also takes `due`, `created` and `modified`. Columns are reordered by dragging their header)*
 
 **FR-8.9** **Canvas:** a canvas is an item of the home list, like a note: it has a unique title shared with the notes (FR-2.6), so `[[Canvas]]` links to it. It holds:
 - **Cards:**

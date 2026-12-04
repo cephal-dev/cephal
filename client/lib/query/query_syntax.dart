@@ -35,7 +35,11 @@ enum QueryErrorKind {
   sortNeedsTasks,
   badLimit,
   badView,
-  boardNotYet,
+  badGroup,
+  boardNeedsGroup,
+  boardOfBlocks,
+  groupNeedsTasks,
+  showTooMany,
   optionPlacement,
   negatedKind,
   mixedKinds,
@@ -406,6 +410,61 @@ class StateTerm extends QueryExpr {
 
 enum SortField { title, created, modified, due }
 
+/// How a query's result is shown.
+enum QueryView { list, board }
+
+/// What the columns of a board are (FR-8.8): `group:...`.
+sealed class BoardGroup {
+  const BoardGroup();
+}
+
+/// `group:status`: one column per value of the note property.
+class PropertyGroup extends BoardGroup {
+  const PropertyGroup(this.key);
+  final String key;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PropertyGroup && other.key.toLowerCase() == key.toLowerCase();
+
+  @override
+  int get hashCode => key.toLowerCase().hashCode;
+}
+
+/// `group:state`: "To do" and "Done" (tasks).
+class StateGroup extends BoardGroup {
+  const StateGroup();
+
+  @override
+  bool operator ==(Object other) => other is StateGroup;
+
+  @override
+  int get hashCode => 1;
+}
+
+/// `group:due`: overdue, today, this week, later, no date (tasks).
+class DueGroup extends BoardGroup {
+  const DueGroup();
+
+  @override
+  bool operator ==(Object other) => other is DueGroup;
+
+  @override
+  int get hashCode => 2;
+}
+
+/// `group:#project`: one column per child tag of [tag] (lower case).
+class TagGroup extends BoardGroup {
+  const TagGroup(this.tag);
+  final String tag;
+
+  @override
+  bool operator ==(Object other) => other is TagGroup && other.tag == tag;
+
+  @override
+  int get hashCode => tag.hashCode;
+}
+
 class SortKey {
   const SortKey(this.field, {required this.descending});
   final SortField field;
@@ -430,6 +489,7 @@ class ParsedQuery {
     required this.filter,
     this.sort = const [],
     this.limit,
+    this.view = QueryView.list,
     this.group,
     this.show = const [],
   });
@@ -443,9 +503,18 @@ class ParsedQuery {
   final List<SortKey> sort;
   final int? limit;
 
-  /// `group:` and `show:`, kept for boards (FR-8.8).
-  final String? group;
+  /// `view:board` shows the result as a board (FR-8.8).
+  final QueryView view;
+
+  /// The columns of a board; a board of tasks without `group:` has
+  /// [StateGroup]. Left aside by a list.
+  final BoardGroup? group;
+
+  /// The properties a board's cards show (`show:due,owner`, three at most).
   final List<String> show;
+
+  /// The most properties `show:` takes.
+  static const maxShown = 3;
 
   /// Reads [text]; throws a [QueryException] that says what is wrong.
   static ParsedQuery parse(String text) => _Parser(text).parse();
@@ -502,7 +571,9 @@ class _Parser {
 
   final _sort = <SortKey>[];
   int? _limit;
+  var _view = QueryView.list;
   String? _group;
+  String? _groupTyped;
   final _show = <String>[];
   var _tasks = false;
   var _blocks = false;
@@ -544,14 +615,56 @@ class _Parser {
     if (kind == QueryKind.blocks && !_narrows(filter)) {
       throw const QueryException(QueryError(QueryErrorKind.blockNeedsTerm));
     }
+    final group = _boardGroup(kind);
     return ParsedQuery(
       kind: kind,
       filter: filter,
       sort: List.unmodifiable(_sort),
       limit: _limit,
-      group: _group,
+      view: _view,
+      group: group,
       show: List.unmodifiable(_show),
     );
+  }
+
+  /// The columns of a board, checked against what the query lists; null for
+  /// a list.
+  BoardGroup? _boardGroup(QueryKind kind) {
+    if (_view != QueryView.board) return null;
+    if (kind == QueryKind.blocks) {
+      throw const QueryException(QueryError(QueryErrorKind.boardOfBlocks));
+    }
+    if (_show.length > ParsedQuery.maxShown) {
+      throw QueryException(
+        QueryError(QueryErrorKind.showTooMany, 'show:${_show.join(',')}'),
+      );
+    }
+    final name = _group;
+    final typed = _groupTyped ?? '';
+    if (name == null) {
+      if (kind == QueryKind.tasks) return const StateGroup();
+      throw const QueryException(QueryError(QueryErrorKind.boardNeedsGroup));
+    }
+    final lower = name.toLowerCase();
+    if (lower.startsWith('#')) {
+      final tag = lower.substring(1);
+      if (tag.isEmpty || tag.contains(RegExp(r'[\s#]'))) {
+        throw QueryException(QueryError(QueryErrorKind.badGroup, typed));
+      }
+      return TagGroup(
+        tag.endsWith('/') ? tag.substring(0, tag.length - 1) : tag,
+      );
+    }
+    if (lower == 'state' || lower == 'due') {
+      if (kind != QueryKind.tasks) {
+        throw QueryException(QueryError(QueryErrorKind.groupNeedsTasks, typed));
+      }
+      return lower == 'state' ? const StateGroup() : const DueGroup();
+    }
+    if (_reserved.contains(lower)) {
+      throw QueryException(QueryError(QueryErrorKind.badGroup, typed));
+    }
+    return PropertyGroup(name);
   }
 
   /// Whether every block [e] keeps holds one of its words, phrases or tags:
@@ -747,14 +860,18 @@ class _Parser {
       case 'view':
         switch (value.toLowerCase()) {
           case 'list':
-            break;
+            _view = QueryView.list;
           case 'board':
-            throw QueryException(QueryError(QueryErrorKind.boardNotYet, typed));
+            _view = QueryView.board;
           default:
             throw QueryException(QueryError(QueryErrorKind.badView, typed));
         }
       case 'group':
-        _group = value;
+        if (value.trim().isEmpty) {
+          throw QueryException(QueryError(QueryErrorKind.badGroup, typed));
+        }
+        _group = value.trim();
+        _groupTyped = typed;
       case 'show':
         _show.addAll(
           value.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty),

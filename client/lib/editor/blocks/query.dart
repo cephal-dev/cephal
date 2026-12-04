@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:Cephal/editor/blocks/query_board_view.dart';
 import 'package:Cephal/editor/editor_block.dart';
+import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/query/query_board.dart';
 import 'package:Cephal/query/query_completion.dart';
 import 'package:Cephal/query/query_engine.dart';
 import 'package:Cephal/query/query_syntax.dart';
@@ -33,7 +36,11 @@ String queryErrorText(AppLocalizations l10n, QueryError error) {
     QueryErrorKind.sortNeedsTasks => l10n.queryErrorSortDue,
     QueryErrorKind.badLimit => l10n.queryErrorLimit(word),
     QueryErrorKind.badView => l10n.queryErrorView(word),
-    QueryErrorKind.boardNotYet => l10n.queryErrorBoard,
+    QueryErrorKind.badGroup => l10n.queryErrorGroup(word),
+    QueryErrorKind.boardNeedsGroup => l10n.queryErrorBoardGroup,
+    QueryErrorKind.boardOfBlocks => l10n.queryErrorBoardBlocks,
+    QueryErrorKind.groupNeedsTasks => l10n.queryErrorGroupTasks(word),
+    QueryErrorKind.showTooMany => l10n.queryErrorShow(word),
     QueryErrorKind.optionPlacement => l10n.queryErrorOption(word),
     QueryErrorKind.negatedKind => l10n.queryErrorNegatedKind(word),
     QueryErrorKind.mixedKinds => l10n.queryErrorMixed,
@@ -51,10 +58,16 @@ String queryHintText(AppLocalizations l10n, QueryHint hint) => switch (hint) {
   QueryHint.sort => l10n.queryHintSort,
   QueryHint.limit => l10n.queryHintLimit,
   QueryHint.property => l10n.queryHintProperty,
+  QueryHint.view => l10n.queryHintView,
+  QueryHint.group => l10n.queryHintGroup,
+  QueryHint.show => l10n.queryHintShow,
 };
 
 /// A query block (FR-8.6): the query, typed in [field], and under it the
-/// list it computes. The list is worked out again when the text changes,
+/// list it computes, or with `view:board` its board (FR-8.8, [QueryBoardView]):
+/// a card moved writes the change into its note, with an Undo, and the order
+/// of the columns and cards is kept in the block's property
+/// [BlockPropertyDatabase.keyBoard]. The list is worked out again when the text changes,
 /// and after a save, a sync or a change made elsewhere; it is never stored.
 /// While the query is typed, the word under the caret is completed: tags,
 /// property keys and values, the query's own words ([QueryCompletion]).
@@ -84,6 +97,14 @@ class QueryBlockView extends StatefulWidget {
 
 class _QueryBlockViewState extends State<QueryBlockView> {
   QueryResult? _result;
+  ParsedQuery? _query;
+  Board? _board;
+
+  /// The board's order; [_layoutUnsaved] while the block is not in the
+  /// database yet (written after the next save).
+  BoardLayout _layout = const BoardLayout();
+  var _layoutRead = false;
+  var _layoutUnsaved = false;
   QueryError? _error;
   var _failed = false;
   var _shown = QueryBlockView.page;
@@ -113,9 +134,16 @@ class _QueryBlockViewState extends State<QueryBlockView> {
     _focus.addListener(_complete);
     widget.editorBlock.onViewKey = _onKey;
     _subscriptions.addAll([
-      NoteSavedEvents.stream.listen((_) => _runSoon()),
+      NoteSavedEvents.stream.listen((_) {
+        if (_layoutUnsaved) _saveLayout();
+        _runSoon();
+      }),
       RefactoringEvents.stream.listen((_) => _runSoon()),
-      SyncEvents.stream.listen((_) => _runSoon()),
+      SyncEvents.stream.listen((_) {
+        // Another device may have ordered the board.
+        if (!_layoutUnsaved) _layoutRead = false;
+        _runSoon();
+      }),
       BlockTextEvents.stream.listen((_) => _runSoon()),
     ]);
     // Not from initState itself: the result is set with setState.
@@ -246,6 +274,7 @@ class _QueryBlockViewState extends State<QueryBlockView> {
         _error = error;
         _failed = false;
         _result = null;
+        _board = null;
       });
       return;
     }
@@ -254,9 +283,20 @@ class _QueryBlockViewState extends State<QueryBlockView> {
       final result = await QueryEngine(
         db,
       ).run(query, ownNoteId: widget.editorBlock.hostNoteId);
+      Board? board;
+      if (query.view == QueryView.board) {
+        final boards = QueryBoard(db);
+        if (!_layoutRead) {
+          _layout = await boards.layoutOf(widget.editorBlock.node.id);
+          _layoutRead = true;
+        }
+        board = await boards.build(query, result, layout: _layout);
+      }
       if (!mounted || run != _runs) return;
       setState(() {
         _result = result;
+        _query = query;
+        _board = board;
         _error = null;
         _failed = false;
         if (changed) _shown = QueryBlockView.page;
@@ -273,6 +313,131 @@ class _QueryBlockViewState extends State<QueryBlockView> {
 
   void _open(String noteId, {String? blockId}) =>
       widget.editorBlock.onOpenNote?.call(noteId, blockId: blockId);
+
+  // ---------------------------------------------------------------------------
+  // Board (FR-8.8)
+  // ---------------------------------------------------------------------------
+
+  /// Keeps [_layout], without what is no longer on the board.
+  Future<void> _saveLayout() async {
+    final board = _board;
+    var layout = _layout;
+    if (board != null) {
+      layout = layout.keeping(
+        {for (final c in board.columns) c.id},
+        {
+          for (final c in board.columns)
+            for (final card in c.cards) card.id,
+        },
+      );
+    }
+    try {
+      final db = await BlockDatabase.instance.database;
+      _layoutUnsaved =
+          !await QueryBoard(db).saveLayout(widget.editorBlock.node.id, layout);
+    } catch (e) {
+      debugPrint('The board order was not kept: $e');
+      _layoutUnsaved = true;
+    }
+  }
+
+  /// [board] with [card] taken out of its column and put at [index] of [to].
+  static Board _moved(Board board, BoardCard card, BoardColumn to, int index) {
+    final columns = [
+      for (final c in board.columns)
+        BoardColumn(
+          c.kind,
+          value: c.value,
+          cards: [
+            for (final other in c.cards)
+              if (other.id != card.id) other,
+          ],
+        ),
+    ];
+    final target = columns.firstWhere((c) => c.id == to.id);
+    target.cards.insert(index.clamp(0, target.cards.length), card);
+    return Board(columns);
+  }
+
+  Future<void> _moveCard(
+    BoardCard card,
+    BoardColumn from,
+    BoardColumn to,
+    int index,
+  ) async {
+    final board = _board;
+    final group = _query?.group;
+    if (board == null || group == null) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final before = _layout;
+    final target = board.columns.firstWhere((c) => c.id == to.id);
+    _layout = _layout.withCardAt(card.id, to.id, index, [
+      for (final c in target.cards) c.id,
+    ]);
+    setState(() => _board = _moved(board, card, to, index));
+    await _saveLayout();
+    if (from.id == to.id) return;
+
+    Future<void> Function() undo;
+    try {
+      // Open editors write what they hold first: the change goes over it.
+      await OpenEditors.saveAll();
+      final db = await BlockDatabase.instance.database;
+      undo = await QueryBoard(db).move(group, card, from, to);
+    } catch (e) {
+      debugPrint('The card was not moved: $e');
+      _layout = before;
+      await _saveLayout();
+      await _run();
+      messenger?.showSnackBar(SnackBar(content: Text(l10n.boardMoveFailed)));
+      return;
+    }
+    await _run();
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.boardMoved(boardColumnLabel(l10n, group, to))),
+          duration: const Duration(seconds: 8),
+          // With an action a bar would stay until dismissed.
+          persist: false,
+          action: SnackBarAction(
+            key: const ValueKey('board-undo'),
+            label: l10n.boardUndo,
+            onPressed: () async {
+              try {
+                await OpenEditors.saveAll();
+                await undo();
+                _layout = before;
+                await _saveLayout();
+                messenger.showSnackBar(
+                  SnackBar(content: Text(l10n.boardUndone)),
+                );
+              } catch (e) {
+                debugPrint('The move was not undone: $e');
+              }
+              if (mounted) await _run();
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _moveColumn(BoardColumn column, int index) async {
+    final board = _board;
+    if (board == null) return;
+    final order = [for (final c in board.columns) c.id];
+    _layout = _layout.withColumnAt(column.id, index, order);
+    setState(() => _board = Board(Board.arrange(board.columns, _layout)));
+    await _saveLayout();
+  }
+
+  void _openHit(QueryHit hit) => switch (hit) {
+    TaskHit(:final noteId, :final blockId) ||
+    BlockHit(:final noteId, :final blockId) => _open(noteId, blockId: blockId),
+    _ => _open(hit.noteId),
+  };
 
   Future<void> _tick(TaskHit hit, bool done) async {
     await TaskService.instance.setDone(hit.blockId, done);
@@ -319,8 +484,17 @@ class _QueryBlockViewState extends State<QueryBlockView> {
             style: small,
           ),
           const SizedBox(height: 4),
-          for (final hit in hits) _hitTile(context, hit),
-          if (more > 0)
+          if (_board case final board?)
+            QueryBoardView(
+              board: board,
+              group: _query?.group ?? const StateGroup(),
+              onMoveCard: _moveCard,
+              onMoveColumn: _moveColumn,
+              onOpen: _openHit,
+            )
+          else
+            for (final hit in hits) _hitTile(context, hit),
+          if (more > 0 && _board == null)
             TextButton(
               key: const ValueKey('query-more'),
               onPressed: () => setState(() => _shown += QueryBlockView.page),

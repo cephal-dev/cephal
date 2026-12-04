@@ -152,7 +152,19 @@ class QuerySuggestion {
 }
 
 /// The help shown beside a suggested word.
-enum QueryHint { kind, due, folder, created, modified, sort, limit, property }
+enum QueryHint {
+  kind,
+  due,
+  folder,
+  created,
+  modified,
+  sort,
+  limit,
+  property,
+  view,
+  group,
+  show,
+}
 
 /// Where the suggestions come from: the workspace, or a fake in tests.
 abstract class CompletionSource {
@@ -225,15 +237,13 @@ class QueryCompletion {
     'modified': QueryHint.modified,
     'sort': QueryHint.sort,
     'limit': QueryHint.limit,
+    'view': QueryHint.view,
+    'group': QueryHint.group,
+    'show': QueryHint.show,
   };
 
-  /// Words that are no property keys (boards' words included).
-  static const _reserved = {
-    ...words,
-    'view': null,
-    'group': null,
-    'show': null,
-  };
+  /// Words that are no property keys.
+  static const _reserved = words;
 
   static const _is = ['task', 'open', 'done', 'block'];
   static const _due = ['today', 'week', 'overdue', 'none'];
@@ -274,16 +284,13 @@ class QueryCompletion {
             hint: value,
             finished: false,
           ),
-      for (final key in await source.keys())
-        if (key.toLowerCase().startsWith(wanted) &&
-            !_reserved.containsKey(key.toLowerCase()) &&
-            !key.contains(RegExp(r'[\s#:"()]')))
-          QuerySuggestion(
-            label: '$key:',
-            insert: '$key:',
-            hint: QueryHint.property,
-            finished: false,
-          ),
+      for (final key in await _keys(wanted))
+        QuerySuggestion(
+          label: '$key:',
+          insert: '$key:',
+          hint: QueryHint.property,
+          finished: false,
+        ),
     ];
   }
 
@@ -321,7 +328,39 @@ class QueryCompletion {
           final bStarts = b.label.toLowerCase().startsWith(wanted);
           return aStarts == bStarts ? 0 : (aStarts ? -1 : 1);
         });
-      case 'limit' || 'view' || 'group' || 'show':
+      case 'view':
+        return fixed(const ['list', 'board']);
+      case 'group':
+        // A tag's children, the tasks' columns, or a property.
+        if (typed.startsWith('#')) {
+          return [
+            for (final tag in await source.tags(wanted.substring(1)))
+              QuerySuggestion(label: '#$tag', insert: '$key:#$tag'),
+          ];
+        }
+        return [
+          ...fixed(const ['state', 'due']),
+          for (final k in await _keys(wanted))
+            QuerySuggestion(label: k, insert: '$key:$k'),
+        ];
+      case 'show':
+        // The last of a list: `show:due,ow`.
+        final comma = typed.lastIndexOf(',');
+        final done = typed.substring(0, comma + 1);
+        final last = wanted.substring(comma + 1);
+        final chosen = {
+          for (final s in done.toLowerCase().split(','))
+            if (s.isNotEmpty) s,
+        };
+        return [
+          for (final k in [
+            ...['due', 'created', 'modified'].where((w) => w.startsWith(last)),
+            ...await _keys(last),
+          ])
+            if (!chosen.contains(k.toLowerCase()))
+              QuerySuggestion(label: k, insert: '$key:$done$k'),
+        ];
+      case 'limit':
         return const [];
     }
     final existing = await source.existingKey(key);
@@ -331,6 +370,15 @@ class QueryCompletion {
         QuerySuggestion(label: v, insert: '$key:${_quoted(v)}'),
     ];
   }
+
+  /// The property keys starting with [wanted] that a query can name.
+  Future<List<String>> _keys(String wanted) async => [
+    for (final key in await source.keys())
+      if (key.toLowerCase().startsWith(wanted) &&
+          !_reserved.containsKey(key.toLowerCase()) &&
+          !key.contains(RegExp(r'[\s#:"(),]')))
+        key,
+  ];
 
   static String _quoted(String value) =>
       value.contains(RegExp(r'[\s()]')) ? '"$value"' : value;

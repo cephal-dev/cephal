@@ -224,7 +224,7 @@ void main() {
       expect(_error('sort:due')!.kind, QueryErrorKind.sortNeedsTasks);
       expect(_error('limit:0')!.kind, QueryErrorKind.badLimit);
       expect(_error('view:table')!.kind, QueryErrorKind.badView);
-      expect(_error('view:board')!.kind, QueryErrorKind.boardNotYet);
+      expect(_error('view:board')!.kind, QueryErrorKind.boardNeedsGroup);
       expect(_error('(#a sort:title)')!.kind, QueryErrorKind.optionPlacement);
       expect(_error('-sort:title')!.kind, QueryErrorKind.optionPlacement);
       expect(_error('#a OR limit:3')!.kind, QueryErrorKind.optionPlacement);

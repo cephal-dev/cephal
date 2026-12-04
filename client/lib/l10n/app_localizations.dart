@@ -3471,11 +3471,35 @@ abstract class AppLocalizations {
   /// **'{word}: use view:list or view:board.'**
   String queryErrorView(String word);
 
-  /// No description provided for @queryErrorBoard.
+  /// No description provided for @queryErrorGroup.
   ///
   /// In en, this message translates to:
-  /// **'Boards are not available yet: the query is shown as a list.'**
-  String get queryErrorBoard;
+  /// **'{word}: group by a property (group:status), group:#tag, or for tasks group:state or group:due.'**
+  String queryErrorGroup(String word);
+
+  /// No description provided for @queryErrorBoardGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'A board of notes needs its columns: add group:status (a property) or group:#tag.'**
+  String get queryErrorBoardGroup;
+
+  /// No description provided for @queryErrorBoardBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'A board shows notes or tasks, not blocks.'**
+  String get queryErrorBoardBlocks;
+
+  /// No description provided for @queryErrorGroupTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{word} groups tasks: add is:task.'**
+  String queryErrorGroupTasks(String word);
+
+  /// No description provided for @queryErrorShow.
+  ///
+  /// In en, this message translates to:
+  /// **'{word}: a card shows three properties at most.'**
+  String queryErrorShow(String word);
 
   /// No description provided for @queryErrorOption.
   ///
@@ -3554,6 +3578,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'property'**
   String get queryHintProperty;
+
+  /// No description provided for @queryHintView.
+  ///
+  /// In en, this message translates to:
+  /// **'list or board'**
+  String get queryHintView;
+
+  /// No description provided for @queryHintGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'the columns of a board'**
+  String get queryHintGroup;
+
+  /// No description provided for @queryHintShow.
+  ///
+  /// In en, this message translates to:
+  /// **'what the cards of a board show'**
+  String get queryHintShow;
+
+  /// No description provided for @boardNoValue.
+  ///
+  /// In en, this message translates to:
+  /// **'No value'**
+  String get boardNoValue;
+
+  /// No description provided for @boardNoTag.
+  ///
+  /// In en, this message translates to:
+  /// **'No tag'**
+  String get boardNoTag;
+
+  /// No description provided for @boardToDo.
+  ///
+  /// In en, this message translates to:
+  /// **'To do'**
+  String get boardToDo;
+
+  /// No description provided for @boardDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get boardDone;
+
+  /// No description provided for @boardOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get boardOverdue;
+
+  /// No description provided for @boardToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get boardToday;
+
+  /// No description provided for @boardThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get boardThisWeek;
+
+  /// No description provided for @boardLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get boardLater;
+
+  /// No description provided for @boardNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'No date'**
+  String get boardNoDate;
+
+  /// No description provided for @boardMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to {column}'**
+  String boardMoved(String column);
+
+  /// No description provided for @boardMoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The card could not be moved.'**
+  String get boardMoveFailed;
+
+  /// No description provided for @boardUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get boardUndo;
+
+  /// No description provided for @boardUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Move undone'**
+  String get boardUndone;
+
+  /// No description provided for @boardEmptyColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop a card here'**
+  String get boardEmptyColumn;
+
+  /// No description provided for @boardMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more'**
+  String boardMore(int count);
 }
 
 class _AppLocalizationsDelegate

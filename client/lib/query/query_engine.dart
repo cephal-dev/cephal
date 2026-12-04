@@ -416,7 +416,7 @@ class QueryEngine {
   /// The blocks that carry [tag] (or a nested tag), and the blocks nested
   /// under them: a tag on a block holds for what is under it, and a tag on
   /// a note's title for the whole note.
-  Future<Set<String>> _tagBlocks(String tag) async {
+  Future<Set<String>> tagBlocks(String tag) async {
     final like = '${_escapeLike(tag)}/%';
     final rows = await db.rawQuery(
       '''
@@ -536,7 +536,7 @@ class _Run {
         _tags[tag] =
             _byNote
                 ? await TagDatabase.noteIdsForTags(engine.db, [tag])
-                : await engine._tagBlocks(tag);
+                : await engine.tagBlocks(tag);
       case PropertyTerm(:final key, :final test):
         _properties[e] = await engine._propertyNotes(key, test);
       case InTerm(:final folder):

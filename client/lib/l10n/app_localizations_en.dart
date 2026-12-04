@@ -2129,8 +2129,27 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get queryErrorBoard =>
-      'Boards are not available yet: the query is shown as a list.';
+  String queryErrorGroup(String word) {
+    return '$word: group by a property (group:status), group:#tag, or for tasks group:state or group:due.';
+  }
+
+  @override
+  String get queryErrorBoardGroup =>
+      'A board of notes needs its columns: add group:status (a property) or group:#tag.';
+
+  @override
+  String get queryErrorBoardBlocks =>
+      'A board shows notes or tasks, not blocks.';
+
+  @override
+  String queryErrorGroupTasks(String word) {
+    return '$word groups tasks: add is:task.';
+  }
+
+  @override
+  String queryErrorShow(String word) {
+    return '$word: a card shows three properties at most.';
+  }
 
   @override
   String queryErrorOption(String word) {
@@ -2175,4 +2194,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queryHintProperty => 'property';
+
+  @override
+  String get queryHintView => 'list or board';
+
+  @override
+  String get queryHintGroup => 'the columns of a board';
+
+  @override
+  String get queryHintShow => 'what the cards of a board show';
+
+  @override
+  String get boardNoValue => 'No value';
+
+  @override
+  String get boardNoTag => 'No tag';
+
+  @override
+  String get boardToDo => 'To do';
+
+  @override
+  String get boardDone => 'Done';
+
+  @override
+  String get boardOverdue => 'Overdue';
+
+  @override
+  String get boardToday => 'Today';
+
+  @override
+  String get boardThisWeek => 'This week';
+
+  @override
+  String get boardLater => 'Later';
+
+  @override
+  String get boardNoDate => 'No date';
+
+  @override
+  String boardMoved(String column) {
+    return 'Moved to $column';
+  }
+
+  @override
+  String get boardMoveFailed => 'The card could not be moved.';
+
+  @override
+  String get boardUndo => 'Undo';
+
+  @override
+  String get boardUndone => 'Move undone';
+
+  @override
+  String get boardEmptyColumn => 'Drop a card here';
+
+  @override
+  String boardMore(int count) {
+    return '$count more';
+  }
 }
