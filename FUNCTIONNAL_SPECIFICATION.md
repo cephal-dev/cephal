@@ -499,7 +499,7 @@ Storage, sync and export:
 
 **FR-9.6** PDF annotation (highlights linked to blocks). [ ] **Later**
 
-**FR-9.7** Audio notes and transcription. [ ] **Later**
+**FR-9.7** **Voice notes** (mobile and desktop; decided on 2026-12-04): recording a voice note creates a note that keeps **both** the audio and its transcript. The audio is a new **audio block**, showing only a sound wave and a play / pause button; the transcript follows below it as ordinary text blocks, edited and searched like those of any note. Transcription runs **locally on the device**: neither the audio nor the text is sent to an online service. [ ] **Later**
 
 **FR-9.8** **Web page capture** (as the old Evernote web clipper did): for a link pasted or shared, keep the page's **readable text** (article extraction) in a note, indexed by search and usable offline, and optionally archive the **whole page** (HTML and images) as an attachment. In v1 a link stays a **web bookmark with a preview** (FR-3.12). [ ] **Later**
 
