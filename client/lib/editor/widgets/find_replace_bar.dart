@@ -172,6 +172,8 @@ class FindReplaceBarState extends State<FindReplaceBar> {
         SnackBar(
           content: Text(l10n.replacedCount(count)),
           duration: const Duration(seconds: 10),
+          // With an action a bar would stay until dismissed, hours later.
+          persist: false,
           action: SnackBarAction(
             label: l10n.refactorUndo,
             onPressed: () {
