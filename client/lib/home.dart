@@ -9,6 +9,7 @@ import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/block_list_view.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/fab.dart';
+import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/components/move_dialog.dart';
 import 'package:Cephal/components/folder_creation_dialog.dart';
 import 'package:Cephal/components/home_app_bar.dart';
@@ -266,6 +267,15 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _quickNote() => navigationService.quickNote(context);
+
+  /// Records a voice note into the Inbox and opens it (FR-9.7).
+  Future<void> _voiceNote() async {
+    final id = await VoiceNoteSheet.record(context);
+    if (id == null || !mounted) return;
+    await stateManager.refreshCurrentView();
+    if (!mounted) return;
+    await navigationService.openNoteById(context, id);
+  }
 
   /// Ctrl/Cmd+D: the note of today (FR-4.11), only from the home screen's
   /// route so that a dialog or an open note keeps the key.
@@ -559,6 +569,7 @@ class _HomePageState extends State<HomePage> {
                     stateManager.nodes.length,
                   ),
               onQuickNote: _quickNote,
+              onVoiceNote: _voiceNote,
               onFromTemplate: _newFromTemplate,
               onPickImage: () async {
                 final path = await mediaPickerService.pickImage();

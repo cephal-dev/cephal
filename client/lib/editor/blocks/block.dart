@@ -1,3 +1,4 @@
+import 'package:Cephal/editor/blocks/audio.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/blocks/bookmark.dart';
 import 'package:Cephal/editor/blocks/document.dart';
@@ -153,6 +154,17 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
 
   if (editorBlock.node.type == BlockType.file) {
     return buildFile(editorBlock, context);
+  }
+
+  if (editorBlock.node.type == BlockType.audio) {
+    return _withRemoveButton(
+      editorBlock,
+      AudioCard(
+        key: ValueKey('audio-${editorBlock.node.id}'),
+        reference: editorBlock.node.blockContent.content ?? '',
+      ),
+      context,
+    );
   }
 
   if (editorBlock.node.type == BlockType.image) {

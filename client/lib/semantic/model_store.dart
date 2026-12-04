@@ -19,7 +19,16 @@ class ModelFile {
 /// features on and agrees to the download. It is the only network use of
 /// those features, and nothing is sent: the files are only read.
 class ModelStore {
-  ModelStore(this.baseDir);
+  ModelStore(this.baseDir, {this.name = modelName, this.modelFiles = files});
+
+  /// The folder of the model under `models/`.
+  final String name;
+
+  /// The files of the model, pinned by their checksum.
+  final List<ModelFile> modelFiles;
+
+  /// The size of this model's download.
+  int get totalBytes => modelFiles.fold(0, (sum, f) => sum + f.bytes);
 
   /// Folder that holds `models/` (next to the database).
   final String baseDir;
@@ -51,11 +60,11 @@ class ModelStore {
 
   static const host = 'huggingface.co';
 
-  String get directory => p.join(baseDir, 'models', modelName);
+  String get directory => p.join(baseDir, 'models', name);
 
   /// Whether every file is there with its expected size.
   Future<bool> isInstalled() async {
-    for (final f in files) {
+    for (final f in modelFiles) {
       final file = File(p.join(directory, f.name));
       if (!await file.exists() || await file.length() != f.bytes) return false;
     }
@@ -63,7 +72,7 @@ class ModelStore {
   }
 
   /// Fetches the files that are missing. [onProgress] gets the bytes received
-  /// so far out of [downloadBytes]. A file is written to a `.partial` file and
+  /// so far out of [totalBytes]. A file is written to a `.partial` file and
   /// only takes its name once its checksum matches. Throws [ModelDownloadException].
   Future<void> download({
     void Function(int received, int total)? onProgress,
@@ -73,11 +82,11 @@ class ModelStore {
     await Directory(directory).create(recursive: true);
     var done = 0;
     try {
-      for (final f in files) {
+      for (final f in modelFiles) {
         final target = File(p.join(directory, f.name));
         if (await target.exists() && await target.length() == f.bytes) {
           done += f.bytes;
-          onProgress?.call(done, downloadBytes);
+          onProgress?.call(done, totalBytes);
           continue;
         }
         final partial = File('${target.path}.partial');
@@ -99,7 +108,7 @@ class ModelStore {
             }
             sink.add(chunk);
             hasher.add(chunk);
-            onProgress?.call(done + received, downloadBytes);
+            onProgress?.call(done + received, totalBytes);
           }
         } finally {
           await sink.close();

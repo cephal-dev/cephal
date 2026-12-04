@@ -3254,6 +3254,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This device and this one run different versions of Cephal: update both to sync'**
   String get syncUpdateNeeded;
+
+  /// No description provided for @voiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note'**
+  String get voiceNote;
+
+  /// No description provided for @voiceNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note {when}'**
+  String voiceNoteTitle(String when);
+
+  /// No description provided for @voiceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get voiceStop;
+
+  /// No description provided for @voiceClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get voiceClose;
+
+  /// No description provided for @voiceNoMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal may not use the microphone. Allow it in the system settings.'**
+  String get voiceNoMicrophone;
+
+  /// No description provided for @voiceRecordingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording could not start.'**
+  String get voiceRecordingFailed;
+
+  /// No description provided for @voiceSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The voice note could not be saved.'**
+  String get voiceSaveFailed;
+
+  /// No description provided for @voiceDownloadAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'To write out what you said, Cephal needs a speech model of {mb} MB, downloaded once from huggingface.co. The recording and its text stay on this device.'**
+  String voiceDownloadAsk(String mb);
+
+  /// No description provided for @voiceDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get voiceDownload;
+
+  /// No description provided for @voiceWithoutText.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the recording only'**
+  String get voiceWithoutText;
+
+  /// No description provided for @voiceDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the speech model…'**
+  String get voiceDownloading;
+
+  /// No description provided for @voiceDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The download failed. Check the connection and try again.'**
+  String get voiceDownloadFailed;
+
+  /// No description provided for @voiceTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing out what you said…'**
+  String get voiceTranscribing;
+
+  /// No description provided for @audioPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get audioPlay;
+
+  /// No description provided for @audioPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get audioPause;
+
+  /// No description provided for @audioMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording is missing on this device.'**
+  String get audioMissing;
 }
 
 class _AppLocalizationsDelegate

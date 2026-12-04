@@ -450,6 +450,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     BlockType.image ||
     BlockType.document ||
     BlockType.file ||
+    BlockType.audio ||
     BlockType.webbookmark ||
     BlockType.note ||
     BlockType.folder => false,

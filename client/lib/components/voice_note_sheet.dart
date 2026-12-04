@@ -1,0 +1,350 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/semantic/model_store.dart';
+import 'package:Cephal/voice/transcriber.dart';
+import 'package:Cephal/voice/transcript.dart';
+import 'package:Cephal/voice/voice_note_service.dart';
+import 'package:Cephal/voice/voice_recorder.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+enum _Step { starting, recording, askDownload, downloading, transcribing }
+
+/// Records a voice note (FR-9.7): the recording, then its transcript made on
+/// the device, then a note in the Inbox holding both. The first time, the
+/// speech model is downloaded once the user agrees; without it, the note
+/// keeps the recording alone.
+class VoiceNoteSheet extends StatefulWidget {
+  const VoiceNoteSheet({super.key, this.parentId});
+
+  /// Where the note goes; the Inbox when null.
+  final String? parentId;
+
+  /// Shows the recorder; returns the id of the note made, null when the user
+  /// called it off or the microphone is refused.
+  static Future<String?> record(BuildContext context, {String? parentId}) =>
+      showModalBottomSheet<String>(
+        context: context,
+        isDismissible: false,
+        enableDrag: false,
+        showDragHandle: true,
+        builder: (_) => VoiceNoteSheet(parentId: parentId),
+      );
+
+  @override
+  State<VoiceNoteSheet> createState() => VoiceNoteSheetState();
+}
+
+class VoiceNoteSheetState extends State<VoiceNoteSheet> {
+  final VoiceRecorder _recorder = VoiceRecorder.create();
+  _Step _step = _Step.starting;
+  String? _path;
+  StreamSubscription<double>? _levels;
+  final List<double> _wave = [];
+  final _clock = Stopwatch();
+  Timer? _tick;
+  double _progress = 0;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the first frame: the strings are read from the context.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _levels?.cancel();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    final l10n = AppLocalizations.of(context);
+    if (!await _recorder.hasPermission()) {
+      if (!mounted) return;
+      setState(() => _error = l10n.voiceNoMicrophone);
+      return;
+    }
+    final dir = await Directory.systemTemp.createTemp('cephal-recording-');
+    final path =
+        _path = p.join(
+          dir.path,
+          'voice-${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.wav',
+        );
+    try {
+      final levels = await _recorder.start(path);
+      if (!mounted) return;
+      _levels = levels.listen((level) {
+        if (!mounted) return;
+        setState(() {
+          _wave.add(level);
+          if (_wave.length > 60) _wave.removeAt(0);
+        });
+      });
+      _clock.start();
+      _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
+        if (mounted) setState(() {});
+      });
+      setState(() => _step = _Step.recording);
+    } catch (e) {
+      debugPrint('Recording failed: $e');
+      if (mounted) setState(() => _error = l10n.voiceRecordingFailed);
+    }
+  }
+
+  Future<void> _cancel() async {
+    _tick?.cancel();
+    if (_step == _Step.recording) await _recorder.cancel();
+    await _deleteRecording();
+    if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _deleteRecording() async {
+    final path = _path;
+    if (path == null) return;
+    try {
+      await Directory(p.dirname(path)).delete(recursive: true);
+    } catch (_) {}
+  }
+
+  Future<void> _stop() async {
+    _tick?.cancel();
+    _clock.stop();
+    await _recorder.stop();
+    await _levels?.cancel();
+    if (!mounted) return;
+    final transcriber = Transcriber.current;
+    if (await transcriber.isReady()) return _transcribe();
+    if (mounted) setState(() => _step = _Step.askDownload);
+  }
+
+  Future<void> _download() async {
+    setState(() {
+      _step = _Step.downloading;
+      _progress = 0;
+      _error = null;
+    });
+    try {
+      await Transcriber.current.download(
+        onProgress: (received, total) {
+          if (mounted) setState(() => _progress = received / total);
+        },
+      );
+    } on ModelDownloadException catch (e) {
+      debugPrint('Speech model download failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _step = _Step.askDownload;
+        _error = AppLocalizations.of(context).voiceDownloadFailed;
+      });
+      return;
+    }
+    await _transcribe();
+  }
+
+  Future<void> _transcribe() async {
+    setState(() {
+      _step = _Step.transcribing;
+      _progress = 0;
+    });
+    var paragraphs = <String>[];
+    try {
+      final segments = await Transcriber.current.transcribe(
+        _path!,
+        onProgress: (percent) {
+          if (mounted) setState(() => _progress = percent / 100);
+        },
+      );
+      paragraphs = Transcript.paragraphs(segments);
+    } catch (e) {
+      // The recording is kept: the note is made without its text.
+      debugPrint('Transcription failed: $e');
+    }
+    await _save(paragraphs);
+  }
+
+  Future<void> _save(List<String> paragraphs) async {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    final now = DateTime.now();
+    final title = l10n.voiceNoteTitle(
+      '${DateFormat.yMMMd(locale).format(now)} ${DateFormat.Hm(locale).format(now)}',
+    );
+    try {
+      final id = await VoiceNoteService.create(
+        wavPath: _path!,
+        title: title,
+        paragraphs: paragraphs,
+        parentId: widget.parentId,
+      );
+      await _deleteRecording();
+      if (mounted) Navigator.pop(context, id);
+    } catch (e) {
+      debugPrint('Saving the voice note failed: $e');
+      if (mounted) setState(() => _error = l10n.voiceSaveFailed);
+    }
+  }
+
+  static String _time(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    final Widget body;
+    final List<Widget> actions;
+    if (_error != null && _step != _Step.askDownload) {
+      body = Text(_error!, textAlign: TextAlign.center);
+      actions = [TextButton(onPressed: _cancel, child: Text(l10n.voiceClose))];
+    } else {
+      switch (_step) {
+        case _Step.starting:
+          body = const SizedBox(
+            height: 72,
+            child: Center(child: CircularProgressIndicator()),
+          );
+          actions = [TextButton(onPressed: _cancel, child: Text(l10n.cancel))];
+        case _Step.recording:
+          body = Column(
+            children: [
+              Text(
+                _time(_clock.elapsed),
+                key: const ValueKey('voice-time'),
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 48,
+                child: CustomPaint(
+                  size: const Size(double.infinity, 48),
+                  painter: _LivePainter(List.of(_wave), scheme.primary),
+                ),
+              ),
+            ],
+          );
+          actions = [
+            TextButton(onPressed: _cancel, child: Text(l10n.cancel)),
+            FilledButton.icon(
+              key: const ValueKey('voice-stop'),
+              onPressed: _stop,
+              icon: const Icon(Icons.stop),
+              label: Text(l10n.voiceStop),
+            ),
+          ];
+        case _Step.askDownload:
+          body = Column(
+            children: [
+              Text(
+                l10n.voiceDownloadAsk(
+                  (Transcriber.current.downloadBytes / 1000000).toStringAsFixed(
+                    0,
+                  ),
+                ),
+                textAlign: TextAlign.center,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(_error!, style: TextStyle(color: scheme.error)),
+              ],
+            ],
+          );
+          actions = [
+            TextButton(
+              key: const ValueKey('voice-skip'),
+              onPressed: () => _save(const []),
+              child: Text(l10n.voiceWithoutText),
+            ),
+            FilledButton(
+              key: const ValueKey('voice-download'),
+              onPressed: _download,
+              child: Text(l10n.voiceDownload),
+            ),
+          ];
+        case _Step.downloading || _Step.transcribing:
+          body = Column(
+            children: [
+              Text(
+                _step == _Step.downloading
+                    ? l10n.voiceDownloading
+                    : l10n.voiceTranscribing,
+              ),
+              const SizedBox(height: 16),
+              LinearProgressIndicator(value: _progress == 0 ? null : _progress),
+            ],
+          );
+          actions = const [];
+      }
+    }
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.mic, color: scheme.primary),
+                const SizedBox(width: 10),
+                Text(l10n.voiceNote, style: theme.textTheme.titleMedium),
+              ],
+            ),
+            const SizedBox(height: 20),
+            body,
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              spacing: 8,
+              children: actions,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The level of the voice in the last seconds, newest at the right.
+class _LivePainter extends CustomPainter {
+  _LivePainter(this.levels, this.color);
+
+  final List<double> levels;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const bars = 60;
+    final step = size.width / bars;
+    final paint =
+        Paint()
+          ..color = color
+          ..strokeWidth = (step * 0.6).clamp(1.5, 4.0)
+          ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < bars; i++) {
+      final at = levels.length - bars + i;
+      final level = at < 0 ? 0.0 : levels[at];
+      final h = (level * size.height).clamp(paint.strokeWidth, size.height);
+      final x = step * (i + 0.5);
+      canvas.drawLine(
+        Offset(x, (size.height - h) / 2),
+        Offset(x, (size.height + h) / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LivePainter old) => true;
+}

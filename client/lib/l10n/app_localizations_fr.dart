@@ -1994,4 +1994,58 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get syncUpdateNeeded =>
       'Cet appareil et celui-ci n\'ont pas la même version de Cephal : mets les deux à jour pour synchroniser';
+
+  @override
+  String get voiceNote => 'Note vocale';
+
+  @override
+  String voiceNoteTitle(String when) {
+    return 'Note vocale $when';
+  }
+
+  @override
+  String get voiceStop => 'Arrêter';
+
+  @override
+  String get voiceClose => 'Fermer';
+
+  @override
+  String get voiceNoMicrophone =>
+      'Cephal n\'a pas accès au micro. Autorise-le dans les réglages du système.';
+
+  @override
+  String get voiceRecordingFailed => 'L\'enregistrement n\'a pas pu démarrer.';
+
+  @override
+  String get voiceSaveFailed => 'La note vocale n\'a pas pu être enregistrée.';
+
+  @override
+  String voiceDownloadAsk(String mb) {
+    return 'Pour écrire ce que tu as dit, Cephal a besoin d\'un modèle de parole de $mb Mo, téléchargé une fois depuis huggingface.co. L\'enregistrement et son texte restent sur cet appareil.';
+  }
+
+  @override
+  String get voiceDownload => 'Télécharger';
+
+  @override
+  String get voiceWithoutText => 'Garder seulement l\'audio';
+
+  @override
+  String get voiceDownloading => 'Téléchargement du modèle de parole…';
+
+  @override
+  String get voiceDownloadFailed =>
+      'Le téléchargement a échoué. Vérifie la connexion et réessaie.';
+
+  @override
+  String get voiceTranscribing => 'Écriture de ce que tu as dit…';
+
+  @override
+  String get audioPlay => 'Lire';
+
+  @override
+  String get audioPause => 'Pause';
+
+  @override
+  String get audioMissing => 'L\'enregistrement manque sur cet appareil.';
 }
