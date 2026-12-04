@@ -397,7 +397,16 @@ class HomeStateManager with ChangeNotifier {
     await refreshCurrentView();
   }
 
+  /// Moves [node] under [parentId] (null for the root). A folder is never
+  /// moved into itself or one of its own sub-folders.
   Future<void> moveNodeToParent(BlockNode node, String? parentId) async {
+    setDragging(false);
+    var ancestor = parentId;
+    while (ancestor != null) {
+      if (ancestor == node.id) return;
+      ancestor =
+          (await BlockDatabase.instance.getBlockById(ancestor))?.parentId;
+    }
     await BlockDatabase.instance.updateBlockParent(node.id, parentId);
     await refreshCurrentView();
   }

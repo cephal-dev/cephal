@@ -235,7 +235,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.2** Folders expand in place and nest recursively. [x]
 
-**FR-4.3** Notes and folders can be dragged into a folder, onto a breadcrumb item, or back to the root. [x]
+**FR-4.3** Notes and folders can be dragged into a folder, or onto a breadcrumb item to move them up, to a parent folder or the root. While something is dragged inside a folder, the top bar gives its width to the breadcrumb so that the parent folders show as drop targets, on phones too. Every tile also has a **Move to…** button that lists the folders, for a move without dragging. A folder cannot be moved into itself or its sub-folders. [x]
 
 **FR-4.4** Breadcrumbs show the current folder path and each item is a navigation and drop target. In a sub-folder, a **swipe to the right** over the home list goes up to the parent folder: with a finger on a touch screen, with two fingers on a trackpad on desktop. One gesture goes up one level, and does nothing at the root, during a search or while a tag or property filter is on. Vertical scrolling, dragging tiles and the pinned row keep their gestures; on phones, the tiles of the list view are therefore dragged after a long press, as in the grid. The **system's back** (Android button or gesture) on the home screen first empties the search bar (text, tag and property filters) when it holds anything, at the root too; otherwise it goes up one folder per press, and at the root it is left to the system, which leaves the app. Whatever is open over the home screen (a note, a dialog) is closed first. [x] *(a swipe of 80 px, or a quick flick, decided when the fingers leave; swiping back before that calls it off; the mouse is left out)*
 

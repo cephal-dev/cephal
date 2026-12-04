@@ -18,6 +18,14 @@ class Breadcrumb extends StatelessWidget {
   /// be dropped on the items (FR-11.3).
   final String? Function(int index)? folderIdAt;
 
+  /// While something is dragged: every folder of the path shows at once, in
+  /// the width there is, so that each can take the drop (FR-4.3). Only a very
+  /// deep path leaves out folders after the root.
+  final bool expanded;
+
+  /// The least width of a folder of the expanded path.
+  static const minExpandedItemWidth = 64.0;
+
   /// Paths longer than this fold their middle into a menu.
   static const maxVisible = 4;
 
@@ -30,6 +38,7 @@ class Breadcrumb extends StatelessWidget {
     required this.onTap,
     this.onDrop,
     this.folderIdAt,
+    this.expanded = false,
   });
 
   Widget _item(int index) {
@@ -95,6 +104,22 @@ class Breadcrumb extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        if (expanded) {
+          final fitting = (constraints.maxWidth / minExpandedItemWidth).floor();
+          final count = fitting < 3 ? 3 : fitting;
+          final shown = [
+            for (var i = 0; i < items.length; i++)
+              if (i == 0 || i > items.length - count) i,
+          ];
+          return Row(
+            children: [
+              for (final i in shown) ...[
+                if (i != 0) separator,
+                Flexible(child: _item(i)),
+              ],
+            ],
+          );
+        }
         // Narrow bars (phones) keep only the folder being shown in sight.
         final narrow = constraints.maxWidth < narrowWidth;
         final hidden = <int>[
