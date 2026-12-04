@@ -133,10 +133,7 @@ void main() {
       expect(await File(dbIn(old)).readAsBytes(), before);
       // No question and no second copy at the next start.
       expect((await resolve([old])).path, data());
-      expect(
-        Directory(support).listSync().whereType<Directory>(),
-        hasLength(1),
-      );
+      expect(Directory(support).listSync().whereType<Directory>(), hasLength(1));
     },
   );
 
