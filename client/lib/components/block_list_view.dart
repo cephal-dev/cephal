@@ -25,6 +25,9 @@ class BlockListView extends StatelessWidget {
   /// Exports a note or folder as Markdown (FR-11.2).
   final Future<void> Function(BlockNode node)? onExport;
 
+  /// Moves a tile to another folder (FR-4.3); null hides the button.
+  final Future<void> Function(BlockNode node)? onMove;
+
   const BlockListView({
     super.key,
     required this.nodes,
@@ -37,6 +40,7 @@ class BlockListView extends StatelessWidget {
     this.pinnedIds = const {},
     this.onTogglePin,
     this.onExport,
+    this.onMove,
     this.onOpenBeside,
   });
 
@@ -54,6 +58,7 @@ class BlockListView extends StatelessWidget {
     isPinned: pinnedIds.contains(node.id),
     onTogglePin: onTogglePin,
     onExport: onExport,
+    onMove: onMove,
     onOpenBeside: onOpenBeside,
   );
 

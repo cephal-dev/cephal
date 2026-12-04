@@ -398,9 +398,19 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final path = stateManager.currentPath;
+    // While something is dragged inside a folder, the bar gives its whole width
+    // to the path: the parent folders are where to drop it (FR-4.3).
+    final moving = stateManager.isDragging && path.isNotEmpty;
     return AppBar(
-      titleSpacing: path.isEmpty ? 10 : 0,
+      automaticallyImplyLeading: false,
+      titleSpacing:
+          moving
+              ? 8
+              : path.isEmpty
+              ? 10
+              : 0,
       title: Breadcrumb(
+        expanded: moving,
         items: [l10n.notes, ...path],
         onTap: (index) {
           // index 0 = Notes (root)
@@ -421,14 +431,14 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
         },
       ),
       leading:
-          path.isNotEmpty
+          path.isNotEmpty && !moving
               ? IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: stateManager.navigateBack,
                 tooltip: l10n.back,
               )
               : null,
-      actions: showActions ? _actions(context, l10n) : null,
+      actions: showActions && !moving ? _actions(context, l10n) : null,
     );
   }
 }
