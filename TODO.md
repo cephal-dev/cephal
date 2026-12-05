@@ -183,6 +183,7 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
 
 - [x] FR-9.1 Pick image and PDF with the file picker
 - [x] FR-9.5 In-app PDF viewer
+- [~] iPhone build (2026-12-05): `.github/workflows/ios.yml` compiles an **unsigned** `.ipa` on a macOS runner (pushes to `feat/ios-**` and manual runs), iOS 15.6 minimum (`whisper_ggml`), `ios/Podfile`. **Not signed, not installed nor tried on an iPhone.** To do: signing and distribution (Apple Developer account and TestFlight, or a free Apple ID re-signed every 7 days), Share Extension (FR-9.2)
 - [~] FR-9.2 Share target: `CaptureService.handleShared` saves a shared URL as a bookmark, other text as a note (first line = title), images and PDFs as media blocks, all in the Inbox, with a confirmation message; content shared while the app was closed is no longer lost. Android filters cover text, images, PDFs and multiple files. **iOS still needs a Share Extension target in Xcode** (native work, not done); not yet tested on a device
 - [~] FR-9.3 OCR runs in the background on every image added (picker or share) and the text is indexed (`MediaIndexer`); failure (e.g. Tesseract not installed on desktop) just leaves the image unindexed. **Not tested on a device**: only the surrounding pipeline is covered by tests
 - [x] FR-9.4 PDF text extraction (Syncfusion, in a background isolate) and indexing, covered by a test on a generated PDF. Scanned PDFs without a text layer are not OCRed
