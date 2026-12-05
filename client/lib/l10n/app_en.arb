@@ -737,6 +737,8 @@
   "addFile": "Add file",
   "slashFile": "File",
   "slashFileHint": "Attach any file",
+  "slashVoice": "Voice recording",
+  "slashVoiceHint": "Record and write out here",
   "decimalSeparator": ".",
   "sizeBytes": "{count} B",
   "@sizeBytes": {
@@ -813,6 +815,7 @@
   "voiceClose": "Close",
   "voiceNoMicrophone": "Cephal may not use the microphone. Allow it in the system settings.",
   "voiceRecordingFailed": "The recording could not start.",
+  "voiceRecordingBroken": "The recording failed: nothing was kept.",
   "voiceSaveFailed": "The voice note could not be saved.",
   "voiceDownloadAsk": "To write out what you said, Cephal needs a speech model of {mb} MB, downloaded once from huggingface.co. The recording and its text stay on this device.",
   "@voiceDownloadAsk": {"placeholders": {"mb": {"type": "String"}}},

@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:Cephal/voice/wav.dart';
+import 'package:flutter/foundation.dart';
 import 'package:record/record.dart';
 
 /// Records the microphone into a WAV file (FR-9.7).
@@ -32,12 +32,15 @@ class MicrophoneRecorder implements VoiceRecorder {
   WavWriter? _writer;
   StreamSubscription<Uint8List>? _samples;
   Future<void> _pending = Future.value();
+  // The first chunk that could not be written: [stop] reports it.
+  Object? _failure;
 
   @override
   Future<bool> hasPermission() => _recorder.hasPermission();
 
   @override
   Future<Stream<double>> start(String path) async {
+    _failure = null;
     final writer = _writer = await WavWriter.open(path);
     final levels = StreamController<double>.broadcast();
     final stream = await _recorder.startStream(
@@ -48,29 +51,43 @@ class MicrophoneRecorder implements VoiceRecorder {
       ),
     );
     _samples = stream.listen((chunk) {
-      // Chunks are written in order, one after the other.
+      // Chunks are written in order, one after the other. A chunk that
+      // fails does not stop the chain: stop and cancel must still end (#136).
       _pending = _pending.then((_) async {
-        final level = await writer.add(chunk);
-        if (!levels.isClosed) levels.add(level);
+        try {
+          final level = await writer.add(chunk);
+          if (!levels.isClosed) levels.add(level);
+        } catch (e) {
+          debugPrint('Voice recording: a chunk was not written: $e');
+          _failure ??= e;
+        }
       });
     }, onDone: levels.close);
     return levels.stream;
   }
 
-  Future<Duration> _finish() async {
-    await _recorder.stop();
-    await _samples?.cancel();
-    _samples = null;
-    await _pending;
-    final writer = _writer;
-    _writer = null;
-    if (writer == null) return Duration.zero;
-    await writer.close();
-    return writer.duration;
+  /// Ends the recording and closes the file, whatever failed on the way.
+  Future<void> _finish() async {
+    try {
+      await _recorder.stop();
+    } finally {
+      await _samples?.cancel();
+      _samples = null;
+      await _pending;
+      final writer = _writer;
+      _writer = null;
+      await writer?.close();
+    }
   }
 
   @override
-  Future<Duration> stop() => _finish();
+  Future<Duration> stop() async {
+    final writer = _writer;
+    await _finish();
+    final failure = _failure;
+    if (failure != null) throw failure;
+    return writer?.duration ?? Duration.zero;
+  }
 
   @override
   Future<void> cancel() => _finish();

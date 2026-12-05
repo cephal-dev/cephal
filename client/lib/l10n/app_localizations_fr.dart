@@ -1909,6 +1909,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get slashFileHint => 'Joindre n\'importe quel fichier';
 
   @override
+  String get slashVoice => 'Enregistrement vocal';
+
+  @override
+  String get slashVoiceHint => 'Enregistrer et transcrire ici';
+
+  @override
   String get decimalSeparator => ',';
 
   @override
@@ -2015,6 +2021,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get voiceRecordingFailed => 'L\'enregistrement n\'a pas pu démarrer.';
+
+  @override
+  String get voiceRecordingBroken =>
+      'L\'enregistrement a échoué : rien n\'a été gardé.';
 
   @override
   String get voiceSaveFailed => 'La note vocale n\'a pas pu être enregistrée.';

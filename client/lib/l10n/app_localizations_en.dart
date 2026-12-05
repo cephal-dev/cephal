@@ -1899,6 +1899,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slashFileHint => 'Attach any file';
 
   @override
+  String get slashVoice => 'Voice recording';
+
+  @override
+  String get slashVoiceHint => 'Record and write out here';
+
+  @override
   String get decimalSeparator => '.';
 
   @override
@@ -2005,6 +2011,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceRecordingFailed => 'The recording could not start.';
+
+  @override
+  String get voiceRecordingBroken => 'The recording failed: nothing was kept.';
 
   @override
   String get voiceSaveFailed => 'The voice note could not be saved.';

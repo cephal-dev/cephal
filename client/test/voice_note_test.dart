@@ -5,9 +5,11 @@ import 'dart:typed_data';
 
 import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/editor/blocks/audio.dart';
+import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
@@ -48,9 +50,11 @@ Future<void> _writeWav(String path, double seconds) async {
 }
 
 class _FakeRecorder implements VoiceRecorder {
-  _FakeRecorder({this.allowed = true});
+  _FakeRecorder({this.allowed = true, this.fails = false});
 
   final bool allowed;
+  // Stop and cancel throw, as a recording whose chunks could not be written.
+  final bool fails;
   String? path;
   final _levels = StreamController<double>.broadcast();
 
@@ -65,13 +69,17 @@ class _FakeRecorder implements VoiceRecorder {
 
   @override
   Future<Duration> stop() async {
+    if (fails) throw StateError('chunk not written');
     await _writeWav(path!, 1);
     await _levels.close();
     return const Duration(seconds: 1);
   }
 
   @override
-  Future<void> cancel() => _levels.close();
+  Future<void> cancel() async {
+    await _levels.close();
+    if (fails) throw StateError('chunk not written');
+  }
 
   @override
   void dispose() {}
@@ -252,6 +260,25 @@ void main() {
       expect(audio.peaks.reduce(math.max), 1.0);
     });
 
+    test('a chunk at an odd offset of its buffer is read (#136)', () async {
+      // The record plugin on Android hands views of a larger buffer.
+      final pcm = _tone(0.1);
+      final buffer = Uint8List(pcm.length + 5)
+        ..setRange(5, pcm.length + 5, pcm);
+      final chunk = Uint8List.sublistView(buffer, 5);
+      expect(chunk.offsetInBytes, 5);
+      expect(WavAudio.level(chunk), WavAudio.level(pcm));
+
+      final dir = await Directory.systemTemp.createTemp('cephal-wav-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/odd.wav';
+      final writer = await WavWriter.open(path);
+      await writer.add(chunk);
+      await writer.close();
+      final audio = WavAudio.parse(await File(path).readAsBytes());
+      expect(audio.duration, const Duration(milliseconds: 100));
+    });
+
     test('silence has no level, a voice has one', () {
       expect(WavAudio.level(Uint8List(3200)), 0);
       expect(WavAudio.level(_tone(0.1)), greaterThan(0.5));
@@ -410,6 +437,232 @@ void main() {
       expect(
         [for (final c in children!) c.$1],
         [BlockType.heading1, BlockType.audio, BlockType.paragraph],
+      );
+    });
+
+    testWidgets('a failed stop says so, and Close closes (#136)', (
+      tester,
+    ) async {
+      VoiceRecorder.create = () => _FakeRecorder(fails: true);
+      Transcriber.current = _FakeTranscriber(ready: true);
+      var done = false;
+      String? made;
+      await tester.pumpWidget(
+        _app((id) {
+          done = true;
+          made = id;
+        }),
+      );
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('voice-stop')), findsNothing);
+      expect(
+        find.text('The recording failed: nothing was kept.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Close'));
+      await _settle(tester);
+
+      expect(done, isTrue);
+      expect(made, isNull);
+      expect(find.byType(VoiceNoteSheet), findsNothing);
+    });
+
+    testWidgets('Cancel closes even when the recorder fails (#136)', (
+      tester,
+    ) async {
+      final recorder = _FakeRecorder(fails: true);
+      VoiceRecorder.create = () => recorder;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      var done = false;
+      await tester.pumpWidget(_app((id) => done = true));
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+
+      expect(done, isTrue);
+      expect(find.byType(VoiceNoteSheet), findsNothing);
+      expect(Directory(File(recorder.path!).parent.path).existsSync(), isFalse);
+    });
+
+    testWidgets('into an open note: hands the WAV and the text over (FR-9.7)', (
+      tester,
+    ) async {
+      final recorder = _FakeRecorder();
+      VoiceRecorder.create = () => recorder;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      List<String>? got;
+      bool? done;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder:
+                  (context) => TextButton(
+                    onPressed:
+                        () async =>
+                            done = await VoiceNoteSheet.recordInto(context, (
+                              wav,
+                              paragraphs,
+                            ) async {
+                              expect(File(wav).existsSync(), isTrue);
+                              got = paragraphs;
+                            }),
+                    child: const Text('record'),
+                  ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      expect(find.text('Voice recording'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _untilClosed(tester);
+
+      expect(done, isTrue);
+      expect(got, ['Buy bread and milk #shopping.', 'Call the plumber.']);
+      // The temporary recording is gone; no note was made.
+      expect(File(recorder.path!).existsSync(), isFalse);
+      final notes = await tester.runAsync(
+        () => db.query('block', where: 'type = ?', whereArgs: ['note']),
+      );
+      expect(notes, isEmpty);
+    });
+
+    testWidgets('the editor puts the audio and its text after a block', (
+      tester,
+    ) async {
+      BlockNode para(String text) =>
+          BlockNode.paragraphFromScratch(0)..blockContent.content = text;
+      final first = para('Before');
+      final note = BlockNode(
+        id: 'n1',
+        parentId: null,
+        type: BlockType.note,
+        order: 0,
+        blockContent: BlockNode.NoteFromScratch(0).blockContent,
+        children: [
+          BlockNode.heading1FromScratch(0)..blockContent.content = 'Meeting',
+          first,
+          para('After'),
+        ],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: RichTextEditor(node: note)),
+        ),
+      );
+      await tester.pump();
+      final editor = tester.state<RichTextEditorState>(
+        find.byType(RichTextEditor),
+      );
+      final wav = '${dir.path}/memo.wav';
+      await tester.runAsync(() => _writeWav(wav, 1));
+
+      await tester.runAsync(
+        () => editor.insertVoiceRecording(wav, [
+          'First idea.',
+          'Second idea.',
+        ], after: editor.editorBlocks[1]),
+      );
+      await tester.pump();
+
+      final blocks = [
+        for (final b in editor.editorBlocks)
+          (b.node.type, b.node.blockContent.content),
+      ];
+      expect(
+        [for (final b in blocks) b.$1],
+        [
+          BlockType.heading1,
+          BlockType.paragraph,
+          BlockType.audio,
+          BlockType.paragraph,
+          BlockType.paragraph,
+          BlockType.paragraph,
+        ],
+      );
+      expect(blocks[2].$2, startsWith('${AttachmentStore.folderName}/'));
+      expect(
+        [for (final b in blocks.skip(3)) b.$2],
+        ['First idea.', 'Second idea.', 'After'],
+      );
+      // Every block sits at the top level, in order.
+      expect(
+        {for (final b in editor.editorBlocks.skip(1)) b.node.parentId},
+        {'n1'},
+      );
+      expect(find.byType(AudioCard), findsOneWidget);
+    });
+
+    testWidgets('the microphone button records below the caret\'s block', (
+      tester,
+    ) async {
+      VoiceRecorder.create = _FakeRecorder.new;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      BlockNode para(String text) =>
+          BlockNode.paragraphFromScratch(0)..blockContent.content = text;
+      final note = BlockNode(
+        id: 'n1',
+        parentId: null,
+        type: BlockType.note,
+        order: 0,
+        blockContent: BlockNode.NoteFromScratch(0).blockContent,
+        children: [
+          BlockNode.heading1FromScratch(0)..blockContent.content = 'Meeting',
+          para('One'),
+          para('Two'),
+          para('Three'),
+        ],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: RichTextEditor(node: note)),
+        ),
+      );
+      await tester.pump();
+      final editor = tester.state<RichTextEditorState>(
+        find.byType(RichTextEditor),
+      );
+      // The caret was in "Two", then the button took the focus away.
+      editor.editorBlocks[2].focusNode.requestFocus();
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+
+      unawaited(editor.recordVoiceHere());
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _untilClosed(tester);
+
+      expect(
+        [for (final b in editor.editorBlocks) b.node.blockContent.content],
+        [
+          'Meeting',
+          'One',
+          'Two',
+          predicate<String>((s) => s.startsWith(AttachmentStore.folderName)),
+          'Buy bread and milk #shopping.',
+          'Call the plumber.',
+          'Three',
+        ],
       );
     });
 

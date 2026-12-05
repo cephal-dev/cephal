@@ -13,8 +13,9 @@ class SlashCommand {
   /// The type the block becomes, or the media type to insert.
   final BlockType type;
 
-  /// Image and PDF are inserted as a new block from a file the user picks,
-  /// the others change the block being typed in.
+  /// Image, PDF and file are inserted as a new block from a file the user
+  /// picks, a voice recording from the microphone; the others change the
+  /// block being typed in.
   final bool isMedia;
 
   /// Extra words that find the command.
@@ -123,6 +124,23 @@ class SlashCommand {
       BlockType.file,
       isMedia: true,
       keywords: ['file', 'attachment', 'fichier', 'joindre'],
+    ),
+    SlashCommand(
+      (l) => l.slashVoice,
+      (l) => l.slashVoiceHint,
+      Icons.mic_none,
+      BlockType.audio,
+      isMedia: true,
+      keywords: [
+        'voice',
+        'audio',
+        'record',
+        'dictate',
+        'vocal',
+        'enregistrer',
+        'micro',
+        'dictée',
+      ],
     ),
   ];
 

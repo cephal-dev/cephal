@@ -3111,6 +3111,18 @@ abstract class AppLocalizations {
   /// **'Attach any file'**
   String get slashFileHint;
 
+  /// No description provided for @slashVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice recording'**
+  String get slashVoice;
+
+  /// No description provided for @slashVoiceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Record and write out here'**
+  String get slashVoiceHint;
+
   /// No description provided for @decimalSeparator.
   ///
   /// In en, this message translates to:
@@ -3290,6 +3302,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The recording could not start.'**
   String get voiceRecordingFailed;
+
+  /// No description provided for @voiceRecordingBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording failed: nothing was kept.'**
+  String get voiceRecordingBroken;
 
   /// No description provided for @voiceSaveFailed.
   ///
