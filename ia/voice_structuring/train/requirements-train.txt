@@ -1,0 +1,8 @@
+# Training, merge and GGUF conversion. torch comes from the GPU image (or: pip install torch).
+# Versions of the CPU smoke test (train/smoke_test.sh), 2026-12-05.
+transformers==5.26.0
+peft==0.22.0
+accelerate==1.16.0
+safetensors==0.8.0
+sentencepiece==0.2.3
+gguf==0.19.0

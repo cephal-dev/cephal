@@ -172,6 +172,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - **`client/lib/main.dart`** — entry point; sqflite FFI setup for desktop; providers
 
 - **`ia/`** — Python prototypes for local embeddings (ONNX models MiniLM and bge-micro). Not integrated in the app
+  - `ia/voice_structuring/` — fine-tuning experiment: a small local model (Luciole-1B) turns a voice note's Whisper transcript into a structured note. `FORMAT.md` (format and rules), `gen/` (synthetic data by inverse generation: clean note → dictated → Whisper noise; held-out test split), `bench/` (OpenAI-compatible runner, per-task scorer, paired-bootstrap comparison, fake server), `prompt.py` shared by training and benchmark (stdlib Python only), `train/` (SFT with transformers + peft, merge, GGUF export, GPU-machine script, CPU smoke test; venv in `/data/cephal-ml/venv`), `tools/whisper_pauses.py`. The model deduces tags from a fixed list (`gen/content/tags.py`), no input tags. Two measured facts: Whisper base's timestamps do not show pauses (the audio must be cut at its silences, `FORMAT.md`), and llama.cpp tokenizes Luciole differently from Hugging Face (`train/check_tokenizer.py`: send token ids, `bench/run.py --hf-tokenizer`; `train/convert_luciole.py` exports the GGUF). Generated data lives in `data/` → `/data/cephal-ml/voice_structuring` (not in git); the examples (`examples/`) are kept out of `main`, on the branch `ml/voice-structuring-seed`
 - **`server/`** — Go skeleton, not integrated
 
 ### Key Dependencies (pubspec.yaml)
