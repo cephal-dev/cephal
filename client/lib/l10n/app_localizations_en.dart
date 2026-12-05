@@ -2007,6 +2007,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceRecordingFailed => 'The recording could not start.';
 
   @override
+  String get voiceRecordingBroken => 'The recording failed: nothing was kept.';
+
+  @override
   String get voiceSaveFailed => 'The voice note could not be saved.';
 
   @override

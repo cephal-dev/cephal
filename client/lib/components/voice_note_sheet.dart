@@ -48,6 +48,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
   Timer? _tick;
   double _progress = 0;
   String? _error;
+  bool _stopping = false;
 
   @override
   void initState() {
@@ -100,7 +101,14 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
 
   Future<void> _cancel() async {
     _tick?.cancel();
-    if (_step == _Step.recording) await _recorder.cancel();
+    if (_step == _Step.recording) {
+      try {
+        await _recorder.cancel();
+      } catch (e) {
+        // Cancel always closes the sheet (#136).
+        debugPrint('Cancelling the recording failed: $e');
+      }
+    }
     await _deleteRecording();
     if (mounted) Navigator.pop(context);
   }
@@ -114,9 +122,25 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
   }
 
   Future<void> _stop() async {
+    if (_stopping) return;
+    _stopping = true;
     _tick?.cancel();
     _clock.stop();
-    await _recorder.stop();
+    try {
+      await _recorder.stop();
+    } catch (e) {
+      // Say so rather than stay on the recorder (#136); Close deletes the
+      // file.
+      debugPrint('Stopping the recording failed: $e');
+      await _levels?.cancel();
+      if (mounted) {
+        setState(() {
+          _step = _Step.starting;
+          _error = AppLocalizations.of(context).voiceRecordingBroken;
+        });
+      }
+      return;
+    }
     await _levels?.cancel();
     if (!mounted) return;
     final transcriber = Transcriber.current;

@@ -128,9 +128,7 @@ class WavAudio {
           return _empty;
         }
         final end = math.min(bytes.length, body + size) & ~1;
-        final samples = Int16List.sublistView(
-          Uint8List.sublistView(bytes, body, end),
-        );
+        final samples = samplesOf(Uint8List.sublistView(bytes, body, end));
         final frames = samples.length ~/ channels;
         return WavAudio(
           Duration(microseconds: frames * 1000000 ~/ rate),
@@ -161,11 +159,19 @@ class WavAudio {
     return top == 0 ? peaks : [for (final p in peaks) p / top];
   }
 
+  /// The 16-bit samples of [pcm]; an odd last byte is left out. A view when
+  /// [pcm] starts on an even byte of its buffer, a copy otherwise: the
+  /// `record` plugin hands chunks at any offset of a larger buffer (#136).
+  static Int16List samplesOf(Uint8List pcm) {
+    final whole = Uint8List.sublistView(pcm, 0, pcm.length & ~1);
+    return whole.offsetInBytes.isEven
+        ? Int16List.sublistView(whole)
+        : Int16List.sublistView(Uint8List.fromList(whole));
+  }
+
   /// The loudness of [pcm] (16-bit little-endian samples), from 0 to 1.
   static double level(Uint8List pcm) {
-    final samples = Int16List.sublistView(
-      Uint8List.sublistView(pcm, 0, pcm.length & ~1),
-    );
+    final samples = samplesOf(pcm);
     if (samples.isEmpty) return 0;
     var sum = 0.0;
     for (final s in samples) {

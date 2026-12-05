@@ -3291,6 +3291,12 @@ abstract class AppLocalizations {
   /// **'The recording could not start.'**
   String get voiceRecordingFailed;
 
+  /// No description provided for @voiceRecordingBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording failed: nothing was kept.'**
+  String get voiceRecordingBroken;
+
   /// No description provided for @voiceSaveFailed.
   ///
   /// In en, this message translates to:
