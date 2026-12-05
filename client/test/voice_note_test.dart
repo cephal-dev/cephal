@@ -413,6 +413,41 @@ void main() {
       );
     });
 
+    testWidgets('the download offer fits a narrow phone in French (#139)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      VoiceRecorder.create = _FakeRecorder.new;
+      Transcriber.current = _FakeTranscriber();
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder:
+                  (context) => TextButton(
+                    onPressed: () => VoiceNoteSheet.record(context),
+                    child: const Text('record'),
+                  ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _settle(tester);
+
+      expect(find.byKey(const ValueKey('voice-download')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-skip')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a refused microphone says so and makes nothing', (
       tester,
     ) async {
