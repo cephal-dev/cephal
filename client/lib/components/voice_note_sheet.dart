@@ -17,11 +17,33 @@ enum _Step { starting, recording, askDownload, downloading, transcribing }
 /// the device, then a note in the Inbox holding both. The first time, the
 /// speech model is downloaded once the user agrees; without it, the note
 /// keeps the recording alone.
+///
+/// With [into], the recording goes into a note that is open instead (FR-9.7):
+/// the editor inserts the audio block and the transcript where the user is.
 class VoiceNoteSheet extends StatefulWidget {
-  const VoiceNoteSheet({super.key, this.parentId});
+  const VoiceNoteSheet({super.key, this.parentId, this.into});
 
   /// Where the note goes; the Inbox when null.
   final String? parentId;
+
+  /// Takes the WAV and its transcript (empty without the speech model) in
+  /// place of a new note; the file is deleted once it returns.
+  final Future<void> Function(String wavPath, List<String> paragraphs)? into;
+
+  /// Shows the recorder for a note that is open: [into] gets the recording.
+  /// Returns whether it did, false when the user called it off.
+  static Future<bool> recordInto(
+    BuildContext context,
+    Future<void> Function(String wavPath, List<String> paragraphs) into,
+  ) async =>
+      await showModalBottomSheet<String>(
+        context: context,
+        isDismissible: false,
+        enableDrag: false,
+        showDragHandle: true,
+        builder: (_) => VoiceNoteSheet(into: into),
+      ) !=
+      null;
 
   /// Shows the recorder; returns the id of the note made, null when the user
   /// called it off or the microphone is refused.
@@ -195,6 +217,18 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
 
   Future<void> _save(List<String> paragraphs) async {
     final l10n = AppLocalizations.of(context);
+    final into = widget.into;
+    if (into != null) {
+      try {
+        await into(_path!, paragraphs);
+        await _deleteRecording();
+        if (mounted) Navigator.pop(context, '');
+      } catch (e) {
+        debugPrint('Adding the recording to the note failed: $e');
+        if (mounted) setState(() => _error = l10n.voiceSaveFailed);
+      }
+      return;
+    }
     final locale = Localizations.localeOf(context).toString();
     final now = DateTime.now();
     final title = l10n.voiceNoteTitle(
@@ -322,7 +356,10 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
               children: [
                 Icon(Icons.mic, color: scheme.primary),
                 const SizedBox(width: 10),
-                Text(l10n.voiceNote, style: theme.textTheme.titleMedium),
+                Text(
+                  widget.into == null ? l10n.voiceNote : l10n.slashVoice,
+                  style: theme.textTheme.titleMedium,
+                ),
               ],
             ),
             const SizedBox(height: 20),

@@ -5,9 +5,11 @@ import 'dart:typed_data';
 
 import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/editor/blocks/audio.dart';
+import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
@@ -486,6 +488,182 @@ void main() {
       expect(done, isTrue);
       expect(find.byType(VoiceNoteSheet), findsNothing);
       expect(Directory(File(recorder.path!).parent.path).existsSync(), isFalse);
+    });
+
+    testWidgets('into an open note: hands the WAV and the text over (FR-9.7)', (
+      tester,
+    ) async {
+      final recorder = _FakeRecorder();
+      VoiceRecorder.create = () => recorder;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      List<String>? got;
+      bool? done;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder:
+                  (context) => TextButton(
+                    onPressed:
+                        () async =>
+                            done = await VoiceNoteSheet.recordInto(context, (
+                              wav,
+                              paragraphs,
+                            ) async {
+                              expect(File(wav).existsSync(), isTrue);
+                              got = paragraphs;
+                            }),
+                    child: const Text('record'),
+                  ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      expect(find.text('Voice recording'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _untilClosed(tester);
+
+      expect(done, isTrue);
+      expect(got, ['Buy bread and milk #shopping.', 'Call the plumber.']);
+      // The temporary recording is gone; no note was made.
+      expect(File(recorder.path!).existsSync(), isFalse);
+      final notes = await tester.runAsync(
+        () => db.query('block', where: 'type = ?', whereArgs: ['note']),
+      );
+      expect(notes, isEmpty);
+    });
+
+    testWidgets('the editor puts the audio and its text after a block', (
+      tester,
+    ) async {
+      BlockNode para(String text) =>
+          BlockNode.paragraphFromScratch(0)..blockContent.content = text;
+      final first = para('Before');
+      final note = BlockNode(
+        id: 'n1',
+        parentId: null,
+        type: BlockType.note,
+        order: 0,
+        blockContent: BlockNode.NoteFromScratch(0).blockContent,
+        children: [
+          BlockNode.heading1FromScratch(0)..blockContent.content = 'Meeting',
+          first,
+          para('After'),
+        ],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: RichTextEditor(node: note)),
+        ),
+      );
+      await tester.pump();
+      final editor = tester.state<RichTextEditorState>(
+        find.byType(RichTextEditor),
+      );
+      final wav = '${dir.path}/memo.wav';
+      await tester.runAsync(() => _writeWav(wav, 1));
+
+      await tester.runAsync(
+        () => editor.insertVoiceRecording(wav, [
+          'First idea.',
+          'Second idea.',
+        ], after: editor.editorBlocks[1]),
+      );
+      await tester.pump();
+
+      final blocks = [
+        for (final b in editor.editorBlocks)
+          (b.node.type, b.node.blockContent.content),
+      ];
+      expect(
+        [for (final b in blocks) b.$1],
+        [
+          BlockType.heading1,
+          BlockType.paragraph,
+          BlockType.audio,
+          BlockType.paragraph,
+          BlockType.paragraph,
+          BlockType.paragraph,
+        ],
+      );
+      expect(blocks[2].$2, startsWith('${AttachmentStore.folderName}/'));
+      expect(
+        [for (final b in blocks.skip(3)) b.$2],
+        ['First idea.', 'Second idea.', 'After'],
+      );
+      // Every block sits at the top level, in order.
+      expect(
+        {for (final b in editor.editorBlocks.skip(1)) b.node.parentId},
+        {'n1'},
+      );
+      expect(find.byType(AudioCard), findsOneWidget);
+    });
+
+    testWidgets('the microphone button records below the caret\'s block', (
+      tester,
+    ) async {
+      VoiceRecorder.create = _FakeRecorder.new;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      BlockNode para(String text) =>
+          BlockNode.paragraphFromScratch(0)..blockContent.content = text;
+      final note = BlockNode(
+        id: 'n1',
+        parentId: null,
+        type: BlockType.note,
+        order: 0,
+        blockContent: BlockNode.NoteFromScratch(0).blockContent,
+        children: [
+          BlockNode.heading1FromScratch(0)..blockContent.content = 'Meeting',
+          para('One'),
+          para('Two'),
+          para('Three'),
+        ],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: RichTextEditor(node: note)),
+        ),
+      );
+      await tester.pump();
+      final editor = tester.state<RichTextEditorState>(
+        find.byType(RichTextEditor),
+      );
+      // The caret was in "Two", then the button took the focus away.
+      editor.editorBlocks[2].focusNode.requestFocus();
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+
+      unawaited(editor.recordVoiceHere());
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _untilClosed(tester);
+
+      expect(
+        [for (final b in editor.editorBlocks) b.node.blockContent.content],
+        [
+          'Meeting',
+          'One',
+          'Two',
+          predicate<String>((s) => s.startsWith(AttachmentStore.folderName)),
+          'Buy bread and milk #shopping.',
+          'Call the plumber.',
+          'Three',
+        ],
+      );
     });
 
     testWidgets('a refused microphone says so and makes nothing', (

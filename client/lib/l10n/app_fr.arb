@@ -502,6 +502,8 @@
   "addFile": "Ajouter un fichier",
   "slashFile": "Fichier",
   "slashFileHint": "Joindre n'importe quel fichier",
+  "slashVoice": "Enregistrement vocal",
+  "slashVoiceHint": "Enregistrer et transcrire ici",
   "decimalSeparator": ",",
   "sizeBytes": "{count} o",
   "sizeKilobytes": "{size} Ko",

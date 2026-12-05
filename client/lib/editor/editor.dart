@@ -1366,6 +1366,18 @@ class _EditorState extends State<Editor> implements OpenEditor {
               () => _setFocusMode(false),
       },
       child: Scaffold(
+        // Records a voice note into this note, below the block of the caret
+        // (FR-9.7); hidden in focus mode, like the bar.
+        floatingActionButton:
+            _focusMode
+                ? null
+                : FloatingActionButton.small(
+                  key: const ValueKey('editor-voice'),
+                  heroTag: null,
+                  tooltip: AppLocalizations.of(context).slashVoice,
+                  onPressed: () => _editorKey.currentState?.recordVoiceHere(),
+                  child: const Icon(Icons.mic_none),
+                ),
         appBar:
             _focusMode
                 ? null

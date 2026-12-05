@@ -1909,6 +1909,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get slashFileHint => 'Joindre n\'importe quel fichier';
 
   @override
+  String get slashVoice => 'Enregistrement vocal';
+
+  @override
+  String get slashVoiceHint => 'Enregistrer et transcrire ici';
+
+  @override
   String get decimalSeparator => ',';
 
   @override
