@@ -737,6 +737,8 @@
   "addFile": "Add file",
   "slashFile": "File",
   "slashFileHint": "Attach any file",
+  "slashVoice": "Voice recording",
+  "slashVoiceHint": "Record and write out here",
   "decimalSeparator": ".",
   "sizeBytes": "{count} B",
   "@sizeBytes": {

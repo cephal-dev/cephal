@@ -1,3 +1,4 @@
+import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/slash_commands.dart';
 import 'package:Cephal/editor/widgets/block_drop_targets.dart';
@@ -1225,6 +1226,14 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   Future<void> _insertMedia(EditorBlock after, BlockType type) async {
+    if (type == BlockType.audio) {
+      await VoiceNoteSheet.recordInto(
+        context,
+        (wav, paragraphs) =>
+            insertVoiceRecording(wav, paragraphs, after: after),
+      );
+      return;
+    }
     final path = await MediaPickerService().pickMedia(type);
     if (path == null || !mounted) return;
     // "File" takes anything: an image or a PDF picked there is shown as one.
@@ -1255,6 +1264,53 @@ class RichTextEditorState extends State<RichTextEditor> {
       );
       if (inserted != null) anchor = inserted;
     }
+  }
+
+  /// Inserts a voice recording after [after] (the block in use, else the
+  /// last one), as a voice note holds it (FR-9.7): an audio block for the
+  /// WAV at [wavPath], copied into the app, then [paragraphs], its
+  /// transcript, one text block each.
+  Future<void> insertVoiceRecording(
+    String wavPath,
+    List<String> paragraphs, {
+    EditorBlock? after,
+  }) async {
+    final anchor = after ?? _lastFocusedOrLast();
+    if (anchor == null) return;
+    final audio = await _insertFile(anchor, wavPath, BlockType.audio);
+    if (audio == null || !mounted || paragraphs.isEmpty) return;
+    final index = editorBlocks.indexOf(audio);
+    if (index == -1) return;
+    final parent = _parentOf(audio);
+    final fresh = [
+      for (final text in paragraphs)
+        () {
+          final id = IdFactory.generate();
+          return BlockNode(
+            id: id,
+            parentId: parent,
+            type: BlockType.paragraph,
+            order: 0,
+            blockContent: BlockContentFactory.create(
+              blockId: id,
+              content: text,
+            ),
+            children: [],
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          );
+        }(),
+    ];
+    setState(() {
+      for (var k = 0; k < fresh.length; k++) {
+        widget.node.children!.insert(index + 1 + k, fresh[k]);
+        editorBlocks.insert(index + 1 + k, _makeEditorBlock(fresh[k]));
+      }
+      _structureChanged();
+    });
+    _observeSoon();
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }
 
   EditorBlock? _lastFocusedOrLast() {
