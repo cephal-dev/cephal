@@ -48,9 +48,11 @@ Future<void> _writeWav(String path, double seconds) async {
 }
 
 class _FakeRecorder implements VoiceRecorder {
-  _FakeRecorder({this.allowed = true});
+  _FakeRecorder({this.allowed = true, this.fails = false});
 
   final bool allowed;
+  // Stop and cancel throw, as a recording whose chunks could not be written.
+  final bool fails;
   String? path;
   final _levels = StreamController<double>.broadcast();
 
@@ -65,13 +67,17 @@ class _FakeRecorder implements VoiceRecorder {
 
   @override
   Future<Duration> stop() async {
+    if (fails) throw StateError('chunk not written');
     await _writeWav(path!, 1);
     await _levels.close();
     return const Duration(seconds: 1);
   }
 
   @override
-  Future<void> cancel() => _levels.close();
+  Future<void> cancel() async {
+    await _levels.close();
+    if (fails) throw StateError('chunk not written');
+  }
 
   @override
   void dispose() {}
@@ -252,6 +258,25 @@ void main() {
       expect(audio.peaks.reduce(math.max), 1.0);
     });
 
+    test('a chunk at an odd offset of its buffer is read (#136)', () async {
+      // The record plugin on Android hands views of a larger buffer.
+      final pcm = _tone(0.1);
+      final buffer = Uint8List(pcm.length + 5)
+        ..setRange(5, pcm.length + 5, pcm);
+      final chunk = Uint8List.sublistView(buffer, 5);
+      expect(chunk.offsetInBytes, 5);
+      expect(WavAudio.level(chunk), WavAudio.level(pcm));
+
+      final dir = await Directory.systemTemp.createTemp('cephal-wav-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/odd.wav';
+      final writer = await WavWriter.open(path);
+      await writer.add(chunk);
+      await writer.close();
+      final audio = WavAudio.parse(await File(path).readAsBytes());
+      expect(audio.duration, const Duration(milliseconds: 100));
+    });
+
     test('silence has no level, a voice has one', () {
       expect(WavAudio.level(Uint8List(3200)), 0);
       expect(WavAudio.level(_tone(0.1)), greaterThan(0.5));
@@ -411,6 +436,56 @@ void main() {
         [for (final c in children!) c.$1],
         [BlockType.heading1, BlockType.audio, BlockType.paragraph],
       );
+    });
+
+    testWidgets('a failed stop says so, and Close closes (#136)', (
+      tester,
+    ) async {
+      VoiceRecorder.create = () => _FakeRecorder(fails: true);
+      Transcriber.current = _FakeTranscriber(ready: true);
+      var done = false;
+      String? made;
+      await tester.pumpWidget(
+        _app((id) {
+          done = true;
+          made = id;
+        }),
+      );
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('voice-stop')), findsNothing);
+      expect(
+        find.text('The recording failed: nothing was kept.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Close'));
+      await _settle(tester);
+
+      expect(done, isTrue);
+      expect(made, isNull);
+      expect(find.byType(VoiceNoteSheet), findsNothing);
+    });
+
+    testWidgets('Cancel closes even when the recorder fails (#136)', (
+      tester,
+    ) async {
+      final recorder = _FakeRecorder(fails: true);
+      VoiceRecorder.create = () => recorder;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      var done = false;
+      await tester.pumpWidget(_app((id) => done = true));
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+
+      expect(done, isTrue);
+      expect(find.byType(VoiceNoteSheet), findsNothing);
+      expect(Directory(File(recorder.path!).parent.path).existsSync(), isFalse);
     });
 
     testWidgets('a refused microphone says so and makes nothing', (
