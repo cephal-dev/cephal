@@ -345,32 +345,39 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       }
     }
 
+    // Scrolls when the text and the buttons are taller than the sheet.
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.mic, color: scheme.primary),
-                const SizedBox(width: 10),
-                Text(
-                  widget.into == null ? l10n.voiceNote : l10n.slashVoice,
-                  style: theme.textTheme.titleMedium,
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            body,
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              spacing: 8,
-              children: actions,
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.mic, color: scheme.primary),
+                  const SizedBox(width: 10),
+                  Text(
+                    widget.into == null ? l10n.voiceNote : l10n.slashVoice,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              body,
+              const SizedBox(height: 20),
+              // One above the other when the labels do not fit side by side
+              // (a phone in French, #139).
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 8,
+                overflowSpacing: 8,
+                children: actions,
+              ),
+            ],
+          ),
         ),
       ),
     );
