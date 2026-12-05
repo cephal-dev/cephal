@@ -1,0 +1,55 @@
+name: Release
+
+# Pushing a tag vX.Y.Z builds the Linux app, packs it as cephal_X.Y.Z_amd64.deb and attaches it to the
+# GitHub release of that tag (created with generated notes if it does not exist yet).
+#   git tag v0.2.0 && git push origin v0.2.0
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  linux-deb:
+    # The package's dependencies are those of this Ubuntu (24.04): it installs on 24.04 and later.
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version from the tag
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+' || { echo "tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      # Build dependencies listed in CLAUDE.md (tray / global shortcut, app lock, voice notes), plus the
+      # packaging tools.
+      - run: >
+          sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config
+          libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev
+          libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+          dpkg-dev fakeroot imagemagick desktop-file-utils
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+      - name: Hunspell dictionaries (spell check, FR-3.25)
+        run: dart run tool/fetch_dictionaries.dart
+      - run: flutter build linux --release --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER"
+      - run: desktop-file-validate linux/packaging/io.tilmant.cephal.desktop
+      - run: linux/packaging/build_deb.sh "$VERSION"
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deb="build/deb/cephal_${VERSION}_amd64.deb"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$deb" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$deb" --title "Cephal $VERSION" --generate-notes
+          fi

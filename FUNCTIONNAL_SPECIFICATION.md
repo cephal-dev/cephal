@@ -570,6 +570,8 @@ All operations keep block IDs and links valid.
 
 **FR-11.12** **One data folder on desktop:** the database and everything kept next to it (attachments, default backups, the semantic model, the device key, partial sync files) live in a fixed folder, `data/` of the application support folder, whatever directory the app is started from (terminal, menu, system shortcut). Data found where an earlier version put it (`.dart_tool/sqflite_common_ffi/databases` under the current directory, the home folder or above the executable) is **copied** there and checked; the original is never written to. A database already present is **never overwritten**: when several exist the user is asked which to open (shown by folder, number of notes and attachments, last change; no note content, since this comes before the app lock), and the one replaced is renamed beside the data folder. An old database written to again later brings the question back. If the copy fails, the app says so, opens the data where it is and tries again at the next start. [x] *(tried by tests only, not yet in the running app, nor on Windows or macOS)*
 
+**FR-11.13** **Install and update on Linux:** the desktop app installs as a `.deb` package (applications menu entry with its icon and a "Quick note" action, `cephal` on the command line), attached to each GitHub release by the release workflow, and updates by installing the next one (`cephal-update` does it when a newer release exists). Installing, updating or removing the package never touches the user's data (FR-11.12). [x] *(Ubuntu 24.04 and later, amd64; the repository being private, downloads go through the GitHub CLI; no APT repository yet, no update notice inside the app)*
+
 ---
 
 ## 12. Synchronisation

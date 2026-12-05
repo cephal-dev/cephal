@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Cephal
+Comment=Personal notes, kept on this device
+Comment[fr]=Notes personnelles, gardées sur l'appareil
+Exec=cephal
+Icon=io.tilmant.cephal
+Terminal=false
+Categories=Office;
+Keywords=notes;wiki;knowledge;journal;
+Keywords[fr]=notes;wiki;connaissances;journal;
+StartupWMClass=io.tilmant.cephal
+SingleMainWindow=true
+Actions=capture;
+
+[Desktop Action capture]
+Name=Quick note
+Name[fr]=Note rapide
+Exec=cephal --capture
