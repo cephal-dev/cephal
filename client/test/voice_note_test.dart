@@ -608,6 +608,64 @@ void main() {
       expect(find.byType(AudioCard), findsOneWidget);
     });
 
+    testWidgets('the microphone button records below the caret\'s block', (
+      tester,
+    ) async {
+      VoiceRecorder.create = _FakeRecorder.new;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      BlockNode para(String text) =>
+          BlockNode.paragraphFromScratch(0)..blockContent.content = text;
+      final note = BlockNode(
+        id: 'n1',
+        parentId: null,
+        type: BlockType.note,
+        order: 0,
+        blockContent: BlockNode.NoteFromScratch(0).blockContent,
+        children: [
+          BlockNode.heading1FromScratch(0)..blockContent.content = 'Meeting',
+          para('One'),
+          para('Two'),
+          para('Three'),
+        ],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: RichTextEditor(node: note)),
+        ),
+      );
+      await tester.pump();
+      final editor = tester.state<RichTextEditorState>(
+        find.byType(RichTextEditor),
+      );
+      // The caret was in "Two", then the button took the focus away.
+      editor.editorBlocks[2].focusNode.requestFocus();
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+
+      unawaited(editor.recordVoiceHere());
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _untilClosed(tester);
+
+      expect(
+        [for (final b in editor.editorBlocks) b.node.blockContent.content],
+        [
+          'Meeting',
+          'One',
+          'Two',
+          predicate<String>((s) => s.startsWith(AttachmentStore.folderName)),
+          'Buy bread and milk #shopping.',
+          'Call the plumber.',
+          'Three',
+        ],
+      );
+    });
+
     testWidgets('a refused microphone says so and makes nothing', (
       tester,
     ) async {

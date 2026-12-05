@@ -1266,6 +1266,19 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
+  /// Opens the recorder, then inserts the recording and its transcript below
+  /// the block that has, or last had, the caret (the editor's microphone
+  /// button, FR-9.7).
+  Future<void> recordVoiceHere() async {
+    if (editorBlocks.isEmpty) return;
+    final at =
+        editorBlocks[focusedBlockIndex.clamp(0, editorBlocks.length - 1)];
+    await VoiceNoteSheet.recordInto(
+      context,
+      (wav, paragraphs) => insertVoiceRecording(wav, paragraphs, after: at),
+    );
+  }
+
   /// Inserts a voice recording after [after] (the block in use, else the
   /// last one), as a voice note holds it (FR-9.7): an audio block for the
   /// WAV at [wavPath], copied into the app, then [paragraphs], its
