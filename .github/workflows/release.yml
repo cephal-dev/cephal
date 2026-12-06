@@ -1,17 +1,33 @@
 name: Release
 
-# Pushing a tag vX.Y.Z builds the Linux app, packs it as cephal_X.Y.Z_amd64.deb and attaches it to the
+# Pushing a tag vX.Y.Z builds the Linux and Windows apps, packs them as cephal_X.Y.Z_amd64.deb,
+# cephal-X.Y.Z-windows-x64-setup.exe and cephal-X.Y.Z-windows-x64-portable.zip and attaches them to the
 # GitHub release of that tag (created with generated notes if it does not exist yet).
 #   git tag v0.2.0 && git push origin v0.2.0
+# Run by hand (Actions → Release → Run workflow), or by a pull request that changes the Windows packaging,
+# it is a dry run: the Windows packages are built and kept as an artifact of the run, nothing is released.
 on:
   push:
     tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - client/windows/**
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the dry run's packages
+        default: 0.0.0-dryrun
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+
 jobs:
   linux-deb:
+    if: github.event_name == 'push'
     # The package's dependencies are those of this Ubuntu (24.04): it installs on 24.04 and later.
     runs-on: ubuntu-24.04
     defaults:
@@ -46,10 +62,95 @@ jobs:
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
+        # Both jobs may create the release: the loser of the race uploads instead.
         run: |
           deb="build/deb/cephal_${VERSION}_amd64.deb"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$deb" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$deb" --title "Cephal $VERSION" --generate-notes
+            gh release create "$GITHUB_REF_NAME" "$deb" --title "Cephal $VERSION" --generate-notes \
+              || gh release upload "$GITHUB_REF_NAME" "$deb" --clobber
+          fi
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: client
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version from the tag
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then version=${GITHUB_REF_NAME#v}; else version=${INPUT_VERSION:-0.0.0-dryrun}; fi
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+' || { echo "version $version is not X.Y.Z"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release --build-name="${VERSION%%[-+]*}" --build-number="$GITHUB_RUN_NUMBER"
+      # Code signing (optional): runs only once the Azure Trusted Signing secrets exist (see the PR that added
+      # this job for SignPath Foundation, the free alternative for open-source projects). Unsigned, Windows
+      # SmartScreen warns on the first runs of the installer.
+      - name: Signing available?
+        id: signing
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+        run: echo "enabled=$([ -n "$AZURE_CLIENT_ID" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Sign the executable
+        if: steps.signing.outputs.enabled == 'true'
+        uses: azure/trusted-signing-action@v0.5.1
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          files-folder: client/build/windows/x64/runner/Release
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Installer and portable zip
+        shell: pwsh
+        run: windows/packaging/build_installer.ps1 $env:VERSION
+      - name: Sign the installer
+        if: steps.signing.outputs.enabled == 'true'
+        uses: azure/trusted-signing-action@v0.5.1
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          files-folder: client/build/windows/installer
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cephal-${{ env.VERSION }}-windows-x64
+          path: |
+            client/build/windows/installer/*.exe
+            client/build/windows/installer/*.zip
+          if-no-files-found: error
+      - name: Attach to the release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(build/windows/installer/cephal-${VERSION}-windows-x64-setup.exe build/windows/installer/cephal-${VERSION}-windows-x64-portable.zip)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --title "Cephal $VERSION" --generate-notes \
+              || gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           fi
