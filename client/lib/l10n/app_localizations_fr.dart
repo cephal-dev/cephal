@@ -2051,6 +2051,41 @@ class AppLocalizationsFr extends AppLocalizations {
   String get voiceTranscribing => 'Écriture de ce que tu as dit…';
 
   @override
+  String get voiceModelMenu => 'Notes vocales…';
+
+  @override
+  String get voiceModelTitle => 'Notes vocales';
+
+  @override
+  String get voiceModelExplain =>
+      'Le texte d\'une note vocale est écrit sur cet appareil par un modèle de parole (Whisper). Il est téléchargé une fois depuis huggingface.co ; les enregistrements et leur texte ne quittent jamais l\'appareil.';
+
+  @override
+  String voiceModelInstalled(String size) {
+    return 'Le modèle de parole est sur cet appareil ($size Mo).';
+  }
+
+  @override
+  String get voiceModelMissing =>
+      'Le modèle de parole n\'est pas sur cet appareil : les notes vocales gardent seulement l\'enregistrement tant qu\'il n\'est pas téléchargé.';
+
+  @override
+  String get voiceModelDownloadTitle => 'Télécharger le modèle de parole ?';
+
+  @override
+  String voiceModelDownloadAction(String size) {
+    return 'Télécharger le modèle ($size Mo)';
+  }
+
+  @override
+  String voiceModelDownloading(int percent) {
+    return 'Téléchargement du modèle de parole… $percent %';
+  }
+
+  @override
+  String get voiceModelDelete => 'Supprimer le modèle';
+
+  @override
   String get voiceTranscriptionFailed =>
       'Le texte n\'a pas pu être écrit. L\'enregistrement est gardé. Cause :';
 

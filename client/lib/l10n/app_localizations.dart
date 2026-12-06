@@ -3351,6 +3351,60 @@ abstract class AppLocalizations {
   /// **'Writing out what you said…'**
   String get voiceTranscribing;
 
+  /// No description provided for @voiceModelMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice notes…'**
+  String get voiceModelMenu;
+
+  /// No description provided for @voiceModelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice notes'**
+  String get voiceModelTitle;
+
+  /// No description provided for @voiceModelExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'The text of a voice note is written out on this device by a speech model (Whisper). It is downloaded once from huggingface.co; the recordings and their text never leave the device.'**
+  String get voiceModelExplain;
+
+  /// No description provided for @voiceModelInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'The speech model is on this device ({size} MB).'**
+  String voiceModelInstalled(String size);
+
+  /// No description provided for @voiceModelMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The speech model is not on this device: voice notes keep the recording alone until it is downloaded.'**
+  String get voiceModelMissing;
+
+  /// No description provided for @voiceModelDownloadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the speech model?'**
+  String get voiceModelDownloadTitle;
+
+  /// No description provided for @voiceModelDownloadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the model ({size} MB)'**
+  String voiceModelDownloadAction(String size);
+
+  /// No description provided for @voiceModelDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the speech model… {percent} %'**
+  String voiceModelDownloading(int percent);
+
+  /// No description provided for @voiceModelDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the model'**
+  String get voiceModelDelete;
+
   /// No description provided for @voiceTranscriptionFailed.
   ///
   /// In en, this message translates to:

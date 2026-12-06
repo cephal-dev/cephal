@@ -2040,6 +2040,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceTranscribing => 'Writing out what you said…';
 
   @override
+  String get voiceModelMenu => 'Voice notes…';
+
+  @override
+  String get voiceModelTitle => 'Voice notes';
+
+  @override
+  String get voiceModelExplain =>
+      'The text of a voice note is written out on this device by a speech model (Whisper). It is downloaded once from huggingface.co; the recordings and their text never leave the device.';
+
+  @override
+  String voiceModelInstalled(String size) {
+    return 'The speech model is on this device ($size MB).';
+  }
+
+  @override
+  String get voiceModelMissing =>
+      'The speech model is not on this device: voice notes keep the recording alone until it is downloaded.';
+
+  @override
+  String get voiceModelDownloadTitle => 'Download the speech model?';
+
+  @override
+  String voiceModelDownloadAction(String size) {
+    return 'Download the model ($size MB)';
+  }
+
+  @override
+  String voiceModelDownloading(int percent) {
+    return 'Downloading the speech model… $percent %';
+  }
+
+  @override
+  String get voiceModelDelete => 'Delete the model';
+
+  @override
   String get voiceTranscriptionFailed =>
       'The text could not be written out. The recording is kept. Cause:';
 
