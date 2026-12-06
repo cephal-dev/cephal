@@ -537,6 +537,33 @@ class SemanticIndex extends ChangeNotifier {
     );
   }
 
+  /// [search] for what is being typed: the model takes one query at a time,
+  /// and while one runs, a newer call replaces those still waiting, which
+  /// complete with null without reaching it.
+  Future<List<SemanticMatch>?> searchLatest(
+    String query, {
+    int limit = 10,
+  }) async {
+    final turn = ++_searchTurn;
+    while (_searchBusy) {
+      await _searchIdle.future;
+      if (turn != _searchTurn) return null;
+    }
+    _searchBusy = true;
+    try {
+      return await search(query, limit: limit);
+    } finally {
+      _searchBusy = false;
+      final idle = _searchIdle;
+      _searchIdle = Completer<void>();
+      idle.complete();
+    }
+  }
+
+  int _searchTurn = 0;
+  bool _searchBusy = false;
+  Completer<void> _searchIdle = Completer<void>();
+
   /// The notes closest to the note [noteId] as a whole (FR-7.10). Empty when
   /// the note has no vector yet.
   Future<List<SemanticMatch>> related(
