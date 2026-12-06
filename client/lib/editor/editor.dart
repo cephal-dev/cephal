@@ -48,6 +48,7 @@ import 'package:Cephal/editor/open_editors.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class Editor extends StatefulWidget {
@@ -1295,6 +1296,15 @@ class _EditorState extends State<Editor> implements OpenEditor {
         onEdited: _onEdited,
         autofocus: widget.node.blockContent.content == null,
         focusBody: widget.focusBody,
+        // On a phone, a note opens to go on writing (FR-3.31): not when it
+        // was opened for a block or a heading, not in a pane. Desktop keeps
+        // the caret out of the note: a right click there moves no caret into
+        // a field that has the focus, so the spelling menu would miss words.
+        focusEnd:
+            _isPhone &&
+            widget.scrollToBlockId == null &&
+            widget.scrollToHeading == null &&
+            widget.pane == null,
       ),
     );
     // Files dropped from the desktop are attached to the note (FR-9.12).
@@ -1469,6 +1479,10 @@ class _EditorState extends State<Editor> implements OpenEditor {
       child: SwipeBack(onBack: () => Navigator.maybePop(context), child: used),
     );
   }
+
+  static bool get _isPhone =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
 
   /// Below this width the bar of a page cannot hold every action (ten
   /// buttons of 48 px and the back button): the less used ones go in a

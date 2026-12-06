@@ -63,7 +63,7 @@ void main() {
     await db.close();
   });
 
-  /// A note of [lines] paragraphs, the caret in the first one, the keyboard up.
+  /// A note of [lines] paragraphs, the caret at its end, the keyboard up.
   Future<void> open(WidgetTester tester, {int lines = 2}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -83,7 +83,7 @@ void main() {
       ),
     );
     await _settle(tester);
-    await tester.tap(find.text('line 0'));
+    // On a phone the note opens with the caret at its end (FR-3.31).
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await _settle(tester);
     expect(_typing(tester), isTrue);
@@ -96,7 +96,7 @@ void main() {
         debugDefaultTargetPlatformOverride = platform;
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
         await open(tester, lines: lines);
-        final at = tester.getCenter(find.text('line 0'));
+        final at = tester.getCenter(find.byType(Editor));
 
         await tester.dragFrom(at, const Offset(0, -120));
         await _settle(tester);
