@@ -175,17 +175,21 @@ class BackupService {
   }
 
   Future<WorkspaceSnapshot> _readSnapshot(String databasePath) async {
-    final db = await openDatabase(
-      databasePath,
-      readOnly: true,
-      singleInstance: false,
-    );
+    final db = await _openCopy(databasePath);
     try {
       return await WorkspaceSnapshot.read(db);
     } finally {
       await db.close();
     }
   }
+
+  /// Opens a copy of the database that only this service uses (the backup's
+  /// snapshot, a restore's unpacked file). Not read-only: the file is in WAL
+  /// mode, and iOS's SQLite cannot open a WAL database read-only while its
+  /// `-wal` and `-shm` files do not exist ("unable to open database file").
+  /// Nothing writes to it.
+  Future<Database> _openCopy(String path) =>
+      openDatabase(path, singleInstance: false);
 
   // --------------------------------------------------------------- restore
 
@@ -328,7 +332,7 @@ class BackupService {
   Future<void> _checkDatabase(String path) async {
     Database? db;
     try {
-      db = await openDatabase(path, readOnly: true, singleInstance: false);
+      db = await _openCopy(path);
       final check = await db.rawQuery('PRAGMA integrity_check');
       if (check.first.values.first != 'ok') {
         throw BackupException(BackupErrorKind.corrupt, '${check.first}');
