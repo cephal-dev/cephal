@@ -81,33 +81,27 @@ class WhisperTranscriber implements Transcriber {
     String wavPath, {
     void Function(int percent)? onProgress,
   }) async {
-    // whisper_ggml writes a converted copy next to its input: work on a copy
-    // in a folder of our own, never in the attachments.
-    final work = await Directory.systemTemp.createTemp('cephal-voice-');
-    try {
-      final input = await File(wavPath).copy(p.join(work.path, 'audio.wav'));
-      final response = await const Whisper(model: WhisperModel.base).transcribe(
-        transcribeRequest: TranscribeRequest(
-          audio: input.path,
-          language: 'auto',
-          threads: math.min(4, Platform.numberOfProcessors),
-          suppressNonSpeechTokens: true,
-        ),
-        modelPath: p.join(_store.directory, modelFile),
-        onProgress: onProgress,
-      );
-      final segments = response.segments;
-      if (segments == null || segments.isEmpty) {
-        return [
-          if (response.text.trim().isNotEmpty)
-            TranscriptSegment(Duration.zero, Duration.zero, response.text),
-        ];
-      }
+    // A 16 kHz mono WAV goes straight to whisper.cpp: whisper_ggml (2.14)
+    // only converts other files, into a temporary folder of its own.
+    final response = await const Whisper(model: WhisperModel.base).transcribe(
+      transcribeRequest: TranscribeRequest(
+        audio: wavPath,
+        language: 'auto',
+        threads: math.min(4, Platform.numberOfProcessors),
+        suppressNonSpeechTokens: true,
+      ),
+      modelPath: p.join(_store.directory, modelFile),
+      onProgress: onProgress,
+    );
+    final segments = response.segments;
+    if (segments == null || segments.isEmpty) {
       return [
-        for (final s in segments) TranscriptSegment(s.fromTs, s.toTs, s.text),
+        if (response.text.trim().isNotEmpty)
+          TranscriptSegment(Duration.zero, Duration.zero, response.text),
       ];
-    } finally {
-      await work.delete(recursive: true);
     }
+    return [
+      for (final s in segments) TranscriptSegment(s.fromTs, s.toTs, s.text),
+    ];
   }
 }
