@@ -201,7 +201,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `hotkey_manager` (0.4) + `tray_manager` (0.9) — global capture shortcut and tray icon (FR-9.9); Linux builds need `libgtk-3-dev`, `libx11-dev`, `libxi-dev`
 - `workmanager` (0.10) — background sync on Android (WorkManager) and iOS (`BGAppRefreshTask`)
 - `google_mlkit_text_recognition` — OCR on Android/iOS
-- `record` (7) + `audioplayers` (6) + `whisper_ggml` (2, whisper.cpp built from source by CMake, brings `ffmpeg_kit_flutter_new_min` on mobile) — voice notes (FR-9.7)
+- `record` (7) + `audioplayers` (6) + `whisper_ggml` (2.14 from our fork `cephal-dev/whisper_ggml`, pinned by commit in `pubspec.yaml`: its iOS / macOS code refused language `auto`, fix proposed upstream as sk3llo/whisper_ggml#35, back to pub.dev once released; whisper.cpp built from source, brings `ffmpeg_kit_flutter_new_min` 3, which downloads a prebuilt FFmpeg at build time and needs `libjson-glib-dev` on Linux) — voice notes (FR-9.7)
 - `open_filex` — opens a file block with the system's app on Android / iOS (its media permissions are removed in `AndroidManifest.xml`)
 
 ### State Management

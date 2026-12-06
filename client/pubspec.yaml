@@ -73,7 +73,12 @@ dependencies:
   workmanager: ^0.10.10
   record: ^7.2.0
   audioplayers: ^6.8.1
-  whisper_ggml: ^2.10.0
+  # Our fork of 2.14.0 with one fix: its iOS and macOS code refused language
+  # "auto" (sk3llo/whisper_ggml#35). Back to pub.dev once it is released there.
+  whisper_ggml:
+    git:
+      url: https://github.com/cephal-dev/whisper_ggml.git
+      ref: e04dab22afa774efe71aad6f81a0d6a3c1621a33
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
