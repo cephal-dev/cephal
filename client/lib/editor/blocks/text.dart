@@ -70,11 +70,13 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
   final field = TextField(
     controller: editorBlock.controller,
     focusNode: editorBlock.focusNode,
-    // Code is typed as is: none of the shortcuts below apply to it.
+    // Code is typed as is: none of the shortcuts below apply to it, only
+    // the Backspace of an empty block on iOS.
     inputFormatters:
         editorBlock.isCode
-            ? const []
+            ? [editorBlock.emptyBackspaceFormatter]
             : [
+              editorBlock.emptyBackspaceFormatter,
               editorBlock.pasteFormatter,
               editorBlock.atomFormatter,
               editorBlock.hformatter,
@@ -103,7 +105,7 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
     onTap: () {
       if (editorBlock.isCode) return;
       // After a tap the controller selection is already updated.
-      final offset = editorBlock.controller.selection.baseOffset;
+      final offset = editorBlock.selection.baseOffset;
       if (offset < 0) return;
       final title = editorBlock.controller.linkTitleAtOffset(offset);
       if (title != null) {
@@ -113,7 +115,7 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
       // A named link (FR-3.26) opens in the browser: on a tap on a phone,
       // with Ctrl/Cmd+click on desktop, where a plain click places the caret
       // to edit it.
-      final url = InlineStyles.linkAt(editorBlock.controller.text, offset);
+      final url = InlineStyles.linkAt(editorBlock.text, offset);
       if (url == null) return;
       final keyboard = HardwareKeyboard.instance;
       if (_isDesktop && !keyboard.isControlPressed && !keyboard.isMetaPressed) {

@@ -567,7 +567,7 @@ class _HomePageState extends State<HomePage> {
             floatingActionButton: CephalFab(
               isVisible: !stateManager.hasSearchInput,
               onAddNote:
-                  () => navigationService.navigateToEditor(
+                  () => navigationService.noteHere(
                     context,
                     stateManager.nodes.length,
                   ),

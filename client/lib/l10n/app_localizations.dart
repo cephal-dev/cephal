@@ -3612,7 +3612,7 @@ abstract class AppLocalizations {
   /// No description provided for @addButtonTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Quick note · hold for a note in this folder'**
+  /// **'New note in this folder · long press: quick note in the Inbox'**
   String get addButtonTooltip;
 
   /// No description provided for @queryHintKind.

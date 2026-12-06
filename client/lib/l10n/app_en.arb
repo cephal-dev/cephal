@@ -885,7 +885,7 @@
   "@queryErrorNegatedKind": {"placeholders": {"word": {"type": "String"}}},
   "queryErrorMixed": "A query lists tasks or blocks, not both.",
   "queryErrorBlockTerm": "is:block needs a word, a phrase or a #tag to look for.",
-  "addButtonTooltip": "Quick note · hold for a note in this folder",
+  "addButtonTooltip": "New note in this folder · long press: quick note in the Inbox",
   "queryHintKind": "tasks (task, open, done) or blocks",
   "queryHintDue": "tasks by due date",
   "queryHintFolder": "a folder and its sub-folders",
