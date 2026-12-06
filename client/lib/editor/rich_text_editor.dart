@@ -2939,8 +2939,44 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (widget.outline != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _updateOutline());
     }
+    return NotificationListener<ScrollNotification>(
+      onNotification: _hideKeyboardOnSwipeDown,
+      child: _blockList(shown),
+    );
+  }
+
+  /// How far a finger moves down over the note before the keyboard goes.
+  static const keyboardSwipe = 24.0;
+  double _swipedDown = 0;
+
+  /// A swipe down over the note hides the keyboard, as in the phone's own
+  /// notes; a swipe up, to read further, keeps it. The keyboard is read from
+  /// the view: the page's `Scaffold` takes it out of the body's `MediaQuery`. A short note does not
+  /// scroll: the list is always scrollable so that its overscroll counts too.
+  bool _hideKeyboardOnSwipeDown(ScrollNotification notification) {
+    final dy = switch (notification) {
+      ScrollUpdateNotification(:final dragDetails?) => dragDetails.delta.dy,
+      OverscrollNotification(:final dragDetails?) => dragDetails.delta.dy,
+      _ => null,
+    };
+    if (notification is ScrollStartNotification ||
+        notification is ScrollEndNotification) {
+      _swipedDown = 0;
+    } else if (dy != null) {
+      _swipedDown = dy > 0 ? _swipedDown + dy : 0;
+      if (_swipedDown >= keyboardSwipe &&
+          View.of(context).viewInsets.bottom > 0) {
+        _swipedDown = 0;
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
+    }
+    return false;
+  }
+
+  Widget _blockList(List<EditorBlock> shown) {
     return ReorderableListView.builder(
       scrollController: _scroll,
+      physics: const AlwaysScrollableScrollPhysics(),
       itemCount: shown.length,
       onReorderItem: _onReorder,
       onReorderStart: (index) {
