@@ -112,6 +112,14 @@ class NavigationService {
 
   final _quickNote = OneAtATime();
 
+  /// A new note in the folder shown, ready to type its title: the tap of the
+  /// add button (FR-4.5). Ignored while the one it opened is being opened, so
+  /// a double tap makes one note.
+  Future<void> noteHere(BuildContext context, int order) =>
+      _noteHere.run(() => navigateToEditor(context, order));
+
+  final _noteHere = OneAtATime();
+
   /// Opens the note of today (FR-4.11), making it (and the Journal folder) the
   /// first time, ready to write under its title. Ignored while it is being
   /// opened.

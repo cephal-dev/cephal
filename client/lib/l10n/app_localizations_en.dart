@@ -2220,7 +2220,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'is:block needs a word, a phrase or a #tag to look for.';
 
   @override
-  String get addButtonTooltip => 'Quick note · hold for a note in this folder';
+  String get addButtonTooltip =>
+      'New note in this folder · long press: quick note in the Inbox';
 
   @override
   String get queryHintKind => 'tasks (task, open, done) or blocks';
