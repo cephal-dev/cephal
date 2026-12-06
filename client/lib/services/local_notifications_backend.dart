@@ -62,7 +62,7 @@ class LocalNotificationsBackend implements ReminderBackend {
         linux: LinuxInitializationSettings(defaultActionName: 'Open'),
         windows: WindowsInitializationSettings(
           appName: 'Cephal',
-          appUserModelId: 'app.cephal.Cephal',
+          appUserModelId: 'fr.cephal.cephal',
           guid: 'c5b2a2e4-8f3d-4a64-9d33-6f1d4f9d7a10',
         ),
       ),

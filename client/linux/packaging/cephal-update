@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the latest release of Cephal from GitHub, when it is newer than the installed one.
 # The repository is private: the GitHub CLI must be installed and signed in (gh auth login).
-# The notes stay in ~/.local/share/io.tilmant.cephal/data: an update never touches them.
+# The notes stay in ~/.local/share/cephal/data: an update never touches them.
 set -eu
 REPO=cephal-dev/cephal
 

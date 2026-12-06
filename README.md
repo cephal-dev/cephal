@@ -36,7 +36,7 @@ sudo apt install /tmp/cephal/cephal_*_amd64.deb
 
 Cephal is then in the applications menu (with a "Quick note" action) and on the command line (`cephal`, `cephal --capture`). To update, run `cephal-update`: it installs the latest release when it is newer than the one installed.
 
-**Your notes are kept across updates.** The package puts the app in `/opt/cephal`; the notes, attachments, backups and models live in `~/.local/share/io.tilmant.cephal/data` (FR-11.12), which installing, updating or removing the package never touches. A new version upgrades the database in place (migrations only add). Going back to an older version after that is not supported: keep a backup (home menu) before trying one.
+**Your notes are kept across updates.** The package puts the app in `/opt/cephal`; the notes, attachments, backups and models live in `~/.local/share/cephal/data` (FR-11.12), which installing, updating or removing the package never touches. A new version upgrades the database in place (migrations only add). Going back to an older version after that is not supported: keep a backup (home menu) before trying one.
 
 To publish a release: `git tag v0.4.0 && git push origin v0.4.0` (the releases v0.1.0 to v0.3.0 of 2025 carry no package; `cephal-update` takes the newest release that has one). To build the package by hand: `flutter build linux --release`, then `client/linux/packaging/build_deb.sh <version>` (needs `dpkg-dev`, `fakeroot`).
 

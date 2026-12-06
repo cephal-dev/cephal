@@ -133,7 +133,10 @@ void main() {
       expect(await File(dbIn(old)).readAsBytes(), before);
       // No question and no second copy at the next start.
       expect((await resolve([old])).path, data());
-      expect(Directory(support).listSync().whereType<Directory>(), hasLength(1));
+      expect(
+        Directory(support).listSync().whereType<Directory>(),
+        hasLength(1),
+      );
     },
   );
 
@@ -279,6 +282,21 @@ void main() {
     expect(places, contains('/home/u/$tail'));
     expect(places, contains('/home/u/cephal/client/$tail'));
     expect(places.toSet(), hasLength(places.length));
+  }, skip: Platform.isWindows);
+
+  test('on Linux the notes live in a folder named after the app', () {
+    expect(
+      DataFolder.linuxSupportDir(home: '/home/u'),
+      '/home/u/.local/share/cephal',
+    );
+    expect(
+      DataFolder.linuxSupportDir(xdgDataHome: '/x', home: '/home/u'),
+      '/x/cephal',
+    );
+    expect(
+      DataFolder.linuxLegacyDataDir(home: '/home/u'),
+      '/home/u/.local/share/io.tilmant.cephal/data',
+    );
   }, skip: Platform.isWindows);
 
   testWidgets('the question shows each database and returns the choice', (

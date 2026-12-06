@@ -84,6 +84,27 @@ class DataFolder {
   /// Where the database and everything next to it live from now on.
   String get path => p.join(supportDir, folderName);
 
+  /// The application support folder on Linux: `cephal` in the XDG data folder
+  /// (`~/.local/share/cephal`), named after the app rather than its application
+  /// id, so that a change of id never moves the notes.
+  static String linuxSupportDir({String? xdgDataHome, required String home}) =>
+      p.join(
+        xdgDataHome != null && xdgDataHome.isNotEmpty
+            ? xdgDataHome
+            : p.join(home, '.local', 'share'),
+        'cephal',
+      );
+
+  /// The data folder of versions up to 0.4, under the old application id.
+  static String linuxLegacyDataDir({
+    String? xdgDataHome,
+    required String home,
+  }) => p.join(
+    p.dirname(linuxSupportDir(xdgDataHome: xdgDataHome, home: home)),
+    'io.tilmant.cephal',
+    folderName,
+  );
+
   /// The folders an earlier version may have used: under the current directory,
   /// under the home folder (a start from a desktop shortcut), and above the
   /// executable (a build run from the project, wherever it is started from).

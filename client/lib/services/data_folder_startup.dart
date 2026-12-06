@@ -5,8 +5,43 @@ import 'package:Cephal/components/data_folder_screens.dart';
 import 'package:Cephal/services/data_folder.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+
+/// Brings the settings of versions up to 0.4 (`shared_preferences.json` under
+/// the old application id `io.tilmant.cephal`) to the folder of the current
+/// id, on Linux, when the current one has none. Call before anything reads a
+/// setting. The old file is left as it was.
+Future<void> carryOverLinuxSettings() async {
+  if (!Platform.isLinux) return;
+  try {
+    final home = Platform.environment['HOME'];
+    if (home == null) return;
+    final old = File(
+      p.join(
+        p.dirname(
+          DataFolder.linuxLegacyDataDir(
+            xdgDataHome: Platform.environment['XDG_DATA_HOME'],
+            home: home,
+          ),
+        ),
+        _settingsFile,
+      ),
+    );
+    final current = File(
+      p.join((await getApplicationSupportDirectory()).path, _settingsFile),
+    );
+    if (p.equals(old.path, current.path)) return;
+    if (await current.exists() || !await old.exists()) return;
+    await current.parent.create(recursive: true);
+    await old.copy(current.path);
+  } catch (e) {
+    debugPrint('The settings of the old application id were not copied: $e');
+  }
+}
+
+const _settingsFile = 'shared_preferences.json';
 
 /// Points `getDatabasesPath` at the fixed data folder of the desktop app
 /// (FR-11.12), moving older data there first. Call once at startup, after the
@@ -15,13 +50,24 @@ Future<void> useFixedDataFolder(Locale? locale) async {
   String folder;
   String? failure;
   try {
+    final home =
+        Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'];
+    final xdgDataHome = Platform.environment['XDG_DATA_HOME'];
+    final linux = Platform.isLinux && home != null;
     final data = DataFolder(
-      supportDir: (await getApplicationSupportDirectory()).path,
-      legacyFolders: DataFolder.legacyLocations(
-        currentDirectory: Directory.current.path,
-        executable: Platform.resolvedExecutable,
-        home: Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'],
-      ),
+      supportDir:
+          linux
+              ? DataFolder.linuxSupportDir(xdgDataHome: xdgDataHome, home: home)
+              : (await getApplicationSupportDirectory()).path,
+      legacyFolders: [
+        if (linux)
+          DataFolder.linuxLegacyDataDir(xdgDataHome: xdgDataHome, home: home),
+        ...DataFolder.legacyLocations(
+          currentDirectory: Directory.current.path,
+          executable: Platform.resolvedExecutable,
+          home: home,
+        ),
+      ],
     );
     final location = await data.resolve((candidates) {
       final chosen = Completer<DataCandidate>();
