@@ -24,6 +24,7 @@ import 'package:Cephal/voice/voice_recorder.dart';
 import 'package:Cephal/voice/wav.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Voice notes (FR-9.7): the WAV file, the transcript's paragraphs, the note
@@ -235,7 +236,13 @@ void main() {
     AudioPlayback.create = SystemAudioPlayback.new;
     BlockDatabase.useDatabaseForTesting(null);
     await db.close();
-    await dir.delete(recursive: true);
+    try {
+      await dir.delete(recursive: true);
+    } on FileSystemException {
+      // On Windows a file still read by a widget test (whose I/O never ends in
+      // the fake async zone) cannot be deleted: the temporary folder stays.
+      if (!Platform.isWindows) rethrow;
+    }
   });
 
   group('WAV', () {
@@ -755,7 +762,7 @@ void main() {
 
   test('the speech model is pinned by its checksum', () {
     final store = WhisperTranscriber.store('/data');
-    expect(store.directory, '/data/models/whisper-base-q5_1');
+    expect(store.directory, p.join('/data', 'models', 'whisper-base-q5_1'));
     expect(store.modelFiles.single.url, contains('/resolve/5359861c'));
     expect(store.totalBytes, 59707625);
     expect(ModelStore('/data').totalBytes, ModelStore.downloadBytes);
