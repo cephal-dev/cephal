@@ -1368,9 +1368,11 @@ class _EditorState extends State<Editor> implements OpenEditor {
       },
       child: Scaffold(
         // Records a voice note into this note, below the block of the caret
-        // (FR-9.7); hidden in focus mode, like the bar.
+        // (FR-9.7); hidden in focus mode, like the bar, and while the
+        // keyboard is up: it would sit on the chevron of the backlinks,
+        // just above the keyboard, and `/voice` does the same while typing.
         floatingActionButton:
-            _focusMode
+            _focusMode || MediaQuery.viewInsetsOf(context).bottom > 0
                 ? null
                 : FloatingActionButton.small(
                   key: const ValueKey('editor-voice'),
