@@ -40,6 +40,19 @@ Cephal is then in the applications menu (with a "Quick note" action) and on the 
 
 To publish a release: `git tag v0.4.0 && git push origin v0.4.0` (the releases v0.1.0 to v0.3.0 of 2025 carry no package; `cephal-update` takes the newest release that has one). To build the package by hand: `flutter build linux --release`, then `client/linux/packaging/build_deb.sh <version>` (needs `dpkg-dev`, `fakeroot`).
 
+## Installing on Windows
+
+Each release also carries `cephal-X.Y.Z-windows-x64-setup.exe` (installer) and `cephal-X.Y.Z-windows-x64-portable.zip`, built by the same workflow on a Windows runner (Windows 10 and 11, x64). With the GitHub CLI (`winget install GitHub.cli`, then `gh auth login`):
+
+```powershell
+gh release download --repo cephal-dev/cephal --pattern 'cephal-*-windows-x64-setup.exe' --dir $env:TEMP\cephal
+& (Get-ChildItem $env:TEMP\cephal\cephal-*-setup.exe)
+```
+
+The installer needs no administrator rights: it installs for the current user in `%LOCALAPPDATA%\Programs\Cephal` (its first page offers an install for all users), adds Cephal to the Start menu and to "Installed apps", from where it is uninstalled. To update, run the installer of the newer release. The portable zip is the same app: unzip it and run `Cephal\cephal.exe`. The builds are not signed yet, so SmartScreen warns on the first launch ("More info" → "Run anyway").
+
+**Your notes are kept across updates.** They live in `%APPDATA%\Cephal\Cephal\data` (FR-11.12), which installing, updating or uninstalling never touches. Image OCR needs Tesseract (the [UB Mannheim installer](https://github.com/UB-Mannheim/tesseract/wiki), with the French data if wanted); without it images are simply not searchable by their text. To build the packages by hand: `flutter build windows --release`, then `client\windows\packaging\build_installer.ps1 <version>` (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)).
+
 ## Getting started
 
 ```bash
@@ -50,7 +63,7 @@ flutter test
 flutter analyze
 ```
 
-Desktop OCR needs Tesseract: `sudo apt install tesseract-ocr tesseract-ocr-fra`. Mobile uses on-device ML Kit.
+Desktop OCR needs Tesseract: `sudo apt install tesseract-ocr tesseract-ocr-fra` (Windows: the UB Mannheim installer, found on the `PATH` or in its default folder). Mobile uses on-device ML Kit.
 
 ## Contributing
 

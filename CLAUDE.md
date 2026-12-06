@@ -24,6 +24,7 @@ dart run flutter_launcher_icons # regenerate icons (flutter_launcher_icons.yaml)
 dart run flutter_native_splash:create  # regenerate splash (flutter_native_splash.yaml)
 dart run tool/fetch_dictionaries.dart  # Hunspell dictionaries for spell check on Linux (assets/dictionaries/, not in git)
 linux/packaging/build_deb.sh 1.2.0   # after flutter build linux --release: build/deb/cephal_1.2.0_amd64.deb (FR-11.13)
+windows\packaging\build_installer.ps1 1.2.0   # on Windows, after flutter build windows --release: Inno Setup installer + portable zip in build\windows\installer (FR-11.13)
 ```
 
 ### Go Server (skeleton, not integrated)
@@ -36,7 +37,7 @@ go build
 
 ### Tests
 
-`client/test/widget_test.dart` holds unit tests for `BlockNode`, `BlockContent`, `HFormatter` and `ListFormatter`. Database layers, repositories and widgets are not yet covered. CI (`.github/workflows/ci.yml`) runs `flutter analyze` and `flutter test` on pushes and pull requests. A `v*` tag runs `.github/workflows/release.yml`: tests, Linux release build, `.deb` attached to the GitHub release (Ubuntu 24.04; `Depends` from `dpkg-shlibdeps`, so a new linked system library needs nothing, but a library opened at run time (FFI, like `libhunspell`) or a program run by the app (like `parecord`) goes in `Recommends` of `build_deb.sh`). SQLite takes a limited number of parameters per statement: an `IN (...)` over ids that can grow with the workspace must be cut in chunks (`BlockContentDatabase.maxParameters`) or go through a temporary table.
+`client/test/widget_test.dart` holds unit tests for `BlockNode`, `BlockContent`, `HFormatter` and `ListFormatter`. Database layers, repositories and widgets are not yet covered. CI (`.github/workflows/ci.yml`) runs `flutter analyze` and `flutter test` on pushes and pull requests, and on `windows-latest` builds the Windows app (`flutter build windows --release`, executable `cephal.exe`) and runs `flutter test` there too (Flutter cannot cross-compile to Windows: Windows problems are found by pushing and reading the run). A `v*` tag runs `.github/workflows/release.yml`: on Windows, the release build packed by `client/windows/packaging/build_installer.ps1` (Inno Setup script `cephal.iss`: per-user install, Start menu, uninstaller; never change its `AppId`) as `cephal-X.Y.Z-windows-x64-setup.exe` and a portable zip, signed only once the Azure Trusted Signing secrets exist; the same Windows job runs as a dry run (packages kept as a run artifact, nothing released) by hand or on a pull request touching `client/windows/` or the workflow. On Linux: tests, Linux release build, `.deb` attached to the GitHub release (Ubuntu 24.04; `Depends` from `dpkg-shlibdeps`, so a new linked system library needs nothing, but a library opened at run time (FFI, like `libhunspell`) or a program run by the app (like `parecord`) goes in `Recommends` of `build_deb.sh`). SQLite takes a limited number of parameters per statement: an `IN (...)` over ids that can grow with the workspace must be cut in chunks (`BlockContentDatabase.maxParameters`) or go through a temporary table.
 
 ## Architecture
 
