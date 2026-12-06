@@ -3351,6 +3351,18 @@ abstract class AppLocalizations {
   /// **'Writing out what you said…'**
   String get voiceTranscribing;
 
+  /// No description provided for @voiceTranscriptionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The text could not be written out. The recording is kept. Cause:'**
+  String get voiceTranscriptionFailed;
+
+  /// No description provided for @voiceRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get voiceRetry;
+
   /// No description provided for @audioPlay.
   ///
   /// In en, this message translates to:

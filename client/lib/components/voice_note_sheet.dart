@@ -11,7 +11,14 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
-enum _Step { starting, recording, askDownload, downloading, transcribing }
+enum _Step {
+  starting,
+  recording,
+  askDownload,
+  downloading,
+  transcribing,
+  transcriptionFailed,
+}
 
 /// Records a voice note (FR-9.7): the recording, then its transcript made on
 /// the device, then a note in the Inbox holding both. The first time, the
@@ -71,6 +78,12 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
   double _progress = 0;
   String? _error;
   bool _stopping = false;
+
+  /// Why the transcription failed, shown with Retry and "Keep the audio only".
+  String? _failure;
+
+  /// At most this many characters of an error are shown.
+  static const failureLength = 400;
 
   @override
   void initState() {
@@ -199,7 +212,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       _step = _Step.transcribing;
       _progress = 0;
     });
-    var paragraphs = <String>[];
+    final List<String> paragraphs;
     try {
       final segments = await Transcriber.current.transcribe(
         _path!,
@@ -209,8 +222,20 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       );
       paragraphs = Transcript.paragraphs(segments);
     } catch (e) {
-      // The recording is kept: the note is made without its text.
+      // Said, with its cause: the user tries again or keeps the recording
+      // alone; nothing is lost either way.
       debugPrint('Transcription failed: $e');
+      final cause = '$e';
+      if (mounted) {
+        setState(() {
+          _step = _Step.transcriptionFailed;
+          _failure =
+              cause.length > failureLength
+                  ? '${cause.substring(0, failureLength)}…'
+                  : cause;
+        });
+      }
+      return;
     }
     await _save(paragraphs);
   }
@@ -327,6 +352,31 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
               key: const ValueKey('voice-download'),
               onPressed: _download,
               child: Text(l10n.voiceDownload),
+            ),
+          ];
+        case _Step.transcriptionFailed:
+          body = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.voiceTranscriptionFailed, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              SelectableText(
+                _failure ?? '',
+                key: const ValueKey('voice-failure'),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+              ),
+            ],
+          );
+          actions = [
+            TextButton(
+              key: const ValueKey('voice-keep-audio'),
+              onPressed: () => _save(const []),
+              child: Text(l10n.voiceWithoutText),
+            ),
+            FilledButton(
+              key: const ValueKey('voice-retry'),
+              onPressed: _transcribe,
+              child: Text(l10n.voiceRetry),
             ),
           ];
         case _Step.downloading || _Step.transcribing:

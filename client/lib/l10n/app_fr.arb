@@ -542,6 +542,8 @@
   "voiceDownloading": "Téléchargement du modèle de parole…",
   "voiceDownloadFailed": "Le téléchargement a échoué. Vérifie la connexion et réessaie.",
   "voiceTranscribing": "Écriture de ce que tu as dit…",
+  "voiceTranscriptionFailed": "Le texte n'a pas pu être écrit. L'enregistrement est gardé. Cause :",
+  "voiceRetry": "Réessayer",
   "audioPlay": "Lire",
   "audioPause": "Pause",
   "audioMissing": "L'enregistrement manque sur cet appareil.",

@@ -2051,6 +2051,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get voiceTranscribing => 'Écriture de ce que tu as dit…';
 
   @override
+  String get voiceTranscriptionFailed =>
+      'Le texte n\'a pas pu être écrit. L\'enregistrement est gardé. Cause :';
+
+  @override
+  String get voiceRetry => 'Réessayer';
+
+  @override
   String get audioPlay => 'Lire';
 
   @override
