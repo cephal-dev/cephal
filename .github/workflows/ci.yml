@@ -43,6 +43,17 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build windows --release
-      - name: Bundle
-        run: ls -la build/windows/x64/runner/Release
+      # What the bundle holds and the system DLLs it imports (a new one may need shipping, see
+      # windows/packaging/build_installer.ps1).
+      - name: Bundle and its imports
+        shell: pwsh
+        run: |
+          Get-ChildItem build\windows\x64\runner\Release | Format-Table Name, Length
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1).FullName
+          $bundled = (Get-ChildItem build\windows\x64\runner\Release\*.dll).Name.ToLower()
+          Get-ChildItem build\windows\x64\runner\Release\*.dll, build\windows\x64\runner\Release\*.exe |
+            ForEach-Object { & $dumpbin /nologo /dependents $_.FullName } |
+            Select-String '^\s+\S+\.dll$' | ForEach-Object { $_.Line.Trim().ToLower() } |
+            Where-Object { $bundled -notcontains $_ } | Sort-Object -Unique
       - run: flutter test
