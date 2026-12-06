@@ -76,9 +76,11 @@ jobs:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
-          # Flutter writes its build settings and installs the plugins; Xcode then archives and signs,
-          # which `flutter build ipa` cannot do with an API key.
-          flutter build ios --release --config-only --build-name="$VERSION" --build-number="$BUILD_NUMBER"
+          # Flutter writes its build settings and installs the plugins (--no-codesign: it would look for a
+          # certificate the runner does not have yet); Xcode then archives and signs, creating the
+          # certificate and profile through the API key,
+          # which `flutter build ipa` cannot do.
+          flutter build ios --release --config-only --no-codesign --build-name="$VERSION" --build-number="$BUILD_NUMBER"
           xcodebuild archive \
             -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
