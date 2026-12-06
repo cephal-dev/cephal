@@ -10,7 +10,7 @@ is shipped with the app and shown in its "Licenses" page (Flutter's
 
 | Component | License | Problem | Status |
 |---|---|---|---|
-| `syncfusion_flutter_pdfviewer`, `syncfusion_flutter_pdf` and the 7 `syncfusion_*` packages they bring | Syncfusion Community License / commercial | Proprietary: not open source, cannot be redistributed under the AGPL, refused by F-Droid and Flathub | Replaced by `pdfrx` (BSD-3-Clause, PDFium) in a separate pull request |
+| PDFium, brought by `pdfrx` through `pdfium_dart` | BSD-3-Clause and Apache-2.0 | Compatible. Its build hook downloads prebuilt binaries ([bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)): an F-Droid build, which builds from source, needs PDFium built from source instead | To handle in the F-Droid recipe |
 | Google ML Kit text recognition, brought by `google_mlkit_text_recognition` on Android and iOS | The Dart plugin is MIT; the native ML Kit libraries it downloads are proprietary (Google APIs Terms of Service) | Not open source: blocks an F-Droid build, where it must be left out or replaced (for example by Tesseract, as on desktop). Google Play and the App Store accept it | Not changed yet |
 | FFmpeg, brought by `whisper_ggml` through `ffmpeg_kit_flutter_new_min` on Android and iOS | LGPL-3.0 | Compatible with the AGPL. The LGPL asks that users can relink the app with another FFmpeg: on iOS, where libraries are linked into the app, that needs care for the App Store build | To check before the iOS release |
 
@@ -54,7 +54,6 @@ file of each package is the reference; this table only summarizes it.
 | [cnativeapi](https://pub.dev/packages/cnativeapi) | 0.6.2 | transitive | MIT | yes |
 | [code_assets](https://pub.dev/packages/code_assets) | 2.2.0 | transitive | BSD-3-Clause | yes |
 | [collection](https://pub.dev/packages/collection) | 1.19.1 | transitive | BSD-3-Clause | yes |
-| [convert](https://pub.dev/packages/convert) | 3.1.2 | transitive | BSD-3-Clause | yes |
 | [cross_file](https://pub.dev/packages/cross_file) | 0.3.5+5 | transitive | BSD-3-Clause | yes |
 | [crypto](https://pub.dev/packages/crypto) | 3.0.8 | direct | BSD-3-Clause | yes |
 | [cryptography](https://pub.dev/packages/cryptography) | 2.9.0 | direct | Apache-2.0 | yes |
@@ -63,8 +62,6 @@ file of each package is the reference; this table only summarizes it.
 | [cupertino_ui](https://pub.dev/packages/cupertino_ui) | 1.1.7 | direct | BSD-3-Clause | yes |
 | [dbus](https://pub.dev/packages/dbus) | 0.7.15 | transitive | MPL-2.0 | yes |
 | [desktop_drop](https://pub.dev/packages/desktop_drop) | 0.8.4 | direct | Apache-2.0 | yes |
-| [device_info_plus](https://pub.dev/packages/device_info_plus) | 12.4.0 | transitive | BSD-3-Clause | yes |
-| [device_info_plus_platform_interface](https://pub.dev/packages/device_info_plus_platform_interface) | 7.0.3 | transitive | BSD-3-Clause | yes |
 | [equatable](https://pub.dev/packages/equatable) | 3.0.0 | transitive | MIT | yes |
 | [fake_async](https://pub.dev/packages/fake_async) | 1.3.3 | transitive | Apache-2.0 | yes |
 | [ffi](https://pub.dev/packages/ffi) | 2.2.0 | transitive | BSD-3-Clause | yes |
@@ -140,6 +137,10 @@ file of each package is the reference; this table only summarizes it.
 | [path_provider_linux](https://pub.dev/packages/path_provider_linux) | 2.2.2 | transitive | BSD-3-Clause | yes |
 | [path_provider_platform_interface](https://pub.dev/packages/path_provider_platform_interface) | 2.1.3 | transitive | BSD-3-Clause | yes |
 | [path_provider_windows](https://pub.dev/packages/path_provider_windows) | 2.3.0 | transitive | BSD-3-Clause | yes |
+| [pdfium_dart](https://pub.dev/packages/pdfium_dart) | 0.4.4 | transitive | MIT | yes |
+| [pdfium_flutter](https://pub.dev/packages/pdfium_flutter) | 0.4.4 | transitive | MIT | yes |
+| [pdfrx](https://pub.dev/packages/pdfrx) | 3.2.0 | direct | MIT | yes |
+| [pdfrx_engine](https://pub.dev/packages/pdfrx_engine) | 0.10.0 | transitive | MIT | yes |
 | [petitparser](https://pub.dev/packages/petitparser) | 7.1.0 | transitive | MIT | yes |
 | [platform](https://pub.dev/packages/platform) | 3.2.0 | transitive | BSD-3-Clause | yes |
 | [plugin_platform_interface](https://pub.dev/packages/plugin_platform_interface) | 2.1.8 | transitive | BSD-3-Clause | yes |
@@ -159,6 +160,7 @@ file of each package is the reference; this table only summarizes it.
 | [record_use](https://pub.dev/packages/record_use) | 1.1.1 | transitive | BSD-3-Clause | yes |
 | [record_web](https://pub.dev/packages/record_web) | 2.2.0 | transitive | BSD-3-Clause | yes |
 | [record_windows](https://pub.dev/packages/record_windows) | 2.4.0 | transitive | BSD-3-Clause | yes |
+| [rxdart](https://pub.dev/packages/rxdart) | 0.28.0 | transitive | Apache-2.0 | yes |
 | [screen_retriever](https://pub.dev/packages/screen_retriever) | 0.2.2 | transitive | MIT | yes |
 | [screen_retriever_linux](https://pub.dev/packages/screen_retriever_linux) | 0.2.2 | transitive | MIT | yes |
 | [screen_retriever_macos](https://pub.dev/packages/screen_retriever_macos) | 0.2.2 | transitive | MIT | yes |
@@ -188,15 +190,6 @@ file of each package is the reference; this table only summarizes it.
 | [stream_channel](https://pub.dev/packages/stream_channel) | 2.1.4 | transitive | BSD-3-Clause | yes |
 | [string_scanner](https://pub.dev/packages/string_scanner) | 1.4.1 | transitive | BSD-3-Clause | yes |
 | [string_validator](https://pub.dev/packages/string_validator) | 1.2.0 | transitive | MIT | yes |
-| [syncfusion_flutter_core](https://pub.dev/packages/syncfusion_flutter_core) | 33.2.15 | transitive | Syncfusion Community / commercial | **NO** |
-| [syncfusion_flutter_pdf](https://pub.dev/packages/syncfusion_flutter_pdf) | 33.2.13 | direct | Syncfusion Community / commercial | **NO** |
-| [syncfusion_flutter_pdfviewer](https://pub.dev/packages/syncfusion_flutter_pdfviewer) | 33.2.13 | direct | Syncfusion Community / commercial | **NO** |
-| [syncfusion_flutter_signaturepad](https://pub.dev/packages/syncfusion_flutter_signaturepad) | 33.2.15 | transitive | Syncfusion Community / commercial | **NO** |
-| [syncfusion_pdfviewer_linux](https://pub.dev/packages/syncfusion_pdfviewer_linux) | 33.2.15 | transitive | Syncfusion Community / commercial | **NO** |
-| [syncfusion_pdfviewer_macos](https://pub.dev/packages/syncfusion_pdfviewer_macos) | 33.2.15 | transitive | Syncfusion Community / commercial | **NO** |
-| [syncfusion_pdfviewer_platform_interface](https://pub.dev/packages/syncfusion_pdfviewer_platform_interface) | 33.2.15 | transitive | Syncfusion Community / commercial | **NO** |
-| [syncfusion_pdfviewer_web](https://pub.dev/packages/syncfusion_pdfviewer_web) | 33.2.15 | transitive | Syncfusion Community / commercial | **NO** |
-| [syncfusion_pdfviewer_windows](https://pub.dev/packages/syncfusion_pdfviewer_windows) | 33.2.15 | transitive | Syncfusion Community / commercial | **NO** |
 | [synchronized](https://pub.dev/packages/synchronized) | 3.6.1+1 | transitive | MIT | yes |
 | [term_glyph](https://pub.dev/packages/term_glyph) | 1.2.2 | transitive | BSD-3-Clause | yes |
 | [test_api](https://pub.dev/packages/test_api) | 0.7.14 | transitive | BSD-3-Clause | yes |
@@ -223,7 +216,6 @@ file of each package is the reference; this table only summarizes it.
 | [web](https://pub.dev/packages/web) | 1.1.2 | transitive | BSD-3-Clause | yes |
 | [whisper_ggml](https://pub.dev/packages/whisper_ggml) | 2.10.0 | direct | MIT | yes |
 | [win32](https://pub.dev/packages/win32) | 5.15.0 | transitive | BSD-3-Clause | yes |
-| [win32_registry](https://pub.dev/packages/win32_registry) | 2.1.0 | transitive | BSD-3-Clause | yes |
 | [window_manager](https://pub.dev/packages/window_manager) | 0.5.2 | direct | MIT | yes |
 | [workmanager](https://pub.dev/packages/workmanager) | 0.10.10 | direct | MIT | yes |
 | [workmanager_android](https://pub.dev/packages/workmanager_android) | 0.10.9 | transitive | MIT | yes |
@@ -244,7 +236,7 @@ file of each package is the reference; this table only summarizes it.
 | Flutter engine and framework | every platform | BSD-3-Clause (and the licenses of its own dependencies, shown in the app's license page) |
 | SQLite | bundled by `sqlite3` / `sqflite` | Public domain |
 | whisper.cpp and ggml | built from source by `whisper_ggml` | MIT |
-| PDFium (once Syncfusion is replaced) | bundled by `pdfrx` / `pdfium_flutter` | BSD-3-Clause and Apache-2.0 |
+| PDFium | bundled by `pdfrx` / `pdfium_dart` | BSD-3-Clause and Apache-2.0 |
 | nativeapi | built by the native-assets hook of `hotkey_manager` / `tray_manager` | MIT |
 | Hunspell (`libhunspell`) | Linux, the system's library, opened at run time | MPL-1.1 / GPL-2.0 / LGPL-2.1 (tri-license) |
 | Tesseract OCR | Linux and desktop, the system's program | Apache-2.0 |
