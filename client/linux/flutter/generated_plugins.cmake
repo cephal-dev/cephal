@@ -9,7 +9,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_timezone
   record_linux
   screen_retriever_linux
-  syncfusion_pdfviewer_linux
   url_launcher_linux
   window_manager
 )
