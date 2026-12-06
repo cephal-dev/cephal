@@ -190,12 +190,19 @@ Widget _app(void Function(String?) onDone) => MaterialApp(
   ),
 );
 
-Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
-  for (var i = 0; i < rounds; i++) {
+Future<void> _settle(
+  WidgetTester tester, {
+  int rounds = 10,
+  Finder? until,
+}) async {
+  // With [until], waits for it instead (a slow machine, the Windows runner,
+  // may need more than the usual rounds for the files to be written).
+  for (var i = 0; i < (until == null ? rounds : 200); i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pump(const Duration(milliseconds: 50));
+    if (until != null && until.evaluate().isNotEmpty) return;
   }
 }
 
@@ -400,7 +407,7 @@ void main() {
       expect(find.byKey(const ValueKey('voice-time')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
-      await _settle(tester);
+      await _settle(tester, until: find.textContaining('60 MB'));
       expect(find.textContaining('60 MB'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('voice-download')));
@@ -434,7 +441,7 @@ void main() {
       await tester.tap(find.text('record'));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
-      await _settle(tester);
+      await _settle(tester, until: find.byKey(const ValueKey('voice-skip')));
       await tester.tap(find.byKey(const ValueKey('voice-skip')));
       await _untilClosed(tester);
 
@@ -464,7 +471,10 @@ void main() {
       await tester.tap(find.text('record'));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
-      await _settle(tester);
+      await _settle(
+        tester,
+        until: find.text('The recording failed: nothing was kept.'),
+      );
       expect(find.byKey(const ValueKey('voice-stop')), findsNothing);
       expect(
         find.text('The recording failed: nothing was kept.'),
@@ -701,7 +711,10 @@ void main() {
       await tester.tap(find.text('record'));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
-      await _settle(tester);
+      await _settle(
+        tester,
+        until: find.byKey(const ValueKey('voice-download')),
+      );
 
       expect(find.byKey(const ValueKey('voice-download')), findsOneWidget);
       expect(find.byKey(const ValueKey('voice-skip')), findsOneWidget);
