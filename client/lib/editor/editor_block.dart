@@ -1,6 +1,7 @@
 // Block used in the editor for multiple paragraphs
 import 'package:Cephal/editor/controllers/custom_text_controller.dart';
 import 'package:Cephal/editor/formatters/atom_delete.dart';
+import 'package:Cephal/editor/formatters/empty_backspace.dart';
 import 'package:Cephal/editor/formatters/block_kind.dart';
 import 'package:Cephal/editor/formatters/enterkey.dart';
 import 'package:Cephal/editor/formatters/header.dart';
@@ -227,7 +228,15 @@ class EditorBlock {
     _wasReference = referenceId != null;
 
     controller.addListener(() {
-      final text = controller.text;
+      // An empty block on iOS holds the sentinel while it has the focus: its
+      // text is still empty (#164).
+      if (controller.text == EmptyBackspace.sentinel) {
+        _keepSentinel();
+      } else if (controller.text.isEmpty) {
+        _armSoon();
+      }
+      final text =
+          controller.text == EmptyBackspace.sentinel ? '' : controller.text;
       final trimmed = text.trim();
 
       if (node.blockContent.content != text) {
@@ -252,7 +261,10 @@ class EditorBlock {
       }
 
       // Detect [[ autocomplete trigger.
-      final cursorPos = controller.selection.baseOffset;
+      final cursorPos =
+          text.isEmpty
+              ? controller.selection.baseOffset.clamp(-1, 0)
+              : controller.selection.baseOffset;
       bool foundLink = false;
       if (!isCode && cursorPos >= 2) {
         final beforeCursor = text.substring(0, cursorPos);
@@ -347,6 +359,9 @@ class EditorBlock {
         if (event is! KeyDownEvent) {
           return KeyEventResult.ignored;
         }
+        // A key from a hardware keyboard: the empty block is handled as empty,
+        // without its sentinel (#164); it comes back after the key if needed.
+        _disarm();
 
         final keyboard = HardwareKeyboard.instance;
         final command = keyboard.isControlPressed || keyboard.isMetaPressed;
@@ -445,7 +460,10 @@ class EditorBlock {
         return KeyEventResult.ignored;
       },
     );
-    focusNode.addListener(() => controller.focused = focusNode.hasFocus);
+    focusNode.addListener(() {
+      controller.focused = focusNode.hasFocus;
+      focusNode.hasFocus ? _armSoon() : _disarm();
+    });
 
     pasteFormatter = PasteFormatter(
       disabled: () => isCode,
@@ -545,6 +563,63 @@ class EditorBlock {
   }
 
   VoidCallback? _onStyleChanged;
+
+  /// The block's text, as the rest of the editor reads it: never the
+  /// sentinel an empty block holds on iOS while it has the focus (#164).
+  String get text =>
+      controller.text == EmptyBackspace.sentinel ? '' : controller.text;
+
+  /// The field's selection, in [text].
+  TextSelection get selection =>
+      controller.text == EmptyBackspace.sentinel
+          ? const TextSelection.collapsed(offset: 0)
+          : controller.selection;
+
+  /// The field's value, without the sentinel.
+  TextEditingValue get value =>
+      controller.text == EmptyBackspace.sentinel
+          ? const TextEditingValue(selection: TextSelection.collapsed(offset: 0))
+          : controller.value;
+
+  /// Puts the sentinel in this block's field when it is empty and has the
+  /// focus on iOS (#164), after the current edit.
+  void _armSoon() {
+    if (!EmptyBackspace.enabled || _arming) return;
+    _arming = true;
+    Future.microtask(() {
+      _arming = false;
+      if (!focusNode.hasFocus || controller.text.isNotEmpty) return;
+      controller.value = const TextEditingValue(
+        text: EmptyBackspace.sentinel,
+        selection: TextSelection.collapsed(offset: 1),
+      );
+    });
+  }
+
+  bool _arming = false;
+
+  /// Keeps the caret after the sentinel: Backspace before it deletes nothing.
+  void _keepSentinel() {
+    final selection = controller.selection;
+    if (selection.isCollapsed && selection.baseOffset == 1) return;
+    Future.microtask(() {
+      if (controller.text != EmptyBackspace.sentinel) return;
+      controller.selection = const TextSelection.collapsed(offset: 1);
+    });
+  }
+
+  /// Takes the sentinel out: the block is empty again.
+  void _disarm() {
+    if (controller.text != EmptyBackspace.sentinel) return;
+    controller.value = const TextEditingValue(
+      selection: TextSelection.collapsed(offset: 0),
+    );
+  }
+
+  /// The formatter that hears Backspace in an empty block on iOS.
+  late final emptyBackspaceFormatter = EmptyBackspaceFormatter(
+    () => onBackSpaceOrDelete(this),
+  );
 
   void merge(EditorBlock editorBlock) {
     final previousLength = controller.text.length;
