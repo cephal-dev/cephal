@@ -46,6 +46,7 @@ Future<void> main() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   }
+  await carryOverLinuxSettings();
   final localeProvider = LocaleProvider();
   await localeProvider.load();
   // On desktop the database lives in one fixed folder, whatever directory the

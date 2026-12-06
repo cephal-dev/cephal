@@ -298,6 +298,21 @@ void main() {
             : false,
   );
 
+  test('on Linux the notes live in a folder named after the app', () {
+    expect(
+      DataFolder.linuxSupportDir(home: '/home/u'),
+      '/home/u/.local/share/cephal',
+    );
+    expect(
+      DataFolder.linuxSupportDir(xdgDataHome: '/x', home: '/home/u'),
+      '/x/cephal',
+    );
+    expect(
+      DataFolder.linuxLegacyDataDir(home: '/home/u'),
+      '/home/u/.local/share/io.tilmant.cephal/data',
+    );
+  }, skip: Platform.isWindows);
+
   testWidgets('the question shows each database and returns the choice', (
     tester,
   ) async {
