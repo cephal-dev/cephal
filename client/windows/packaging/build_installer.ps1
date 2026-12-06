@@ -20,14 +20,14 @@ if (-not (Test-Path "$bundle\cephal.exe")) {
 }
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 
-# The Visual C++ runtime the app and its plugins link to (vcomp140: OpenMP of whisper.cpp), which a fresh
-# Windows may not have: shipped next to cephal.exe, as Flutter's Windows deployment guide advises.
-foreach ($dll in 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'vcomp140.dll') {
-  $system = Join-Path $env:SystemRoot "System32\$dll"
-  if (-not (Test-Path "$bundle\$dll") -and (Test-Path $system)) { Copy-Item $system $bundle }
-}
+# The Visual C++ runtime the app and its plugins link to, which a fresh Windows may not have: shipped next to
+# cephal.exe, as Flutter's Windows deployment guide advises. The CI job "Bundle and its imports" lists what
+# the bundle imports: add a DLL here when a new plugin needs one.
 foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
-  if (-not (Test-Path "$bundle\$dll")) { throw "$dll not found in System32: install the Visual C++ redistributable" }
+  if (Test-Path "$bundle\$dll") { continue }
+  $system = Join-Path $env:SystemRoot "System32\$dll"
+  if (-not (Test-Path $system)) { throw "$dll not found in System32: install the Visual C++ redistributable" }
+  Copy-Item $system $bundle
 }
 
 & {
