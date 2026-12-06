@@ -88,9 +88,12 @@ class _FakeRecorder implements VoiceRecorder {
 }
 
 class _FakeTranscriber implements Transcriber {
-  _FakeTranscriber({this.ready = false});
+  _FakeTranscriber({this.ready = false, this.failures = 0});
 
   bool ready;
+
+  /// How many transcriptions fail before one works.
+  int failures;
   int downloads = 0;
   String? heard;
 
@@ -119,6 +122,10 @@ class _FakeTranscriber implements Transcriber {
   }) async {
     heard = wavPath;
     expect(File(wavPath).existsSync(), isTrue);
+    if (failures > 0) {
+      failures--;
+      throw Exception('symbol not found: request');
+    }
     return const [
       TranscriptSegment(Duration.zero, Duration(seconds: 2), ' Buy bread'),
       TranscriptSegment(
@@ -471,6 +478,40 @@ void main() {
       expect(transcriber.ready, isFalse);
       expect(download, findsOneWidget);
     });
+    for (final retry in [true, false]) {
+      testWidgets('a failed transcription says why, then '
+          '${retry ? 'tries again' : 'keeps the audio only'}', (tester) async {
+        VoiceRecorder.create = _FakeRecorder.new;
+        final transcriber = _FakeTranscriber(ready: true, failures: 1);
+        Transcriber.current = transcriber;
+        String? made;
+        await tester.pumpWidget(_app((id) => made = id));
+
+        await tester.tap(find.text('record'));
+        await _settle(tester);
+        await tester.tap(find.byKey(const ValueKey('voice-stop')));
+        final failure = find.byKey(const ValueKey('voice-failure'));
+        await _settle(tester, until: failure);
+        expect(
+          find.textContaining('symbol not found: request'),
+          findsOneWidget,
+        );
+        expect(made, isNull);
+
+        await tester.tap(
+          find.byKey(ValueKey(retry ? 'voice-retry' : 'voice-keep-audio')),
+        );
+        await _untilClosed(tester);
+        final children = await tester.runAsync(() => _childrenOf(made!));
+        expect(
+          [for (final c in children!) c.$1],
+          retry
+              ? hasLength(4)
+              : [BlockType.heading1, BlockType.audio, BlockType.paragraph],
+        );
+        if (retry) expect(children[2].$2, 'Buy bread and milk #shopping.');
+      });
+    }
 
     testWidgets('without the model the note keeps the recording only', (
       tester,

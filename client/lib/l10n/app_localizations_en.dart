@@ -2075,6 +2075,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceModelDelete => 'Delete the model';
 
   @override
+  String get voiceTranscriptionFailed =>
+      'The text could not be written out. The recording is kept. Cause:';
+
+  @override
+  String get voiceRetry => 'Try again';
+
+  @override
   String get audioPlay => 'Play';
 
   @override

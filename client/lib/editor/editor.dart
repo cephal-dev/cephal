@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
+import 'package:Cephal/components/swipe_back.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/note_properties_sheet.dart';
 import 'package:Cephal/components/related_notes_panel.dart';
@@ -1367,9 +1368,11 @@ class _EditorState extends State<Editor> implements OpenEditor {
       },
       child: Scaffold(
         // Records a voice note into this note, below the block of the caret
-        // (FR-9.7); hidden in focus mode, like the bar.
+        // (FR-9.7); hidden in focus mode, like the bar, and while the
+        // keyboard is up: it would sit on the chevron of the backlinks,
+        // just above the keyboard, and `/voice` does the same while typing.
         floatingActionButton:
-            _focusMode
+            _focusMode || MediaQuery.viewInsetsOf(context).bottom > 0
                 ? null
                 : FloatingActionButton.small(
                   key: const ValueKey('editor-voice'),
@@ -1461,7 +1464,9 @@ class _EditorState extends State<Editor> implements OpenEditor {
           Navigator.pop(context, widget.node);
         }
       },
-      child: used,
+      // A swipe to the right closes the note, like the back button (FR-4.4):
+      // the system's edge swipe of iOS is off while the pop waits for the save.
+      child: SwipeBack(onBack: () => Navigator.maybePop(context), child: used),
     );
   }
 

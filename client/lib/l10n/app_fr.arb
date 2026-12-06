@@ -551,6 +551,8 @@
   "voiceModelDownloadAction": "Télécharger le modèle ({size} Mo)",
   "voiceModelDownloading": "Téléchargement du modèle de parole… {percent} %",
   "voiceModelDelete": "Supprimer le modèle",
+  "voiceTranscriptionFailed": "Le texte n'a pas pu être écrit. L'enregistrement est gardé. Cause :",
+  "voiceRetry": "Réessayer",
   "audioPlay": "Lire",
   "audioPause": "Pause",
   "audioMissing": "L'enregistrement manque sur cet appareil.",

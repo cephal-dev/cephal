@@ -836,6 +836,8 @@
   "voiceModelDownloading": "Downloading the speech model… {percent} %",
   "@voiceModelDownloading": {"placeholders": {"percent": {"type": "int"}}},
   "voiceModelDelete": "Delete the model",
+  "voiceTranscriptionFailed": "The text could not be written out. The recording is kept. Cause:",
+  "voiceRetry": "Try again",
   "audioPlay": "Play",
   "audioPause": "Pause",
   "audioMissing": "The recording is missing on this device.",
