@@ -4,6 +4,12 @@
 	<dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Cephal records your voice notes and writes them out on this device.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Cephal adds the photos and videos you pick to your notes. They stay on this device.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Cephal adds the photos you take to your notes. They stay on this device.</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Cephal adds the audio files you pick to your notes. They stay on this device.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks Cephal when the app lock is on.</string>
 		<key>CFBundleDevelopmentRegion</key>
@@ -17,7 +23,7 @@
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
 		<key>CFBundleName</key>
-		<string>client</string>
+		<string>Cephal</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>
