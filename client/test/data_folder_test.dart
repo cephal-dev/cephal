@@ -133,7 +133,10 @@ void main() {
       expect(await File(dbIn(old)).readAsBytes(), before);
       // No question and no second copy at the next start.
       expect((await resolve([old])).path, data());
-      expect(Directory(support).listSync().whereType<Directory>(), hasLength(1));
+      expect(
+        Directory(support).listSync().whereType<Directory>(),
+        hasLength(1),
+      );
     },
   );
 
@@ -257,29 +260,43 @@ void main() {
     expect(await notesIn(aside), ['kept']);
   });
 
-  test('one database reached by two paths is one database', () async {
-    final old = legacy('client');
-    await makeDatabase(old, ['a']);
-    final link = p.join(root.path, 'link');
-    await Link(link).create(old);
+  test(
+    'one database reached by two paths is one database',
+    () async {
+      final old = legacy('client');
+      await makeDatabase(old, ['a']);
+      final link = p.join(root.path, 'link');
+      await Link(link).create(old);
 
-    await resolve([old, link]);
+      await resolve([old, link]);
 
-    expect(await notesIn(data()), ['a']);
-  }, skip: Platform.isWindows);
+      expect(await notesIn(data()), ['a']);
+    },
+    skip:
+        Platform.isWindows
+            ? 'creating a symbolic link needs a privilege Windows users lack'
+            : false,
+  );
 
-  test('the old places cover the home folder and a build of the project', () {
-    final places = DataFolder.legacyLocations(
-      currentDirectory: '/home/u',
-      executable: '/home/u/cephal/client/build/linux/x64/debug/bundle/cephal',
-      home: '/home/u',
-    );
+  test(
+    'the old places cover the home folder and a build of the project',
+    () {
+      final places = DataFolder.legacyLocations(
+        currentDirectory: '/home/u',
+        executable: '/home/u/cephal/client/build/linux/x64/debug/bundle/cephal',
+        home: '/home/u',
+      );
 
-    const tail = '.dart_tool/sqflite_common_ffi/databases';
-    expect(places, contains('/home/u/$tail'));
-    expect(places, contains('/home/u/cephal/client/$tail'));
-    expect(places.toSet(), hasLength(places.length));
-  }, skip: Platform.isWindows);
+      const tail = '.dart_tool/sqflite_common_ffi/databases';
+      expect(places, contains('/home/u/$tail'));
+      expect(places, contains('/home/u/cephal/client/$tail'));
+      expect(places.toSet(), hasLength(places.length));
+    },
+    skip:
+        Platform.isWindows
+            ? 'POSIX paths: the places are joined with the separator of Windows'
+            : false,
+  );
 
   testWidgets('the question shows each database and returns the choice', (
     tester,

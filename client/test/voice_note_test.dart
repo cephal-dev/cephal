@@ -24,6 +24,7 @@ import 'package:Cephal/voice/voice_recorder.dart';
 import 'package:Cephal/voice/wav.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Voice notes (FR-9.7): the WAV file, the transcript's paragraphs, the note
@@ -189,12 +190,19 @@ Widget _app(void Function(String?) onDone) => MaterialApp(
   ),
 );
 
-Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
-  for (var i = 0; i < rounds; i++) {
+Future<void> _settle(
+  WidgetTester tester, {
+  int rounds = 10,
+  Finder? until,
+}) async {
+  // With [until], waits for it instead (a slow machine, the Windows runner,
+  // may need more than the usual rounds for the files to be written).
+  for (var i = 0; i < (until == null ? rounds : 200); i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pump(const Duration(milliseconds: 50));
+    if (until != null && until.evaluate().isNotEmpty) return;
   }
 }
 
@@ -235,7 +243,13 @@ void main() {
     AudioPlayback.create = SystemAudioPlayback.new;
     BlockDatabase.useDatabaseForTesting(null);
     await db.close();
-    await dir.delete(recursive: true);
+    try {
+      await dir.delete(recursive: true);
+    } on FileSystemException {
+      // On Windows a file still read by a widget test (whose I/O never ends in
+      // the fake async zone) cannot be deleted: the temporary folder stays.
+      if (!Platform.isWindows) rethrow;
+    }
   });
 
   group('WAV', () {
@@ -393,7 +407,7 @@ void main() {
       expect(find.byKey(const ValueKey('voice-time')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
-      await _settle(tester);
+      await _settle(tester, until: find.textContaining('60 MB'));
       expect(find.textContaining('60 MB'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('voice-download')));
@@ -427,7 +441,7 @@ void main() {
       await tester.tap(find.text('record'));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
-      await _settle(tester);
+      await _settle(tester, until: find.byKey(const ValueKey('voice-skip')));
       await tester.tap(find.byKey(const ValueKey('voice-skip')));
       await _untilClosed(tester);
 
@@ -457,7 +471,10 @@ void main() {
       await tester.tap(find.text('record'));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
-      await _settle(tester);
+      await _settle(
+        tester,
+        until: find.text('The recording failed: nothing was kept.'),
+      );
       expect(find.byKey(const ValueKey('voice-stop')), findsNothing);
       expect(
         find.text('The recording failed: nothing was kept.'),
@@ -694,7 +711,10 @@ void main() {
       await tester.tap(find.text('record'));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
-      await _settle(tester);
+      await _settle(
+        tester,
+        until: find.byKey(const ValueKey('voice-download')),
+      );
 
       expect(find.byKey(const ValueKey('voice-download')), findsOneWidget);
       expect(find.byKey(const ValueKey('voice-skip')), findsOneWidget);
@@ -755,7 +775,7 @@ void main() {
 
   test('the speech model is pinned by its checksum', () {
     final store = WhisperTranscriber.store('/data');
-    expect(store.directory, '/data/models/whisper-base-q5_1');
+    expect(store.directory, p.join('/data', 'models', 'whisper-base-q5_1'));
     expect(store.modelFiles.single.url, contains('/resolve/5359861c'));
     expect(store.totalBytes, 59707625);
     expect(ModelStore('/data').totalBytes, ModelStore.downloadBytes);
