@@ -200,6 +200,9 @@ void main() {
   testWidgets('a wide window shows the outline beside the note (FR-4.13)', (
     tester,
   ) async {
+    // A desktop: the note opens at its top, the caret out of it.
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     _size(tester, const Size(1300, 800));
     late BlockNode note;
     await tester.runAsync(() async {
@@ -384,6 +387,9 @@ void main() {
           ),
         ),
       );
+      // A desktop, where words are corrected with a right click.
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       late BlockNode note;
       await tester.runAsync(() async {
         note = await _note('n', [

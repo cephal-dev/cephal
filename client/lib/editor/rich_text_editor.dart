@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/slash_commands.dart';
@@ -74,6 +75,9 @@ class RichTextEditor extends StatefulWidget {
   final VoidCallback? onEdited;
   final bool autofocus;
 
+  /// Puts the caret at the end of the note once it is shown (FR-3.31).
+  final bool focusEnd;
+
   /// Puts the caret in the first line under the title once the note is open
   /// (the daily note, FR-4.11).
   final bool focusBody;
@@ -96,6 +100,7 @@ class RichTextEditor extends StatefulWidget {
     this.onContentChanged,
     this.onNavigateToNote,
     this.autofocus = false,
+    this.focusEnd = false,
     this.focusBody = false,
     this.onRefactor,
     this.history,
@@ -210,7 +215,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       refreshLinkStatus();
       refreshReferenceCounts();
       // Last: the reads above come first, as before folding (FR-3.29).
-      _loadFolds();
+      _foldsLoaded = _loadFolds();
       _updateCurrentHeading();
       _recheckSpelling();
     });
@@ -222,6 +227,10 @@ class RichTextEditorState extends State<RichTextEditor> {
     } else if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) focusFirstBlock();
+      });
+    } else if (widget.focusEnd) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) focusBodyEnd();
       });
     }
   }
@@ -1821,10 +1830,34 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// ready to write. Images, files, bookmarks and transclusions cannot take
   /// it; a note with no line of text under its title gets an empty paragraph
   /// at its end.
-  Future<void> focusBodyStart() async {
+  Future<void> focusBodyStart() => _focusBody(atEnd: false);
+
+  /// Puts the caret at the end of the note's last line (FR-3.31), to go on
+  /// writing: when the note ends with an image, a file, a bookmark or a
+  /// transclusion, or has nothing under its title, in an empty paragraph
+  /// added at its end.
+  Future<void> focusBodyEnd() => _focusBody(atEnd: true);
+
+  Future<void> _focusBody({required bool atEnd}) async {
     if (editorBlocks.isEmpty) return;
-    var target =
-        editorBlocks.skip(1).where((b) => !_isProtectedBlock(b)).firstOrNull;
+    EditorBlock? target;
+    if (atEnd) {
+      await _foldsLoaded;
+      if (!mounted || editorBlocks.isEmpty) return;
+      final last = editorBlocks.length > 1 ? editorBlocks.last : null;
+      if (last != null && _hidden.contains(last.node.id)) {
+        // The end is folded away: the caret goes to the last line shown,
+        // and the fold stays.
+        final shown = _visibleBlocks.skip(1).lastOrNull;
+        if (shown == null || _isProtectedBlock(shown)) return;
+        target = shown;
+      } else if (last != null && !_isProtectedBlock(last)) {
+        target = last;
+      }
+    } else {
+      target =
+          editorBlocks.skip(1).where((b) => !_isProtectedBlock(b)).firstOrNull;
+    }
     if (target == null) {
       final id = IdFactory.generate();
       final now = DateTime.now();
@@ -1833,7 +1866,14 @@ class RichTextEditorState extends State<RichTextEditor> {
           id: id,
           parentId: widget.node.id,
           type: BlockType.paragraph,
-          order: editorBlocks.last.node.order + 1,
+          // After the last block of the note's top level: the last block
+          // may be nested, its order counts among its siblings only.
+          order:
+              editorBlocks
+                  .where((b) => b.node.parentId == widget.node.id)
+                  .map((b) => b.node.order)
+                  .fold(editorBlocks.last.node.order, math.max) +
+              1,
           blockContent: BlockContentFactory.create(blockId: id, content: ''),
           children: [],
           createdAt: now,
@@ -2763,6 +2803,9 @@ class RichTextEditorState extends State<RichTextEditor> {
   Set<String> _hidden = {};
 
   /// The blocks drawn: those no fold hides.
+  /// The folds read when the note opened; the caret waits for them.
+  Future<void>? _foldsLoaded;
+
   List<EditorBlock> get _visibleBlocks => [
     for (final b in editorBlocks)
       if (!_hidden.contains(b.node.id)) b,
