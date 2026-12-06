@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
+import 'package:Cephal/components/swipe_back.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/note_properties_sheet.dart';
 import 'package:Cephal/components/related_notes_panel.dart';
@@ -1461,7 +1462,9 @@ class _EditorState extends State<Editor> implements OpenEditor {
           Navigator.pop(context, widget.node);
         }
       },
-      child: used,
+      // A swipe to the right closes the note, like the back button (FR-4.4):
+      // the system's edge swipe of iOS is off while the pop waits for the save.
+      child: SwipeBack(onBack: () => Navigator.maybePop(context), child: used),
     );
   }
 
