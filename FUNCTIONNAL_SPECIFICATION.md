@@ -227,6 +227,8 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 [x] *(done on 2026-12-02: the arrow in the gutter, Ctrl/Cmd+., a `+n` count; the outline, references, backlinks, search, find and replace and a merge unfold what they need)*
 
+**FR-3.30** **Hide the keyboard (phones):** in a note, a swipe down over the text hides the on-screen keyboard; a swipe up, to read further, keeps it. A short note that does not scroll accepts the swipe too. [x] *(2026-12-06: 24 px of a finger moving down; a trackpad or mouse never hides anything, since there is no on-screen keyboard)*
+
 ---
 
 ## 4. Organisation and navigation
