@@ -1,5 +1,6 @@
 name: Cephal
 description: "A personal knowledge management application."
+# SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE at the repository root)
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

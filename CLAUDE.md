@@ -239,3 +239,4 @@ See `TODO.md` for the full, requirement-by-requirement status. Order decided on 
 - The `order` field uses `double` to allow fractional ordering for drag-and-drop
 - Note titles are meant to be unique (FR-2.6); links are stored as `[[Title]]` text, so renaming a note must rewrite them (FR-5.5)
 - Spec and code are in English; the UI is French and English (see `lib/l10n/`), never hard-code a user-facing string
+- License: AGPL-3.0-or-later (`LICENSE`), contributions under the CLA (`CLA.md`, `CONTRIBUTING.md`). A new dependency must be open source and AGPL-compatible; after a change of `pubspec.lock`, run `dart run tool/third_party_notices.dart` (from `client/`) to rewrite the package table of `THIRD_PARTY_NOTICES.md`
