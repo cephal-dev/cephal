@@ -264,12 +264,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     return NoteSnapshot(
       [
         for (final b in editorBlocks)
-          BlockSnapshot(
-            b.node,
-            b.node.type,
-            b.text,
-            parentId: b.node.parentId,
-          ),
+          BlockSnapshot(b.node, b.node.type, b.text, parentId: b.node.parentId),
       ],
       focusId: focused?.node.id,
       selection: focused?.selection,
@@ -545,9 +540,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (block == null) return false;
     await _reveal(block, alignment: 0.05);
     if (focus && mounted) {
-      block.controller.selection = TextSelection.collapsed(
-        offset: block.text.length,
-      );
+      block.selection = TextSelection.collapsed(offset: block.text.length);
       block.focusNode.requestFocus();
     }
     _updateCurrentHeading();
@@ -634,7 +627,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         block.focusNode.requestFocus();
         final length = block.text.length;
         final selection = target.selection;
-        block.controller.selection =
+        block.selection =
             focusId == target.focusId && selection != null && selection.isValid
                 ? TextSelection(
                   baseOffset: selection.baseOffset.clamp(0, length),
@@ -1067,10 +1060,7 @@ class RichTextEditorState extends State<RichTextEditor> {
             : null;
     if (marker != null && !_allSelected) {
       if (block.isCode || isTitleBlock(block.node)) return false;
-      block.controller.value = InlineStyles.toggle(
-        block.value,
-        marker,
-      );
+      block.controller.value = InlineStyles.toggle(block.value, marker);
       return true;
     }
 
@@ -1731,8 +1721,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     final openBeside =
         beside ?? (keyboard.isControlPressed || keyboard.isMetaPressed);
     final (:title, :heading) = BlockParser.splitLink(link);
-    final ownTitle =
-        editorBlocks.isEmpty ? '' : editorBlocks.first.text;
+    final ownTitle = editorBlocks.isEmpty ? '' : editorBlocks.first.text;
     if (heading != null &&
         NoteTitles.normalize(title) == NoteTitles.normalize(ownTitle)) {
       final target = NoteOutline.find(headings, heading);
@@ -1754,8 +1743,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// FR-5.7: activating an unresolved link offers to create the note, in the
   /// folder of the current note (the Inbox at the root), and opens it.
   Future<void> _offerToCreateNote(String title) async {
-    final ownTitle =
-        editorBlocks.isEmpty ? '' : editorBlocks.first.text;
+    final ownTitle = editorBlocks.isEmpty ? '' : editorBlocks.first.text;
     if (NoteTitles.normalize(title) == NoteTitles.normalize(ownTitle)) return;
     if (!mounted) return;
 
@@ -1871,9 +1859,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (!mounted) return;
     setState(() => focusedBlockIndex = index);
     target.focusNode.requestFocus();
-    target.controller.selection = TextSelection.collapsed(
-      offset: target.text.length,
-    );
+    target.selection = TextSelection.collapsed(offset: target.text.length);
     // A caret after a `#tag` or a `[[` must not open the suggestions.
     _closeOverlays();
   }
@@ -1907,10 +1893,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     for (final block in editorBlocks) {
       if (block.node.id != event.blockId) continue;
       if (block.text == event.text) return;
-      final offset = block.selection.baseOffset.clamp(
-        0,
-        event.text.length,
-      );
+      final offset = block.selection.baseOffset.clamp(0, event.text.length);
       _changeQuietly(() {
         block.controller.value = TextEditingValue(
           text: event.text,
@@ -2032,7 +2015,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     final block = _targetOf(match);
     if (block == null) return;
     final length = block.text.length;
-    block.controller.selection = TextSelection(
+    block.selection = TextSelection(
       baseOffset: match.start.clamp(0, length),
       extentOffset: match.end.clamp(0, length),
     );
@@ -2236,7 +2219,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       final target = caretBlock;
       if (!mounted || target == null) return;
       target.focusNode.requestFocus();
-      target.controller.selection = TextSelection.collapsed(
+      target.selection = TextSelection.collapsed(
         offset: caretAtStart ? 0 : target.text.length,
       );
       // A caret that lands right after a pasted `#tag` or `[[` must not open
@@ -2319,9 +2302,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         FocusScope.of(context).requestFocus(newEditorBlock.focusNode);
-        newEditorBlock.controller.selection = TextSelection.collapsed(
-          offset: 0,
-        );
+        newEditorBlock.selection = TextSelection.collapsed(offset: 0);
       }
     });
   }
@@ -2350,7 +2331,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             FocusScope.of(context).requestFocus(target.focusNode);
-            target.controller.selection = TextSelection.collapsed(
+            target.selection = TextSelection.collapsed(
               offset: target.text.length,
             );
           }
@@ -2371,7 +2352,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             FocusScope.of(context).requestFocus(target.focusNode);
-            target.controller.selection = TextSelection.collapsed(
+            target.selection = TextSelection.collapsed(
               offset: target.text.length,
             );
           }
@@ -2624,7 +2605,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         block.focusNode.requestFocus();
-        if (selection.isValid) block.controller.selection = selection;
+        if (selection.isValid) block.selection = selection;
       });
     }
   }

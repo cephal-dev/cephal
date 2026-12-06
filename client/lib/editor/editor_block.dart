@@ -86,7 +86,7 @@ class EditorBlock {
 
   /// The block this one is a transclusion of (FR-5.11), when its whole text
   /// is a single `((block-id))`; such a block is drawn as a card, not a field.
-  String? get referenceId => BlockParser.wholeBlockRef(controller.text);
+  String? get referenceId => BlockParser.wholeBlockRef(text);
 
   // ---------------------------------------------------------------------------
   // Callbacks
@@ -176,6 +176,7 @@ class EditorBlock {
   onContextMenuItems;
 
   late final void Function(EditorBlock) onBackSpaceOrDelete;
+  late final void Function(EditorBlock) _onMerge;
 
   EditorBlock(
     this.node, {
@@ -207,6 +208,7 @@ class EditorBlock {
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
     this.onBackSpaceOrDelete = onBackSpaceOrDelete;
+    _onMerge = onMerge;
     _onStyleChanged = onStyleChanged;
 
     bool isUrl(String text) {
@@ -228,15 +230,14 @@ class EditorBlock {
     _wasReference = referenceId != null;
 
     controller.addListener(() {
-      // An empty block on iOS holds the sentinel while it has the focus: its
-      // text is still empty (#164).
-      if (controller.text == EmptyBackspace.sentinel) {
+      // On iOS a block begins with the sentinel while the caret stands at its
+      // start; its text does not hold it (#164).
+      if (EmptyBackspace.isArmed(controller.text)) {
         _keepSentinel();
-      } else if (controller.text.isEmpty) {
+      } else if (_caretAtStart) {
         _armSoon();
       }
-      final text =
-          controller.text == EmptyBackspace.sentinel ? '' : controller.text;
+      final text = this.text;
       final trimmed = text.trim();
 
       if (node.blockContent.content != text) {
@@ -263,8 +264,8 @@ class EditorBlock {
       // Detect [[ autocomplete trigger.
       final cursorPos =
           text.isEmpty
-              ? controller.selection.baseOffset.clamp(-1, 0)
-              : controller.selection.baseOffset;
+              ? selection.baseOffset.clamp(-1, 0)
+              : selection.baseOffset;
       bool foundLink = false;
       if (!isCode && cursorPos >= 2) {
         final beforeCursor = text.substring(0, cursorPos);
@@ -359,8 +360,8 @@ class EditorBlock {
         if (event is! KeyDownEvent) {
           return KeyEventResult.ignored;
         }
-        // A key from a hardware keyboard: the empty block is handled as empty,
-        // without its sentinel (#164); it comes back after the key if needed.
+        // A key from a hardware keyboard: the block is handled without its
+        // sentinel (#164); it comes back after the key if needed.
         _disarm();
 
         final keyboard = HardwareKeyboard.instance;
@@ -565,64 +566,99 @@ class EditorBlock {
   VoidCallback? _onStyleChanged;
 
   /// The block's text, as the rest of the editor reads it: never the
-  /// sentinel an empty block holds on iOS while it has the focus (#164).
-  String get text =>
-      controller.text == EmptyBackspace.sentinel ? '' : controller.text;
+  /// sentinel a block begins with on iOS while the caret is at its start
+  /// (#164).
+  String get text {
+    final raw = controller.text;
+    return EmptyBackspace.isArmed(raw)
+        ? raw.substring(EmptyBackspace.sentinel.length)
+        : raw;
+  }
 
   /// The field's selection, in [text].
-  TextSelection get selection =>
-      controller.text == EmptyBackspace.sentinel
-          ? const TextSelection.collapsed(offset: 0)
-          : controller.selection;
+  TextSelection get selection => value.selection;
+
+  /// Moves the field's selection, given in [text].
+  set selection(TextSelection selection) {
+    _disarm();
+    controller.selection = selection;
+  }
 
   /// The field's value, without the sentinel.
-  TextEditingValue get value =>
-      controller.text == EmptyBackspace.sentinel
-          ? const TextEditingValue(selection: TextSelection.collapsed(offset: 0))
-          : controller.value;
+  TextEditingValue get value => EmptyBackspace.strip(controller.value);
 
-  /// Puts the sentinel in this block's field when it is empty and has the
-  /// focus on iOS (#164), after the current edit.
+  bool get _caretAtStart {
+    final value = controller.value;
+    return value.selection.isCollapsed &&
+        value.selection.baseOffset == 0 &&
+        !value.composing.isValid;
+  }
+
+  /// Puts the sentinel at the start of this block's field when the caret
+  /// stands there and the block has the focus on iOS (#164), after the
+  /// current edit.
   void _armSoon() {
     if (!EmptyBackspace.enabled || _arming) return;
     _arming = true;
     Future.microtask(() {
       _arming = false;
-      if (!focusNode.hasFocus || controller.text.isNotEmpty) return;
-      controller.value = const TextEditingValue(
-        text: EmptyBackspace.sentinel,
-        selection: TextSelection.collapsed(offset: 1),
+      final raw = controller.text;
+      if (!focusNode.hasFocus ||
+          EmptyBackspace.isArmed(raw) ||
+          !_caretAtStart) {
+        return;
+      }
+      controller.value = TextEditingValue(
+        text: EmptyBackspace.sentinel + raw,
+        selection: const TextSelection.collapsed(
+          offset: EmptyBackspace.sentinel.length,
+        ),
       );
     });
   }
 
   bool _arming = false;
 
-  /// Keeps the caret after the sentinel: Backspace before it deletes nothing.
+  /// Keeps the caret after the sentinel, where Backspace deletes it; once the
+  /// caret goes further, or a selection or a composing word starts, the
+  /// sentinel goes.
   void _keepSentinel() {
-    final selection = controller.selection;
-    if (selection.isCollapsed && selection.baseOffset == 1) return;
+    final value = controller.value;
+    final selection = value.selection;
+    const after = EmptyBackspace.sentinel.length;
+    if (selection.isCollapsed &&
+        selection.baseOffset == after &&
+        !value.composing.isValid) {
+      return;
+    }
     Future.microtask(() {
-      if (controller.text != EmptyBackspace.sentinel) return;
-      controller.selection = const TextSelection.collapsed(offset: 1);
+      final value = controller.value;
+      if (!EmptyBackspace.isArmed(value.text)) return;
+      final selection = value.selection;
+      if (selection.isCollapsed &&
+          selection.baseOffset < after &&
+          !value.composing.isValid) {
+        controller.selection = const TextSelection.collapsed(offset: after);
+      } else {
+        _disarm();
+      }
     });
   }
 
-  /// Takes the sentinel out: the block is empty again.
+  /// Takes the sentinel out, the selection kept where it was in the text.
   void _disarm() {
-    if (controller.text != EmptyBackspace.sentinel) return;
-    controller.value = const TextEditingValue(
-      selection: TextSelection.collapsed(offset: 0),
-    );
+    if (!EmptyBackspace.isArmed(controller.text)) return;
+    controller.value = EmptyBackspace.strip(controller.value);
   }
 
-  /// The formatter that hears Backspace in an empty block on iOS.
+  /// The formatter that hears Backspace at the start of a block on iOS:
+  /// an empty block goes, another one is merged into the block above.
   late final emptyBackspaceFormatter = EmptyBackspaceFormatter(
-    () => onBackSpaceOrDelete(this),
+    () => text.isEmpty ? onBackSpaceOrDelete(this) : _onMerge(this),
   );
 
   void merge(EditorBlock editorBlock) {
-    final previousLength = controller.text.length;
+    final previousLength = text.length;
     node.merge(editorBlock.node);
     controller.value = TextEditingValue(
       text: node.blockContent.content ?? '',
@@ -651,8 +687,8 @@ class EditorBlock {
   /// Replaces `[[<partial>` (starting at [bracketOffset]) up to the cursor
   /// with `[[noteTitle]]` and moves the cursor to just after `]]`.
   void insertLink(String noteTitle, int bracketOffset) {
-    final text = controller.text;
-    final cursor = controller.selection.baseOffset;
+    final text = this.text;
+    final cursor = selection.baseOffset;
     final before = text.substring(0, bracketOffset);
     final after = _afterPartial(text, cursor, '[[', ']]');
     final inserted = '[[$noteTitle]]';
@@ -668,8 +704,8 @@ class EditorBlock {
   /// Replaces `((<partial>` (starting at [openOffset]) up to the cursor with
   /// `((blockId))` and moves the cursor after it.
   void insertBlockRef(String blockId, int openOffset) {
-    final text = controller.text;
-    final cursor = controller.selection.baseOffset;
+    final text = this.text;
+    final cursor = selection.baseOffset;
     final before = text.substring(0, openOffset);
     final after = _afterPartial(text, cursor, '((', '))');
     final inserted = '(($blockId))';
@@ -685,8 +721,8 @@ class EditorBlock {
   /// Replaces `#<partial>` (starting at [hashOffset]) up to the cursor with
   /// `#tag ` and moves the cursor after the trailing space.
   void insertTag(String tag, int hashOffset) {
-    final text = controller.text;
-    final cursor = controller.selection.baseOffset;
+    final text = this.text;
+    final cursor = selection.baseOffset;
     final before = text.substring(0, hashOffset);
     // The rest of the word the cursor was in goes too, as for a link.
     final after = (cursor < text.length ? text.substring(cursor) : '')

@@ -1,3 +1,4 @@
+import '../formatters/empty_backspace.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/utils/block_parser.dart';
@@ -146,7 +147,27 @@ class CustomTextController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
-    final text = this.text;
+    // The sentinel a block begins with on iOS while the caret is at its start
+    // (#164): the styles, found words and misspelled words are placed in the
+    // text without it.
+    final raw = this.text;
+    if (EmptyBackspace.isArmed(raw)) {
+      return TextSpan(
+        style: style,
+        children: [
+          const TextSpan(text: EmptyBackspace.sentinel),
+          _spanOf(
+            context,
+            raw.substring(EmptyBackspace.sentinel.length),
+            style,
+          ),
+        ],
+      );
+    }
+    return _spanOf(context, raw, style);
+  }
+
+  TextSpan _spanOf(BuildContext context, String text, TextStyle? style) {
     final segments = _styledSegments(context, text, style);
     final misspelled = _currentMisspelled(text);
     if (_highlights.isEmpty && misspelled.isEmpty) {

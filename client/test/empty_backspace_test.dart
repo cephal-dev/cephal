@@ -41,8 +41,9 @@ Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
   }
 }
 
-/// Backspace in an empty block on iOS, whose keyboard sends no key event
-/// there (#164): the block holds an invisible sentinel while it has the focus.
+/// Backspace at the start of a block on iOS, whose keyboard sends no key event
+/// there (#164): the block begins with an invisible sentinel while the caret
+/// stands at its start.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -66,8 +67,9 @@ void main() {
     await db.close();
   });
 
-  /// A note with a title, a line of text and an empty line; returns it.
-  Future<BlockNode> open(WidgetTester tester) async {
+  /// A note with a title, a line of text and an empty line (then [last], if
+  /// given); returns it.
+  Future<BlockNode> open(WidgetTester tester, {String? last}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -76,6 +78,8 @@ void main() {
       ..add(_node('n-t', BlockType.heading1, 'Plan', 0))
       ..add(_node('n-1', BlockType.paragraph, 'first', 1))
       ..add(_node('n-2', BlockType.paragraph, '', 2));
+    if (last != null)
+      node.children!.add(_node('n-3', BlockType.paragraph, last, 3));
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
@@ -164,6 +168,93 @@ void main() {
     await _settle(tester);
     expect(node.children![2].type, BlockType.listItem);
     expect(node.children![2].blockContent.content, '');
+  });
+
+  /// Focuses the fourth field, the caret at the start of its text.
+  Future<void> caretAtStartOfLast(WidgetTester tester) async {
+    await tester.tap(find.byType(TextField).at(3));
+    await _settle(tester);
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: field(tester, 3).controller!.text,
+        selection: const TextSelection.collapsed(offset: 0),
+      ),
+    );
+    await _settle(tester);
+  }
+
+  testWidgets('a block begins with the sentinel while the caret is at its '
+      'start', (tester) async {
+    final node = await open(tester, last: 'second');
+    await caretAtStartOfLast(tester);
+    expect(
+      field(tester, 3).controller!.text,
+      '${EmptyBackspace.sentinel}second',
+    );
+    expect(field(tester, 3).controller!.selection.baseOffset, 1);
+    expect(node.children![3].blockContent.content, 'second');
+
+    // The caret goes after "sec": the sentinel goes, the caret stays there.
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '${EmptyBackspace.sentinel}second',
+        selection: TextSelection.collapsed(offset: 4),
+      ),
+    );
+    await _settle(tester);
+    expect(field(tester, 3).controller!.text, 'second');
+    expect(field(tester, 3).controller!.selection.baseOffset, 3);
+  });
+
+  testWidgets('Backspace at the start of a block merges it into the one '
+      'above', (tester) async {
+    final node = await open(tester, last: 'second');
+    // The empty line goes first, then "second" joins "first".
+    await focusEmpty(tester);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(selection: TextSelection.collapsed(offset: 0)),
+    );
+    await _settle(tester);
+    expect(node.children!.map((c) => c.id), ['n-t', 'n-1', 'n-3']);
+
+    await tester.tap(find.byType(TextField).at(2));
+    await _settle(tester);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'second',
+        selection: TextSelection.collapsed(offset: 0),
+      ),
+    );
+    await _settle(tester);
+    // What iOS sends when Backspace deletes the sentinel.
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'second',
+        selection: TextSelection.collapsed(offset: 0),
+      ),
+    );
+    await _settle(tester);
+    expect(node.children!.map((c) => c.id), ['n-t', 'n-1']);
+    expect(node.children![1].blockContent.content, 'firstsecond');
+    expect(field(tester, 1).controller!.text, 'firstsecond');
+    expect(field(tester, 1).controller!.selection.baseOffset, 5);
+  });
+
+  testWidgets('typing at the start of a block takes the sentinel out', (
+    tester,
+  ) async {
+    final node = await open(tester, last: 'second');
+    await caretAtStartOfLast(tester);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '${EmptyBackspace.sentinel}Asecond',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
+    await _settle(tester);
+    expect(field(tester, 3).controller!.text, 'Asecond');
+    expect(field(tester, 3).controller!.selection.baseOffset, 1);
+    expect(node.children![3].blockContent.content, 'Asecond');
   });
 
   test('strip moves the selection with the text', () {
