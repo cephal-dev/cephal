@@ -67,7 +67,7 @@
 		</array>
 		<key>BGTaskSchedulerPermittedIdentifiers</key>
 		<array>
-			<string>io.tilmant.cephal.sync</string>
+			<string>fr.cephal.cephal.sync</string>
 		</array>
 		<key>UIBackgroundModes</key>
 		<array>

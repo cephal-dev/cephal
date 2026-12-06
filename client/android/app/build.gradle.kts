@@ -15,7 +15,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "io.tilmant.cephal"
+    namespace = "fr.cephal.cephal"
     compileSdk = 37
     // whisper_ggml (voice notes) is built with NDK 29.0.13113456; Flutter's default is older. NDKs are
     // backward compatible: keep the highest version any plugin asks for.
@@ -30,7 +30,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "app.cephal"
+        applicationId = "fr.cephal.cephal"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

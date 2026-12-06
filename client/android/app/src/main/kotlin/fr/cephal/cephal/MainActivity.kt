@@ -1,4 +1,4 @@
-package io.tilmant.cephal
+package fr.cephal.cephal
 
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity

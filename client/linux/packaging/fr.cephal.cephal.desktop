@@ -4,12 +4,12 @@ Name=Cephal
 Comment=Personal notes, kept on this device
 Comment[fr]=Notes personnelles, gardées sur l'appareil
 Exec=cephal
-Icon=io.tilmant.cephal
+Icon=fr.cephal.cephal
 Terminal=false
 Categories=Office;
 Keywords=notes;wiki;knowledge;journal;
 Keywords[fr]=notes;wiki;connaissances;journal;
-StartupWMClass=io.tilmant.cephal
+StartupWMClass=fr.cephal.cephal
 SingleMainWindow=true
 Actions=capture;
 

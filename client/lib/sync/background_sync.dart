@@ -31,7 +31,7 @@ class BackgroundSync {
 
   /// The task's name: the Android unique work name and the iOS identifier
   /// (`BGTaskSchedulerPermittedIdentifiers`, `AppDelegate.swift`).
-  static const task = 'io.tilmant.cephal.sync';
+  static const task = 'fr.cephal.cephal.sync';
 
   static const frequency = Duration(minutes: 15);
 

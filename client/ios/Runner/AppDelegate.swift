@@ -18,7 +18,7 @@ import workmanager_apple
       GeneratedPluginRegistrant.register(with: registry)
     }
     WorkmanagerPlugin.registerPeriodicTask(
-      withIdentifier: "io.tilmant.cephal.sync",
+      withIdentifier: "fr.cephal.cephal.sync",
       earliestBeginInSeconds: 900
     )
     // Task reminders (FR-3.22): show notifications while the app is open.

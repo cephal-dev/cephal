@@ -6,7 +6,7 @@
 #   linux/packaging/build_deb.sh 1.2.0          → build/deb/cephal_1.2.0_amd64.deb
 #
 # Layout: the Flutter bundle in /opt/cephal, `cephal` and `cephal-update` in /usr/bin, the menu entry and its
-# icons in /usr/share. The user's data lives in ~/.local/share/io.tilmant.cephal/data (FR-11.12), which the
+# icons in /usr/share. The user's data lives in ~/.local/share/cephal/data (FR-11.12), which the
 # package never touches: installing, updating or removing it keeps the notes.
 # Needs dpkg-dev (dpkg-shlibdeps), and ImageMagick for the smaller icons (optional).
 set -euo pipefail
@@ -30,15 +30,15 @@ mkdir -p "$ROOT/DEBIAN" "$ROOT/opt/cephal" "$ROOT/usr/bin" "$ROOT/usr/share/appl
 cp -a "$BUNDLE/." "$ROOT/opt/cephal/"
 ln -s /opt/cephal/cephal "$ROOT/usr/bin/cephal"
 install -m 755 "$HERE/cephal-update" "$ROOT/usr/bin/cephal-update"
-install -m 644 "$HERE/io.tilmant.cephal.desktop" "$ROOT/usr/share/applications/"
+install -m 644 "$HERE/fr.cephal.cephal.desktop" "$ROOT/usr/share/applications/"
 for size in 512 256 128 64 48; do
   dir="$ROOT/usr/share/icons/hicolor/${size}x${size}/apps"
   if command -v convert >/dev/null 2>&1; then
     mkdir -p "$dir"
-    convert "$ICON" -resize "${size}x${size}" "$dir/io.tilmant.cephal.png"
+    convert "$ICON" -resize "${size}x${size}" "$dir/fr.cephal.cephal.png"
   elif [ "$size" = 512 ]; then
     mkdir -p "$dir"
-    cp assets/icon/icon_512x512.png "$dir/io.tilmant.cephal.png"
+    cp assets/icon/icon_512x512.png "$dir/fr.cephal.cephal.png"
   fi
 done
 
@@ -71,7 +71,7 @@ Homepage: https://github.com/cephal-dev/cephal
 Description: Personal notes, kept on this device
  Cephal is a local-first, block-based notebook: notes, folders, links,
  tags, tasks, search, voice notes and sync between your own devices.
- Notes are stored in ~/.local/share/io.tilmant.cephal/data and are kept
+ Notes are stored in ~/.local/share/cephal/data and are kept
  across updates.
  .
  Recommended packages: Hunspell for spell check, pulseaudio-utils to
