@@ -11,7 +11,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   local_auth_windows
   record_windows
   screen_retriever_windows
-  syncfusion_pdfviewer_windows
   url_launcher_windows
   window_manager
 )

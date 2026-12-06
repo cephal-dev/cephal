@@ -23,7 +23,6 @@ Not yet done: backlinks, tags, block references, export, sync, semantic search. 
 | `client/` | Flutter app (the main project) |
 | `server/` | Go backend skeleton, not integrated |
 | `ia/` | Python prototypes for local embeddings (ONNX) |
-| `data/` | Sample text for experiments |
 
 ## Installing on Linux
 
@@ -65,3 +64,17 @@ flutter analyze
 ```
 
 Desktop OCR needs Tesseract: `sudo apt install tesseract-ocr tesseract-ocr-fra` (Windows: the UB Mannheim installer, found on the `PATH` or in its default folder). Mobile uses on-device ML Kit.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions need the [Contributor License Agreement](CLA.md), signed once by a comment on the first pull request.
+
+## License
+
+Copyright © 2025-2026 Simon Petit.
+
+Cephal is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE). SPDX identifier: `AGPL-3.0-or-later`.
+
+Cephal is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+The third-party software, models and dictionaries it uses keep their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

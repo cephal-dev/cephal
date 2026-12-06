@@ -104,7 +104,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
   - `full_screen.dart` — full screen on desktop (`window_manager`) for the focus mode (FR-3.27)
   - `app_lock_service.dart` — app lock (FR-11.11): code hash (PBKDF2) and settings in `flutter_secure_storage`, delay, wait after wrong codes, biometrics (`local_auth`); `AppLockService.current`; UI `components/app_lock_gate.dart` (`MaterialApp.builder`, lock screen over everything, lifecycle) and `components/app_lock_settings.dart` (settings menu). Android: `MainActivity` is a `FlutterFragmentActivity` with a `cephal/secure_window` channel (FLAG_SECURE); Linux builds need `libsecret-1-dev`
   - Voice notes (FR-9.7): `lib/voice/` — `wav.dart` (`WavWriter`, `WavAudio`: 16 kHz mono 16-bit, the wave's peaks), `voice_recorder.dart` (`VoiceRecorder.create`, `MicrophoneRecorder` on `record`'s PCM stream), `transcriber.dart` (`Transcriber.current`, `WhisperTranscriber`: `whisper_ggml`, model `ggml-base-q5_1.bin` pinned in `<db dir>/models/whisper-base-q5_1/` through `ModelStore`), `transcript.dart` (paragraphs at pauses), `voice_note_service.dart` (the note: title, `BlockType.audio`, the transcript as paragraphs), `audio_playback.dart` (`AudioPlayback.create` on `audioplayers`); UI `components/voice_note_sheet.dart` (add button; `recordInto` from the editor's floating microphone button (`RichTextEditorState.recordVoiceHere`) and the `/` menu's "Voice recording", `RichTextEditorState.insertVoiceRecording` puts the audio block and the transcript after the current block) and `editor/blocks/audio.dart` (`AudioCard`). Tests replace the recorder, transcriber and player with fakes. Linux: recording needs `parecord` (`pulseaudio-utils`) at run time, playback `libgstreamer1.0-dev` and `libgstreamer-plugins-base1.0-dev` to build
-  - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (Syncfusion), a file's name and the text of `.txt` / `.md` / `.csv`; the text is stored in `block_property` and the full-text index
+  - `media_indexer.dart` — background OCR (`ocr_service.dart`: ML Kit mobile, Tesseract desktop) and PDF text extraction (`pdfrx`: PDFium in its own worker isolate; tests set `MediaIndexer.initializePdf = pdfrxInitialize`), a file's name and the text of `.txt` / `.md` / `.csv`; the text is stored in `block_property` and the full-text index
 
 - **`client/lib/graph/`** — graph views (FR-8.x), drawn by the app, no library
   - `graph_model.dart` (`NoteGraph`, `GraphNode` note or tag, id `tag:<tag>` for tags; `GraphEdge` link / reference / tag), `graph_service.dart` (`GraphService.local`: links and references walked both ways, one or two levels, tags shown but not walked; `GraphService.global` with `GraphFilter`, sampled above `sampleSize` (500) nodes, templates left out). Both work in SQLite in temporary `graph_*` tables inside one transaction, with `CROSS JOIN` to fix the join order (temporary tables have no statistics); only the nodes drawn come back to Dart
@@ -186,13 +186,12 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 - `url_launcher` — open links in the browser
 - `desktop_drop` — drop Markdown files on the home screen (desktop)
 - `file_picker` — image and PDF picking
-- `syncfusion_flutter_pdfviewer` — in-app PDF viewer
+- `pdfrx` (MIT, on PDFium, BSD-3-Clause) — in-app PDF viewer (mobile; desktop opens the system viewer) and PDF text extraction; PDFium comes as a native asset of `pdfium_dart`, downloaded by its build hook (also for `flutter test`)
 - `share_handler` — receive shared content from the OS (Android; iOS needs a Share Extension)
 - `flutter_localizations` + `intl` — translations; `shared_preferences` — saved language
 - `quick_actions` — app-icon shortcut "New note" (quick capture)
 - `flutter_secure_storage` + `local_auth` + `crypto` — app lock (FR-11.11)
 - `flutter_local_notifications` (19.5) + `timezone` + `flutter_timezone` — task reminders (FR-3.22)
-- `syncfusion_flutter_pdf` — PDF text extraction
 - `crypto` — SHA-256 of the downloaded embedding model and of the fetched dictionaries
 - `bonsoir` — mDNS / DNS-SD discovery of the other devices (sync)
 - `cryptography` — X25519, ChaCha20-Poly1305, HMAC for the Noise handshake (sync)
@@ -240,3 +239,4 @@ See `TODO.md` for the full, requirement-by-requirement status. Order decided on 
 - The `order` field uses `double` to allow fractional ordering for drag-and-drop
 - Note titles are meant to be unique (FR-2.6); links are stored as `[[Title]]` text, so renaming a note must rewrite them (FR-5.5)
 - Spec and code are in English; the UI is French and English (see `lib/l10n/`), never hard-code a user-facing string
+- License: AGPL-3.0-or-later (`LICENSE`), contributions under the CLA (`CLA.md`, `CONTRIBUTING.md`). A new dependency must be open source and AGPL-compatible; after a change of `pubspec.lock`, run `dart run tool/third_party_notices.dart` (from `client/`) to rewrite the package table of `THIRD_PARTY_NOTICES.md`

@@ -7,7 +7,7 @@ import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/ocr_service.dart';
 
 import 'package:flutter/foundation.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 /// Makes the content of images, PDFs and plain-text files searchable (FR-9.3,
 /// FR-9.4, FR-9.12): extracts
@@ -75,8 +75,29 @@ class MediaIndexer {
     return utf8.decode(bytes, allowMalformed: true);
   }
 
-  /// All the text of the PDF at [path], extracted in a background isolate.
-  static Future<String> pdfText(String path) => compute(_extractPdfText, path);
+  /// Sets PDFium up before the first extraction. The app uses Flutter's
+  /// set-up; tests replace it with pdfrx's plain Dart one.
+  @visibleForTesting
+  static Future<void> Function() initializePdf = pdfrxFlutterInitialize;
+
+  /// All the text of the PDF at [path]. PDFium runs in pdfrx's own background
+  /// isolate, so the UI never waits for it.
+  static Future<String> pdfText(String path) async {
+    await initializePdf();
+    final document = await PdfDocument.openFile(path);
+    try {
+      final text = StringBuffer();
+      for (final page in document.pages) {
+        final pageText = await page.loadText();
+        if (pageText != null) text.writeln(pageText.fullText);
+        // [normalize] keeps no more than this anyway.
+        if (text.length > maxChars * 2) break;
+      }
+      return text.toString();
+    } finally {
+      await document.dispose();
+    }
+  }
 
   /// Collapses whitespace and bounds the length.
   @visibleForTesting
@@ -92,14 +113,5 @@ class MediaIndexer {
     } finally {
       await service.dispose();
     }
-  }
-}
-
-String _extractPdfText(String path) {
-  final document = PdfDocument(inputBytes: File(path).readAsBytesSync());
-  try {
-    return PdfTextExtractor(document).extractText();
-  } finally {
-    document.dispose();
   }
 }

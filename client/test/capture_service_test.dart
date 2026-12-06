@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cephal/models/block.dart';
@@ -8,9 +9,9 @@ import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/media_indexer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:pdfrx/pdfrx.dart' show pdfrxInitialize;
 import 'package:share_handler/share_handler.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 late Database db;
 late Directory tmp;
@@ -37,19 +38,39 @@ Future<File> _file(String name, [List<int> bytes = const [1, 2, 3]]) async {
   return File(p.join(dir.path, name)).writeAsBytes(bytes);
 }
 
+/// A one-page PDF showing [text] (ASCII) in Helvetica, written by hand.
 Future<File> _pdfWithText(String name, String text) async {
-  final document = PdfDocument();
-  document.pages.add().graphics.drawString(
-    text,
-    PdfStandardFont(PdfFontFamily.helvetica, 14),
+  final content = 'BT /F1 14 Tf 72 720 Td ($text) Tj ET';
+  final objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R '
+        '/Resources << /Font << /F1 5 0 R >> >> >>',
+    '<< /Length ${content.length} >>\nstream\n$content\nendstream',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  final pdf = StringBuffer('%PDF-1.4\n');
+  final offsets = <int>[];
+  for (var i = 0; i < objects.length; i++) {
+    offsets.add(pdf.length);
+    pdf.write('${i + 1} 0 obj\n${objects[i]}\nendobj\n');
+  }
+  final xref = pdf.length;
+  pdf.write('xref\n0 ${objects.length + 1}\n0000000000 65535 f \n');
+  for (final offset in offsets) {
+    pdf.write('${offset.toString().padLeft(10, '0')} 00000 n \n');
+  }
+  pdf.write(
+    'trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n'
+    'startxref\n$xref\n%%EOF\n',
   );
-  final bytes = document.saveSync();
-  document.dispose();
-  return _file(name, bytes);
+  return _file(name, ascii.encode(pdf.toString()));
 }
 
 void main() {
   sqfliteFfiInit();
+  // PDFium through pdfrx's plain Dart set-up: no Flutter plugin in tests.
+  MediaIndexer.initializePdf = pdfrxInitialize;
 
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('cephal_capture_');
