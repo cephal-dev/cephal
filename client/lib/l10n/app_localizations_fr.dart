@@ -2233,7 +2233,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get addButtonTooltip =>
-      'Note rapide · appui long : note dans ce dossier';
+      'Nouvelle note dans ce dossier · appui long : note rapide dans l\'Inbox';
 
   @override
   String get queryHintKind => 'des tâches (task, open, done) ou des blocs';

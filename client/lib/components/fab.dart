@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// The add buttons of the home screen (FR-4.5), the same on phones and
 /// desktop:
-/// - a tap on the big one opens a quick note in the Inbox at once (FR-4.8);
-/// - a long press on it, or a right click, a new note in the folder shown;
+/// - a tap on the big one opens a new note in the folder shown;
+/// - a long press on it, or a right click, a quick note in the Inbox (FR-4.8);
 /// - the small microphone above it records a voice note at once (FR-9.7).
 ///
 /// Nothing else: templates are in the bar's menu, images, PDFs and files are
@@ -29,9 +29,9 @@ class CephalFab extends StatelessWidget {
     if (!isVisible) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
 
-    void noteHere() {
+    void quickNote() {
       Feedback.forLongPress(context);
-      onAddNote();
+      onQuickNote();
     }
 
     return Column(
@@ -46,17 +46,17 @@ class CephalFab extends StatelessWidget {
           child: const Icon(Icons.mic_none),
         ),
         const SizedBox(height: 16),
-        // The hint shows on hover only: a held finger means "a note here".
+        // The hint shows on hover only: a held finger means "a quick note".
         Tooltip(
           message: l10n.addButtonTooltip,
           triggerMode: TooltipTriggerMode.manual,
           child: GestureDetector(
-            onLongPress: noteHere,
-            onSecondaryTap: noteHere,
+            onLongPress: quickNote,
+            onSecondaryTap: quickNote,
             child: FloatingActionButton(
               key: const ValueKey('fab-add'),
               heroTag: 'fab-add',
-              onPressed: onQuickNote,
+              onPressed: onAddNote,
               child: const Icon(Icons.create),
             ),
           ),
