@@ -449,25 +449,31 @@ class _HomePageState extends State<HomePage> {
             ),
             body: Column(
               children: [
-                CephalSearchBar(
-                  query: stateManager.searchQuery,
-                  tags: stateManager.activeTags,
-                  excludedTags: stateManager.excludedTags,
-                  onRemoveExcludedTag: stateManager.removeExcludedTag,
-                  onChanged: stateManager.onSearchChanged,
-                  onSubmitted: stateManager.submitSearch,
-                  onRemoveTag: stateManager.removeTagFilter,
-                  properties: stateManager.activeProperties,
-                  onRemoveProperty: stateManager.removePropertyFilter,
-                  onClear: stateManager.clearSearch,
-                  focusNode: _searchFocus,
+                // A tap on the bar's chips and buttons, or on a suggestion,
+                // keeps the keyboard; anywhere else hides it (FR-3.30).
+                TextFieldTapRegion(
+                  child: CephalSearchBar(
+                    query: stateManager.searchQuery,
+                    tags: stateManager.activeTags,
+                    excludedTags: stateManager.excludedTags,
+                    onRemoveExcludedTag: stateManager.removeExcludedTag,
+                    onChanged: stateManager.onSearchChanged,
+                    onSubmitted: stateManager.submitSearch,
+                    onRemoveTag: stateManager.removeTagFilter,
+                    properties: stateManager.activeProperties,
+                    onRemoveProperty: stateManager.removePropertyFilter,
+                    onClear: stateManager.clearSearch,
+                    focusNode: _searchFocus,
+                  ),
                 ),
                 const AutoBackupBanner(),
-                TagSuggestions(
-                  tags: stateManager.tagSuggestions,
-                  onSelected: stateManager.selectTagSuggestion,
-                  properties: stateManager.propertySuggestions,
-                  onPropertySelected: stateManager.selectPropertySuggestion,
+                TextFieldTapRegion(
+                  child: TagSuggestions(
+                    tags: stateManager.tagSuggestions,
+                    onSelected: stateManager.selectTagSuggestion,
+                    properties: stateManager.propertySuggestions,
+                    onPropertySelected: stateManager.selectPropertySuggestion,
+                  ),
                 ),
                 Expanded(
                   child:
