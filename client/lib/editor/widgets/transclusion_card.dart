@@ -48,7 +48,7 @@ class _TransclusionCardState extends State<TransclusionCard> {
     _local = widget.host.findBlock?.call(_targetId);
 
     if (_local != null) {
-      _field.text = _local!.controller.text;
+      _field.text = _local!.text;
       _local!.controller.addListener(_syncFromLocal);
       _loading = false;
       _loadChildren();
@@ -97,14 +97,14 @@ class _TransclusionCardState extends State<TransclusionCard> {
 
   /// The original was edited in its own block of this note.
   void _syncFromLocal() {
-    final text = _local!.controller.text;
+    final text = _local!.text;
     if (text != _field.text) _setField(text);
   }
 
   void _onEdited(String text) {
     final local = _local;
     if (local != null) {
-      if (local.controller.text != text) local.controller.text = text;
+      if (local.text != text) local.controller.text = text;
       return;
     }
     _pending = text;
