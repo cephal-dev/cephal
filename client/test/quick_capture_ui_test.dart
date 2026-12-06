@@ -30,17 +30,17 @@ void main() {
       TargetPlatform.linux,
     });
 
-    testWidgets('a tap is a quick note, at once', (tester) async {
+    testWidgets('a tap is a note in the folder, at once', (tester) async {
       final taps = <String, int>{};
       await tester.pumpWidget(_fab(taps: taps));
 
       await tester.tap(find.byKey(const ValueKey('fab-add')));
       await tester.pumpAndSettle();
 
-      expect(taps, {'quick': 1});
+      expect(taps, {'note': 1});
     }, variant: both);
 
-    testWidgets('a long press or a right click is a note in the folder', (
+    testWidgets('a long press or a right click is a quick note', (
       tester,
     ) async {
       final taps = <String, int>{};
@@ -48,14 +48,14 @@ void main() {
 
       await tester.longPress(find.byKey(const ValueKey('fab-add')));
       await tester.pumpAndSettle();
-      expect(taps, {'note': 1});
+      expect(taps, {'quick': 1});
 
       await tester.tap(
         find.byKey(const ValueKey('fab-add')),
         buttons: kSecondaryButton,
       );
       await tester.pumpAndSettle();
-      expect(taps, {'note': 2});
+      expect(taps, {'quick': 2});
     }, variant: both);
 
     testWidgets('the microphone records a voice note in one tap', (

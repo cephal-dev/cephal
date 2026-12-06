@@ -131,14 +131,14 @@ void main() {
     }),
   );
 
-  testWidgets('a long press opens a new note in the folder shown', (
+  testWidgets('a tap opens a new note in the folder shown', (
     tester,
   ) async {
     final manager = await _open(tester);
     tester.view.physicalSize = const Size(480, 844);
     await _settle(tester);
 
-    await tester.longPress(find.byKey(const ValueKey('fab-add')));
+    await tester.tap(find.byKey(const ValueKey('fab-add')));
     await _settle(tester, rounds: 20);
 
     expect(find.byType(Editor), findsOneWidget);
@@ -150,7 +150,7 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('one tap on a phone opens a quick note, ready to type', (
+  testWidgets('a long press on a phone opens a quick note, ready to type', (
     tester,
   ) async {
     await _open(tester);
@@ -159,7 +159,7 @@ void main() {
     tester.view.physicalSize = const Size(480, 844);
     await _settle(tester);
 
-    await tester.tap(find.byKey(const ValueKey('fab-add')));
+    await tester.longPress(find.byKey(const ValueKey('fab-add')));
     await _settle(tester, rounds: 20);
 
     expect(find.byType(Editor), findsOneWidget);
