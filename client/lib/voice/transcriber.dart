@@ -18,6 +18,9 @@ abstract class Transcriber {
   /// Fetches the model. Throws [ModelDownloadException].
   Future<void> download({void Function(int received, int total)? onProgress});
 
+  /// Removes the downloaded model; the next voice note asks again.
+  Future<void> delete();
+
   /// The speech of the 16 kHz mono WAV at [wavPath], with its timing.
   Future<List<TranscriptSegment>> transcribe(
     String wavPath, {
@@ -69,6 +72,9 @@ class WhisperTranscriber implements Transcriber {
   @override
   Future<void> download({void Function(int received, int total)? onProgress}) =>
       _store.download(onProgress: onProgress);
+
+  @override
+  Future<void> delete() => _store.delete();
 
   @override
   Future<List<TranscriptSegment>> transcribe(

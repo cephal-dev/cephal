@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:Cephal/components/voice_note_sheet.dart';
+import 'package:Cephal/components/voice_settings.dart';
 import 'package:Cephal/editor/blocks/audio.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
@@ -107,6 +108,9 @@ class _FakeTranscriber implements Transcriber {
     onProgress?.call(downloadBytes, downloadBytes);
     ready = true;
   }
+
+  @override
+  Future<void> delete() async => ready = false;
 
   @override
   Future<List<TranscriptSegment>> transcribe(
@@ -427,6 +431,45 @@ void main() {
       // The recording left the temporary folder for the attachments.
       expect(File(recorder.path!).existsSync(), isFalse);
       expect(find.byType(VoiceNoteSheet), findsNothing);
+    });
+
+    testWidgets('the settings download the speech model, then delete it', (
+      tester,
+    ) async {
+      final transcriber = _FakeTranscriber();
+      Transcriber.current = transcriber;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: VoiceSettings()),
+        ),
+      );
+      await _settle(tester);
+      final download = find.byKey(const ValueKey('voice-model-download'));
+      expect(download, findsOneWidget);
+      expect(find.textContaining('60 MB'), findsOneWidget);
+
+      // Asked first; Cancel downloads nothing.
+      await tester.tap(download);
+      await _settle(tester);
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+      expect(transcriber.downloads, 0);
+
+      await tester.tap(download);
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-model-confirm')));
+      await _settle(tester);
+      expect(transcriber.downloads, 1);
+      expect(transcriber.ready, isTrue);
+      final delete = find.byKey(const ValueKey('voice-model-delete'));
+      expect(delete, findsOneWidget);
+
+      await tester.tap(delete);
+      await _settle(tester);
+      expect(transcriber.ready, isFalse);
+      expect(download, findsOneWidget);
     });
 
     testWidgets('without the model the note keeps the recording only', (
