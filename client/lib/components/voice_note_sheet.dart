@@ -216,6 +216,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
     try {
       final segments = await Transcriber.current.transcribe(
         _path!,
+        language: Localizations.localeOf(context).languageCode,
         onProgress: (percent) {
           if (mounted) setState(() => _progress = percent / 100);
         },

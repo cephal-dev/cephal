@@ -22,9 +22,12 @@ abstract class Transcriber {
   Future<void> delete();
 
   /// The speech of the 16 kHz mono WAV at [wavPath], with its timing.
+  /// [language] (`fr`, `en`) is the app's: the speech's own is detected where
+  /// the engine can, else it is assumed to be this one.
   Future<List<TranscriptSegment>> transcribe(
     String wavPath, {
     void Function(int percent)? onProgress,
+    String? language,
   });
 
   /// The transcriber of the app; tests put a fake in its place.
@@ -76,10 +79,17 @@ class WhisperTranscriber implements Transcriber {
   @override
   Future<void> delete() => _store.delete();
 
+  /// What whisper_ggml is asked for. Its iOS and macOS code refuses `auto`
+  /// ("unknown language", whisper_ggml 2.10.0; Android, Linux and Windows
+  /// detect the language), so there the app's language is used.
+  static String languageFor(String? appLanguage, {required bool apple}) =>
+      apple ? (appLanguage ?? 'en') : 'auto';
+
   @override
   Future<List<TranscriptSegment>> transcribe(
     String wavPath, {
     void Function(int percent)? onProgress,
+    String? language,
   }) async {
     // whisper_ggml writes a converted copy next to its input: work on a copy
     // in a folder of our own, never in the attachments.
@@ -89,7 +99,10 @@ class WhisperTranscriber implements Transcriber {
       final response = await const Whisper(model: WhisperModel.base).transcribe(
         transcribeRequest: TranscribeRequest(
           audio: input.path,
-          language: 'auto',
+          language: languageFor(
+            language,
+            apple: Platform.isIOS || Platform.isMacOS,
+          ),
           threads: math.min(4, Platform.numberOfProcessors),
           suppressNonSpeechTokens: true,
         ),

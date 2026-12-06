@@ -96,6 +96,7 @@ class _FakeTranscriber implements Transcriber {
   int failures;
   int downloads = 0;
   String? heard;
+  String? language;
 
   @override
   int get downloadBytes => 60000000;
@@ -119,8 +120,10 @@ class _FakeTranscriber implements Transcriber {
   Future<List<TranscriptSegment>> transcribe(
     String wavPath, {
     void Function(int percent)? onProgress,
+    String? language,
   }) async {
     heard = wavPath;
+    this.language = language;
     expect(File(wavPath).existsSync(), isTrue);
     if (failures > 0) {
       failures--;
@@ -321,6 +324,12 @@ void main() {
     });
   });
 
+  test('Whisper detects the language, except on iOS and macOS', () {
+    expect(WhisperTranscriber.languageFor('fr', apple: false), 'auto');
+    expect(WhisperTranscriber.languageFor('fr', apple: true), 'fr');
+    expect(WhisperTranscriber.languageFor(null, apple: true), 'en');
+  });
+
   group('transcript', () {
     TranscriptSegment s(int from, int to, String text) => TranscriptSegment(
       Duration(milliseconds: from),
@@ -425,6 +434,8 @@ void main() {
       await _untilClosed(tester);
 
       expect(transcriber.downloads, 1);
+      // The app's language goes with the recording (Whisper on iOS needs it).
+      expect(transcriber.language, 'en');
       expect(made, isNotNull);
       final children = await tester.runAsync(() => _childrenOf(made!));
       expect(
