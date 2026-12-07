@@ -6,9 +6,16 @@ Targets: Android, iOS, Linux, macOS, Windows.
 
 ## Status
 
-Working today: block editor with Markdown shortcuts, `[[note]]` links, folders with drag-and-drop, breadcrumbs, full-text search, images, PDFs and web bookmarks.
+Working today:
 
-Not yet done: backlinks, tags, block references, export, sync, semantic search. See [TODO.md](TODO.md).
+- **Writing**: block editor with Markdown shortcuts and inline styles, nested blocks and folding, to-dos with due dates and reminders, undo / redo, find and replace, outline, focus mode, spell check, templates, daily notes, two notes side by side.
+- **Linking**: `[[note]]` and `[[note#heading]]` links with rename propagation, backlinks, link previews, `#tags`, `((block))` references and transclusion, aliases, properties, local and global graph views.
+- **Finding**: full-text search with a query syntax (`-word`, `OR`, `#tag`, `key:value`, dates), query blocks and boards, an open-tasks view, and optional semantic search (a small model run on the device, merged with the words: hybrid search).
+- **Capturing**: images (with OCR), PDFs (with their text), any file, web bookmarks, voice notes transcribed on the device (Whisper), content shared from other apps, a global capture shortcut on desktop.
+- **Keeping**: trash (30 days), version history, automatic daily backup, full backup and restore, Markdown import and export, app lock.
+- **Sync**: peer to peer between your own devices on the local network, paired with a 6-digit code, encrypted (Noise), no server.
+
+Everything stays on your devices: no account, no cloud. Under way: the calendar, flashcards and the canvas. See [TODO.md](TODO.md) for the status of each requirement.
 
 ## Documentation
 
@@ -22,19 +29,20 @@ Not yet done: backlinks, tags, block references, export, sync, semantic search. 
 |---|---|
 | `client/` | Flutter app (the main project) |
 | `server/` | Go backend skeleton, not integrated |
-| `ia/` | Python prototypes for local embeddings (ONNX) |
+| `ia/` | Python experiments with local models, not in the app: embedding prototypes, a small model that structures voice notes |
+| `docs/` | Designs (sync, nesting), file formats, benchmarks |
 
 ## Installing on Linux
 
-Each release `vX.Y.Z` carries `cephal_X.Y.Z_amd64.deb`, built by `.github/workflows/release.yml` on Ubuntu 24.04 (it installs on 24.04 and later). The repository is private, so the GitHub CLI downloads it:
+Each release `vX.Y.Z` carries `cephal_X.Y.Z_amd64.deb`, built by `.github/workflows/release.yml` on Ubuntu 24.04 (it installs on 24.04 and later). Download it from the [releases page](https://github.com/cephal-dev/cephal/releases), then:
 
 ```bash
-sudo apt install gh && gh auth login        # once
-gh release download --repo cephal-dev/cephal --pattern 'cephal_*_amd64.deb' --dir /tmp/cephal
-sudo apt install /tmp/cephal/cephal_*_amd64.deb
+sudo apt install ./cephal_*_amd64.deb
 ```
 
-Cephal is then in the applications menu (with a "Quick note" action) and on the command line (`cephal`, `cephal --capture`). To update, run `cephal-update`: it installs the latest release when it is newer than the one installed.
+Or with the GitHub CLI: `gh release download --repo cephal-dev/cephal --pattern 'cephal_*_amd64.deb' --dir /tmp/cephal`.
+
+Cephal is then in the applications menu (with a "Quick note" action) and on the command line (`cephal`, `cephal --capture`). To update, run `cephal-update`: it installs the latest release when it is newer than the one installed (it uses the GitHub CLI, signed in: `sudo apt install gh && gh auth login`).
 
 **Your notes are kept across updates.** The package puts the app in `/opt/cephal`; the notes, attachments, backups and models live in `~/.local/share/cephal/data` (FR-11.12), which installing, updating or removing the package never touches. A new version upgrades the database in place (migrations only add). Going back to an older version after that is not supported: keep a backup (home menu) before trying one.
 
@@ -42,7 +50,7 @@ To publish a release: `git tag v0.4.0 && git push origin v0.4.0` (the releases v
 
 ## Installing on Windows
 
-Each release also carries `cephal-X.Y.Z-windows-x64-setup.exe` (installer) and `cephal-X.Y.Z-windows-x64-portable.zip`, built by the same workflow on a Windows runner (Windows 10 and 11, x64). With the GitHub CLI (`winget install GitHub.cli`, then `gh auth login`):
+Each release also carries `cephal-X.Y.Z-windows-x64-setup.exe` (installer) and `cephal-X.Y.Z-windows-x64-portable.zip`, built by the same workflow on a Windows runner (Windows 10 and 11, x64). Download the installer from the [releases page](https://github.com/cephal-dev/cephal/releases) and run it, or with the GitHub CLI (`winget install GitHub.cli`, then `gh auth login`):
 
 ```powershell
 gh release download --repo cephal-dev/cephal --pattern 'cephal-*-windows-x64-setup.exe' --dir $env:TEMP\cephal
@@ -53,6 +61,12 @@ The installer needs no administrator rights: it installs for the current user in
 
 **Your notes are kept across updates.** They live in `%APPDATA%\Cephal\Cephal\data` (FR-11.12), which installing, updating or uninstalling never touches. Image OCR needs Tesseract (the [UB Mannheim installer](https://github.com/UB-Mannheim/tesseract/wiki), with the French data if wanted); without it images are simply not searchable by their text. To build the packages by hand: `flutter build windows --release`, then `client\windows\packaging\build_installer.ps1 <version>` (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)).
 
+## iOS, Android and macOS
+
+- **iOS**: builds go to TestFlight (`.github/workflows/ios.yml`, run by hand or on a `v*` tag), for testers invited by the developer; not on the App Store yet. Built with Xcode 26 until the app uses the UIScene life cycle ([#171](https://github.com/cephal-dev/cephal/issues/171)).
+- **Android**: not on the Play Store yet; build it from source (`flutter build apk --release`, or `flutter run -d <device>`).
+- **macOS**: build it from source.
+
 ## Getting started
 
 ```bash
@@ -62,6 +76,8 @@ flutter run -d linux     # or android, ios, macos, windows
 flutter test
 flutter analyze
 ```
+
+On Linux, building needs: `sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev libjson-glib-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`. Voice recording needs `pulseaudio-utils` (`parecord`) at run time, and spell check `libhunspell` with its dictionaries (`dart run tool/fetch_dictionaries.dart`, or the system's `hunspell-fr`).
 
 Desktop OCR needs Tesseract: `sudo apt install tesseract-ocr tesseract-ocr-fra` (Windows: the UB Mannheim installer, found on the `PATH` or in its default folder). Mobile uses on-device ML Kit.
 
