@@ -3,6 +3,9 @@
     <!-- Task reminders (FR-3.22): local notifications, rescheduled after a
          reboot, at the exact time when the user allows exact alarms. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Model downloads, bookmark previews and sync on the local network;
+         a plugin brings it too, but the app should not depend on that. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- Voice notes (FR-9.7). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>

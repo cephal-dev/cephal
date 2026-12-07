@@ -22,6 +22,7 @@ Everything stays on your devices: no account, no cloud. Under way: the calendar,
 - [FUNCTIONNAL_SPECIFICATION.md](FUNCTIONNAL_SPECIFICATION.md) — what the product does and why
 - [TODO.md](TODO.md) — implementation status per requirement
 - [CLAUDE.md](CLAUDE.md) — code architecture and conventions
+- [PRIVACY.md](PRIVACY.md) — privacy policy
 
 ## Repository layout
 
@@ -65,7 +66,7 @@ The installer needs no administrator rights: it installs for the current user in
 ## iOS, Android and macOS
 
 - **iOS**: builds go to TestFlight (`.github/workflows/ios.yml`, run by hand or on a `v*` tag), for testers invited by the developer; not on the App Store yet. Built with Xcode 26 until the app uses the UIScene life cycle ([#171](https://github.com/cephal-dev/cephal/issues/171)).
-- **Android**: not on the Play Store yet; build it from source (`flutter build apk --release`, or `flutter run -d <device>`).
+- **Android**: Google Play is being set up (`.github/workflows/android.yml`, [docs/PLAY_STORE.md](docs/PLAY_STORE.md)); meanwhile build it from source (`flutter build apk --release`, or `flutter run -d <device>`).
 - **macOS**: build it from source.
 
 ## Getting started
