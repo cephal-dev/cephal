@@ -34,15 +34,16 @@ Everything stays on your devices: no account, no cloud. Under way: the calendar,
 
 ## Installing on Linux
 
-Each release `vX.Y.Z` carries `cephal_X.Y.Z_amd64.deb`, built by `.github/workflows/release.yml` on Ubuntu 24.04 (it installs on 24.04 and later). Download it from the [releases page](https://github.com/cephal-dev/cephal/releases), then:
+Each release `vX.Y.Z` carries `cephal_X.Y.Z_amd64.deb`, built by `.github/workflows/release.yml` on Ubuntu 24.04 (it installs on 24.04 and later). To install the latest one from a terminal:
 
 ```bash
-sudo apt install ./cephal_*_amd64.deb
+url=$(curl -fsSL https://api.github.com/repos/cephal-dev/cephal/releases/latest | grep -o 'https://[^"]*_amd64\.deb' | head -n 1)
+curl -fL -o /tmp/cephal.deb "$url" && sudo apt install /tmp/cephal.deb
 ```
 
-Or with the GitHub CLI: `gh release download --repo cephal-dev/cephal --pattern 'cephal_*_amd64.deb' --dir /tmp/cephal`.
+Or download the `.deb` from the [releases page](https://github.com/cephal-dev/cephal/releases) and open it, or run `sudo apt install ./cephal_*_amd64.deb` in its folder.
 
-Cephal is then in the applications menu (with a "Quick note" action) and on the command line (`cephal`, `cephal --capture`). To update, run `cephal-update`: it installs the latest release when it is newer than the one installed (it uses the GitHub CLI, signed in: `sudo apt install gh && gh auth login`).
+Cephal is then in the applications menu (with a "Quick note" action) and on the command line (`cephal`, `cephal --capture`). To update, run `cephal-update`: it installs the latest release when it is newer than the one installed (it needs `curl`, no account).
 
 **Your notes are kept across updates.** The package puts the app in `/opt/cephal`; the notes, attachments, backups and models live in `~/.local/share/cephal/data` (FR-11.12), which installing, updating or removing the package never touches. A new version upgrades the database in place (migrations only add). Going back to an older version after that is not supported: keep a backup (home menu) before trying one.
 

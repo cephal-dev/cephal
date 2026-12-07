@@ -1,32 +1,27 @@
 #!/bin/sh
 # Installs the latest release of Cephal from GitHub, when it is newer than the installed one.
-# The repository is private: the GitHub CLI must be installed and signed in (gh auth login).
+# The repository is public: the release is read from GitHub's API and downloaded with curl.
 # The notes stay in ~/.local/share/cephal/data: an update never touches them.
 set -eu
 REPO=cephal-dev/cephal
 
-if ! command -v gh >/dev/null 2>&1; then
-  echo "cephal-update needs the GitHub CLI: sudo apt install gh && gh auth login" >&2
+if ! command -v curl >/dev/null 2>&1; then
+  echo "cephal-update needs curl: sudo apt install curl" >&2
   exit 1
 fi
-# The newest published release that carries a .deb (older releases have none).
-if ! tags=$(gh release list --repo "$REPO" --exclude-drafts --exclude-pre-releases --limit 20 \
-    --json tagName --jq '.[].tagName' 2>/dev/null); then
-  echo "Cannot read the releases of $REPO: is gh signed in (gh auth login)?" >&2
+# The latest published release (GitHub leaves drafts and pre-releases out) and its .deb.
+if ! release=$(curl -fsSL -H 'Accept: application/vnd.github+json' \
+    "https://api.github.com/repos/$REPO/releases/latest"); then
+  echo "Cannot read the latest release of $REPO (no network?)." >&2
   exit 1
 fi
-tag=""
-for t in $tags; do
-  if gh release view "$t" --repo "$REPO" --json assets --jq '.assets[].name' | grep -q '^cephal_.*_amd64\.deb$'; then
-    tag=$t
-    break
-  fi
-done
-if [ -z "$tag" ]; then
-  echo "No release of $REPO carries a .deb yet." >&2
+url=$(printf '%s\n' "$release" | grep -o '"browser_download_url": *"[^"]*/cephal_[^"/]*_amd64\.deb"' \
+  | head -n 1 | sed 's/.*"\(https:[^"]*\)"$/\1/')
+if [ -z "$url" ]; then
+  echo "The latest release of $REPO carries no .deb." >&2
   exit 1
 fi
-latest=${tag#v}
+latest=$(basename "$url" | sed 's/^cephal_\(.*\)_amd64\.deb$/\1/')
 current=$(dpkg-query -W -f='${Version}' cephal 2>/dev/null || true)
 if [ -n "$current" ] && dpkg --compare-versions "$latest" le "$current"; then
   echo "Cephal $current is up to date."
@@ -36,6 +31,6 @@ echo "Cephal ${current:-(not installed)} → $latest"
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 chmod 755 "$dir"  # apt reads the file as its own user
-gh release download "$tag" --repo "$REPO" --pattern 'cephal_*_amd64.deb' --dir "$dir"
-sudo apt-get install -y "$dir"/cephal_*_amd64.deb
+curl -fL --progress-bar -o "$dir/cephal_${latest}_amd64.deb" "$url"
+sudo apt-get install -y "$dir/cephal_${latest}_amd64.deb"
 echo "Done. Restart Cephal if it is open (quit it from the tray icon if it is there)."
