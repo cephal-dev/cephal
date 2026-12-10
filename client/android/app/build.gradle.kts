@@ -17,9 +17,9 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "fr.cephal.cephal"
     compileSdk = 37
-    // whisper_ggml (voice notes) is built with NDK 29.0.13113456; Flutter's default is older. NDKs are
-    // backward compatible: keep the highest version any plugin asks for.
-    ndkVersion = "29.0.13113456"
+    // whisper_ggml (voice notes) asks for NDK 29, newer than Flutter default. The stable r29: the one it
+    // names is a beta (see ../build.gradle.kts).
+    ndkVersion = "29.0.14206865"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

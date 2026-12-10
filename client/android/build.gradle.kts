@@ -21,6 +21,18 @@ subprojects {
         }
     }
 }
+// whisper_ggml asks for NDK 29.0.13113456, a beta: installing it means accepting
+// the preview SDK license, which the CI machines have not. It builds with the
+// stable r29, the app's own version. Must stay above evaluationDependsOn.
+subprojects {
+    if (name == "whisper_ggml") {
+        afterEvaluate {
+            extensions.getByName("android").withGroovyBuilder {
+                setProperty("ndkVersion", "29.0.14206865")
+            }
+        }
+    }
+}
 subprojects {
     project.evaluationDependsOn(":app")
 }
