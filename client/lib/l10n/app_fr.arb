@@ -628,5 +628,8 @@
   "boardUndo": "Annuler",
   "boardUndone": "Déplacement annulé",
   "boardEmptyColumn": "Déposez une carte ici",
-  "boardMore": "{count} de plus"
+  "boardMore": "{count} de plus",
+  "todoViewTooltip": "Tâches cochées",
+  "todoHideDone": "Masquer les tâches cochées ({count})",
+  "todoDoneLast": "Placer les tâches cochées en bas"
 }

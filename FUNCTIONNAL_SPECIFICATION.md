@@ -231,6 +231,8 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-3.31** **Open a note to go on writing (phones):** on a phone, a note opens with the caret at the end of its last line, scrolled there, the keyboard up. A note that ends with an image, a file, a bookmark or a transclusion, or has nothing under its title, gets an empty paragraph at its end for the caret. A note opened for a block or a heading (a link, a backlink, a reference, the outline) is shown there and gets no caret; a fold at the end stays folded, the caret going to the last line shown. On desktop the caret stays out of the note, as before. A new note still puts the caret in its title, a quick or daily note under its title. [x] *(2026-12-06)*
 
+**FR-3.32** **Ticked to-dos:** a note with to-do items has a menu in its bar with two choices, each off by default and kept with the note (synced). **Hide ticked tasks** stops drawing them, with what is nested under them; nothing is removed, and a search or a link that leads to one shows it. **Move ticked tasks to the bottom** moves them to the end of their list (the to-do items that follow each other at the same level), at once and then each time one is ticked; an unticked one goes back above the ticked ones. The move changes the note and can be undone; turning the choice off moves nothing back. A ticked item with an unticked one under it is neither hidden nor moved down.
+
 ---
 
 ## 4. Organisation and navigation

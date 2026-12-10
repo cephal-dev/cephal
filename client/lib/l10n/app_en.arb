@@ -930,5 +930,13 @@
   "boardUndone": "Move undone",
   "boardEmptyColumn": "Drop a card here",
   "boardMore": "{count} more",
-  "@boardMore": {"placeholders": {"count": {"type": "int"}}}
+  "@boardMore": {"placeholders": {"count": {"type": "int"}}},
+  "todoViewTooltip": "Ticked tasks",
+  "todoHideDone": "Hide ticked tasks ({count})",
+  "@todoHideDone": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "todoDoneLast": "Move ticked tasks to the bottom"
 }

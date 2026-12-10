@@ -2355,4 +2355,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String boardMore(int count) {
     return '$count more';
   }
+
+  @override
+  String get todoViewTooltip => 'Ticked tasks';
+
+  @override
+  String todoHideDone(int count) {
+    return 'Hide ticked tasks ($count)';
+  }
+
+  @override
+  String get todoDoneLast => 'Move ticked tasks to the bottom';
 }

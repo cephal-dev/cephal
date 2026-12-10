@@ -2369,4 +2369,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String boardMore(int count) {
     return '$count de plus';
   }
+
+  @override
+  String get todoViewTooltip => 'Tâches cochées';
+
+  @override
+  String todoHideDone(int count) {
+    return 'Masquer les tâches cochées ($count)';
+  }
+
+  @override
+  String get todoDoneLast => 'Placer les tâches cochées en bas';
 }

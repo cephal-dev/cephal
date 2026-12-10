@@ -561,7 +561,11 @@ class EditorBlock {
     setType(
       node.type == BlockType.todoDone ? BlockType.todoItem : BlockType.todoDone,
     );
+    onToggledDone?.call();
   }
+
+  /// Set by the editor: a ticked to-do may move or be hidden (FR-3.32).
+  VoidCallback? onToggledDone;
 
   VoidCallback? _onStyleChanged;
 

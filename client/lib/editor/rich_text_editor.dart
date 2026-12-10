@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/slash_commands.dart';
@@ -16,6 +17,7 @@ import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/find_replace.dart';
 import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/note_outline.dart';
+import 'package:Cephal/editor/todo_view.dart';
 import 'package:Cephal/services/note_sections.dart';
 import 'package:Cephal/utils/task_due.dart';
 import 'package:Cephal/editor/formatters/header.dart';
@@ -70,6 +72,9 @@ class RichTextEditor extends StatefulWidget {
   /// date for the outline panel.
   final NoteOutline? outline;
 
+  /// Told how many to-dos the note has and how they show (FR-3.32).
+  final NoteTodos? todos;
+
   /// Called on every change of text or selection in any block, for the counts
   /// of the focus mode (FR-3.27).
   final VoidCallback? onEdited;
@@ -106,6 +111,7 @@ class RichTextEditor extends StatefulWidget {
     this.history,
     this.drag,
     this.outline,
+    this.todos,
     this.onEdited,
   });
 
@@ -215,7 +221,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       refreshLinkStatus();
       refreshReferenceCounts();
       // Last: the reads above come first, as before folding (FR-3.29).
-      _foldsLoaded = _loadFolds();
+      _foldsLoaded = _loadFolds().then((_) => _loadTodoView());
       _updateCurrentHeading();
       _recheckSpelling();
     });
@@ -1856,7 +1862,12 @@ class RichTextEditorState extends State<RichTextEditor> {
       }
     } else {
       target =
-          editorBlocks.skip(1).where((b) => !_isProtectedBlock(b)).firstOrNull;
+          editorBlocks
+              .skip(1)
+              .where(
+                (b) => !_isProtectedBlock(b) && !_hidden.contains(b.node.id),
+              )
+              .firstOrNull;
     }
     if (target == null) {
       final id = IdFactory.generate();
@@ -2899,8 +2910,10 @@ class RichTextEditorState extends State<RichTextEditor> {
       b.folded = b.foldable && _folded.contains(b.node.id);
       b.hiddenCount = b.folded ? end - i - 1 : 0;
       b.onToggleFold = () => toggleFold(b);
+      b.onToggledDone = () => _onToggledDone(b);
       if (b.folded) hideUntil = end;
     }
+    if (_todoView.hideDone) _hideDone(hidden);
     _hidden = hidden;
   }
 
@@ -2920,10 +2933,12 @@ class RichTextEditorState extends State<RichTextEditor> {
     widget.onContentChanged?.call();
   }
 
-  /// Unfolds what hides [block]. True when something was unfolded.
+  /// Shows [block]: unfolds what hides it, and draws it again if it is a
+  /// ticked to-do (or under one) that is hidden. True when something changed.
   bool _unfoldToShow(EditorBlock block) {
     final index = editorBlocks.indexOf(block);
     if (index < 0) return false;
+    final revealed = _revealDone(index);
     final unfold = <String>{};
     for (var i = 0; i < index; i++) {
       final b = editorBlocks[i];
@@ -2931,10 +2946,148 @@ class RichTextEditorState extends State<RichTextEditor> {
         unfold.add(b.node.id);
       }
     }
-    if (unfold.isEmpty) return false;
+    if (unfold.isEmpty) return revealed;
     setState(() => _folded.removeAll(unfold));
     widget.onContentChanged?.call();
     return true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ticked to-dos (FR-3.32)
+  // ---------------------------------------------------------------------------
+
+  /// How the note shows its ticked to-dos now, and as the database has it.
+  TodoView _todoView = const TodoView();
+  TodoView _todoViewSaved = const TodoView();
+
+  /// Hidden ticked to-dos drawn all the same: a search or a link led to them.
+  final Set<String> _doneShown = {};
+
+  TodoView get todoView => _todoView;
+
+  Future<void> _loadTodoView() async {
+    // A note with no to-do has no choice to read.
+    if (!mounted || !editorBlocks.skip(1).any((b) => b.isTodo)) return;
+    try {
+      final db = await BlockDatabase.instance.database;
+      final rows = await db.query(
+        'block_property',
+        columns: ['value'],
+        where: 'block_id = ? AND key = ?',
+        whereArgs: [widget.node.id, BlockPropertyDatabase.keyTodoView],
+      );
+      if (!mounted || rows.isEmpty) return;
+      setState(() {
+        _todoView = TodoView.decode(rows.first['value'] as String?);
+        _todoViewSaved = _todoView;
+        _computeDepths();
+        _computeFolds();
+      });
+    } catch (e) {
+      debugPrint('To-do view not read: $e');
+    }
+  }
+
+  /// The view to write on the note with the next save, or null when the
+  /// database has it already.
+  TodoView? get todoViewChange =>
+      _todoView == _todoViewSaved ? null : _todoView;
+
+  /// The save wrote [view].
+  void todoViewSaved(TodoView view) => _todoViewSaved = view;
+
+  /// Hides or shows the ticked to-dos, or moves them down (which is a step
+  /// that can be undone; turning it off moves nothing back).
+  void setTodoView(TodoView view) {
+    if (view == _todoView) return;
+    final sort = view.doneLast && !_todoView.doneLast;
+    setState(() {
+      if (view.hideDone != _todoView.hideDone) _doneShown.clear();
+      _todoView = view;
+      _computeDepths();
+      _computeFolds();
+    });
+    if (sort) _moveDoneDown();
+    _leaveHiddenBlock();
+    // Saved with the note, after the usual pause.
+    widget.onContentChanged?.call();
+  }
+
+  void _onToggledDone(EditorBlock block) {
+    _doneShown.remove(block.node.id);
+    if (_todoView.doneLast) _moveDoneDown(keep: block);
+    if (_todoView.hideDone) {
+      setState(() {
+        _computeDepths();
+        _computeFolds();
+      });
+      _leaveHiddenBlock();
+    }
+  }
+
+  void _moveDoneDown({EditorBlock? keep}) {
+    if (editorBlocks.isEmpty) return;
+    _computeDepths();
+    final order = withDoneLast(
+      editorBlocks,
+      depth: (b) => b.depth,
+      type: (b) => b.node.type,
+    );
+    if (listEquals(order, editorBlocks)) return;
+    final focused = editorBlocks.where((b) => b.focusNode.hasFocus).firstOrNull;
+    _restructure(focused ?? keep ?? editorBlocks.first, () {
+      editorBlocks
+        ..clear()
+        ..addAll(order);
+    });
+  }
+
+  /// Adds to [hidden] every ticked to-do with what is under it, unless an
+  /// unticked to-do is among that.
+  void _hideDone(Set<String> hidden) {
+    for (var i = 1; i < editorBlocks.length; i++) {
+      final b = editorBlocks[i];
+      if (b.node.type != BlockType.todoDone) continue;
+      if (_doneShown.contains(b.node.id)) continue;
+      final under = editorBlocks.sublist(i, _subtreeEnd(i));
+      if (under.any((c) => c.node.type == BlockType.todoItem)) continue;
+      hidden.addAll([for (final c in under) c.node.id]);
+    }
+  }
+
+  bool _revealDone(int index) {
+    if (!_todoView.hideDone) return false;
+    final reveal = <String>{
+      for (var i = 1; i <= index; i++)
+        if (editorBlocks[i].node.type == BlockType.todoDone &&
+            _subtreeEnd(i) > index &&
+            _hidden.contains(editorBlocks[i].node.id))
+          editorBlocks[i].node.id,
+    };
+    if (reveal.isEmpty) return false;
+    setState(() => _doneShown.addAll(reveal));
+    return true;
+  }
+
+  /// The caret does not stay in a block that has just been hidden.
+  void _leaveHiddenBlock() {
+    final index = editorBlocks.indexWhere(
+      (b) => b.focusNode.hasFocus && _hidden.contains(b.node.id),
+    );
+    if (index < 0) return;
+    editorBlocks[index].focusNode.unfocus();
+    _closeOverlays();
+  }
+
+  void _updateTodos() {
+    var total = 0;
+    var done = 0;
+    for (final b in editorBlocks.skip(1)) {
+      if (!b.isTodo) continue;
+      total++;
+      if (b.node.type == BlockType.todoDone) done++;
+    }
+    widget.todos?.update(_todoView, total: total, done: done);
   }
 
   /// Gives every numbered item its position in the run of numbered items
@@ -2962,6 +3115,11 @@ class RichTextEditorState extends State<RichTextEditor> {
     final shown = _visibleBlocks;
     if (widget.outline != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _updateOutline());
+    }
+    if (widget.todos != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _updateTodos();
+      });
     }
     return NotificationListener<ScrollNotification>(
       onNotification: _hideKeyboardOnSwipeDown,
