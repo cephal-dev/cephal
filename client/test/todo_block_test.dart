@@ -79,6 +79,10 @@ Future<BlockNode> _note(List<(BlockType, String)> blocks) async {
   return note;
 }
 
+/// The block `n-1`, wherever its list of to-dos put it (FR-3.32).
+BlockNode _item(BlockNode note) =>
+    note.children!.firstWhere((b) => b.id == 'n-1');
+
 Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
   for (var i = 0; i < rounds; i++) {
     await tester.runAsync(
@@ -156,8 +160,8 @@ void main() {
         await _type(tester, marker);
         await _type(tester, typed);
 
-        expect(note.children![1].type, expected);
-        expect(note.children![1].blockContent.content, 'buy milk');
+        expect(_item(note).type, expected);
+        expect(_item(note).blockContent.content, 'buy milk');
         expect(find.byType(Checkbox), findsOneWidget);
         expect(
           tester.widget<Checkbox>(find.byType(Checkbox)).value,
@@ -176,10 +180,10 @@ void main() {
       await tester.tap(find.byType(TextField).at(1));
 
       await _type(tester, '- ');
-      expect(note.children![1].type, BlockType.listItem);
+      expect(_item(note).type, BlockType.listItem);
       await _type(tester, '[ ] ');
 
-      expect(note.children![1].type, BlockType.todoItem);
+      expect(_item(note).type, BlockType.todoItem);
       await _finish(tester);
     });
 
@@ -197,7 +201,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(note.children![1].type, BlockType.paragraph);
+      expect(_item(note).type, BlockType.paragraph);
       await _finish(tester);
     });
 
@@ -219,7 +223,7 @@ void main() {
       await tester.tap(find.text('To-do'));
       await _settle(tester, rounds: 4);
 
-      expect(note.children![1].type, BlockType.todoItem);
+      expect(_item(note).type, BlockType.todoItem);
       expect(find.byType(Checkbox), findsOneWidget);
       await _finish(tester);
     });
@@ -237,13 +241,13 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('todo-n-1')));
         await tester.pump();
-        expect(note.children![1].type, BlockType.todoDone);
+        expect(_item(note).type, BlockType.todoDone);
         var field = tester.widget<TextField>(find.byType(TextField).at(1));
         expect(field.style!.decoration, TextDecoration.lineThrough);
 
         await tester.tap(find.byKey(const ValueKey('todo-n-1')));
         await tester.pump();
-        expect(note.children![1].type, BlockType.todoItem);
+        expect(_item(note).type, BlockType.todoItem);
         field = tester.widget<TextField>(find.byType(TextField).at(1));
         expect(field.style!.decoration, isNot(TextDecoration.lineThrough));
         await _finish(tester);
@@ -339,7 +343,7 @@ void main() {
           '${today.year.toString().padLeft(4, '0')}-'
           '${today.month.toString().padLeft(2, '0')}-'
           '${today.day.toString().padLeft(2, '0')}';
-      expect(note.children![1].blockContent.content, 'task @$day');
+      expect(_item(note).blockContent.content, 'task @$day');
 
       await tester.tap(
         find.byType(TextField).at(1),
@@ -349,7 +353,7 @@ void main() {
       await _settle(tester, rounds: 4);
       await tester.tap(find.text('Remove due date'));
       await _settle(tester, rounds: 4);
-      expect(note.children![1].blockContent.content, 'task');
+      expect(_item(note).blockContent.content, 'task');
       await _finish(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   });

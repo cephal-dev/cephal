@@ -44,6 +44,9 @@ class MarkdownExporter {
           parent != null && depthOf.containsKey(parent)
               ? depthOf[parent]! + 1
               : 0;
+      // A list of to-dos is not written, and is not a level (FR-3.32).
+      if (block.type == BlockType.todoList)
+        depthOf[block.id] = depthOf[block.id]! - 1;
     }
     // The last numbered sibling's number, by parent.
     final numbers = <String?, int>{};
@@ -54,6 +57,7 @@ class MarkdownExporter {
 
     for (var i = 0; i < blocks.length; i++) {
       final block = blocks[i];
+      if (block.type == BlockType.todoList) continue;
       final raw = (block.blockContent.content ?? '').trim();
       if (raw.isEmpty) continue;
       final depth = depthOf[block.id]!;

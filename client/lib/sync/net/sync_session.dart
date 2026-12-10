@@ -63,7 +63,9 @@ class SyncSession {
   /// 2: with the attachment files.
   // 3: a block's parent can be a block (nested blocks, FR-3.28): an older
   // device would not show them, so it is refused (nesting design §8.2).
-  static const protocol = 3;
+  // 4: lists of to-dos (`todoList` blocks, FR-3.32), a type an older device
+  // cannot read.
+  static const protocol = 4;
 
   /// Called after each batch received is applied: tests cut a session
   /// there.

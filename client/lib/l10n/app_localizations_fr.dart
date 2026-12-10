@@ -2447,4 +2447,26 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get calendarOpenDay => 'Ce jour dans le calendrier';
+
+  @override
+  String get todoViewTooltip => 'Tâches cochées';
+
+  @override
+  String todoHideDone(int count) {
+    return 'Masquer les tâches cochées ($count)';
+  }
+
+  @override
+  String get todoDoneLast => 'Placer les tâches cochées en bas';
+
+  @override
+  String todoHiddenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tâches cochées masquées',
+      one: '1 tâche cochée masquée',
+    );
+    return '$_temp0';
+  }
 }

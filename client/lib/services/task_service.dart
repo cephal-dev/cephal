@@ -80,11 +80,16 @@ class TaskService {
       WITH RECURSIVE ${TemplateService.templateTreeSql},
       ${NoteTreeSql.blockNoteWhere("b.type IN (${List.filled(types.length, '?').join(',')})")}
       SELECT b.id AS id, b.type AS type, b."order" AS ord,
-             b.parent_id AS parent_id,
+             -- A list of to-dos is not a parent: the block it is in is
+             -- (FR-3.32), and its place is the items' place in the note.
+             CASE WHEN pb.type = 'todoList' THEN pb.parent_id
+                  ELSE b.parent_id END AS parent_id,
+             CASE WHEN pb.type = 'todoList' THEN pb."order" END AS list_ord,
              bc.content AS text, bn.note_id AS note_id,
              nbc.content AS note_title
       FROM block_note bn
       CROSS JOIN block b ON b.id = bn.block_id
+      LEFT JOIN block pb ON pb.id = b.parent_id
       JOIN block_content bc ON bc.block_id = b.id
       LEFT JOIN block_content nbc ON nbc.block_id = bn.note_id
       WHERE bn.note_id NOT IN (SELECT id FROM template_tree)
@@ -97,6 +102,8 @@ class TaskService {
 
     final wanted = tag?.toLowerCase();
     final byNote = <String, List<TaskEntry>>{};
+    // The place of an item's list among its siblings, for items in one.
+    final listOrder = <String, double>{};
     final titles = <String, String>{};
     for (final r in rows) {
       final id = r['id'] as String;
@@ -106,6 +113,7 @@ class TaskService {
         continue;
       }
       final noteId = r['note_id'] as String;
+      if (r['list_ord'] case final num o) listOrder[id] = o.toDouble();
       titles[noteId] = ((r['note_title'] as String?) ?? '').trim();
       (byNote[noteId] ??= []).add(
         TaskEntry(
@@ -134,7 +142,13 @@ class TaskService {
         } else if (dbb != null) {
           return 1;
         }
-        return a.order.compareTo(b.order);
+        final la = listOrder[a.blockId];
+        final lb = listOrder[b.blockId];
+        final c = (la ?? a.order).compareTo(lb ?? b.order);
+        if (c != 0) return c;
+        return (la == null ? -1.0 : a.order).compareTo(
+          lb == null ? -1.0 : b.order,
+        );
       });
     }
     final groups = [
