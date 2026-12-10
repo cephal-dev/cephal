@@ -17,7 +17,12 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove"/>
+    <!-- No Android backup: Auto Backup would copy the notes database to the user's Google Drive, and
+         the notes never leave the user's devices (PRIVACY.md). On Android 12+ this stops the cloud
+         backup; a direct transfer to a new phone may still copy them. Cephal's own backups are files. -->
     <application
+        android:allowBackup="false"
+        tools:replace="android:allowBackup"
         android:label="Cephal"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">

@@ -4,7 +4,7 @@
 
 Cephal is a note-taking app that works on your devices only. It has no account, no server, no advertising and no analytics. The developer receives none of your data.
 
-**Where your data is.** Your notes, attachments, voice recordings, settings and backups are stored on your device, in the app's own storage, and in the backup files you choose to make. On a phone, uninstalling the app deletes that storage; on a computer, the notes folder stays until you delete it.
+**Where your data is.** Your notes, attachments, voice recordings, settings and backups are stored on your device, in the app's own storage, and in the backup files you choose to make. Cephal turns off Android's automatic backup to your Google account: your notes are not copied to Google Drive. On a phone, uninstalling the app deletes that storage; on a computer, the notes folder stays until you delete it.
 
 **When the app uses the network.** Only for these, each started by you:
 
@@ -29,7 +29,7 @@ Cephal is a note-taking app that works on your devices only. It has no account, 
 
 Cephal est une application de prise de notes qui fonctionne uniquement sur vos appareils. Elle n'a ni compte, ni serveur, ni publicité, ni mesure d'audience. Le développeur ne reçoit aucune de vos données.
 
-**Où sont vos données.** Vos notes, pièces jointes, enregistrements vocaux, réglages et sauvegardes sont stockés sur votre appareil, dans l'espace propre de l'application, et dans les fichiers de sauvegarde que vous choisissez de créer. Sur un téléphone, désinstaller l'application supprime cet espace ; sur un ordinateur, le dossier des notes reste jusqu'à ce que vous le supprimiez.
+**Où sont vos données.** Vos notes, pièces jointes, enregistrements vocaux, réglages et sauvegardes sont stockés sur votre appareil, dans l'espace propre de l'application, et dans les fichiers de sauvegarde que vous choisissez de créer. Cephal désactive la sauvegarde automatique d'Android vers votre compte Google : vos notes ne sont pas copiées sur Google Drive. Sur un téléphone, désinstaller l'application supprime cet espace ; sur un ordinateur, le dossier des notes reste jusqu'à ce que vous le supprimiez.
 
 **Quand l'application utilise le réseau.** Seulement dans ces cas, chacun déclenché par vous :
 
