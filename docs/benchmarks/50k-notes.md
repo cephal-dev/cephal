@@ -1,7 +1,7 @@
 <!-- Written by client/test/benchmark/fifty_thousand_notes_test.dart on 2026-11-25:
      50 000 notes taken at random (seed 42) from Simple English Wikipedia
      (pszemraj/simple_wikipedia, Apache-2.0), at most 6 paragraphs each;
-     block vectors from onnxruntime on ia/bge-micro-onnx (equal to the Dart
+     block vectors from onnxruntime on ia/embeddings/bge-micro-onnx (equal to the Dart
      engine's). Intel i5-6200U (2015, 4 threads), Linux, `flutter test` (JIT). -->
 
 # 50 000 notes

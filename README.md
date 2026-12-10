@@ -29,7 +29,7 @@ Everything stays on your devices: no account, no cloud. Under way: the calendar,
 |---|---|
 | `client/` | Flutter app (the main project) |
 | `server/` | Go backend skeleton, not integrated |
-| `ia/` | Python experiments with local models, not in the app: embedding prototypes, a small model that structures voice notes |
+| `ia/` | Python embedding prototypes (ONNX), not in the app. Model training lives in [cephal-transcript-refiner](https://github.com/cephal-dev/cephal-transcript-refiner) (private for now) |
 | `docs/` | Designs (sync, nesting), file formats, benchmarks |
 
 ## Installing on Linux

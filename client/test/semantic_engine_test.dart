@@ -19,7 +19,7 @@ void main() {
   group('WordPiece', () {
     // The vocabulary is the one of bert-base-uncased, also in ia/.
     final vocab = WordPiece.fromVocabText(
-      File('../ia/bge-micro-onnx/vocab.txt').readAsStringSync(),
+      File('../ia/embeddings/bge-micro-onnx/vocab.txt').readAsStringSync(),
     );
 
     test('known words and punctuation', () {

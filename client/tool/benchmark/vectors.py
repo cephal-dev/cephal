@@ -1,7 +1,7 @@
 # Block vectors of the benchmark with onnxruntime: see README.md.
 import os, sys, time, numpy as np, onnxruntime as ort
 ids_path, out_path = sys.argv[1], sys.argv[2]
-model = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'ia', 'bge-micro-onnx', 'model.onnx')
+model = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'ia', 'embeddings', 'bge-micro-onnx', 'model.onnx')
 s = ort.InferenceSession(model)
 rows = [ [int(x) for x in l.split()] for l in open(ids_path) ]
 n = len(rows)
