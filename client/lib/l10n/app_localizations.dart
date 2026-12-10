@@ -3872,6 +3872,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} more'**
   String boardMore(int count);
+
+  /// No description provided for @todoViewTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticked tasks'**
+  String get todoViewTooltip;
+
+  /// No description provided for @todoHideDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide ticked tasks ({count})'**
+  String todoHideDone(int count);
+
+  /// No description provided for @todoDoneLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Move ticked tasks to the bottom'**
+  String get todoDoneLast;
+
+  /// No description provided for @todoHiddenCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 ticked task hidden} other{{count} ticked tasks hidden}}'**
+  String todoHiddenCount(int count);
 }
 
 class _AppLocalizationsDelegate

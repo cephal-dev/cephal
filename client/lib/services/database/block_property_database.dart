@@ -36,6 +36,7 @@ class BlockPropertyDatabase {
   static const keyAliases = 'aliases'; // JSON list of a note's other names
   static const keyCollapsed = 'collapsed'; // '1' on a folded block (FR-3.29)
   static const keyBoard = 'board_layout'; // order of a board (FR-8.8)
+  static const keyTodoView = 'todo_view'; // ticked to-dos of a note (FR-3.32)
 
   /// Keys the app sets itself: not shown or edited in the property panel.
   static const internalKeys = {
@@ -46,6 +47,7 @@ class BlockPropertyDatabase {
     keyAliases,
     keyCollapsed,
     keyBoard,
+    keyTodoView,
   };
 
   /// Sets [key] on [blockId], replacing any previous value.

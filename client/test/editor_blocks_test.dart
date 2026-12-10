@@ -134,10 +134,11 @@ void main() {
       (BlockType.todoDone, 'done'),
       (BlockType.listItem, 'a bullet'),
     ]);
+    // The ids as written: the to-dos then go into a list (FR-3.32).
+    final children = [...note.children!];
     await tester.runAsync(() => _pumpEditor(tester, note));
     await tester.pump();
 
-    final children = note.children!;
     Rect fieldOf(int i) => tester.getRect(_field(i));
     Rect boxOf(int i) =>
         tester.getRect(find.byKey(ValueKey('todo-${children[i].id}')));
