@@ -2245,6 +2245,58 @@ class AppLocalizationsFr extends AppLocalizations {
   String get queryHintFolder => 'un dossier et ses sous-dossiers';
 
   @override
+  String get queryHintRoot => 'les notes hors de tout dossier';
+
+  @override
+  String get queryHelpTitle => 'Aide des requêtes';
+
+  @override
+  String get queryHelpExamples => 'Exemples (toucher pour les utiliser)';
+
+  @override
+  String get queryHelpSyntax => 'Tout ce qu’une requête peut contenir';
+
+  @override
+  String get queryHelpWord => 'un mot';
+
+  @override
+  String get queryHelpPhrase => 'une expression exacte';
+
+  @override
+  String get queryHelpTag => 'un tag';
+
+  @override
+  String get queryHelpProperty => 'une propriété et sa valeur';
+
+  @override
+  String get queryHelpExclude => 'un - écarte ce qui correspond';
+
+  @override
+  String get queryHelpOr => 'l’un ou l’autre';
+
+  @override
+  String get queryHelpGroup => 'des termes groupés';
+
+  @override
+  String get queryExampleWeek => 'les tâches à faire cette semaine';
+
+  @override
+  String get queryExampleRoot =>
+      'les notes hors de tout dossier, les dernières modifiées d’abord';
+
+  @override
+  String get queryExampleIdeas => 'les idées non archivées';
+
+  @override
+  String get queryExampleEither => 'les livres ou les articles';
+
+  @override
+  String get queryExampleRecent => 'les notes modifiées depuis 7 jours';
+
+  @override
+  String get queryExampleBoard => 'un tableau des projets par statut';
+
+  @override
   String get queryHintCreated => 'créé le, avant, après, ces derniers jours';
 
   @override

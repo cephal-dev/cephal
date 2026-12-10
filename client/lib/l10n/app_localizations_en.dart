@@ -2233,6 +2233,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get queryHintFolder => 'a folder and its sub-folders';
 
   @override
+  String get queryHintRoot => 'the notes in no folder';
+
+  @override
+  String get queryHelpTitle => 'Query help';
+
+  @override
+  String get queryHelpExamples => 'Examples (tap to use)';
+
+  @override
+  String get queryHelpSyntax => 'Everything a query can hold';
+
+  @override
+  String get queryHelpWord => 'a word';
+
+  @override
+  String get queryHelpPhrase => 'an exact phrase';
+
+  @override
+  String get queryHelpTag => 'a tag';
+
+  @override
+  String get queryHelpProperty => 'a property and its value';
+
+  @override
+  String get queryHelpExclude => 'a - leaves out what matches';
+
+  @override
+  String get queryHelpOr => 'one or the other';
+
+  @override
+  String get queryHelpGroup => 'terms grouped together';
+
+  @override
+  String get queryExampleWeek => 'tasks to do this week';
+
+  @override
+  String get queryExampleRoot => 'the notes in no folder, latest changes first';
+
+  @override
+  String get queryExampleIdeas => 'ideas that are not archived';
+
+  @override
+  String get queryExampleEither => 'books or articles';
+
+  @override
+  String get queryExampleRecent => 'notes changed in the last 7 days';
+
+  @override
+  String get queryExampleBoard => 'a board of the projects by status';
+
+  @override
   String get queryHintCreated => 'created on, before, after, in the last days';
 
   @override

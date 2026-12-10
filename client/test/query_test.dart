@@ -311,6 +311,14 @@ void main() {
       expect(await _titles('in:projects sort:title'), ['Deep', 'Top']);
       expect(await _titles('in:"Old"'), ['Deep']);
       expect(await _titles('-in:Projects sort:title'), ['Out', 'Root']);
+      expect(await _titles('in:root'), ['Root']);
+      expect(await _titles('-in:Root sort:title'), ['Deep', 'Out', 'Top']);
+      // In quotes, a folder of that name.
+      expect(await _titles('in:"root"'), isEmpty);
+      await _row('r', 'folder', 'Root');
+      await _note('e', 'Inside', [], folder: 'r');
+      expect(await _titles('in:"root"'), ['Inside']);
+      expect(await _titles('in:root'), ['Root']);
     });
 
     test('created and modified, the latest block counting', () async {

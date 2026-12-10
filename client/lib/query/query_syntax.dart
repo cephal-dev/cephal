@@ -398,6 +398,14 @@ class InTerm extends QueryExpr {
   final String folder;
 }
 
+/// `in:root`: the notes that are in no folder. `in:"root"`, in quotes, is a
+/// folder of that name.
+class InRootTerm extends QueryExpr {
+  const InRootTerm();
+
+  static const word = 'root';
+}
+
 /// `is:open` (true) or `is:done` (false).
 class StateTerm extends QueryExpr {
   const StateTerm({required this.done});
@@ -826,6 +834,9 @@ class _Parser {
         );
       case 'in':
         if (value.trim().isEmpty) return WordTerm(text);
+        if (text.substring(colon + 1).toLowerCase() == InRootTerm.word) {
+          return const InRootTerm();
+        }
         return InTerm(value.trim());
     }
     return WordTerm(text);

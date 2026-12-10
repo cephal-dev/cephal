@@ -543,7 +543,11 @@ class _Run {
         _folders[folder] ??= await _folderTree(folder);
       case DateTerm(:final field):
         if (field == DateField.modified) usesModified = true;
-      case Everything() || DueTerm() || DueWordTerm() || StateTerm():
+      case Everything() ||
+          InRootTerm() ||
+          DueTerm() ||
+          DueWordTerm() ||
+          StateTerm():
         break;
     }
   }
@@ -609,6 +613,8 @@ class _Run {
         return _tags[tag]!.contains(_byNote ? item.noteId : item.id);
       case PropertyTerm():
         return _properties[e]!.contains(item.noteId);
+      case InRootTerm():
+        return item.folderId == null;
       case InTerm(:final folder):
         return item.folderId != null &&
             _folders[folder]!.contains(item.folderId);

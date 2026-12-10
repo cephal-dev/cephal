@@ -138,6 +138,11 @@ void main() {
       expect(await _suggest('in:proj'), ['in:Projects', 'in:"Old projects"']);
     });
 
+    test('the root, before the folders', () async {
+      expect((await _suggest('in:')).first, 'in:root');
+      expect((await _suggest('in:roo')).single, 'in:root');
+    });
+
     test("a property's values, quoted when they hold a space", () async {
       expect(await _suggest('status:rea'), [
         'status:reading',

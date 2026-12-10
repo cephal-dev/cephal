@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:Cephal/editor/blocks/query_board_view.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/open_editors.dart';
+import 'package:Cephal/editor/widgets/query_help.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/query/query_board.dart';
 import 'package:Cephal/query/query_completion.dart';
@@ -53,6 +54,7 @@ String queryHintText(AppLocalizations l10n, QueryHint hint) => switch (hint) {
   QueryHint.kind => l10n.queryHintKind,
   QueryHint.due => l10n.queryHintDue,
   QueryHint.folder => l10n.queryHintFolder,
+  QueryHint.root => l10n.queryHintRoot,
   QueryHint.created => l10n.queryHintCreated,
   QueryHint.modified => l10n.queryHintModified,
   QueryHint.sort => l10n.queryHintSort,
@@ -71,6 +73,8 @@ String queryHintText(AppLocalizations l10n, QueryHint hint) => switch (hint) {
 /// and after a save, a sync or a change made elsewhere; it is never stored.
 /// While the query is typed, the word under the caret is completed: tags,
 /// property keys and values, the query's own words ([QueryCompletion]).
+/// An empty query lists all those words; the button beside the field opens
+/// the help ([showQueryHelp]).
 class QueryBlockView extends StatefulWidget {
   const QueryBlockView({
     super.key,
@@ -118,8 +122,15 @@ class _QueryBlockViewState extends State<QueryBlockView> {
       widget.completion ?? QueryCompletion();
   CompletionSlot? _slot;
   var _suggestions = const <QuerySuggestion>[];
+
+  /// The line chosen, -1 for none.
   var _index = 0;
   var _asks = 0;
+
+  /// The list is that of every command, shown for an empty query. No line
+  /// is chosen until the down arrow: Enter, Tab and the up arrow stay the
+  /// editor's.
+  var _allCommands = false;
 
   /// The text on which Escape put the suggestions away, until it changes.
   String? _dismissedFor;
@@ -180,15 +191,30 @@ class _QueryBlockViewState extends State<QueryBlockView> {
   Future<void> _complete() async {
     final value = _controller.value;
     final selection = value.selection;
-    final slot =
+    final typing =
         _focus.hasFocus &&
-                selection.isValid &&
-                selection.isCollapsed &&
-                value.text != _dismissedFor
-            ? CompletionSlot.at(value.text, selection.baseOffset)
-            : null;
+        selection.isValid &&
+        selection.isCollapsed &&
+        value.text != _dismissedFor;
+    final slot =
+        typing ? CompletionSlot.at(value.text, selection.baseOffset) : null;
     if (value.text != _dismissedFor) _dismissedFor = null;
     final ask = ++_asks;
+    if (typing && value.text.trim().isEmpty) {
+      if (_allCommands && _suggestions.isNotEmpty) return;
+      setState(() {
+        _allCommands = true;
+        _slot = CompletionSlot(
+          kind: CompletionKind.word,
+          start: 0,
+          end: value.text.length,
+          typed: '',
+        );
+        _suggestions = QueryCompletion.commands;
+        _index = -1;
+      });
+      return;
+    }
     if (slot == null) {
       if (_suggestions.isNotEmpty && mounted) _hideSuggestions();
       return;
@@ -203,7 +229,11 @@ class _QueryBlockViewState extends State<QueryBlockView> {
     if (!mounted || ask != _asks) return;
     setState(() {
       // Keep the line chosen when it is still there.
-      final chosen = _index < _suggestions.length ? _suggestions[_index] : null;
+      final chosen =
+          _index >= 0 && _index < _suggestions.length
+              ? _suggestions[_index]
+              : null;
+      _allCommands = false;
       _slot = slot;
       _suggestions = found;
       final again = chosen == null ? -1 : found.indexOf(chosen);
@@ -214,6 +244,7 @@ class _QueryBlockViewState extends State<QueryBlockView> {
   void _hideSuggestions() => setState(() {
     _slot = null;
     _suggestions = const [];
+    _allCommands = false;
     _index = 0;
   });
 
@@ -222,6 +253,11 @@ class _QueryBlockViewState extends State<QueryBlockView> {
   bool _onKey(LogicalKeyboardKey key) {
     if (_suggestions.isEmpty) return false;
     final count = _suggestions.length;
+    if (_index < 0 &&
+        key != LogicalKeyboardKey.arrowDown &&
+        key != LogicalKeyboardKey.escape) {
+      return false;
+    }
     if (key == LogicalKeyboardKey.arrowDown) {
       setState(() => _index = (_index + 1) % count);
       return true;
@@ -255,6 +291,16 @@ class _QueryBlockViewState extends State<QueryBlockView> {
       selection: TextSelection.collapsed(offset: caret),
     );
     if (!_focus.hasFocus) _focus.requestFocus();
+  }
+
+  /// The help, whose examples replace the query.
+  Future<void> _help() async {
+    final example = await showQueryHelp(context);
+    if (example == null || !mounted) return;
+    _controller.value = TextEditingValue(
+      text: example,
+      selection: TextSelection.collapsed(offset: example.length),
+    );
   }
 
   void _runSoon({Duration after = const Duration(milliseconds: 200)}) {
@@ -511,7 +557,21 @@ class _QueryBlockViewState extends State<QueryBlockView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        widget.field,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: widget.field),
+            IconButton(
+              key: const ValueKey('query-help-button'),
+              onPressed: _help,
+              tooltip: l10n.queryHelpTitle,
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              color: scheme.onSurfaceVariant,
+              icon: const Icon(Icons.help_outline),
+            ),
+          ],
+        ),
         if (_suggestions.isNotEmpty) _suggestionList(context),
         Padding(padding: const EdgeInsets.fromLTRB(10, 6, 0, 4), child: body),
       ],
