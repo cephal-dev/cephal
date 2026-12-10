@@ -58,7 +58,8 @@ bool _isTodo(BlockType type) =>
 /// and a list left empty goes.
 ///
 /// [setParent] is called for every block; [newList] makes a list block
-/// under a parent, after [from] when it takes the place of part of one.
+/// under a parent for a run that starts with [first], after [from] when it
+/// takes the place of part of one.
 /// [isTodo] says false for the title. The order of the other blocks is kept.
 List<T> arrangeTodoLists<T extends Object>(
   List<T> blocks, {
@@ -68,7 +69,7 @@ List<T> arrangeTodoLists<T extends Object>(
   required BlockType Function(T) type,
   required bool Function(T) isTodo,
   required void Function(T, String) setParent,
-  required T Function(String parent, T? from) newList,
+  required T Function(String parent, T first, T? from) newList,
 }) {
   final children = <String, List<T>>{};
   for (final b in blocks) {
@@ -112,7 +113,7 @@ List<T> arrangeTodoLists<T extends Object>(
       ];
       final list =
           lists.where((l) => !used.contains(l)).firstOrNull ??
-          newList(parentId, lists.firstOrNull);
+          newList(parentId, run.first.$1, lists.firstOrNull);
       used.add(list);
       setParent(list, parentId);
       out.add(list);

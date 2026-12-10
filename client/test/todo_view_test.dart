@@ -46,7 +46,7 @@ List<String> _arrange(List<_B> blocks) {
     type: (b) => b.type,
     isTodo: (b) => b.type == todo || b.type == done,
     setParent: (b, p) => b.parent = p,
-    newList: (p, f) {
+    newList: (p, _, f) {
       final id = 'L${++made}';
       from[id] = f?.id;
       return _B(id, p, list);
@@ -180,6 +180,16 @@ Future<void> _tick(WidgetTester tester, String id) async {
   await tester.tap(find.byKey(ValueKey('todo-$id')));
   await tester.pump();
   await tester.pump();
+}
+
+/// Ctrl+Z, or Ctrl+Shift+Z for [redo].
+Future<void> _undo(WidgetTester tester, {bool redo = false}) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+  if (redo) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+  if (redo) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+  await _settle(tester, rounds: 3);
 }
 
 bool _barShown(WidgetTester tester, String listId) =>
@@ -538,4 +548,80 @@ void main() {
     expect(_shown(tester), isNot(contains('pain')));
     await _close(tester);
   });
+
+  testWidgets('undo takes back a move to the bottom, with the tick', (
+    tester,
+  ) async {
+    final note = _note();
+    await _open(tester, note);
+    final first = _lists(note)[0].id;
+    await _choose(tester, note, first, 'todo-done-last');
+    await _settle(tester, rounds: 2);
+    await _tick(tester, 'b');
+    await _settle(tester, rounds: 2);
+    expect(_items(note, first), ['riz', 'lait', 'pain', 'oeufs']);
+    await _caret(tester, 'riz');
+    await _undo(tester);
+    expect(_items(note, first), ['lait', 'riz', 'pain', 'oeufs']);
+    expect(note.children!.firstWhere((b) => b.id == 'b').type, todo);
+    await _close(tester);
+  });
+
+  testWidgets('undo splits two lists joined by a to-do, redo joins them', (
+    tester,
+  ) async {
+    final note = _note();
+    await _open(tester, note);
+    final ids = [for (final l in _lists(note)) l.id];
+    await _caret(tester, 'Bricolage', offset: 0);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '[ ] Bricolage',
+        selection: TextSelection.collapsed(offset: 4),
+      ),
+    );
+    await _settle(tester, rounds: 3);
+    expect(_lists(note), hasLength(1));
+
+    await _undo(tester);
+    expect([for (final l in _lists(note)) l.id], ids);
+    expect(note.children!.firstWhere((b) => b.id == 'q').type, text);
+    expect(_items(note, ids[1]), ['vis', 'colle']);
+    // Taking it back does not group the blocks again by itself.
+    await _settle(tester, rounds: 3);
+    expect(_lists(note), hasLength(2));
+
+    await _undo(tester, redo: true);
+    expect(_lists(note), hasLength(1));
+    expect(_items(note, ids[0]), contains('Bricolage'));
+    await _close(tester);
+  });
+
+  testWidgets('a to-do dragged into another list joins it', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final note = _note();
+    await _open(tester, note);
+    final lists = [for (final l in _lists(note)) l.id];
+    // The handle on the row of "vis".
+    final row = tester.getCenter(_field('vis')).dy;
+    final handles = find.byIcon(Icons.drag_handle);
+    final at = [
+      for (var k = 0; k < handles.evaluate().length; k++)
+        tester.getCenter(handles.at(k)),
+    ].firstWhere((c) => (c.dy - row).abs() < 12);
+    final gesture = await tester.startGesture(at);
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, -10));
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.moveTo(tester.getCenter(_field('oeufs')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.moveBy(const Offset(0, -10));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    await _settle(tester, rounds: 6);
+    expect(_items(note, lists[0]), ['pain', 'lait', 'vis', 'oeufs', 'riz']);
+    expect(_items(note, lists[1]), ['colle']);
+    await _close(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

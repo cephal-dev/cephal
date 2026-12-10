@@ -3073,6 +3073,24 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// How the list [listId] shows its ticked to-dos.
   TodoView todoViewOf(String listId) => _todoViews[listId] ?? const TodoView();
 
+  /// The ids of the lists made in one pass of [_groupTodoLists].
+  final _listIdsTaken = <String>{};
+
+  /// The id of a list made around a run of to-dos that starts with [first]:
+  /// the same on every device (`IdFactory.named`), so that two devices that
+  /// group the same note on their own make the same list and sync converges
+  /// (FR-3.32). The note is part of the name, so that a to-do moved to
+  /// another note does not take the id of a list left behind; a random id
+  /// when it is already used in the note.
+  String _listIdFor(EditorBlock first) {
+    final id = IdFactory.named('todo-list:${widget.node.id}:${first.node.id}');
+    final taken =
+        _listIdsTaken.contains(id) || editorBlocks.any((b) => b.node.id == id);
+    final chosen = taken ? IdFactory.generate() : id;
+    _listIdsTaken.add(chosen);
+    return chosen;
+  }
+
   /// Puts every run of to-dos in a list block, as [arrangeTodoLists] says.
   /// True when that changed the blocks; the caller then runs
   /// [_structureChanged].
@@ -3095,8 +3113,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       type: (b) => b.node.type,
       isTodo: (b) => b.isTodo && !identical(b, title),
       setParent: (b, parent) => b.node.parentId = parent,
-      newList: (parent, from) {
-        final id = IdFactory.generate();
+      newList: (parent, first, from) {
+        final id = _listIdFor(first);
         final now = DateTime.now();
         final list = _makeEditorBlock(
           BlockNode(
@@ -3116,6 +3134,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         return list;
       },
     );
+    _listIdsTaken.clear();
     final changed =
         !listEquals(after, before) ||
         before.any((b) => _parentOf(b) != parents[b]);
