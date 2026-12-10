@@ -631,5 +631,6 @@
   "boardMore": "{count} de plus",
   "todoViewTooltip": "Tâches cochées",
   "todoHideDone": "Masquer les tâches cochées ({count})",
-  "todoDoneLast": "Placer les tâches cochées en bas"
+  "todoDoneLast": "Placer les tâches cochées en bas",
+  "todoHiddenCount": "{count, plural, =1{1 tâche cochée masquée} other{{count} tâches cochées masquées}}"
 }

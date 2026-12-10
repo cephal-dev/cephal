@@ -429,7 +429,8 @@ void main() {
         };
         expect(parents['g'], 'c');
         expect(parents['c'], 'p');
-        expect(parents['d'], 'p');
+        // A to-do is held by its list, under the same parent (FR-3.32).
+        expect(parents[parents['d']], 'p');
         expect(parents['q'], 'n');
         final g = await BlockContentDatabase.instance.selectBlockContent('g');
         expect(g.content, 'grandchild 2');

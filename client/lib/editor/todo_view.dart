@@ -1,8 +1,8 @@
 import 'package:Cephal/models/block.dart';
 import 'package:flutter/foundation.dart';
 
-/// How a note shows its ticked to-dos (FR-3.32), kept on the note in the
-/// internal property `todo_view`.
+/// How a list of to-dos shows its ticked ones (FR-3.32), kept on its
+/// `todoList` block in the internal property `todo_view`.
 @immutable
 class TodoView {
   /// Ticked to-dos are not drawn. They stay in the note.
@@ -30,6 +30,8 @@ class TodoView {
     return parts.isEmpty ? null : parts.join(',');
   }
 
+  bool get filters => hideDone || doneLast;
+
   TodoView copyWith({bool? hideDone, bool? doneLast}) => TodoView(
     hideDone: hideDone ?? this.hideDone,
     doneLast: doneLast ?? this.doneLast,
@@ -45,72 +47,140 @@ class TodoView {
   int get hashCode => Object.hash(hideDone, doneLast);
 }
 
-/// What the page's bar needs to know of the open note's to-dos.
-class NoteTodos extends ChangeNotifier {
-  TodoView _view = const TodoView();
-  int _total = 0;
-  int _done = 0;
+bool _isTodo(BlockType type) =>
+    type == BlockType.todoItem || type == BlockType.todoDone;
 
-  TodoView get view => _view;
-  int get total => _total;
-  int get done => _done;
-
-  void update(TodoView view, {required int total, required int done}) {
-    if (view == _view && total == _total && done == _done) return;
-    _view = view;
-    _total = total;
-    _done = done;
-    notifyListeners();
+/// A note's blocks, in document order, with every run of to-dos that follow
+/// each other under the same parent held by one `todoList` block (FR-3.32):
+/// a list block is made around a to-do that has none, two lists that meet
+/// become one (the first one stays), a block that is not a to-do leaves its
+/// list (the to-dos after it get a list of their own, with the same view),
+/// and a list left empty goes.
+///
+/// [setParent] is called for every block; [newList] makes a list block
+/// under a parent, after [from] when it takes the place of part of one.
+/// [isTodo] says false for the title. The order of the other blocks is kept.
+List<T> arrangeTodoLists<T extends Object>(
+  List<T> blocks, {
+  required String root,
+  required String Function(T) id,
+  required String Function(T) parent,
+  required BlockType Function(T) type,
+  required bool Function(T) isTodo,
+  required void Function(T, String) setParent,
+  required T Function(String parent, T? from) newList,
+}) {
+  final children = <String, List<T>>{};
+  for (final b in blocks) {
+    (children[parent(b)] ??= []).add(b);
   }
+  final out = <T>[];
+  final used = <T>{};
+
+  void emit(String parentId) {
+    // The blocks at this level, the lists opened: (block, list it was in).
+    final level = <(T, T?)>[];
+    void open(List<T> kids, T? from) {
+      for (final k in kids) {
+        if (type(k) == BlockType.todoList) {
+          open(children[id(k)] ?? const [], k);
+        } else {
+          level.add((k, from));
+        }
+      }
+    }
+
+    open(children[parentId] ?? const [], null);
+    var i = 0;
+    while (i < level.length) {
+      final block = level[i].$1;
+      if (!isTodo(block)) {
+        setParent(block, parentId);
+        out.add(block);
+        emit(id(block));
+        i++;
+        continue;
+      }
+      var end = i;
+      while (end < level.length && isTodo(level[end].$1)) {
+        end++;
+      }
+      final run = level.sublist(i, end);
+      final lists = [
+        for (final r in run)
+          if (r.$2 case final l?) l,
+      ];
+      final list =
+          lists.where((l) => !used.contains(l)).firstOrNull ??
+          newList(parentId, lists.firstOrNull);
+      used.add(list);
+      setParent(list, parentId);
+      out.add(list);
+      for (final (item, _) in run) {
+        setParent(item, id(list));
+        out.add(item);
+        emit(id(item));
+      }
+      i = end;
+    }
+  }
+
+  emit(root);
+  return out;
 }
 
-/// [items], a note's blocks in document order, with every ticked to-do moved
-/// to the bottom of its list: the to-dos that follow each other under the same
-/// parent. A block moves with everything under it, and a ticked to-do that
-/// still has an unticked one under it stays where the unticked ones are.
-/// The order is otherwise kept.
+/// The blocks of one list, under its `todoList` block (each item followed by
+/// what is nested in it), with the ticked items after the others. An item
+/// ticked with one still to do under it counts as not done. The order is
+/// otherwise kept.
 List<T> withDoneLast<T>(
   List<T> items, {
   required int Function(T) depth,
   required BlockType Function(T) type,
 }) {
-  bool isTodo(T item) =>
-      type(item) == BlockType.todoItem || type(item) == BlockType.todoDone;
-
-  List<T> sorted(int start, int end) {
-    final result = <T>[];
-    final open = <List<T>>[];
-    final done = <List<T>>[];
-    void closeList() {
-      for (final subtree in [...open, ...done]) {
-        result.addAll(subtree);
-      }
-      open.clear();
-      done.clear();
+  if (items.isEmpty) return items;
+  final top = depth(items.first);
+  final open = <T>[];
+  final done = <T>[];
+  var i = 0;
+  while (i < items.length) {
+    var end = i + 1;
+    while (end < items.length && depth(items[end]) > top) {
+      end++;
     }
-
-    var i = start;
-    while (i < end) {
-      final head = items[i];
-      var next = i + 1;
-      while (next < end && depth(items[next]) > depth(head)) {
-        next++;
-      }
-      final subtree = [head, ...sorted(i + 1, next)];
-      if (isTodo(head)) {
-        final finished =
-            type(head) == BlockType.todoDone &&
-            !subtree.any((b) => type(b) == BlockType.todoItem);
-        (finished ? done : open).add(subtree);
-      } else {
-        closeList();
-        result.addAll(subtree);
-      }
-      i = next;
-    }
-    closeList();
-    return result;
+    final subtree = items.sublist(i, end);
+    final finished =
+        type(subtree.first) == BlockType.todoDone &&
+        !subtree.any((b) => type(b) == BlockType.todoItem);
+    (finished ? done : open).addAll(subtree);
+    i = end;
   }
-
-  return sorted(0, items.length);
+  return [...open, ...done];
 }
+
+/// What the bar above a list draws (FR-3.32); set by the editor.
+class TodoListInfo {
+  TodoListInfo({
+    required this.view,
+    required this.done,
+    required this.hidden,
+    required this.onChanged,
+    required this.hovered,
+    required this.caret,
+  });
+
+  final TodoView view;
+
+  /// Ticked items of the list, and how many of them are hidden.
+  final int done;
+  final int hidden;
+
+  final ValueChanged<TodoView> onChanged;
+
+  /// The list under the mouse, and the one holding the caret.
+  final ValueListenable<String?> hovered;
+  final ValueListenable<String?> caret;
+}
+
+/// Whether [type] is a to-do item (checked or not).
+bool isTodoType(BlockType type) => _isTodo(type);

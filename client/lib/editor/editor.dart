@@ -153,7 +153,6 @@ class _EditorState extends State<Editor> implements OpenEditor {
 
   /// The headings of the note (FR-4.13).
   final NoteOutline _outline = NoteOutline();
-  final NoteTodos _todos = NoteTodos();
 
   /// Focus mode (FR-3.27): nothing but the text, full screen on desktop.
   bool _focusMode = false;
@@ -377,7 +376,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
 
     final removedFiles = <String>[];
     var tookVersion = false;
-    TodoView? todoView;
+    var todoViews = const <String, TodoView>{};
     await db.transaction((txn) async {
       // 0. Keep the note as it is in the database before this save changes it
       // (FR-2.14): always at the first save of this editing session, then at
@@ -456,7 +455,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
 
       // 3b. Folded blocks (FR-3.29): a property, so it syncs.
       final folds = _editorKey.currentState?.foldChanges;
-      todoView = _editorKey.currentState?.todoViewChange;
+      todoViews = _editorKey.currentState?.todoViewChanges ?? const {};
       if (folds != null) {
         for (final id in folds.fold) {
           await BlockPropertyDatabase.setValue(
@@ -475,19 +474,19 @@ class _EditorState extends State<Editor> implements OpenEditor {
         }
       }
 
-      // 3c. How the note shows its ticked to-dos (FR-3.32).
-      if (todoView case final view?) {
+      // 3c. How each list of to-dos shows its ticked ones (FR-3.32).
+      for (final MapEntry(key: id, value: view) in todoViews.entries) {
         final value = view.encode();
         if (value == null) {
           await BlockPropertyDatabase.deleteValue(
             txn,
-            widget.node.id,
+            id,
             BlockPropertyDatabase.keyTodoView,
           );
         } else {
           await BlockPropertyDatabase.setValue(
             txn,
-            widget.node.id,
+            id,
             BlockPropertyDatabase.keyTodoView,
             value,
           );
@@ -517,9 +516,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
 
     if (tookVersion) _versionedThisSession = true;
     _editorKey.currentState?.foldsSaved();
-    if (todoView case final view?) {
-      _editorKey.currentState?.todoViewSaved(view);
-    }
+    _editorKey.currentState?.todoViewsSaved(todoViews);
 
     // FR-2.12: a file nobody uses any more is deleted with its last block.
     for (final reference in removedFiles) {
@@ -794,7 +791,9 @@ class _EditorState extends State<Editor> implements OpenEditor {
     if (folds != null && (folds.fold.isNotEmpty || folds.unfold.isNotEmpty)) {
       return true;
     }
-    if (_editorKey.currentState?.todoViewChange != null) return true;
+    if (_editorKey.currentState?.todoViewChanges.isNotEmpty ?? false) {
+      return true;
+    }
     return children.any((c) => !(_baseline[c.id]?.same(c) ?? false));
   }
 
@@ -1298,7 +1297,6 @@ class _EditorState extends State<Editor> implements OpenEditor {
     _history.dispose();
     _drag.dispose();
     _outline.dispose();
-    _todos.dispose();
     _statsTimer?.cancel();
     _stats.dispose();
     if (_focusMode) FullScreen.set(false);
@@ -1321,7 +1319,6 @@ class _EditorState extends State<Editor> implements OpenEditor {
         history: _history,
         drag: _drag,
         outline: _outline,
-        todos: _todos,
         onEdited: _onEdited,
         autofocus: widget.node.blockContent.content == null,
         focusBody: widget.focusBody,
@@ -1526,7 +1523,6 @@ class _EditorState extends State<Editor> implements OpenEditor {
     return [
       _undoRedo(),
       if (!wide) _outlineButton(),
-      _todoButton(),
       _findButton(),
       if (compact)
         PopupMenuButton<VoidCallback>(
@@ -1601,39 +1597,6 @@ class _EditorState extends State<Editor> implements OpenEditor {
     ];
   }
 
-  /// How the ticked to-dos show (FR-3.32), for a note that has to-dos.
-  Widget _todoButton() {
-    final l10n = AppLocalizations.of(context);
-    return ListenableBuilder(
-      listenable: _todos,
-      builder: (context, _) {
-        final view = _todos.view;
-        if (_todos.total == 0) return const SizedBox.shrink();
-        return PopupMenuButton<TodoView>(
-          key: const ValueKey('todo-view'),
-          tooltip: l10n.todoViewTooltip,
-          icon: Icon(view.hideDone ? Icons.filter_list_off : Icons.checklist),
-          onSelected: (v) => _editorKey.currentState?.setTodoView(v),
-          itemBuilder:
-              (_) => [
-                CheckedPopupMenuItem(
-                  key: const ValueKey('todo-hide-done'),
-                  checked: view.hideDone,
-                  value: view.copyWith(hideDone: !view.hideDone),
-                  child: Text(l10n.todoHideDone(_todos.done)),
-                ),
-                CheckedPopupMenuItem(
-                  key: const ValueKey('todo-done-last'),
-                  checked: view.doneLast,
-                  value: view.copyWith(doneLast: !view.doneLast),
-                  child: Text(l10n.todoDoneLast),
-                ),
-              ],
-        );
-      },
-    );
-  }
-
   Widget _undoRedo() {
     final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
@@ -1702,7 +1665,6 @@ class _EditorState extends State<Editor> implements OpenEditor {
     return [
       _undoRedo(),
       if (!wide) _outlineButton(),
-      _todoButton(),
       _findButton(),
       PopupMenuButton<VoidCallback>(
         key: const ValueKey('pane-more'),

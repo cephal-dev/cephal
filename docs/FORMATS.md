@@ -59,7 +59,7 @@ Then comes the note, one block per paragraph:
 | Paragraph | the text as typed |
 | Bulleted list | `- item` |
 | Numbered list | `1. item` (numbered again from 1 after anything else) |
-| To-do | `- [ ] task`, `- [x] done` |
+| To-do | `- [ ] task`, `- [x] done` (the list block that holds them, FR-3.32, is not written) |
 | Quote | `> text` |
 | Code | a fenced block between three backticks |
 | Query (FR-8.6) | a fenced block opening with ```` ```query ````, holding the query as typed; its result is never written |
@@ -160,7 +160,7 @@ The complete block tree, with nothing left out (FR-11.5). Cephal can rebuild a w
 ```json
 block = {
   "id": "<uuid>",
-  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | quote | code | query | image | webbookmark | document | file | audio",
+  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | todoList | quote | code | query | image | webbookmark | document | file | audio",
   "order": 1.5,
   "createdAt": "<ISO 8601 UTC>",
   "updatedAt": "<ISO 8601 UTC>",
@@ -178,7 +178,8 @@ block = {
   - the title of a note or folder;
   - the text of a text block;
   - the URL of a bookmark;
-  - `attachments/<id>/<name>` for an image, a PDF or a file.
+  - `attachments/<id>/<name>` for an image, a PDF or a file;
+  - nothing for a `todoList`: the block that holds a run of to-dos (FR-3.32), its items as `children`.
 - A note's `children` are its blocks, the first one being the title. A folder's `children` are its notes and folders.
 - `properties`, `tags`, `links`, `references` and `children` are left out when empty.
   - `tags` are lowercase and have no `#`.
@@ -193,6 +194,8 @@ block = {
 | `pinned` | the place of a pinned item |
 | `daily` | the day of a daily note |
 | `aliases` | a JSON list of the note's other names |
+| `collapsed` | `1` on a folded block |
+| `todo_view` | on a `todoList`: `hide` (ticked to-dos hidden), `bottom` (moved to the bottom), or both, comma separated |
 
   Every other key is a property of the user's own.
 

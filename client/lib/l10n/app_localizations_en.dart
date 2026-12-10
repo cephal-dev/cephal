@@ -2366,4 +2366,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get todoDoneLast => 'Move ticked tasks to the bottom';
+
+  @override
+  String todoHiddenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ticked tasks hidden',
+      one: '1 ticked task hidden',
+    );
+    return '$_temp0';
+  }
 }

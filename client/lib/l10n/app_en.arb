@@ -938,5 +938,11 @@
       "count": {"type": "int"}
     }
   },
-  "todoDoneLast": "Move ticked tasks to the bottom"
+  "todoDoneLast": "Move ticked tasks to the bottom",
+  "todoHiddenCount": "{count, plural, =1{1 ticked task hidden} other{{count} ticked tasks hidden}}",
+  "@todoHiddenCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

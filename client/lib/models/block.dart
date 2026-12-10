@@ -25,6 +25,10 @@ enum BlockType {
   // A query (FR-8.6): its text is a query, its result is drawn under it and
   // never stored.
   query,
+  // A list of to-dos (FR-3.32): it holds the items that follow each other,
+  // has no text, and carries how they show (`todo_view`). The editor makes
+  // and removes it; Markdown does not see it.
+  todoList,
 }
 
 /// The block types whose content is an attachment reference

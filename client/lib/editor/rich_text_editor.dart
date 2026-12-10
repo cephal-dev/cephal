@@ -72,9 +72,6 @@ class RichTextEditor extends StatefulWidget {
   /// date for the outline panel.
   final NoteOutline? outline;
 
-  /// Told how many to-dos the note has and how they show (FR-3.32).
-  final NoteTodos? todos;
-
   /// Called on every change of text or selection in any block, for the counts
   /// of the focus mode (FR-3.27).
   final VoidCallback? onEdited;
@@ -111,7 +108,6 @@ class RichTextEditor extends StatefulWidget {
     this.history,
     this.drag,
     this.outline,
-    this.todos,
     this.onEdited,
   });
 
@@ -209,6 +205,10 @@ class RichTextEditorState extends State<RichTextEditor> {
     super.initState();
     widget.node.children ??= [BlockNode.paragraphFromScratch(0)];
     editorBlocks = widget.node.children!.map(_makeEditorBlock).toList();
+    // A note written before lists of to-dos, or imported, gets them now:
+    // saved with the next save, not a step to undo (FR-3.32).
+    final grouped = _groupTodoLists();
+    if (grouped) _structureChanged();
     _ownsHistory = widget.history == null;
     _history = widget.history ?? NoteHistory();
     _history.reset(_snapshot());
@@ -218,10 +218,14 @@ class RichTextEditorState extends State<RichTextEditor> {
     SpellChecker.instance.addListener(_recheckSpelling);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (grouped) {
+        widget.onContentChanged?.call();
+        widget.onNodesUpdated?.call(List.from(widget.node.children!));
+      }
       refreshLinkStatus();
       refreshReferenceCounts();
       // Last: the reads above come first, as before folding (FR-3.29).
-      _foldsLoaded = _loadFolds().then((_) => _loadTodoView());
+      _foldsLoaded = _loadFolds().then((_) => _loadTodoViews());
       _updateCurrentHeading();
       _recheckSpelling();
     });
@@ -243,6 +247,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   @override
   void dispose() {
+    _hoveredList.dispose();
+    _caretList.dispose();
     _linkStatusTimer?.cancel();
     _textEvents?.cancel();
     _preview?.dispose();
@@ -299,6 +305,13 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (!_observeScheduled) return;
     _observeScheduled = false;
     if (!mounted || _quiet) return;
+    // The to-dos typed, removed or moved find their list (FR-3.32), in the
+    // same step.
+    if (_groupTodoLists()) {
+      setState(_structureChanged);
+      widget.onContentChanged?.call();
+      widget.onNodesUpdated?.call(List.from(widget.node.children!));
+    }
     _history.record(_snapshot());
     _updateOutline();
   }
@@ -2289,10 +2302,10 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (index == -1) return;
 
     // Enter on an empty nested block outdents it, as an empty list item
-    // ends the list (FR-3.28).
+    // ends the list (FR-3.28). A list of to-dos is not a level (FR-3.32).
     if (editorBlock.text.isEmpty &&
         textAfterCursor.isEmpty &&
-        editorBlock.depth > 0) {
+        editorBlock.drawDepth > 0) {
       outdent(editorBlock);
       return;
     }
@@ -2360,17 +2373,25 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   bool _isPrecededByProtectedBlock(int index) {
     if (index <= 0) return false;
-    final prev = editorBlocks[index - 1];
+    final target = _mergeTarget(index);
+    if (target < 0) return true;
+    final prev = editorBlocks[target];
     final prevType = prev.node.type;
     return prevType == BlockType.webbookmark ||
         prevType == BlockType.image ||
         prev.referenceId != null;
   }
 
+  /// The block [index] merges into: the one above it, or above its list
+  /// when it is the first item of a list of to-dos (FR-3.32).
+  int _mergeTarget(int index) =>
+      index > 0 && _isTodoList(editorBlocks[index - 1]) ? index - 2 : index - 1;
+
   /// Blocks that hold no text field: the cursor cannot go into them.
   bool _isProtectedBlock(EditorBlock block) =>
       block.node.type == BlockType.webbookmark ||
       block.node.type.isAttachment ||
+      _isTodoList(block) ||
       block.referenceId != null;
 
   void _focusClosestNonProtectedAbove(int index) {
@@ -2427,10 +2448,12 @@ class RichTextEditorState extends State<RichTextEditor> {
     index = editorBlocks.indexOf(editorBlock);
     if (!mounted || index < 1) return;
     // The block it merges into is shown first (FR-3.29).
-    _unfoldToShow(editorBlocks[index - 1]);
+    final target = _mergeTarget(index);
+    if (target < 0) return;
+    _unfoldToShow(editorBlocks[target]);
 
     setState(() {
-      final into = editorBlocks[index - 1];
+      final into = editorBlocks[target];
       into.merge(editorBlock);
       // Its children follow its text (FR-3.28); the title holds none.
       _handChildrenTo(
@@ -2439,7 +2462,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       );
       widget.node.children!.removeAt(index);
       editorBlocks.removeAt(index);
-      focusedBlockIndex = (index - 1).clamp(0, editorBlocks.length - 1);
+      focusedBlockIndex = target.clamp(0, editorBlocks.length - 1);
     });
     _observeSoon();
 
@@ -2541,16 +2564,26 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// it in the list (gone, or not loaded) makes it a top-level block.
   void _computeDepths() {
     final depths = <String, int>{};
+    final byId = <String, EditorBlock>{};
     for (final b in editorBlocks) {
       final parent = _parentOf(b);
       final above = depths[parent];
       if (above == null) {
         b.node.parentId = widget.node.id;
         b.depth = 0;
+        b.drawDepth = 0;
+        b.listId = null;
       } else {
         b.depth = above + 1;
+        // The items of a list of to-dos are drawn where the list is
+        // (FR-3.32).
+        final up = byId[parent]!;
+        b.drawDepth = _isTodoList(up) ? up.drawDepth : up.drawDepth + 1;
+        b.listId = _isTodoList(up) ? up.node.id : null;
       }
+      if (_isTodoList(b)) b.listId = b.node.id;
       depths[b.node.id] = b.depth;
+      byId[b.node.id] = b;
     }
   }
 
@@ -2669,7 +2702,8 @@ class RichTextEditorState extends State<RichTextEditor> {
     return sibling >= 0 && _canHoldChildren(editorBlocks[sibling]);
   }
 
-  bool canOutdent(EditorBlock block) => block.depth > 0;
+  /// A list of to-dos is not a level of its own (FR-3.32).
+  bool canOutdent(EditorBlock block) => block.drawDepth > 0;
 
   /// Tab: [block] becomes the last child of its previous sibling, with its
   /// own children (FR-3.28).
@@ -2687,7 +2721,11 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (!canOutdent(block)) return;
     _restructure(block, () {
       final index = editorBlocks.indexOf(block);
-      final parentIndex = _parentIndex(index);
+      var parentIndex = _parentIndex(index);
+      // Out of a list nested in a to-do: next to that to-do (FR-3.32).
+      if (parentIndex >= 0 && _isTodoList(editorBlocks[parentIndex])) {
+        parentIndex = _parentIndex(parentIndex);
+      }
       if (parentIndex < 0) return;
       final parent = editorBlocks[parentIndex];
       final end = _subtreeEnd(index);
@@ -2695,6 +2733,51 @@ class RichTextEditorState extends State<RichTextEditor> {
       block.node.parentId = _parentOf(parent);
       _moveRange(index, end, parentEnd - (end - index));
     });
+  }
+
+  /// At the first or last place of a list of to-dos, [block] moves past
+  /// the block above or below the list, at the list's level: the list is
+  /// not a level of its own (FR-3.32). False when it is not in a list.
+  bool _moveOutOfList(EditorBlock block, int delta) {
+    final index = editorBlocks.indexOf(block);
+    final listIndex = _parentIndex(index);
+    if (listIndex < 0 || !_isTodoList(editorBlocks[listIndex])) return false;
+    final list = editorBlocks[listIndex];
+    final end = _subtreeEnd(index);
+    final size = end - index;
+    if (delta < 0) {
+      final before = _previousSibling(listIndex);
+      if (before >= 0 && !isTitleBlock(editorBlocks[before].node)) {
+        _restructure(block, () {
+          block.node.parentId = _parentOf(list);
+          _moveRange(index, end, before);
+        });
+      } else if (list.depth > 0) {
+        final outer = _parentIndex(listIndex);
+        _restructure(block, () {
+          block.node.parentId = _parentOf(editorBlocks[outer]);
+          _moveRange(index, end, outer);
+        });
+      }
+    } else {
+      final listEnd = _subtreeEnd(listIndex);
+      if (listEnd < editorBlocks.length &&
+          editorBlocks[listEnd].depth == list.depth) {
+        final nextEnd = _subtreeEnd(listEnd);
+        _restructure(block, () {
+          block.node.parentId = _parentOf(list);
+          _moveRange(index, end, nextEnd - size);
+        });
+      } else if (list.depth > 0) {
+        final outer = _parentIndex(listIndex);
+        final outerEnd = _subtreeEnd(outer);
+        _restructure(block, () {
+          block.node.parentId = _parentOf(editorBlocks[outer]);
+          _moveRange(index, end, outerEnd - size);
+        });
+      }
+    }
+    return true;
   }
 
   /// Moves [block] with everything under it one place up ([delta] -1) or
@@ -2709,6 +2792,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       final sibling = _previousSibling(index);
       if (sibling >= 0 && !isTitleBlock(editorBlocks[sibling].node)) {
         _restructure(block, () => _moveRange(index, end, sibling));
+      } else if (_moveOutOfList(block, delta)) {
+        // Moved out of its list of to-dos (FR-3.32).
       } else if (block.depth > 0) {
         final parentIndex = _parentIndex(index);
         final parent = editorBlocks[parentIndex];
@@ -2723,6 +2808,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       if (hasNext) {
         final nextEnd = _subtreeEnd(end);
         _restructure(block, () => _moveRange(index, end, nextEnd - size));
+      } else if (_moveOutOfList(block, delta)) {
+        // Moved out of its list of to-dos (FR-3.32).
       } else if (block.depth > 0) {
         final parentIndex = _parentIndex(index);
         final parent = editorBlocks[parentIndex];
@@ -2906,14 +2993,21 @@ class RichTextEditorState extends State<RichTextEditor> {
         continue;
       }
       final end = _foldEnd(i);
-      b.foldable = end > i + 1 && !isTitleBlock(b.node);
+      // A list of to-dos does not fold: its items do (FR-3.32).
+      b.foldable = end > i + 1 && !isTitleBlock(b.node) && !_isTodoList(b);
       b.folded = b.foldable && _folded.contains(b.node.id);
-      b.hiddenCount = b.folded ? end - i - 1 : 0;
+      b.hiddenCount =
+          b.folded
+              ? editorBlocks
+                  .sublist(i + 1, end)
+                  .where((c) => !_isTodoList(c))
+                  .length
+              : 0;
       b.onToggleFold = () => toggleFold(b);
       b.onToggledDone = () => _onToggledDone(b);
       if (b.folded) hideUntil = end;
     }
-    if (_todoView.hideDone) _hideDone(hidden);
+    _hideDone(hidden);
     _hidden = hidden;
   }
 
@@ -2953,110 +3047,235 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   // ---------------------------------------------------------------------------
-  // Ticked to-dos (FR-3.32)
+  // Lists of to-dos (FR-3.32)
   // ---------------------------------------------------------------------------
+  //
+  // The to-dos that follow each other under the same parent are the children
+  // of a `todoList` block, which the editor makes and removes as the to-dos
+  // come and go ([_groupTodoLists]). It has no text: it is drawn as a thin
+  // bar with the list's filter, and its items are drawn as if it were not
+  // there ([EditorBlock.drawDepth]).
 
-  /// How the note shows its ticked to-dos now, and as the database has it.
-  TodoView _todoView = const TodoView();
-  TodoView _todoViewSaved = const TodoView();
+  static bool _isTodoList(EditorBlock b) => b.node.type == BlockType.todoList;
+
+  /// How each list shows its ticked to-dos now, and as the database has it.
+  final Map<String, TodoView> _todoViews = {};
+  Map<String, TodoView> _todoViewsSaved = {};
 
   /// Hidden ticked to-dos drawn all the same: a search or a link led to them.
   final Set<String> _doneShown = {};
 
-  TodoView get todoView => _todoView;
+  /// The list under the mouse, and the one holding the caret: their bar
+  /// shows its button.
+  final ValueNotifier<String?> _hoveredList = ValueNotifier(null);
+  final ValueNotifier<String?> _caretList = ValueNotifier(null);
 
-  Future<void> _loadTodoView() async {
-    // A note with no to-do has no choice to read.
-    if (!mounted || !editorBlocks.skip(1).any((b) => b.isTodo)) return;
+  /// How the list [listId] shows its ticked to-dos.
+  TodoView todoViewOf(String listId) => _todoViews[listId] ?? const TodoView();
+
+  /// Puts every run of to-dos in a list block, as [arrangeTodoLists] says.
+  /// True when that changed the blocks; the caller then runs
+  /// [_structureChanged].
+  bool _groupTodoLists() {
+    if (editorBlocks.isEmpty) return false;
+    _computeDepths();
+    final title = editorBlocks.first;
+    final before = [...editorBlocks];
+    final parents = {for (final b in before) b: _parentOf(b)};
+    // The block the editor's index points at keeps it.
+    final focused =
+        focusedBlockIndex >= 0 && focusedBlockIndex < editorBlocks.length
+            ? editorBlocks[focusedBlockIndex]
+            : null;
+    final after = arrangeTodoLists<EditorBlock>(
+      editorBlocks,
+      root: widget.node.id,
+      id: (b) => b.node.id,
+      parent: _parentOf,
+      type: (b) => b.node.type,
+      isTodo: (b) => b.isTodo && !identical(b, title),
+      setParent: (b, parent) => b.node.parentId = parent,
+      newList: (parent, from) {
+        final id = IdFactory.generate();
+        final now = DateTime.now();
+        final list = _makeEditorBlock(
+          BlockNode(
+            id: id,
+            parentId: parent,
+            type: BlockType.todoList,
+            order: 0,
+            blockContent: BlockContentFactory.create(blockId: id, content: ''),
+            children: [],
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+        // What is left of a list shows as it did.
+        final view = from == null ? null : _todoViews[from.node.id];
+        if (view != null) _todoViews[id] = view;
+        return list;
+      },
+    );
+    final changed =
+        !listEquals(after, before) ||
+        before.any((b) => _parentOf(b) != parents[b]);
+    if (!changed) return false;
+    editorBlocks
+      ..clear()
+      ..addAll(after);
+    final at = focused == null ? -1 : editorBlocks.indexOf(focused);
+    if (at >= 0) focusedBlockIndex = at;
+    return true;
+  }
+
+  Future<void> _loadTodoViews() async {
+    if (!mounted || !editorBlocks.any(_isTodoList)) return;
     try {
       final db = await BlockDatabase.instance.database;
-      final rows = await db.query(
-        'block_property',
-        columns: ['value'],
-        where: 'block_id = ? AND key = ?',
-        whereArgs: [widget.node.id, BlockPropertyDatabase.keyTodoView],
+      final rows = await db.rawQuery(
+        '''
+        WITH RECURSIVE ${NoteTreeSql.noteBlocks()}
+        SELECT p.block_id AS id, p.value AS value FROM note_blocks nb
+        CROSS JOIN block_property p ON p.block_id = nb.id
+        WHERE p.key = ?
+        ''',
+        [widget.node.id, BlockPropertyDatabase.keyTodoView],
       );
       if (!mounted || rows.isEmpty) return;
       setState(() {
-        _todoView = TodoView.decode(rows.first['value'] as String?);
-        _todoViewSaved = _todoView;
-        _computeDepths();
-        _computeFolds();
+        for (final r in rows) {
+          final id = r['id'] as String;
+          final view = TodoView.decode(r['value'] as String?);
+          _todoViewsSaved[id] = view;
+          // A view chosen while this was read wins.
+          _todoViews.putIfAbsent(id, () => view);
+        }
       });
     } catch (e) {
-      debugPrint('To-do view not read: $e');
+      debugPrint('To-do views not read: $e');
     }
   }
 
-  /// The view to write on the note with the next save, or null when the
-  /// database has it already.
-  TodoView? get todoViewChange =>
-      _todoView == _todoViewSaved ? null : _todoView;
+  /// The views to write with the next save, by list: only lists still in
+  /// the note whose view is not the one the database has.
+  Map<String, TodoView> get todoViewChanges => {
+    for (final b in editorBlocks)
+      if (_isTodoList(b) &&
+          todoViewOf(b.node.id) !=
+              (_todoViewsSaved[b.node.id] ?? const TodoView()))
+        b.node.id: todoViewOf(b.node.id),
+  };
 
-  /// The save wrote [view].
-  void todoViewSaved(TodoView view) => _todoViewSaved = view;
+  /// The save wrote [views].
+  void todoViewsSaved(Map<String, TodoView> views) =>
+      _todoViewsSaved = {..._todoViewsSaved, ...views};
 
-  /// Hides or shows the ticked to-dos, or moves them down (which is a step
-  /// that can be undone; turning it off moves nothing back).
-  void setTodoView(TodoView view) {
-    if (view == _todoView) return;
-    final sort = view.doneLast && !_todoView.doneLast;
+  /// Hides or shows the ticked to-dos of [list], or moves them down (which
+  /// is a step that can be undone; turning it off moves nothing back).
+  void setTodoView(EditorBlock list, TodoView view) {
+    final id = list.node.id;
+    final old = todoViewOf(id);
+    if (view == old) return;
     setState(() {
-      if (view.hideDone != _todoView.hideDone) _doneShown.clear();
-      _todoView = view;
-      _computeDepths();
-      _computeFolds();
+      if (view.hideDone != old.hideDone) {
+        _doneShown.removeAll([for (final b in _itemsOf(list)) b.node.id]);
+      }
+      _todoViews[id] = view;
     });
-    if (sort) _moveDoneDown();
+    if (view.doneLast && !old.doneLast) _sortList(list);
     _leaveHiddenBlock();
     // Saved with the note, after the usual pause.
     widget.onContentChanged?.call();
   }
 
+  /// The blocks under [list], in order.
+  List<EditorBlock> _itemsOf(EditorBlock list) {
+    final index = editorBlocks.indexOf(list);
+    if (index < 0) return const [];
+    return editorBlocks.sublist(index + 1, _subtreeEnd(index));
+  }
+
+  /// The list [block] is an item of, or null.
+  EditorBlock? _listOf(EditorBlock block) {
+    final index = editorBlocks.indexOf(block);
+    if (index < 0) return null;
+    final parent = _parentIndex(index);
+    if (parent < 0 || !_isTodoList(editorBlocks[parent])) return null;
+    return editorBlocks[parent];
+  }
+
   void _onToggledDone(EditorBlock block) {
     _doneShown.remove(block.node.id);
-    if (_todoView.doneLast) _moveDoneDown(keep: block);
-    if (_todoView.hideDone) {
-      setState(() {
-        _computeDepths();
-        _computeFolds();
+    final list = _listOf(block);
+    if (list == null) return;
+    final view = todoViewOf(list.node.id);
+    if (view.doneLast) _sortList(list);
+    if (view.hideDone) {
+      setState(() {});
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _leaveHiddenBlock();
       });
-      _leaveHiddenBlock();
     }
   }
 
-  void _moveDoneDown({EditorBlock? keep}) {
-    if (editorBlocks.isEmpty) return;
+  /// Puts the ticked items of [list] after the others.
+  void _sortList(EditorBlock list) {
     _computeDepths();
+    final index = editorBlocks.indexOf(list);
+    if (index < 0) return;
+    final end = _subtreeEnd(index);
+    final items = editorBlocks.sublist(index + 1, end);
     final order = withDoneLast(
-      editorBlocks,
+      items,
       depth: (b) => b.depth,
       type: (b) => b.node.type,
     );
-    if (listEquals(order, editorBlocks)) return;
+    if (listEquals(order, items)) return;
     final focused = editorBlocks.where((b) => b.focusNode.hasFocus).firstOrNull;
-    _restructure(focused ?? keep ?? editorBlocks.first, () {
-      editorBlocks
-        ..clear()
-        ..addAll(order);
+    _restructure(focused ?? list, () {
+      editorBlocks.replaceRange(index + 1, end, order);
     });
   }
 
-  /// Adds to [hidden] every ticked to-do with what is under it, unless an
-  /// unticked to-do is among that.
+  /// Adds to [hidden] every ticked item of a list that hides them, with
+  /// what is under it, unless an unticked to-do is among that; and tells
+  /// each list's bar what it shows.
   void _hideDone(Set<String> hidden) {
     for (var i = 1; i < editorBlocks.length; i++) {
-      final b = editorBlocks[i];
-      if (b.node.type != BlockType.todoDone) continue;
-      if (_doneShown.contains(b.node.id)) continue;
-      final under = editorBlocks.sublist(i, _subtreeEnd(i));
-      if (under.any((c) => c.node.type == BlockType.todoItem)) continue;
-      hidden.addAll([for (final c in under) c.node.id]);
+      final list = editorBlocks[i];
+      if (!_isTodoList(list)) continue;
+      final view = todoViewOf(list.node.id);
+      final end = _subtreeEnd(i);
+      var done = 0;
+      var hiddenHere = 0;
+      var j = i + 1;
+      while (j < end) {
+        final item = editorBlocks[j];
+        final itemEnd = _subtreeEnd(j);
+        if (item.node.type == BlockType.todoDone) {
+          done++;
+          final under = editorBlocks.sublist(j, itemEnd);
+          if (view.hideDone &&
+              !_doneShown.contains(item.node.id) &&
+              !under.any((c) => c.node.type == BlockType.todoItem)) {
+            hidden.addAll([for (final c in under) c.node.id]);
+            hiddenHere++;
+          }
+        }
+        j = itemEnd;
+      }
+      list.listInfo = TodoListInfo(
+        view: view,
+        done: done,
+        hidden: hiddenHere,
+        onChanged: (v) => setTodoView(list, v),
+        hovered: _hoveredList,
+        caret: _caretList,
+      );
     }
   }
 
   bool _revealDone(int index) {
-    if (!_todoView.hideDone) return false;
     final reveal = <String>{
       for (var i = 1; i <= index; i++)
         if (editorBlocks[i].node.type == BlockType.todoDone &&
@@ -3077,17 +3296,6 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (index < 0) return;
     editorBlocks[index].focusNode.unfocus();
     _closeOverlays();
-  }
-
-  void _updateTodos() {
-    var total = 0;
-    var done = 0;
-    for (final b in editorBlocks.skip(1)) {
-      if (!b.isTodo) continue;
-      total++;
-      if (b.node.type == BlockType.todoDone) done++;
-    }
-    widget.todos?.update(_todoView, total: total, done: done);
   }
 
   /// Gives every numbered item its position in the run of numbered items
@@ -3115,11 +3323,6 @@ class RichTextEditorState extends State<RichTextEditor> {
     final shown = _visibleBlocks;
     if (widget.outline != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _updateOutline());
-    }
-    if (widget.todos != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _updateTodos();
-      });
     }
     return NotificationListener<ScrollNotification>(
       onNotification: _hideKeyboardOnSwipeDown,
@@ -3169,25 +3372,55 @@ class RichTextEditorState extends State<RichTextEditor> {
       onReorderEnd: (_) => widget.drag?.end(),
       itemBuilder: (context, index) {
         final editorBlock = shown[index];
-
+        Widget row = DecoratedBox(
+          decoration: BoxDecoration(
+            color:
+                _allSelected
+                    ? Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.16)
+                    : null,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: CompositedTransformTarget(
+            link: editorBlock.layerLink,
+            child: buildBlock(editorBlock, context),
+          ),
+        );
+        // A list of to-dos shows its filter while the mouse is over it or
+        // the caret in it (FR-3.32). Every row has the same widgets, so that
+        // a block put in a list as it is typed keeps its field and the
+        // keyboard.
+        row = MouseRegion(
+          onEnter: (_) => _hoveredList.value = editorBlock.listId,
+          onExit: (_) {
+            if (_hoveredList.value == editorBlock.listId) {
+              _hoveredList.value = null;
+            }
+          },
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            onFocusChange: (focused) {
+              final list = editorBlock.listId;
+              if (focused) {
+                _caretList.value = list;
+              } else if (_caretList.value == list) {
+                _caretList.value = null;
+              }
+            },
+            child: row,
+          ),
+        );
         return Padding(
           key: ValueKey(editorBlock.node.id),
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color:
-                  _allSelected
-                      ? Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.16)
-                      : null,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: CompositedTransformTarget(
-              link: editorBlock.layerLink,
-              child: buildBlock(editorBlock, context),
-            ),
-          ),
+          // The bar of a list of to-dos sits close to its first item.
+          padding:
+              _isTodoList(editorBlock)
+                  ? const EdgeInsets.only(top: 2)
+                  : const EdgeInsets.symmetric(vertical: 2),
+          child: row,
         );
       },
     );

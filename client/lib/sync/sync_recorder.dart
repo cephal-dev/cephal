@@ -14,6 +14,8 @@ const valueTypes = {
   'file',
   'audio',
   'webbookmark',
+  // A list of to-dos has no text (FR-3.32).
+  'todoList',
 };
 
 /// How a block's content syncs (sync design §2).

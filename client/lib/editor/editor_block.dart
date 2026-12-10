@@ -2,6 +2,7 @@
 import 'package:Cephal/editor/controllers/custom_text_controller.dart';
 import 'package:Cephal/editor/formatters/atom_delete.dart';
 import 'package:Cephal/editor/formatters/empty_backspace.dart';
+import 'package:Cephal/editor/todo_view.dart';
 import 'package:Cephal/editor/formatters/block_kind.dart';
 import 'package:Cephal/editor/formatters/enterkey.dart';
 import 'package:Cephal/editor/formatters/header.dart';
@@ -58,6 +59,16 @@ class EditorBlock {
   /// How deep it is nested in its note (FR-3.28): 0 at the top level; set
   /// by the editor from the block's parent.
   int depth = 0;
+
+  /// How far it is drawn indented: [depth] without the lists of to-dos,
+  /// which are not a level of their own (FR-3.32); set by the editor.
+  int drawDepth = 0;
+
+  /// The list of to-dos it is an item of, or that it is; set by the editor.
+  String? listId;
+
+  /// What the bar of a list of to-dos draws (FR-3.32); set by the editor.
+  TodoListInfo? listInfo;
 
   /// Whether it has something to fold (children, or a heading's section),
   /// whether it is folded and how many blocks that hides (FR-3.29); set by

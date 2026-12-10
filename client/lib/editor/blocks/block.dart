@@ -7,6 +7,7 @@ import 'package:Cephal/editor/blocks/image.dart';
 import 'package:Cephal/editor/blocks/query.dart';
 import 'package:Cephal/editor/blocks/text.dart';
 import 'package:Cephal/editor/editor_block.dart';
+import 'package:Cephal/editor/todo_view.dart';
 import 'package:Cephal/editor/widgets/transclusion_card.dart';
 import 'package:Cephal/models/block.dart';
 
@@ -18,7 +19,7 @@ const maxDrawnDepth = 8;
 
 Widget buildBlock(EditorBlock editorBlock, BuildContext context) {
   final block = _withFold(editorBlock, context);
-  final depth = editorBlock.depth.clamp(0, maxDrawnDepth);
+  final depth = editorBlock.drawDepth.clamp(0, maxDrawnDepth);
   if (depth == 0) return block;
   // A nested block starts where the text of its parent starts (FR-3.28).
   return Padding(
@@ -134,6 +135,9 @@ Widget _withReferenceCount(EditorBlock editorBlock, BuildContext context) {
 }
 
 Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
+  if (editorBlock.node.type == BlockType.todoList) {
+    return _todoListBar(editorBlock, context);
+  }
   if (editorBlock.referenceId != null) {
     return TransclusionCard(
       key: ValueKey('transclusion-${editorBlock.node.id}'),
@@ -290,6 +294,85 @@ Widget _todoItem(EditorBlock editorBlock, BuildContext context) {
     ],
   );
 }
+
+/// The thin bar above a list of to-dos (FR-3.32): its filter button, shown
+/// while the mouse is over the list or the caret in it, and always while a
+/// filter is on; then how many ticked items are hidden.
+Widget _todoListBar(EditorBlock editorBlock, BuildContext context) {
+  final info = editorBlock.listInfo;
+  final id = editorBlock.node.id;
+  if (info == null) return const SizedBox(height: _todoBarHeight);
+  final scheme = Theme.of(context).colorScheme;
+  final l10n = AppLocalizations.of(context);
+  final view = info.view;
+  return ListenableBuilder(
+    listenable: Listenable.merge([info.hovered, info.caret]),
+    builder: (context, _) {
+      final shown =
+          view.filters || info.hovered.value == id || info.caret.value == id;
+      return SizedBox(
+        height: _todoBarHeight,
+        child: Row(
+          children: [
+            const SizedBox(width: _gutter - 4),
+            Visibility(
+              visible: shown,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: PopupMenuButton<TodoView>(
+                key: ValueKey('todo-view-$id'),
+                tooltip: l10n.todoViewTooltip,
+                padding: EdgeInsets.zero,
+                iconSize: 16,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(_todoBarHeight, _todoBarHeight),
+                  maximumSize: const Size(_todoBarHeight, _todoBarHeight),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: Icon(
+                  view.hideDone ? Icons.filter_list_off : Icons.checklist,
+                  color: view.filters ? scheme.primary : scheme.outline,
+                ),
+                onSelected: info.onChanged,
+                itemBuilder:
+                    (_) => [
+                      CheckedPopupMenuItem(
+                        key: ValueKey('todo-hide-done-$id'),
+                        checked: view.hideDone,
+                        value: view.copyWith(hideDone: !view.hideDone),
+                        child: Text(l10n.todoHideDone(info.done)),
+                      ),
+                      CheckedPopupMenuItem(
+                        key: ValueKey('todo-done-last-$id'),
+                        checked: view.doneLast,
+                        value: view.copyWith(doneLast: !view.doneLast),
+                        child: Text(l10n.todoDoneLast),
+                      ),
+                    ],
+              ),
+            ),
+            if (view.hideDone && info.hidden > 0)
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Text(
+                  l10n.todoHiddenCount(info.hidden),
+                  key: ValueKey('todo-hidden-$id'),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: scheme.outline),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// Thin, so that a list does not look like it starts with an empty line.
+const _todoBarHeight = 18.0;
 
 /// The checkbox widget, and the square Material draws in its middle.
 const _checkboxSize = 24.0;
