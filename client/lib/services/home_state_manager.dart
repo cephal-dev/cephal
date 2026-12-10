@@ -41,10 +41,6 @@ class HomeStateManager with ChangeNotifier {
   /// The semantic part of the search is still running.
   bool _semanticSearching = false;
 
-  /// How long the keyword results wait for the semantic ones before they are
-  /// shown alone. Later semantic results are only added at the end, so that
-  /// nothing moves under the pointer.
-  static const semanticWait = Duration(milliseconds: 400);
   bool _isSearching = false;
   bool _isGridView = true;
   bool _isDragging = false;
@@ -605,6 +601,12 @@ class HomeStateManager with ChangeNotifier {
       final text = searchText;
       final filters = _filterKey;
       final noteIds = _hasFilters ? await _filteredNoteIds() : null;
+      // The meaning is looked for at the same time as the words. The words
+      // never wait for it: what it finds once they are shown is added at the
+      // end, so that nothing moves under the pointer.
+      final semantic = _semanticSearch(text, noteIds);
+      List<SemanticMatch>? early;
+      semantic?.then((found) => early = found ?? const []);
       final results = await BlockContentDatabase.instance.searchBlocks(
         text,
         noteIds: noteIds,
@@ -616,23 +618,14 @@ class HomeStateManager with ChangeNotifier {
         return;
       }
       _searchResults = results;
-      final semantic = _semanticSearch(text, noteIds);
+      _isSearching = false;
       if (semantic == null) {
         _hybridResults = null;
-        _isSearching = false;
+        _semanticSearching = false;
         notifyListeners();
         return;
       }
-      // Wait a moment for the meaning, so the list is merged once and shown.
-      _semanticSearching = true;
-      final inTime = await semantic.timeout(
-        semanticWait,
-        onTimeout: () => null,
-      );
-      if (text != searchText || filters != _filterKey) {
-        return;
-      }
-      _isSearching = false;
+      final inTime = early;
       if (inTime != null) {
         _hybridResults = HybridSearch.fuse(results, inTime);
         _semanticSearching = false;
@@ -640,6 +633,7 @@ class HomeStateManager with ChangeNotifier {
         return;
       }
       _hybridResults = HybridSearch.wordsOnly(results);
+      _semanticSearching = true;
       notifyListeners();
       final late = await semantic;
       if (text != searchText || filters != _filterKey) {
@@ -661,7 +655,8 @@ class HomeStateManager with ChangeNotifier {
   }
 
   /// The notes close in meaning to [text] (FR-7.9), within the filters;
-  /// null when semantic search is off or [text] says too little. A failure
+  /// null when semantic search is off or [text] says too little, completes
+  /// with null when a newer search took its turn at the model. A failure
   /// gives no semantic results, never a failed search.
   Future<List<SemanticMatch>?>? _semanticSearch(
     String text,
@@ -671,10 +666,11 @@ class HomeStateManager with ChangeNotifier {
     if (!index.enabled || !SemanticIndex.worthEmbedding(text)) return null;
     return () async {
       try {
-        final found = await index.search(
+        final found = await index.searchLatest(
           text,
           limit: noteIds == null ? 20 : 60,
         );
+        if (found == null) return null;
         return [
           for (final m in found)
             if (noteIds == null || noteIds.contains(m.noteId)) m,

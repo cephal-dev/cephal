@@ -1,7 +1,7 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class PdfViewerPage extends StatefulWidget {
@@ -49,27 +49,61 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
           IconButton(
             icon: const Icon(Icons.zoom_in),
             tooltip: AppLocalizations.of(context).zoomIn,
-            onPressed:
-                () =>
-                    _controller.zoomLevel = (_controller.zoomLevel + 0.25)
-                        .clamp(0.5, 5.0),
+            onPressed: () {
+              if (_controller.isReady) _controller.zoomUp();
+            },
           ),
           IconButton(
             icon: const Icon(Icons.zoom_out),
             tooltip: AppLocalizations.of(context).zoomOut,
-            onPressed:
-                () =>
-                    _controller.zoomLevel = (_controller.zoomLevel - 0.25)
-                        .clamp(0.5, 5.0),
+            onPressed: () {
+              if (_controller.isReady) _controller.zoomDown();
+            },
           ),
         ],
       ),
-      body: SfPdfViewer.file(
-        File(widget.filePath),
+      body: PdfViewer.file(
+        widget.filePath,
         controller: _controller,
-        canShowScrollHead: true,
-        canShowScrollStatus: true,
-        enableDoubleTapZooming: true,
+        params: PdfViewerParams(
+          // A thumb to drag through the pages, showing the page number.
+          viewerOverlayBuilder:
+              (context, size, handleLinkTap) => [
+                PdfViewerScrollThumb(
+                  controller: _controller,
+                  thumbBuilder:
+                      (context, thumbSize, pageNumber, controller) =>
+                          _PageThumb(pageNumber: pageNumber),
+                ),
+              ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The scroll thumb of the viewer: the number of the page shown.
+class _PageThumb extends StatelessWidget {
+  const _PageThumb({required this.pageNumber});
+
+  final int? pageNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(6),
+        boxShadow: [
+          BoxShadow(color: scheme.shadow.withValues(alpha: 0.2), blurRadius: 4),
+        ],
+      ),
+      child: Center(
+        child: Text(
+          pageNumber?.toString() ?? '',
+          style: TextStyle(color: scheme.onSecondaryContainer),
+        ),
       ),
     );
   }

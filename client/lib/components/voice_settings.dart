@@ -1,0 +1,168 @@
+import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/semantic/model_store.dart';
+import 'package:Cephal/voice/transcriber.dart';
+
+import 'package:material_ui/material_ui.dart';
+
+/// The speech model of the voice notes (FR-9.7): whether it is on the
+/// device, its download (asked first, with its size) and its removal.
+class VoiceSettings extends StatefulWidget {
+  const VoiceSettings({super.key});
+
+  static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => const SafeArea(child: VoiceSettings()),
+  );
+
+  @override
+  State<VoiceSettings> createState() => _VoiceSettingsState();
+}
+
+class _VoiceSettingsState extends State<VoiceSettings> {
+  Transcriber get _transcriber => Transcriber.current;
+
+  /// Null until read.
+  bool? _installed;
+
+  /// Share received while the model downloads; null when not downloading.
+  double? _download;
+  bool _busy = false;
+  bool _failed = false;
+
+  String get _megabytes =>
+      (_transcriber.downloadBytes / 1000000).toStringAsFixed(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final installed = await _transcriber.isReady();
+    if (mounted) setState(() => _installed = installed);
+  }
+
+  Future<void> _downloadModel() async {
+    final l10n = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: Text(l10n.voiceModelDownloadTitle),
+            content: Text(l10n.voiceDownloadAsk(_megabytes)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                key: const ValueKey('voice-model-confirm'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l10n.voiceDownload),
+              ),
+            ],
+          ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _failed = false;
+      _download = 0;
+    });
+    try {
+      await _transcriber.download(
+        onProgress: (received, total) {
+          if (mounted && total > 0)
+            setState(() => _download = received / total);
+        },
+      );
+    } on ModelDownloadException catch (e) {
+      debugPrint('Speech model download failed: $e');
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _download = null;
+        });
+      }
+    }
+    await _refresh();
+  }
+
+  Future<void> _deleteModel() async {
+    setState(() => _busy = true);
+    await _transcriber.delete();
+    if (mounted) setState(() => _busy = false);
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final installed = _installed;
+    final download = _download;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.voiceModelTitle, style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text(l10n.voiceModelExplain, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: 16),
+          if (installed == null)
+            const LinearProgressIndicator()
+          else if (download != null) ...[
+            Text(
+              l10n.voiceModelDownloading((download * 100).round()),
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 6),
+            LinearProgressIndicator(value: download),
+          ] else if (installed) ...[
+            Text(
+              l10n.voiceModelInstalled(_megabytes),
+              key: const ValueKey('voice-model-state'),
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('voice-model-delete'),
+              onPressed: _busy ? null : _deleteModel,
+              icon: const Icon(Icons.delete_outline),
+              label: Text(l10n.voiceModelDelete),
+            ),
+          ] else ...[
+            Text(
+              l10n.voiceModelMissing,
+              key: const ValueKey('voice-model-state'),
+              style: theme.textTheme.bodySmall,
+            ),
+            if (_failed) ...[
+              const SizedBox(height: 6),
+              Text(
+                l10n.voiceDownloadFailed,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              key: const ValueKey('voice-model-download'),
+              onPressed: _busy ? null : _downloadModel,
+              icon: const Icon(Icons.download),
+              label: Text(l10n.voiceModelDownloadAction(_megabytes)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,106 @@
+name: iOS
+
+# Builds the iOS app on a macOS runner.
+# - A pull request that touches the iOS project, or a manual run without signing secrets: an unsigned
+#   build (`flutter build ios --no-codesign`), to check that the app and its native plugins compile.
+# - A tag vX.Y.Z, or a manual run with "upload" checked: the app is archived, signed and uploaded to
+#   App Store Connect, where it appears in TestFlight after Apple's processing.
+#
+# Signing uses Xcode's automatic signing with an App Store Connect API key (role Admin, so that Xcode
+# can create the distribution certificate and the profile in the cloud). Repository secrets:
+#   APPLE_TEAM_ID                  the 10-character team id (developer.apple.com → Membership)
+#   APP_STORE_CONNECT_KEY_ID       the key's id (App Store Connect → Users and Access → Integrations)
+#   APP_STORE_CONNECT_ISSUER_ID    the issuer id shown above the keys
+#   APP_STORE_CONNECT_KEY          the content of the AuthKey_<id>.p8 file
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'client/ios/**'
+      - 'client/pubspec.yaml'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Sign and upload to TestFlight
+        type: boolean
+        default: true
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: client
+    env:
+      UPLOAD: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version=${GITHUB_REF_NAME#v}
+          else
+            version=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          # TestFlight refuses a build number it has already seen: the run number always grows.
+          echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - run: flutter pub get
+
+      - name: Unsigned build
+        if: env.UPLOAD != 'true'
+        run: flutter build ios --release --no-codesign --build-name="$VERSION" --build-number="$BUILD_NUMBER"
+
+      - name: API key
+        if: env.UPLOAD == 'true'
+        env:
+          KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::The App Store Connect secrets are missing (see the top of ios.yml)"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$KEY" > "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" >> "$GITHUB_ENV"
+      - name: Archive
+        if: env.UPLOAD == 'true'
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          # Flutter writes its build settings and installs the plugins (--no-codesign: it would look for a
+          # certificate the runner does not have yet); Xcode then archives and signs, creating the
+          # certificate and profile through the API key,
+          # which `flutter build ipa` cannot do.
+          flutter build ios --release --config-only --no-codesign --build-name="$VERSION" --build-number="$BUILD_NUMBER"
+          xcodebuild archive \
+            -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - name: Upload to App Store Connect
+        if: env.UPLOAD == 'true'
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          sed "s/TEAM_ID/$TEAM_ID/" ios/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          # destination=upload: the export sends the signed build to App Store Connect.
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

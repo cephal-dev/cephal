@@ -4,10 +4,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:Cephal/components/voice_note_sheet.dart';
+import 'package:Cephal/components/voice_settings.dart';
 import 'package:Cephal/editor/blocks/audio.dart';
+import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
@@ -22,6 +25,7 @@ import 'package:Cephal/voice/voice_recorder.dart';
 import 'package:Cephal/voice/wav.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Voice notes (FR-9.7): the WAV file, the transcript's paragraphs, the note
@@ -48,9 +52,11 @@ Future<void> _writeWav(String path, double seconds) async {
 }
 
 class _FakeRecorder implements VoiceRecorder {
-  _FakeRecorder({this.allowed = true});
+  _FakeRecorder({this.allowed = true, this.fails = false});
 
   final bool allowed;
+  // Stop and cancel throw, as a recording whose chunks could not be written.
+  final bool fails;
   String? path;
   final _levels = StreamController<double>.broadcast();
 
@@ -65,22 +71,29 @@ class _FakeRecorder implements VoiceRecorder {
 
   @override
   Future<Duration> stop() async {
+    if (fails) throw StateError('chunk not written');
     await _writeWav(path!, 1);
     await _levels.close();
     return const Duration(seconds: 1);
   }
 
   @override
-  Future<void> cancel() => _levels.close();
+  Future<void> cancel() async {
+    await _levels.close();
+    if (fails) throw StateError('chunk not written');
+  }
 
   @override
   void dispose() {}
 }
 
 class _FakeTranscriber implements Transcriber {
-  _FakeTranscriber({this.ready = false});
+  _FakeTranscriber({this.ready = false, this.failures = 0});
 
   bool ready;
+
+  /// How many transcriptions fail before one works.
+  int failures;
   int downloads = 0;
   String? heard;
 
@@ -100,12 +113,19 @@ class _FakeTranscriber implements Transcriber {
   }
 
   @override
+  Future<void> delete() async => ready = false;
+
+  @override
   Future<List<TranscriptSegment>> transcribe(
     String wavPath, {
     void Function(int percent)? onProgress,
   }) async {
     heard = wavPath;
     expect(File(wavPath).existsSync(), isTrue);
+    if (failures > 0) {
+      failures--;
+      throw Exception('symbol not found: request');
+    }
     return const [
       TranscriptSegment(Duration.zero, Duration(seconds: 2), ' Buy bread'),
       TranscriptSegment(
@@ -181,12 +201,19 @@ Widget _app(void Function(String?) onDone) => MaterialApp(
   ),
 );
 
-Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
-  for (var i = 0; i < rounds; i++) {
+Future<void> _settle(
+  WidgetTester tester, {
+  int rounds = 10,
+  Finder? until,
+}) async {
+  // With [until], waits for it instead (a slow machine, the Windows runner,
+  // may need more than the usual rounds for the files to be written).
+  for (var i = 0; i < (until == null ? rounds : 200); i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pump(const Duration(milliseconds: 50));
+    if (until != null && until.evaluate().isNotEmpty) return;
   }
 }
 
@@ -227,7 +254,13 @@ void main() {
     AudioPlayback.create = SystemAudioPlayback.new;
     BlockDatabase.useDatabaseForTesting(null);
     await db.close();
-    await dir.delete(recursive: true);
+    try {
+      await dir.delete(recursive: true);
+    } on FileSystemException {
+      // On Windows a file still read by a widget test (whose I/O never ends in
+      // the fake async zone) cannot be deleted: the temporary folder stays.
+      if (!Platform.isWindows) rethrow;
+    }
   });
 
   group('WAV', () {
@@ -250,6 +283,25 @@ void main() {
       expect(audio.duration, const Duration(milliseconds: 1500));
       expect(audio.peaks, hasLength(32));
       expect(audio.peaks.reduce(math.max), 1.0);
+    });
+
+    test('a chunk at an odd offset of its buffer is read (#136)', () async {
+      // The record plugin on Android hands views of a larger buffer.
+      final pcm = _tone(0.1);
+      final buffer = Uint8List(pcm.length + 5)
+        ..setRange(5, pcm.length + 5, pcm);
+      final chunk = Uint8List.sublistView(buffer, 5);
+      expect(chunk.offsetInBytes, 5);
+      expect(WavAudio.level(chunk), WavAudio.level(pcm));
+
+      final dir = await Directory.systemTemp.createTemp('cephal-wav-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/odd.wav';
+      final writer = await WavWriter.open(path);
+      await writer.add(chunk);
+      await writer.close();
+      final audio = WavAudio.parse(await File(path).readAsBytes());
+      expect(audio.duration, const Duration(milliseconds: 100));
     });
 
     test('silence has no level, a voice has one', () {
@@ -366,7 +418,7 @@ void main() {
       expect(find.byKey(const ValueKey('voice-time')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
-      await _settle(tester);
+      await _settle(tester, until: find.textContaining('60 MB'));
       expect(find.textContaining('60 MB'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('voice-download')));
@@ -388,6 +440,79 @@ void main() {
       expect(find.byType(VoiceNoteSheet), findsNothing);
     });
 
+    testWidgets('the settings download the speech model, then delete it', (
+      tester,
+    ) async {
+      final transcriber = _FakeTranscriber();
+      Transcriber.current = transcriber;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: VoiceSettings()),
+        ),
+      );
+      await _settle(tester);
+      final download = find.byKey(const ValueKey('voice-model-download'));
+      expect(download, findsOneWidget);
+      expect(find.textContaining('60 MB'), findsOneWidget);
+
+      // Asked first; Cancel downloads nothing.
+      await tester.tap(download);
+      await _settle(tester);
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+      expect(transcriber.downloads, 0);
+
+      await tester.tap(download);
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-model-confirm')));
+      await _settle(tester);
+      expect(transcriber.downloads, 1);
+      expect(transcriber.ready, isTrue);
+      final delete = find.byKey(const ValueKey('voice-model-delete'));
+      expect(delete, findsOneWidget);
+
+      await tester.tap(delete);
+      await _settle(tester);
+      expect(transcriber.ready, isFalse);
+      expect(download, findsOneWidget);
+    });
+    for (final retry in [true, false]) {
+      testWidgets('a failed transcription says why, then '
+          '${retry ? 'tries again' : 'keeps the audio only'}', (tester) async {
+        VoiceRecorder.create = _FakeRecorder.new;
+        final transcriber = _FakeTranscriber(ready: true, failures: 1);
+        Transcriber.current = transcriber;
+        String? made;
+        await tester.pumpWidget(_app((id) => made = id));
+
+        await tester.tap(find.text('record'));
+        await _settle(tester);
+        await tester.tap(find.byKey(const ValueKey('voice-stop')));
+        final failure = find.byKey(const ValueKey('voice-failure'));
+        await _settle(tester, until: failure);
+        expect(
+          find.textContaining('symbol not found: request'),
+          findsOneWidget,
+        );
+        expect(made, isNull);
+
+        await tester.tap(
+          find.byKey(ValueKey(retry ? 'voice-retry' : 'voice-keep-audio')),
+        );
+        await _untilClosed(tester);
+        final children = await tester.runAsync(() => _childrenOf(made!));
+        expect(
+          [for (final c in children!) c.$1],
+          retry
+              ? hasLength(4)
+              : [BlockType.heading1, BlockType.audio, BlockType.paragraph],
+        );
+        if (retry) expect(children[2].$2, 'Buy bread and milk #shopping.');
+      });
+    }
+
     testWidgets('without the model the note keeps the recording only', (
       tester,
     ) async {
@@ -400,7 +525,7 @@ void main() {
       await tester.tap(find.text('record'));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
-      await _settle(tester);
+      await _settle(tester, until: find.byKey(const ValueKey('voice-skip')));
       await tester.tap(find.byKey(const ValueKey('voice-skip')));
       await _untilClosed(tester);
 
@@ -411,6 +536,273 @@ void main() {
         [for (final c in children!) c.$1],
         [BlockType.heading1, BlockType.audio, BlockType.paragraph],
       );
+    });
+
+    testWidgets('a failed stop says so, and Close closes (#136)', (
+      tester,
+    ) async {
+      VoiceRecorder.create = () => _FakeRecorder(fails: true);
+      Transcriber.current = _FakeTranscriber(ready: true);
+      var done = false;
+      String? made;
+      await tester.pumpWidget(
+        _app((id) {
+          done = true;
+          made = id;
+        }),
+      );
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _settle(
+        tester,
+        until: find.text('The recording failed: nothing was kept.'),
+      );
+      expect(find.byKey(const ValueKey('voice-stop')), findsNothing);
+      expect(
+        find.text('The recording failed: nothing was kept.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Close'));
+      await _settle(tester);
+
+      expect(done, isTrue);
+      expect(made, isNull);
+      expect(find.byType(VoiceNoteSheet), findsNothing);
+    });
+
+    testWidgets('Cancel closes even when the recorder fails (#136)', (
+      tester,
+    ) async {
+      final recorder = _FakeRecorder(fails: true);
+      VoiceRecorder.create = () => recorder;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      var done = false;
+      await tester.pumpWidget(_app((id) => done = true));
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+
+      expect(done, isTrue);
+      expect(find.byType(VoiceNoteSheet), findsNothing);
+      expect(Directory(File(recorder.path!).parent.path).existsSync(), isFalse);
+    });
+
+    testWidgets('into an open note: hands the WAV and the text over (FR-9.7)', (
+      tester,
+    ) async {
+      final recorder = _FakeRecorder();
+      VoiceRecorder.create = () => recorder;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      List<String>? got;
+      bool? done;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder:
+                  (context) => TextButton(
+                    onPressed:
+                        () async =>
+                            done = await VoiceNoteSheet.recordInto(context, (
+                              wav,
+                              paragraphs,
+                            ) async {
+                              expect(File(wav).existsSync(), isTrue);
+                              got = paragraphs;
+                            }),
+                    child: const Text('record'),
+                  ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      expect(find.text('Voice recording'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _untilClosed(tester);
+
+      expect(done, isTrue);
+      expect(got, ['Buy bread and milk #shopping.', 'Call the plumber.']);
+      // The temporary recording is gone; no note was made.
+      expect(File(recorder.path!).existsSync(), isFalse);
+      final notes = await tester.runAsync(
+        () => db.query('block', where: 'type = ?', whereArgs: ['note']),
+      );
+      expect(notes, isEmpty);
+    });
+
+    testWidgets('the editor puts the audio and its text after a block', (
+      tester,
+    ) async {
+      BlockNode para(String text) =>
+          BlockNode.paragraphFromScratch(0)..blockContent.content = text;
+      final first = para('Before');
+      final note = BlockNode(
+        id: 'n1',
+        parentId: null,
+        type: BlockType.note,
+        order: 0,
+        blockContent: BlockNode.NoteFromScratch(0).blockContent,
+        children: [
+          BlockNode.heading1FromScratch(0)..blockContent.content = 'Meeting',
+          first,
+          para('After'),
+        ],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: RichTextEditor(node: note)),
+        ),
+      );
+      await tester.pump();
+      final editor = tester.state<RichTextEditorState>(
+        find.byType(RichTextEditor),
+      );
+      final wav = '${dir.path}/memo.wav';
+      await tester.runAsync(() => _writeWav(wav, 1));
+
+      await tester.runAsync(
+        () => editor.insertVoiceRecording(wav, [
+          'First idea.',
+          'Second idea.',
+        ], after: editor.editorBlocks[1]),
+      );
+      await tester.pump();
+
+      final blocks = [
+        for (final b in editor.editorBlocks)
+          (b.node.type, b.node.blockContent.content),
+      ];
+      expect(
+        [for (final b in blocks) b.$1],
+        [
+          BlockType.heading1,
+          BlockType.paragraph,
+          BlockType.audio,
+          BlockType.paragraph,
+          BlockType.paragraph,
+          BlockType.paragraph,
+        ],
+      );
+      expect(blocks[2].$2, startsWith('${AttachmentStore.folderName}/'));
+      expect(
+        [for (final b in blocks.skip(3)) b.$2],
+        ['First idea.', 'Second idea.', 'After'],
+      );
+      // Every block sits at the top level, in order.
+      expect(
+        {for (final b in editor.editorBlocks.skip(1)) b.node.parentId},
+        {'n1'},
+      );
+      expect(find.byType(AudioCard), findsOneWidget);
+    });
+
+    testWidgets('the microphone button records below the caret\'s block', (
+      tester,
+    ) async {
+      VoiceRecorder.create = _FakeRecorder.new;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      BlockNode para(String text) =>
+          BlockNode.paragraphFromScratch(0)..blockContent.content = text;
+      final note = BlockNode(
+        id: 'n1',
+        parentId: null,
+        type: BlockType.note,
+        order: 0,
+        blockContent: BlockNode.NoteFromScratch(0).blockContent,
+        children: [
+          BlockNode.heading1FromScratch(0)..blockContent.content = 'Meeting',
+          para('One'),
+          para('Two'),
+          para('Three'),
+        ],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: RichTextEditor(node: note)),
+        ),
+      );
+      await tester.pump();
+      final editor = tester.state<RichTextEditorState>(
+        find.byType(RichTextEditor),
+      );
+      // The caret was in "Two", then the button took the focus away.
+      editor.editorBlocks[2].focusNode.requestFocus();
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+
+      unawaited(editor.recordVoiceHere());
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _untilClosed(tester);
+
+      expect(
+        [for (final b in editor.editorBlocks) b.node.blockContent.content],
+        [
+          'Meeting',
+          'One',
+          'Two',
+          predicate<String>((s) => s.startsWith(AttachmentStore.folderName)),
+          'Buy bread and milk #shopping.',
+          'Call the plumber.',
+          'Three',
+        ],
+      );
+    });
+
+    testWidgets('the download offer fits a narrow phone in French (#139)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      VoiceRecorder.create = _FakeRecorder.new;
+      Transcriber.current = _FakeTranscriber();
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder:
+                  (context) => TextButton(
+                    onPressed: () => VoiceNoteSheet.record(context),
+                    child: const Text('record'),
+                  ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _settle(
+        tester,
+        until: find.byKey(const ValueKey('voice-download')),
+      );
+
+      expect(find.byKey(const ValueKey('voice-download')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-skip')), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a refused microphone says so and makes nothing', (
@@ -467,7 +859,7 @@ void main() {
 
   test('the speech model is pinned by its checksum', () {
     final store = WhisperTranscriber.store('/data');
-    expect(store.directory, '/data/models/whisper-base-q5_1');
+    expect(store.directory, p.join('/data', 'models', 'whisper-base-q5_1'));
     expect(store.modelFiles.single.url, contains('/resolve/5359861c'));
     expect(store.totalBytes, 59707625);
     expect(ModelStore('/data').totalBytes, ModelStore.downloadBytes);

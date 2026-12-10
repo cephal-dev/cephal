@@ -3,6 +3,9 @@
     <!-- Task reminders (FR-3.22): local notifications, rescheduled after a
          reboot, at the exact time when the user allows exact alarms. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Model downloads, bookmark previews and sync on the local network;
+         a plugin brings it too, but the app should not depend on that. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- Voice notes (FR-9.7). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -14,7 +17,12 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove"/>
+    <!-- No Android backup: Auto Backup would copy the notes database to the user's Google Drive, and
+         the notes never leave the user's devices (PRIVACY.md). On Android 12+ this stops the cloud
+         backup; a direct transfer to a new phone may still copy them. Cephal's own backups are files. -->
     <application
+        android:allowBackup="false"
+        tools:replace="android:allowBackup"
         android:label="Cephal"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">

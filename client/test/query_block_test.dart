@@ -1,4 +1,7 @@
 import 'package:Cephal/editor/editor.dart';
+import 'package:Cephal/editor/widgets/query_help.dart';
+import 'package:Cephal/query/query_completion.dart';
+import 'package:Cephal/query/query_syntax.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
@@ -375,6 +378,60 @@ void main() {
       findsOneWidget,
     );
     await _finish(tester);
+  });
+
+  testWidgets('an empty query lists every command', (tester) async {
+    late BlockNode note;
+    await tester.runAsync(
+      () async => note = await _queryNote([(BlockType.query, '')]),
+    );
+    await _open(tester, note);
+    final query = note.children![1];
+
+    await tester.tap(find.byType(TextField).at(1));
+    await _settle(tester, rounds: 3);
+    for (final command in QueryCompletion.commands) {
+      expect(
+        find.byKey(ValueKey('query-suggestion-${command.insert}')),
+        findsOneWidget,
+      );
+    }
+    // No line is chosen: Tab takes nothing until the down arrow.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await _settle(tester, rounds: 3);
+    expect(query.blockContent.content, '');
+
+    await tester.tap(find.byType(TextField).at(1));
+    await _settle(tester, rounds: 3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester, rounds: 3);
+    expect(query.blockContent.content, 'is:');
+    await _finish(tester);
+  });
+
+  testWidgets('an example of the help becomes the query', (tester) async {
+    late BlockNode note;
+    await tester.runAsync(
+      () async => note = await _queryNote([(BlockType.query, 'tea')]),
+    );
+    await _open(tester, note);
+
+    await tester.tap(find.byKey(const ValueKey('query-help-button')));
+    await _settle(tester, rounds: 3);
+    await tester.tap(find.byKey(const ValueKey('query-example-modified:7d')));
+    await _settle(tester);
+
+    expect(find.byKey(const ValueKey('query-help')), findsNothing);
+    expect(note.children![1].blockContent.content, 'modified:7d');
+    await _finish(tester);
+  });
+
+  test('every example of the help is a valid query', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    for (final (query, _) in queryExamples(l10n)) {
+      expect(ParsedQuery.tryParse(query).$2, isNull, reason: query);
+    }
   });
 
   test('a query goes to Markdown as a fenced block and comes back', () {

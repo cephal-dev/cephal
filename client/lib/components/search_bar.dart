@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/property_filter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Search field where tag filters (FR-6.5) and property filters (FR-2.9)
@@ -45,6 +46,10 @@ class CephalSearchBar extends StatefulWidget {
 class _CephalSearchBarState extends State<CephalSearchBar> {
   final TextEditingController _controller = TextEditingController();
   late final FocusNode _focus = widget.focusNode ?? FocusNode();
+
+  static bool get _isPhone =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   void didUpdateWidget(covariant CephalSearchBar oldWidget) {
@@ -174,10 +179,23 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
                             controller: _controller,
                             focusNode: _focus,
                             onChanged: widget.onChanged,
+                            // One line, with a "Search" key that hides the
+                            // keyboard on a phone; on a computer Enter picks
+                            // a suggestion and the field keeps the focus.
+                            keyboardType: TextInputType.text,
+                            textInputAction: TextInputAction.search,
                             onSubmitted: (_) {
                               widget.onSubmitted();
-                              _focus.requestFocus();
+                              if (_isPhone) {
+                                _focus.unfocus();
+                              } else {
+                                _focus.requestFocus();
+                              }
                             },
+                            // A phone keeps the focus on a tap outside unless
+                            // told (FR-3.30); the bar and the suggestions
+                            // count as inside (`TextFieldTapRegion`).
+                            onTapOutside: (_) => _focus.unfocus(),
                             decoration: InputDecoration(
                               hintText: AppLocalizations.of(context).search,
                               isDense: true,

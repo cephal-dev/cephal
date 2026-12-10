@@ -1909,6 +1909,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get slashFileHint => 'Joindre n\'importe quel fichier';
 
   @override
+  String get slashVoice => 'Enregistrement vocal';
+
+  @override
+  String get slashVoiceHint => 'Enregistrer et transcrire ici';
+
+  @override
   String get decimalSeparator => ',';
 
   @override
@@ -2017,6 +2023,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get voiceRecordingFailed => 'L\'enregistrement n\'a pas pu démarrer.';
 
   @override
+  String get voiceRecordingBroken =>
+      'L\'enregistrement a échoué : rien n\'a été gardé.';
+
+  @override
   String get voiceSaveFailed => 'La note vocale n\'a pas pu être enregistrée.';
 
   @override
@@ -2039,6 +2049,48 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get voiceTranscribing => 'Écriture de ce que tu as dit…';
+
+  @override
+  String get voiceModelMenu => 'Notes vocales…';
+
+  @override
+  String get voiceModelTitle => 'Notes vocales';
+
+  @override
+  String get voiceModelExplain =>
+      'Le texte d\'une note vocale est écrit sur cet appareil par un modèle de parole (Whisper). Il est téléchargé une fois depuis huggingface.co ; les enregistrements et leur texte ne quittent jamais l\'appareil.';
+
+  @override
+  String voiceModelInstalled(String size) {
+    return 'Le modèle de parole est sur cet appareil ($size Mo).';
+  }
+
+  @override
+  String get voiceModelMissing =>
+      'Le modèle de parole n\'est pas sur cet appareil : les notes vocales gardent seulement l\'enregistrement tant qu\'il n\'est pas téléchargé.';
+
+  @override
+  String get voiceModelDownloadTitle => 'Télécharger le modèle de parole ?';
+
+  @override
+  String voiceModelDownloadAction(String size) {
+    return 'Télécharger le modèle ($size Mo)';
+  }
+
+  @override
+  String voiceModelDownloading(int percent) {
+    return 'Téléchargement du modèle de parole… $percent %';
+  }
+
+  @override
+  String get voiceModelDelete => 'Supprimer le modèle';
+
+  @override
+  String get voiceTranscriptionFailed =>
+      'Le texte n\'a pas pu être écrit. L\'enregistrement est gardé. Cause :';
+
+  @override
+  String get voiceRetry => 'Réessayer';
 
   @override
   String get audioPlay => 'Lire';
@@ -2181,7 +2233,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get addButtonTooltip =>
-      'Note rapide · appui long : note dans ce dossier';
+      'Nouvelle note dans ce dossier · appui long : note rapide dans l\'Inbox';
 
   @override
   String get queryHintKind => 'des tâches (task, open, done) ou des blocs';
@@ -2191,6 +2243,58 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get queryHintFolder => 'un dossier et ses sous-dossiers';
+
+  @override
+  String get queryHintRoot => 'les notes hors de tout dossier';
+
+  @override
+  String get queryHelpTitle => 'Aide des requêtes';
+
+  @override
+  String get queryHelpExamples => 'Exemples (toucher pour les utiliser)';
+
+  @override
+  String get queryHelpSyntax => 'Tout ce qu’une requête peut contenir';
+
+  @override
+  String get queryHelpWord => 'un mot';
+
+  @override
+  String get queryHelpPhrase => 'une expression exacte';
+
+  @override
+  String get queryHelpTag => 'un tag';
+
+  @override
+  String get queryHelpProperty => 'une propriété et sa valeur';
+
+  @override
+  String get queryHelpExclude => 'un - écarte ce qui correspond';
+
+  @override
+  String get queryHelpOr => 'l’un ou l’autre';
+
+  @override
+  String get queryHelpGroup => 'des termes groupés';
+
+  @override
+  String get queryExampleWeek => 'les tâches à faire cette semaine';
+
+  @override
+  String get queryExampleRoot =>
+      'les notes hors de tout dossier, les dernières modifiées d’abord';
+
+  @override
+  String get queryExampleIdeas => 'les idées non archivées';
+
+  @override
+  String get queryExampleEither => 'les livres ou les articles';
+
+  @override
+  String get queryExampleRecent => 'les notes modifiées depuis 7 jours';
+
+  @override
+  String get queryExampleBoard => 'un tableau des projets par statut';
 
   @override
   String get queryHintCreated => 'créé le, avant, après, ces derniers jours';

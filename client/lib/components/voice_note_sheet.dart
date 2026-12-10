@@ -11,17 +11,46 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
-enum _Step { starting, recording, askDownload, downloading, transcribing }
+enum _Step {
+  starting,
+  recording,
+  askDownload,
+  downloading,
+  transcribing,
+  transcriptionFailed,
+}
 
 /// Records a voice note (FR-9.7): the recording, then its transcript made on
 /// the device, then a note in the Inbox holding both. The first time, the
 /// speech model is downloaded once the user agrees; without it, the note
 /// keeps the recording alone.
+///
+/// With [into], the recording goes into a note that is open instead (FR-9.7):
+/// the editor inserts the audio block and the transcript where the user is.
 class VoiceNoteSheet extends StatefulWidget {
-  const VoiceNoteSheet({super.key, this.parentId});
+  const VoiceNoteSheet({super.key, this.parentId, this.into});
 
   /// Where the note goes; the Inbox when null.
   final String? parentId;
+
+  /// Takes the WAV and its transcript (empty without the speech model) in
+  /// place of a new note; the file is deleted once it returns.
+  final Future<void> Function(String wavPath, List<String> paragraphs)? into;
+
+  /// Shows the recorder for a note that is open: [into] gets the recording.
+  /// Returns whether it did, false when the user called it off.
+  static Future<bool> recordInto(
+    BuildContext context,
+    Future<void> Function(String wavPath, List<String> paragraphs) into,
+  ) async =>
+      await showModalBottomSheet<String>(
+        context: context,
+        isDismissible: false,
+        enableDrag: false,
+        showDragHandle: true,
+        builder: (_) => VoiceNoteSheet(into: into),
+      ) !=
+      null;
 
   /// Shows the recorder; returns the id of the note made, null when the user
   /// called it off or the microphone is refused.
@@ -48,6 +77,13 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
   Timer? _tick;
   double _progress = 0;
   String? _error;
+  bool _stopping = false;
+
+  /// Why the transcription failed, shown with Retry and "Keep the audio only".
+  String? _failure;
+
+  /// At most this many characters of an error are shown.
+  static const failureLength = 400;
 
   @override
   void initState() {
@@ -100,7 +136,14 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
 
   Future<void> _cancel() async {
     _tick?.cancel();
-    if (_step == _Step.recording) await _recorder.cancel();
+    if (_step == _Step.recording) {
+      try {
+        await _recorder.cancel();
+      } catch (e) {
+        // Cancel always closes the sheet (#136).
+        debugPrint('Cancelling the recording failed: $e');
+      }
+    }
     await _deleteRecording();
     if (mounted) Navigator.pop(context);
   }
@@ -114,9 +157,25 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
   }
 
   Future<void> _stop() async {
+    if (_stopping) return;
+    _stopping = true;
     _tick?.cancel();
     _clock.stop();
-    await _recorder.stop();
+    try {
+      await _recorder.stop();
+    } catch (e) {
+      // Say so rather than stay on the recorder (#136); Close deletes the
+      // file.
+      debugPrint('Stopping the recording failed: $e');
+      await _levels?.cancel();
+      if (mounted) {
+        setState(() {
+          _step = _Step.starting;
+          _error = AppLocalizations.of(context).voiceRecordingBroken;
+        });
+      }
+      return;
+    }
     await _levels?.cancel();
     if (!mounted) return;
     final transcriber = Transcriber.current;
@@ -153,7 +212,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       _step = _Step.transcribing;
       _progress = 0;
     });
-    var paragraphs = <String>[];
+    final List<String> paragraphs;
     try {
       final segments = await Transcriber.current.transcribe(
         _path!,
@@ -163,14 +222,38 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       );
       paragraphs = Transcript.paragraphs(segments);
     } catch (e) {
-      // The recording is kept: the note is made without its text.
+      // Said, with its cause: the user tries again or keeps the recording
+      // alone; nothing is lost either way.
       debugPrint('Transcription failed: $e');
+      final cause = '$e';
+      if (mounted) {
+        setState(() {
+          _step = _Step.transcriptionFailed;
+          _failure =
+              cause.length > failureLength
+                  ? '${cause.substring(0, failureLength)}…'
+                  : cause;
+        });
+      }
+      return;
     }
     await _save(paragraphs);
   }
 
   Future<void> _save(List<String> paragraphs) async {
     final l10n = AppLocalizations.of(context);
+    final into = widget.into;
+    if (into != null) {
+      try {
+        await into(_path!, paragraphs);
+        await _deleteRecording();
+        if (mounted) Navigator.pop(context, '');
+      } catch (e) {
+        debugPrint('Adding the recording to the note failed: $e');
+        if (mounted) setState(() => _error = l10n.voiceSaveFailed);
+      }
+      return;
+    }
     final locale = Localizations.localeOf(context).toString();
     final now = DateTime.now();
     final title = l10n.voiceNoteTitle(
@@ -271,6 +354,31 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
               child: Text(l10n.voiceDownload),
             ),
           ];
+        case _Step.transcriptionFailed:
+          body = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.voiceTranscriptionFailed, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              SelectableText(
+                _failure ?? '',
+                key: const ValueKey('voice-failure'),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+              ),
+            ],
+          );
+          actions = [
+            TextButton(
+              key: const ValueKey('voice-keep-audio'),
+              onPressed: () => _save(const []),
+              child: Text(l10n.voiceWithoutText),
+            ),
+            FilledButton(
+              key: const ValueKey('voice-retry'),
+              onPressed: _transcribe,
+              child: Text(l10n.voiceRetry),
+            ),
+          ];
         case _Step.downloading || _Step.transcribing:
           body = Column(
             children: [
@@ -287,29 +395,39 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       }
     }
 
+    // Scrolls when the text and the buttons are taller than the sheet.
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.mic, color: scheme.primary),
-                const SizedBox(width: 10),
-                Text(l10n.voiceNote, style: theme.textTheme.titleMedium),
-              ],
-            ),
-            const SizedBox(height: 20),
-            body,
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              spacing: 8,
-              children: actions,
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.mic, color: scheme.primary),
+                  const SizedBox(width: 10),
+                  Text(
+                    widget.into == null ? l10n.voiceNote : l10n.slashVoice,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              body,
+              const SizedBox(height: 20),
+              // One above the other when the labels do not fit side by side
+              // (a phone in French, #139).
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 8,
+                overflowSpacing: 8,
+                children: actions,
+              ),
+            ],
+          ),
         ),
       ),
     );

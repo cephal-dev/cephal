@@ -4,8 +4,18 @@
 	<dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Cephal records your voice notes and writes them out on this device.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Cephal adds the photos and videos you pick to your notes. They stay on this device.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Cephal adds the photos you take to your notes. They stay on this device.</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Cephal adds the audio files you pick to your notes. They stay on this device.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks Cephal when the app lock is on.</string>
+	<!-- Cephal never asks for the location: flutter_timezone links CoreLocation (it reads only the
+	     time zone), and App Store Connect wants a purpose string for it all the same. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Cephal does not use your location. It reads only the device's time zone, for the reminders of your tasks.</string>
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
@@ -17,7 +27,7 @@
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
 		<key>CFBundleName</key>
-		<string>client</string>
+		<string>Cephal</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>
@@ -61,7 +71,7 @@
 		</array>
 		<key>BGTaskSchedulerPermittedIdentifiers</key>
 		<array>
-			<string>io.tilmant.cephal.sync</string>
+			<string>fr.cephal.cephal.sync</string>
 		</array>
 		<key>UIBackgroundModes</key>
 		<array>

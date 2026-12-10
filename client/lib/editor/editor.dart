@@ -3,6 +3,7 @@ import 'package:Cephal/query/query_syntax.dart';
 import 'package:Cephal/services/calendar_settings.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
+import 'package:Cephal/components/swipe_back.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/note_properties_sheet.dart';
 import 'package:Cephal/components/related_notes_panel.dart';
@@ -50,6 +51,7 @@ import 'package:Cephal/editor/open_editors.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class Editor extends StatefulWidget {
@@ -1344,6 +1346,15 @@ class _EditorState extends State<Editor> implements OpenEditor {
         onEdited: _onEdited,
         autofocus: widget.node.blockContent.content == null,
         focusBody: widget.focusBody,
+        // On a phone, a note opens to go on writing (FR-3.31): not when it
+        // was opened for a block or a heading, not in a pane. Desktop keeps
+        // the caret out of the note: a right click there moves no caret into
+        // a field that has the focus, so the spelling menu would miss words.
+        focusEnd:
+            _isPhone &&
+            widget.scrollToBlockId == null &&
+            widget.scrollToHeading == null &&
+            widget.pane == null,
       ),
     );
     // Files dropped from the desktop are attached to the note (FR-9.12).
@@ -1416,6 +1427,20 @@ class _EditorState extends State<Editor> implements OpenEditor {
               () => _setFocusMode(false),
       },
       child: Scaffold(
+        // Records a voice note into this note, below the block of the caret
+        // (FR-9.7); hidden in focus mode, like the bar, and while the
+        // keyboard is up: it would sit on the chevron of the backlinks,
+        // just above the keyboard, and `/voice` does the same while typing.
+        floatingActionButton:
+            _focusMode || MediaQuery.viewInsetsOf(context).bottom > 0
+                ? null
+                : FloatingActionButton.small(
+                  key: const ValueKey('editor-voice'),
+                  heroTag: null,
+                  tooltip: AppLocalizations.of(context).slashVoice,
+                  onPressed: () => _editorKey.currentState?.recordVoiceHere(),
+                  child: const Icon(Icons.mic_none),
+                ),
         appBar:
             _focusMode
                 ? null
@@ -1499,9 +1524,15 @@ class _EditorState extends State<Editor> implements OpenEditor {
           Navigator.pop(context, widget.node);
         }
       },
-      child: used,
+      // A swipe to the right closes the note, like the back button (FR-4.4):
+      // the system's edge swipe of iOS is off while the pop waits for the save.
+      child: SwipeBack(onBack: () => Navigator.maybePop(context), child: used),
     );
   }
+
+  static bool get _isPhone =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
 
   /// Below this width the bar of a page cannot hold every action (ten
   /// buttons of 48 px and the back button): the less used ones go in a

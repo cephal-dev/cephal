@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/slash_commands.dart';
 import 'package:Cephal/editor/widgets/block_drop_targets.dart';
@@ -73,6 +75,9 @@ class RichTextEditor extends StatefulWidget {
   final VoidCallback? onEdited;
   final bool autofocus;
 
+  /// Puts the caret at the end of the note once it is shown (FR-3.31).
+  final bool focusEnd;
+
   /// Puts the caret in the first line under the title once the note is open
   /// (the daily note, FR-4.11).
   final bool focusBody;
@@ -95,6 +100,7 @@ class RichTextEditor extends StatefulWidget {
     this.onContentChanged,
     this.onNavigateToNote,
     this.autofocus = false,
+    this.focusEnd = false,
     this.focusBody = false,
     this.onRefactor,
     this.history,
@@ -209,7 +215,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       refreshLinkStatus();
       refreshReferenceCounts();
       // Last: the reads above come first, as before folding (FR-3.29).
-      _loadFolds();
+      _foldsLoaded = _loadFolds();
       _updateCurrentHeading();
       _recheckSpelling();
     });
@@ -221,6 +227,10 @@ class RichTextEditorState extends State<RichTextEditor> {
     } else if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) focusFirstBlock();
+      });
+    } else if (widget.focusEnd) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) focusBodyEnd();
       });
     }
   }
@@ -263,15 +273,10 @@ class RichTextEditorState extends State<RichTextEditor> {
     return NoteSnapshot(
       [
         for (final b in editorBlocks)
-          BlockSnapshot(
-            b.node,
-            b.node.type,
-            b.controller.text,
-            parentId: b.node.parentId,
-          ),
+          BlockSnapshot(b.node, b.node.type, b.text, parentId: b.node.parentId),
       ],
       focusId: focused?.node.id,
-      selection: focused?.controller.selection,
+      selection: focused?.selection,
     );
   }
 
@@ -298,7 +303,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// The headings of the note as they are on screen.
   List<OutlineHeading> get headings => NoteOutline.headingsOf([
-    for (final b in editorBlocks) (b.node.id, b.node.type, b.controller.text),
+    for (final b in editorBlocks) (b.node.id, b.node.type, b.text),
   ]);
 
   void _notifyEdited() => widget.onEdited?.call();
@@ -309,7 +314,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// Checks [block] again once the typing pauses, if its text changed.
   void _spellSoon(EditorBlock block) {
-    if (_spellChecked[block.node.id] == block.controller.text) return;
+    if (_spellChecked[block.node.id] == block.text) return;
     _spellPending.add(block);
     _spellTimer?.cancel();
     _spellTimer = Timer(const Duration(milliseconds: 400), _runSpellCheck);
@@ -332,7 +337,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     for (final block in blocks) {
       if (!mounted) return;
       if (!editorBlocks.contains(block)) continue;
-      final text = block.controller.text;
+      final text = block.text;
       if (block.isCode || block.referenceId != null) {
         block.controller.misspelled = const [];
         _spellChecked[block.node.id] = text;
@@ -359,14 +364,14 @@ class RichTextEditorState extends State<RichTextEditor> {
     EditorBlock block,
     ContextMenuButtonItem Function(String label, VoidCallback action) item,
   ) {
-    final offset = block.controller.selection.baseOffset;
+    final offset = block.selection.baseOffset;
     if (offset < 0) return const [];
     final found = block.controller.misspelledAt(offset);
     if (found == null) return const [];
     final (start, end, word) = found;
     final l10n = AppLocalizations.of(context);
     void replace(String by) {
-      final text = block.controller.text;
+      final text = block.text;
       if (end > text.length || text.substring(start, end) != word) return;
       block.controller.value = TextEditingValue(
         text: text.replaceRange(start, end, by),
@@ -396,7 +401,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (editable == null || !editable.mounted) return null;
     final render = editable.renderEditable;
     if (!render.attached || !render.hasSize) return null;
-    final text = block.controller.text;
+    final text = block.text;
     final links = BlockParser.parseLinks(text);
     if (links.isEmpty) return null;
     final local = render.globalToLocal(global);
@@ -435,7 +440,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// The `[[link]]` the caret or selection of [block] is in, or null.
   String? _linkAtCaret(EditorBlock block) {
     if (block.isCode) return null;
-    final offset = block.controller.selection.baseOffset;
+    final offset = block.selection.baseOffset;
     if (offset < 0) return null;
     return block.controller.linkTitleAtOffset(offset);
   }
@@ -443,7 +448,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// The text of every block that holds words, the title left out (FR-3.27).
   List<String> get bodyTexts => [
     for (final b in editorBlocks.skip(1))
-      if (_holdsWords(b.node.type)) b.controller.text,
+      if (_holdsWords(b.node.type)) b.text,
   ];
 
   static bool _holdsWords(BlockType type) => switch (type) {
@@ -462,9 +467,9 @@ class RichTextEditorState extends State<RichTextEditor> {
   String? get selectionText {
     for (final b in editorBlocks) {
       if (!b.focusNode.hasFocus) continue;
-      final selection = b.controller.selection;
+      final selection = b.selection;
       if (!selection.isValid || selection.isCollapsed) return null;
-      return selection.textInside(b.controller.text);
+      return selection.textInside(b.text);
     }
     return null;
   }
@@ -526,7 +531,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   bool _isOutlineHeading(EditorBlock block) =>
       NoteOutline.levelOf(block.node.type) != null &&
-      InlineStyles.plain(block.controller.text).trim().isNotEmpty;
+      InlineStyles.plain(block.text).trim().isNotEmpty;
 
   /// The box of [block] on screen; null while the list has not built it.
   RenderBox? _boxOf(EditorBlock block) {
@@ -544,9 +549,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (block == null) return false;
     await _reveal(block, alignment: 0.05);
     if (focus && mounted) {
-      block.controller.selection = TextSelection.collapsed(
-        offset: block.controller.text.length,
-      );
+      block.selection = TextSelection.collapsed(offset: block.text.length);
       block.focusNode.requestFocus();
     }
     _updateCurrentHeading();
@@ -596,7 +599,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         final blocks = <EditorBlock>[];
         for (final snap in target.blocks) {
           final block = byId.remove(snap.id) ?? _makeEditorBlock(snap.node);
-          if (block.controller.text != snap.text) {
+          if (block.text != snap.text) {
             block.controller.value = TextEditingValue(
               text: snap.text,
               selection: TextSelection.collapsed(offset: snap.text.length),
@@ -631,9 +634,9 @@ class RichTextEditorState extends State<RichTextEditor> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _isProtectedBlock(block)) return;
         block.focusNode.requestFocus();
-        final length = block.controller.text.length;
+        final length = block.text.length;
         final selection = target.selection;
-        block.controller.selection =
+        block.selection =
             focusId == target.focusId && selection != null && selection.isValid
                 ? TextSelection(
                   baseOffset: selection.baseOffset.clamp(0, length),
@@ -667,7 +670,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         for (final node in nodes) {
           final block = byId.remove(node.id) ?? _makeEditorBlock(node);
           final text = node.blockContent.content ?? '';
-          final value = block.controller.value;
+          final value = block.value;
           if (value.text != text) {
             block.controller.value = TextEditingValue(
               text: text,
@@ -747,7 +750,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (_filesToCheck.isEmpty) return;
     final used = {
       for (final b in editorBlocks)
-        if (b.node.type.isAttachment) b.controller.text,
+        if (b.node.type.isAttachment) b.text,
     };
     final unused = _filesToCheck.difference(used);
     _filesToCheck.clear();
@@ -798,7 +801,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       if (canOutdent(block)) item(l10n.blockOutdent, () => outdent(block)),
       if (block.isTodo) ...[
         item(l10n.dueSet, () => _pickDue(block)),
-        if (TaskDue.parse(block.controller.text) != null)
+        if (TaskDue.parse(block.text) != null)
           item(l10n.dueRemove, () => _setDue(block, null)),
       ],
       if (onRefactor != null && !isTitleBlock(block.node)) ...[
@@ -821,7 +824,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// Asks for a date, then for a time (cancelling the time keeps the date
   /// alone), and writes it into the text of the to-do item.
   Future<void> _pickDue(EditorBlock block) async {
-    final current = TaskDue.parse(block.controller.text);
+    final current = TaskDue.parse(block.text);
     final now = DateTime.now();
     final l10n = AppLocalizations.of(context);
     final date = await showDatePicker(
@@ -849,7 +852,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _setDue(EditorBlock block, DateTime? due, {bool withTime = false}) {
-    final text = block.controller.text;
+    final text = block.text;
     final next = TaskDue.withDue(text, due, withTime: withTime);
     if (next == text) return;
     block.controller.value = TextEditingValue(
@@ -927,13 +930,13 @@ class RichTextEditorState extends State<RichTextEditor> {
     final links = {
       for (final b in editorBlocks)
         if (!b.isCode)
-          for (final t in BlockParser.parseLinks(b.controller.text))
+          for (final t in BlockParser.parseLinks(b.text))
             if (t.value.trim().isNotEmpty) t.value.trim(),
     };
     final ownTitle =
         editorBlocks.isEmpty
             ? ''
-            : NoteTitles.normalize(editorBlocks.first.controller.text);
+            : NoteTitles.normalize(editorBlocks.first.text);
     final unresolved = <String>{};
     final brokenHeadings = <String>{};
     if (links.isNotEmpty) {
@@ -1066,18 +1069,15 @@ class RichTextEditorState extends State<RichTextEditor> {
             : null;
     if (marker != null && !_allSelected) {
       if (block.isCode || isTitleBlock(block.node)) return false;
-      block.controller.value = InlineStyles.toggle(
-        block.controller.value,
-        marker,
-      );
+      block.controller.value = InlineStyles.toggle(block.value, marker);
       return true;
     }
 
     if (command && key == LogicalKeyboardKey.keyA) {
       // First press: the text field selects its own text. Once that is
       // selected (or the block is empty), the next press selects every block.
-      final text = block.controller.text;
-      final selection = block.controller.selection;
+      final text = block.text;
+      final selection = block.selection;
       final textAllSelected =
           text.isEmpty ||
           (selection.isValid &&
@@ -1118,7 +1118,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         final local = _findEditorBlock(id);
         refs[id] =
             local != null
-                ? local.controller.text
+                ? local.text
                 : (await BlockReferenceDatabase.instance.lookup(id))?.text;
       }
     }
@@ -1206,8 +1206,8 @@ class RichTextEditorState extends State<RichTextEditor> {
     final block = _slashBlock;
     if (block == null) return;
     final start = _slashOffset;
-    final text = block.controller.text;
-    final cursor = block.controller.selection.baseOffset.clamp(0, text.length);
+    final text = block.text;
+    final cursor = block.selection.baseOffset.clamp(0, text.length);
     _closeSlashOverlay();
 
     final kept = text.replaceRange(start.clamp(0, text.length), cursor, '');
@@ -1225,6 +1225,14 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   Future<void> _insertMedia(EditorBlock after, BlockType type) async {
+    if (type == BlockType.audio) {
+      await VoiceNoteSheet.recordInto(
+        context,
+        (wav, paragraphs) =>
+            insertVoiceRecording(wav, paragraphs, after: after),
+      );
+      return;
+    }
     final path = await MediaPickerService().pickMedia(type);
     if (path == null || !mounted) return;
     // "File" takes anything: an image or a PDF picked there is shown as one.
@@ -1257,6 +1265,66 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
+  /// Opens the recorder, then inserts the recording and its transcript below
+  /// the block that has, or last had, the caret (the editor's microphone
+  /// button, FR-9.7).
+  Future<void> recordVoiceHere() async {
+    if (editorBlocks.isEmpty) return;
+    final at =
+        editorBlocks[focusedBlockIndex.clamp(0, editorBlocks.length - 1)];
+    await VoiceNoteSheet.recordInto(
+      context,
+      (wav, paragraphs) => insertVoiceRecording(wav, paragraphs, after: at),
+    );
+  }
+
+  /// Inserts a voice recording after [after] (the block in use, else the
+  /// last one), as a voice note holds it (FR-9.7): an audio block for the
+  /// WAV at [wavPath], copied into the app, then [paragraphs], its
+  /// transcript, one text block each.
+  Future<void> insertVoiceRecording(
+    String wavPath,
+    List<String> paragraphs, {
+    EditorBlock? after,
+  }) async {
+    final anchor = after ?? _lastFocusedOrLast();
+    if (anchor == null) return;
+    final audio = await _insertFile(anchor, wavPath, BlockType.audio);
+    if (audio == null || !mounted || paragraphs.isEmpty) return;
+    final index = editorBlocks.indexOf(audio);
+    if (index == -1) return;
+    final parent = _parentOf(audio);
+    final fresh = [
+      for (final text in paragraphs)
+        () {
+          final id = IdFactory.generate();
+          return BlockNode(
+            id: id,
+            parentId: parent,
+            type: BlockType.paragraph,
+            order: 0,
+            blockContent: BlockContentFactory.create(
+              blockId: id,
+              content: text,
+            ),
+            children: [],
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          );
+        }(),
+    ];
+    setState(() {
+      for (var k = 0; k < fresh.length; k++) {
+        widget.node.children!.insert(index + 1 + k, fresh[k]);
+        editorBlocks.insert(index + 1 + k, _makeEditorBlock(fresh[k]));
+      }
+      _structureChanged();
+    });
+    _observeSoon();
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
+  }
+
   EditorBlock? _lastFocusedOrLast() {
     for (final b in editorBlocks) {
       if (b.focusNode.hasFocus) return b;
@@ -1285,7 +1353,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     final replace =
         index > 0 &&
         after.node.type == BlockType.paragraph &&
-        after.controller.text.trim().isEmpty;
+        after.text.trim().isEmpty;
     final at = replace ? index : index + 1;
 
     final id = IdFactory.generate();
@@ -1662,8 +1730,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     final openBeside =
         beside ?? (keyboard.isControlPressed || keyboard.isMetaPressed);
     final (:title, :heading) = BlockParser.splitLink(link);
-    final ownTitle =
-        editorBlocks.isEmpty ? '' : editorBlocks.first.controller.text;
+    final ownTitle = editorBlocks.isEmpty ? '' : editorBlocks.first.text;
     if (heading != null &&
         NoteTitles.normalize(title) == NoteTitles.normalize(ownTitle)) {
       final target = NoteOutline.find(headings, heading);
@@ -1685,8 +1752,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// FR-5.7: activating an unresolved link offers to create the note, in the
   /// folder of the current note (the Inbox at the root), and opens it.
   Future<void> _offerToCreateNote(String title) async {
-    final ownTitle =
-        editorBlocks.isEmpty ? '' : editorBlocks.first.controller.text;
+    final ownTitle = editorBlocks.isEmpty ? '' : editorBlocks.first.text;
     if (NoteTitles.normalize(title) == NoteTitles.normalize(ownTitle)) return;
     if (!mounted) return;
 
@@ -1764,10 +1830,34 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// ready to write. Images, files, bookmarks and transclusions cannot take
   /// it; a note with no line of text under its title gets an empty paragraph
   /// at its end.
-  Future<void> focusBodyStart() async {
+  Future<void> focusBodyStart() => _focusBody(atEnd: false);
+
+  /// Puts the caret at the end of the note's last line (FR-3.31), to go on
+  /// writing: when the note ends with an image, a file, a bookmark or a
+  /// transclusion, or has nothing under its title, in an empty paragraph
+  /// added at its end.
+  Future<void> focusBodyEnd() => _focusBody(atEnd: true);
+
+  Future<void> _focusBody({required bool atEnd}) async {
     if (editorBlocks.isEmpty) return;
-    var target =
-        editorBlocks.skip(1).where((b) => !_isProtectedBlock(b)).firstOrNull;
+    EditorBlock? target;
+    if (atEnd) {
+      await _foldsLoaded;
+      if (!mounted || editorBlocks.isEmpty) return;
+      final last = editorBlocks.length > 1 ? editorBlocks.last : null;
+      if (last != null && _hidden.contains(last.node.id)) {
+        // The end is folded away: the caret goes to the last line shown,
+        // and the fold stays.
+        final shown = _visibleBlocks.skip(1).lastOrNull;
+        if (shown == null || _isProtectedBlock(shown)) return;
+        target = shown;
+      } else if (last != null && !_isProtectedBlock(last)) {
+        target = last;
+      }
+    } else {
+      target =
+          editorBlocks.skip(1).where((b) => !_isProtectedBlock(b)).firstOrNull;
+    }
     if (target == null) {
       final id = IdFactory.generate();
       final now = DateTime.now();
@@ -1776,7 +1866,14 @@ class RichTextEditorState extends State<RichTextEditor> {
           id: id,
           parentId: widget.node.id,
           type: BlockType.paragraph,
-          order: editorBlocks.last.node.order + 1,
+          // After the last block of the note's top level: the last block
+          // may be nested, its order counts among its siblings only.
+          order:
+              editorBlocks
+                  .where((b) => b.node.parentId == widget.node.id)
+                  .map((b) => b.node.order)
+                  .fold(editorBlocks.last.node.order, math.max) +
+              1,
           blockContent: BlockContentFactory.create(blockId: id, content: ''),
           children: [],
           createdAt: now,
@@ -1802,9 +1899,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (!mounted) return;
     setState(() => focusedBlockIndex = index);
     target.focusNode.requestFocus();
-    target.controller.selection = TextSelection.collapsed(
-      offset: target.controller.text.length,
-    );
+    target.selection = TextSelection.collapsed(offset: target.text.length);
     // A caret after a `#tag` or a `[[` must not open the suggestions.
     _closeOverlays();
   }
@@ -1816,7 +1911,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   void renameLinkInBlocks(String oldTitle, String newTitle) {
     _changeQuietly(() {
       for (final block in editorBlocks) {
-        final value = block.controller.value;
+        final value = block.value;
         final text = BlockParser.renameLink(value.text, oldTitle, newTitle);
         if (text == value.text) continue;
         final offset = value.selection.baseOffset.clamp(0, text.length);
@@ -1837,11 +1932,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   void _onBlockTextChanged(BlockTextChanged event) {
     for (final block in editorBlocks) {
       if (block.node.id != event.blockId) continue;
-      if (block.controller.text == event.text) return;
-      final offset = block.controller.selection.baseOffset.clamp(
-        0,
-        event.text.length,
-      );
+      if (block.text == event.text) return;
+      final offset = block.selection.baseOffset.clamp(0, event.text.length);
       _changeQuietly(() {
         block.controller.value = TextEditingValue(
           text: event.text,
@@ -1874,7 +1966,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         if (_isSearchable(b)) b,
     ];
     return FindReplace.find(
-      [for (final b in _findTargets) b.controller.text],
+      [for (final b in _findTargets) b.text],
       query,
       caseSensitive: caseSensitive,
     );
@@ -1905,9 +1997,9 @@ class RichTextEditorState extends State<RichTextEditor> {
     final block =
         editorBlocks[focusedBlockIndex.clamp(0, editorBlocks.length - 1)];
     if (!block.focusNode.hasFocus) return null;
-    final selection = block.controller.selection;
+    final selection = block.selection;
     if (!selection.isValid || selection.isCollapsed) return null;
-    final text = selection.textInside(block.controller.text);
+    final text = selection.textInside(block.text);
     return text.contains('\n') ? null : text;
   }
 
@@ -1962,8 +2054,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   void focusFound(FindMatch match) {
     final block = _targetOf(match);
     if (block == null) return;
-    final length = block.controller.text.length;
-    block.controller.selection = TextSelection(
+    final length = block.text.length;
+    block.selection = TextSelection(
       baseOffset: match.start.clamp(0, length),
       extentOffset: match.end.clamp(0, length),
     );
@@ -1971,7 +2063,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _setText(EditorBlock block, String text) {
-    final offset = block.controller.selection.baseOffset.clamp(0, text.length);
+    final offset = block.selection.baseOffset.clamp(0, text.length);
     block.controller.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: offset),
@@ -1982,7 +2074,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   void replaceFound(FindMatch match, String replacement) {
     final block = _targetOf(match);
     if (block == null) return;
-    final text = block.controller.text;
+    final text = block.text;
     if (match.end > text.length) return;
     _setText(block, FindReplace.replaceOne(text, match, replacement));
   }
@@ -2000,7 +2092,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       for (final b in editorBlocks)
         if (_isSearchable(b)) b,
     ]) {
-      final before = block.controller.text;
+      final before = block.text;
       final after = FindReplace.replaceAll(
         before,
         query,
@@ -2020,7 +2112,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     var restored = 0;
     for (final MapEntry(key: id, value: (before, after)) in changed.entries) {
       final block = _findEditorBlock(id);
-      if (block == null || block.controller.text != after) continue;
+      if (block == null || block.text != after) continue;
       _setText(block, before);
       restored++;
     }
@@ -2167,8 +2259,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       final target = caretBlock;
       if (!mounted || target == null) return;
       target.focusNode.requestFocus();
-      target.controller.selection = TextSelection.collapsed(
-        offset: caretAtStart ? 0 : target.controller.text.length,
+      target.selection = TextSelection.collapsed(
+        offset: caretAtStart ? 0 : target.text.length,
       );
       // A caret that lands right after a pasted `#tag` or `[[` must not open
       // the suggestions: nothing was typed.
@@ -2187,7 +2279,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     // Enter on an empty nested block outdents it, as an empty list item
     // ends the list (FR-3.28).
-    if (editorBlock.controller.text.isEmpty &&
+    if (editorBlock.text.isEmpty &&
         textAfterCursor.isEmpty &&
         editorBlock.depth > 0) {
       outdent(editorBlock);
@@ -2198,7 +2290,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         editorBlock.node.type == BlockType.listItem ||
         editorBlock.node.type == BlockType.numberedItem ||
         editorBlock.isTodo;
-    if (isListType && editorBlock.controller.text.isEmpty) {
+    if (isListType && editorBlock.text.isEmpty) {
       // Enter on an empty item ends the list.
       editorBlock.setType(BlockType.paragraph);
       setState(() {});
@@ -2250,9 +2342,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         FocusScope.of(context).requestFocus(newEditorBlock.focusNode);
-        newEditorBlock.controller.selection = TextSelection.collapsed(
-          offset: 0,
-        );
+        newEditorBlock.selection = TextSelection.collapsed(offset: 0);
       }
     });
   }
@@ -2281,8 +2371,8 @@ class RichTextEditorState extends State<RichTextEditor> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             FocusScope.of(context).requestFocus(target.focusNode);
-            target.controller.selection = TextSelection.collapsed(
-              offset: target.controller.text.length,
+            target.selection = TextSelection.collapsed(
+              offset: target.text.length,
             );
           }
         });
@@ -2302,8 +2392,8 @@ class RichTextEditorState extends State<RichTextEditor> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             FocusScope.of(context).requestFocus(target.focusNode);
-            target.controller.selection = TextSelection.collapsed(
-              offset: target.controller.text.length,
+            target.selection = TextSelection.collapsed(
+              offset: target.text.length,
             );
           }
         });
@@ -2539,7 +2629,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// [block], tells the page.
   void _restructure(EditorBlock block, void Function() change) {
     _closeOverlays();
-    final selection = block.controller.selection;
+    final selection = block.selection;
     final hadFocus = block.focusNode.hasFocus;
     setState(() {
       change();
@@ -2555,7 +2645,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         block.focusNode.requestFocus();
-        if (selection.isValid) block.controller.selection = selection;
+        if (selection.isValid) block.selection = selection;
       });
     }
   }
@@ -2713,6 +2803,9 @@ class RichTextEditorState extends State<RichTextEditor> {
   Set<String> _hidden = {};
 
   /// The blocks drawn: those no fold hides.
+  /// The folds read when the note opened; the caret waits for them.
+  Future<void>? _foldsLoaded;
+
   List<EditorBlock> get _visibleBlocks => [
     for (final b in editorBlocks)
       if (!_hidden.contains(b.node.id)) b,
@@ -2870,8 +2963,44 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (widget.outline != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _updateOutline());
     }
+    return NotificationListener<ScrollNotification>(
+      onNotification: _hideKeyboardOnSwipeDown,
+      child: _blockList(shown),
+    );
+  }
+
+  /// How far a finger moves down over the note before the keyboard goes.
+  static const keyboardSwipe = 24.0;
+  double _swipedDown = 0;
+
+  /// A swipe down over the note hides the keyboard, as in the phone's own
+  /// notes; a swipe up, to read further, keeps it. The keyboard is read from
+  /// the view: the page's `Scaffold` takes it out of the body's `MediaQuery`. A short note does not
+  /// scroll: the list is always scrollable so that its overscroll counts too.
+  bool _hideKeyboardOnSwipeDown(ScrollNotification notification) {
+    final dy = switch (notification) {
+      ScrollUpdateNotification(:final dragDetails?) => dragDetails.delta.dy,
+      OverscrollNotification(:final dragDetails?) => dragDetails.delta.dy,
+      _ => null,
+    };
+    if (notification is ScrollStartNotification ||
+        notification is ScrollEndNotification) {
+      _swipedDown = 0;
+    } else if (dy != null) {
+      _swipedDown = dy > 0 ? _swipedDown + dy : 0;
+      if (_swipedDown >= keyboardSwipe &&
+          View.of(context).viewInsets.bottom > 0) {
+        _swipedDown = 0;
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
+    }
+    return false;
+  }
+
+  Widget _blockList(List<EditorBlock> shown) {
     return ReorderableListView.builder(
       scrollController: _scroll,
+      physics: const AlwaysScrollableScrollPhysics(),
       itemCount: shown.length,
       onReorderItem: _onReorder,
       onReorderStart: (index) {

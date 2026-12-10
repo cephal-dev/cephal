@@ -1,5 +1,6 @@
 name: Cephal
 description: "A personal knowledge management application."
+# SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE at the repository root)
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -43,8 +44,7 @@ dependencies:
   uuid: ^4.5.2
   any_link_preview: ^3.0.3
   url_launcher: ^6.3.2
-  syncfusion_flutter_pdfviewer: ^33.1.49
-  syncfusion_flutter_pdf: ^33.1.49
+  pdfrx: ^3.2.0  # PDF viewer and text extraction (MIT, on PDFium)
   share_handler: ^0.0.25
   file_picker: ^11.0.2
   # receive_sharing_intent: ^1.8.1
@@ -73,7 +73,12 @@ dependencies:
   workmanager: ^0.10.10
   record: ^7.2.0
   audioplayers: ^6.8.1
-  whisper_ggml: ^2.10.0
+  # Our fork of 2.14.0 with one fix: its iOS and macOS code refused language
+  # "auto" (sk3llo/whisper_ggml#35). Back to pub.dev once it is released there.
+  whisper_ggml:
+    git:
+      url: https://github.com/cephal-dev/whisper_ggml.git
+      ref: e04dab22afa774efe71aad6f81a0d6a3c1621a33
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4

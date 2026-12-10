@@ -7,6 +7,7 @@ import 'package:Cephal/components/calendar_page.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/sync_status.dart';
 import 'package:Cephal/components/semantic_settings.dart';
+import 'package:Cephal/components/voice_settings.dart';
 import 'package:Cephal/components/sync_devices_page.dart';
 import 'package:Cephal/components/spell_settings.dart';
 import 'package:Cephal/components/shortcuts_help.dart';
@@ -192,6 +193,11 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       child: Text(l10n.semanticMenu),
     ),
     PopupMenuItem(
+      key: const ValueKey('voice-settings'),
+      value: 'voice',
+      child: Text(l10n.voiceModelMenu),
+    ),
+    PopupMenuItem(
       key: const ValueKey('spell-settings'),
       value: 'spell',
       child: Text(l10n.spellCheckTitle),
@@ -239,6 +245,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     }
     if (value == 'semantic') {
       SemanticSettings.show(context);
+      return;
+    }
+    if (value == 'voice') {
+      VoiceSettings.show(context);
       return;
     }
     if (value == 'spell') {

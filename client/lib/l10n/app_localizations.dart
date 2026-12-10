@@ -3111,6 +3111,18 @@ abstract class AppLocalizations {
   /// **'Attach any file'**
   String get slashFileHint;
 
+  /// No description provided for @slashVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice recording'**
+  String get slashVoice;
+
+  /// No description provided for @slashVoiceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Record and write out here'**
+  String get slashVoiceHint;
+
   /// No description provided for @decimalSeparator.
   ///
   /// In en, this message translates to:
@@ -3291,6 +3303,12 @@ abstract class AppLocalizations {
   /// **'The recording could not start.'**
   String get voiceRecordingFailed;
 
+  /// No description provided for @voiceRecordingBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording failed: nothing was kept.'**
+  String get voiceRecordingBroken;
+
   /// No description provided for @voiceSaveFailed.
   ///
   /// In en, this message translates to:
@@ -3332,6 +3350,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Writing out what you said…'**
   String get voiceTranscribing;
+
+  /// No description provided for @voiceModelMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice notes…'**
+  String get voiceModelMenu;
+
+  /// No description provided for @voiceModelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice notes'**
+  String get voiceModelTitle;
+
+  /// No description provided for @voiceModelExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'The text of a voice note is written out on this device by a speech model (Whisper). It is downloaded once from huggingface.co; the recordings and their text never leave the device.'**
+  String get voiceModelExplain;
+
+  /// No description provided for @voiceModelInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'The speech model is on this device ({size} MB).'**
+  String voiceModelInstalled(String size);
+
+  /// No description provided for @voiceModelMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The speech model is not on this device: voice notes keep the recording alone until it is downloaded.'**
+  String get voiceModelMissing;
+
+  /// No description provided for @voiceModelDownloadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the speech model?'**
+  String get voiceModelDownloadTitle;
+
+  /// No description provided for @voiceModelDownloadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the model ({size} MB)'**
+  String voiceModelDownloadAction(String size);
+
+  /// No description provided for @voiceModelDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the speech model… {percent} %'**
+  String voiceModelDownloading(int percent);
+
+  /// No description provided for @voiceModelDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the model'**
+  String get voiceModelDelete;
+
+  /// No description provided for @voiceTranscriptionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The text could not be written out. The recording is kept. Cause:'**
+  String get voiceTranscriptionFailed;
+
+  /// No description provided for @voiceRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get voiceRetry;
 
   /// No description provided for @audioPlay.
   ///
@@ -3528,7 +3612,7 @@ abstract class AppLocalizations {
   /// No description provided for @addButtonTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Quick note · hold for a note in this folder'**
+  /// **'New note in this folder · long press: quick note in the Inbox'**
   String get addButtonTooltip;
 
   /// No description provided for @queryHintKind.
@@ -3548,6 +3632,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'a folder and its sub-folders'**
   String get queryHintFolder;
+
+  /// No description provided for @queryHintRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'the notes in no folder'**
+  String get queryHintRoot;
+
+  /// No description provided for @queryHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Query help'**
+  String get queryHelpTitle;
+
+  /// No description provided for @queryHelpExamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Examples (tap to use)'**
+  String get queryHelpExamples;
+
+  /// No description provided for @queryHelpSyntax.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything a query can hold'**
+  String get queryHelpSyntax;
+
+  /// No description provided for @queryHelpWord.
+  ///
+  /// In en, this message translates to:
+  /// **'a word'**
+  String get queryHelpWord;
+
+  /// No description provided for @queryHelpPhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'an exact phrase'**
+  String get queryHelpPhrase;
+
+  /// No description provided for @queryHelpTag.
+  ///
+  /// In en, this message translates to:
+  /// **'a tag'**
+  String get queryHelpTag;
+
+  /// No description provided for @queryHelpProperty.
+  ///
+  /// In en, this message translates to:
+  /// **'a property and its value'**
+  String get queryHelpProperty;
+
+  /// No description provided for @queryHelpExclude.
+  ///
+  /// In en, this message translates to:
+  /// **'a - leaves out what matches'**
+  String get queryHelpExclude;
+
+  /// No description provided for @queryHelpOr.
+  ///
+  /// In en, this message translates to:
+  /// **'one or the other'**
+  String get queryHelpOr;
+
+  /// No description provided for @queryHelpGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'terms grouped together'**
+  String get queryHelpGroup;
+
+  /// No description provided for @queryExampleWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'tasks to do this week'**
+  String get queryExampleWeek;
+
+  /// No description provided for @queryExampleRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'the notes in no folder, latest changes first'**
+  String get queryExampleRoot;
+
+  /// No description provided for @queryExampleIdeas.
+  ///
+  /// In en, this message translates to:
+  /// **'ideas that are not archived'**
+  String get queryExampleIdeas;
+
+  /// No description provided for @queryExampleEither.
+  ///
+  /// In en, this message translates to:
+  /// **'books or articles'**
+  String get queryExampleEither;
+
+  /// No description provided for @queryExampleRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'notes changed in the last 7 days'**
+  String get queryExampleRecent;
+
+  /// No description provided for @queryExampleBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'a board of the projects by status'**
+  String get queryExampleBoard;
 
   /// No description provided for @queryHintCreated.
   ///

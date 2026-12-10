@@ -47,6 +47,7 @@ Future<void> main() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   }
+  await carryOverLinuxSettings();
   final localeProvider = LocaleProvider();
   await localeProvider.load();
   await CalendarSettings.instance.load();

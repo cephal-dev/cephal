@@ -209,8 +209,10 @@ void main() {
     ca.add([preamble.length >> 8, preamble.length & 0xff, ...preamble]);
     // A KK first message made with the stranger's keys.
     ca.add([0, 64, ...List.filled(64, 1)]);
+    // Listen before flushing: the refusal may come first (it does on Windows).
+    final refused = expectLater(accepted, throwsA(isA<ChannelException>()));
     await ca.flush();
-    await expectLater(accepted, throwsA(isA<ChannelException>()));
+    await refused;
     ca.destroy();
     expect(stranger.id, isNot(idA.id));
   });

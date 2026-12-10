@@ -15,9 +15,11 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "io.tilmant.cephal"
+    namespace = "fr.cephal.cephal"
     compileSdk = 37
-    ndkVersion = flutter.ndkVersion
+    // whisper_ggml (voice notes) asks for NDK 29, newer than Flutter default. The stable r29: the one it
+    // names is a beta (see ../build.gradle.kts).
+    ndkVersion = "29.0.14206865"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -27,10 +29,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "app.cephal"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // The Play Store id: never change it once published.
+        applicationId = "fr.cephal.cephal"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -39,8 +39,8 @@ android {
 
     signingConfigs {
         create("release") {
-            // Without android/key.properties (kept out of git) debug builds
-            // still work; a release build then fails at signing.
+            // The upload key (docs/PLAY_STORE.md), from android/key.properties,
+            // kept out of git; the Android workflow writes it from its secrets.
             keyAlias = keystoreProperties["keyAlias"] as String?
             keyPassword = keystoreProperties["keyPassword"] as String?
             storeFile = keystoreProperties["storeFile"]?.let { file(it) }
@@ -50,9 +50,14 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("release")
+            // The upload key when android/key.properties exists, else the debug
+            // key: `flutter run --release` and pull request builds still work,
+            // and Play refuses such a bundle.
+            signingConfig = signingConfigs.getByName(
+                if (keystorePropertiesFile.exists()) "release" else "debug"
+            )
+            // Native symbols in the bundle, so Play shows readable native crashes.
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
 
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

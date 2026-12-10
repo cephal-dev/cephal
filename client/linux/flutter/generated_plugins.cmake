@@ -5,11 +5,11 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_linux
   desktop_drop
+  ffmpeg_kit_flutter_new_min
   flutter_secure_storage_linux
   flutter_timezone
   record_linux
   screen_retriever_linux
-  syncfusion_pdfviewer_linux
   url_launcher_linux
   window_manager
 )

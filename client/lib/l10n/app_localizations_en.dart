@@ -1899,6 +1899,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slashFileHint => 'Attach any file';
 
   @override
+  String get slashVoice => 'Voice recording';
+
+  @override
+  String get slashVoiceHint => 'Record and write out here';
+
+  @override
   String get decimalSeparator => '.';
 
   @override
@@ -2007,6 +2013,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceRecordingFailed => 'The recording could not start.';
 
   @override
+  String get voiceRecordingBroken => 'The recording failed: nothing was kept.';
+
+  @override
   String get voiceSaveFailed => 'The voice note could not be saved.';
 
   @override
@@ -2029,6 +2038,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceTranscribing => 'Writing out what you said…';
+
+  @override
+  String get voiceModelMenu => 'Voice notes…';
+
+  @override
+  String get voiceModelTitle => 'Voice notes';
+
+  @override
+  String get voiceModelExplain =>
+      'The text of a voice note is written out on this device by a speech model (Whisper). It is downloaded once from huggingface.co; the recordings and their text never leave the device.';
+
+  @override
+  String voiceModelInstalled(String size) {
+    return 'The speech model is on this device ($size MB).';
+  }
+
+  @override
+  String get voiceModelMissing =>
+      'The speech model is not on this device: voice notes keep the recording alone until it is downloaded.';
+
+  @override
+  String get voiceModelDownloadTitle => 'Download the speech model?';
+
+  @override
+  String voiceModelDownloadAction(String size) {
+    return 'Download the model ($size MB)';
+  }
+
+  @override
+  String voiceModelDownloading(int percent) {
+    return 'Downloading the speech model… $percent %';
+  }
+
+  @override
+  String get voiceModelDelete => 'Delete the model';
+
+  @override
+  String get voiceTranscriptionFailed =>
+      'The text could not be written out. The recording is kept. Cause:';
+
+  @override
+  String get voiceRetry => 'Try again';
 
   @override
   String get audioPlay => 'Play';
@@ -2169,7 +2220,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'is:block needs a word, a phrase or a #tag to look for.';
 
   @override
-  String get addButtonTooltip => 'Quick note · hold for a note in this folder';
+  String get addButtonTooltip =>
+      'New note in this folder · long press: quick note in the Inbox';
 
   @override
   String get queryHintKind => 'tasks (task, open, done) or blocks';
@@ -2179,6 +2231,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queryHintFolder => 'a folder and its sub-folders';
+
+  @override
+  String get queryHintRoot => 'the notes in no folder';
+
+  @override
+  String get queryHelpTitle => 'Query help';
+
+  @override
+  String get queryHelpExamples => 'Examples (tap to use)';
+
+  @override
+  String get queryHelpSyntax => 'Everything a query can hold';
+
+  @override
+  String get queryHelpWord => 'a word';
+
+  @override
+  String get queryHelpPhrase => 'an exact phrase';
+
+  @override
+  String get queryHelpTag => 'a tag';
+
+  @override
+  String get queryHelpProperty => 'a property and its value';
+
+  @override
+  String get queryHelpExclude => 'a - leaves out what matches';
+
+  @override
+  String get queryHelpOr => 'one or the other';
+
+  @override
+  String get queryHelpGroup => 'terms grouped together';
+
+  @override
+  String get queryExampleWeek => 'tasks to do this week';
+
+  @override
+  String get queryExampleRoot => 'the notes in no folder, latest changes first';
+
+  @override
+  String get queryExampleIdeas => 'ideas that are not archived';
+
+  @override
+  String get queryExampleEither => 'books or articles';
+
+  @override
+  String get queryExampleRecent => 'notes changed in the last 7 days';
+
+  @override
+  String get queryExampleBoard => 'a board of the projects by status';
 
   @override
   String get queryHintCreated => 'created on, before, after, in the last days';
