@@ -231,7 +231,13 @@ class _CalendarPageState extends State<CalendarPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(title, key: const ValueKey('calendar-title')),
+        // The whole month or week stays readable on a phone: smaller rather
+        // than cut.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(title, key: const ValueKey('calendar-title')),
+        ),
         actions: [
           IconButton(
             key: const ValueKey('calendar-previous'),
@@ -239,11 +245,20 @@ class _CalendarPageState extends State<CalendarPage> {
             tooltip: week ? l10n.calendarPreviousWeek : l10n.calendarPrevious,
             onPressed: () => _go(-1),
           ),
-          TextButton(
-            key: const ValueKey('calendar-today'),
-            onPressed: _today,
-            child: Text(l10n.calendarToday),
-          ),
+          // On a phone, an icon: the title needs the room.
+          if (_narrow)
+            IconButton(
+              key: const ValueKey('calendar-today'),
+              icon: const Icon(Icons.today_outlined),
+              tooltip: l10n.calendarToday,
+              onPressed: _today,
+            )
+          else
+            TextButton(
+              key: const ValueKey('calendar-today'),
+              onPressed: _today,
+              child: Text(l10n.calendarToday),
+            ),
           IconButton(
             key: const ValueKey('calendar-next'),
             icon: const Icon(Icons.chevron_right),
