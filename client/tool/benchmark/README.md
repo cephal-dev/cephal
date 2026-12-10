@@ -12,7 +12,7 @@ repository. To make it (Python 3 with `pyarrow`, `numpy`, `onnxruntime`):
 3. From `client/`: `dart run tool/benchmark/tokenize.dart <model folder> bench/notes.jsonl bench/ids.txt`
    (the app's own tokenizer).
 4. `python vectors.py bench/ids.txt bench/vectors.bin` (onnxruntime on
-   `ia/bge-micro-onnx/model.onnx`, the same vectors as the Dart engine but
+   `ia/embeddings/bge-micro-onnx/model.onnx`, the same vectors as the Dart engine but
    about 13 times faster; about an hour on 4 cores).
 5. `CEPHAL_BENCH_DIR=bench CEPHAL_MODEL_DIR=<model folder> flutter test test/benchmark --tags benchmark`
 

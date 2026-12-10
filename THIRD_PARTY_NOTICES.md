@@ -254,13 +254,13 @@ the feature on.
 | bge-micro-v2 (`model.safetensors`, `vocab.txt`) | Semantic search (FR-7.8) | [TaylorAI/bge-micro-v2](https://huggingface.co/TaylorAI/bge-micro-v2) | MIT |
 | Whisper base, `ggml-base-q5_1.bin` | Voice note transcription (FR-9.7) | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp), converted from [OpenAI Whisper](https://github.com/openai/whisper) | MIT |
 
-The Python prototypes of `ia/` hold copies of two ONNX models for experiments,
+The Python prototypes of `ia/embeddings/` hold copies of two ONNX models for experiments,
 not used by the app:
 
 | Model | Path | License |
 |---|---|---|
-| all-MiniLM-L6-v2 ([sentence-transformers](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)) | `ia/all-MiniLM-L6-v2-onnx/` | Apache-2.0 |
-| bge-micro-v2 ([TaylorAI](https://huggingface.co/TaylorAI/bge-micro-v2)) | `ia/bge-micro-onnx/` | MIT |
+| all-MiniLM-L6-v2 ([sentence-transformers](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)) | `ia/embeddings/all-MiniLM-L6-v2-onnx/` | Apache-2.0 |
+| bge-micro-v2 ([TaylorAI](https://huggingface.co/TaylorAI/bge-micro-v2)) | `ia/embeddings/bge-micro-onnx/` | MIT |
 
 ## Spell check dictionaries
 
