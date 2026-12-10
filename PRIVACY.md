@@ -1,0 +1,47 @@
+# Privacy policy
+
+*Last updated: 7 December 2026.* [Version française plus bas.](#politique-de-confidentialité)
+
+Cephal is a note-taking app that works on your devices only. It has no account, no server, no advertising and no analytics. The developer receives none of your data.
+
+**Where your data is.** Your notes, attachments, voice recordings, settings and backups are stored on your device, in the app's own storage, and in the backup files you choose to make. Cephal turns off Android's automatic backup to your Google account: your notes are not copied to Google Drive. On a phone, uninstalling the app deletes that storage; on a computer, the notes folder stays until you delete it.
+
+**When the app uses the network.** Only for these, each started by you:
+
+- **Model downloads.** Turning on semantic search or voice notes downloads a model from Hugging Face (huggingface.co). As with any download, Hugging Face sees your IP address; nothing about your notes is sent.
+- **Bookmark previews.** A web link saved in a note is previewed by fetching that page from its website.
+- **Sync.** Sync goes only between your own devices, paired with a code, directly over your local network, encrypted. No third party receives your notes.
+- **Links you open** open in your browser.
+
+**Permissions.** The microphone is used only while you record a voice note; the recording is transcribed on the device. Notifications are used for the task reminders you set. Biometrics, if you turn the app lock on, are checked by the system: the app never sees them.
+
+**Text recognition.** On Android and iOS, the text of your images is read on the device by Google's ML Kit. Your images and their text do not leave the device; ML Kit may send Google technical information about its own operation, under Google's privacy policy.
+
+**Children.** Cephal is not designed for children.
+
+**Contact.** Questions: open an issue at https://github.com/cephal-dev/cephal/issues. Changes to this policy are published in this file, with its history in the repository.
+
+---
+
+## Politique de confidentialité
+
+*Dernière mise à jour : 7 décembre 2026.*
+
+Cephal est une application de prise de notes qui fonctionne uniquement sur vos appareils. Elle n'a ni compte, ni serveur, ni publicité, ni mesure d'audience. Le développeur ne reçoit aucune de vos données.
+
+**Où sont vos données.** Vos notes, pièces jointes, enregistrements vocaux, réglages et sauvegardes sont stockés sur votre appareil, dans l'espace propre de l'application, et dans les fichiers de sauvegarde que vous choisissez de créer. Cephal désactive la sauvegarde automatique d'Android vers votre compte Google : vos notes ne sont pas copiées sur Google Drive. Sur un téléphone, désinstaller l'application supprime cet espace ; sur un ordinateur, le dossier des notes reste jusqu'à ce que vous le supprimiez.
+
+**Quand l'application utilise le réseau.** Seulement dans ces cas, chacun déclenché par vous :
+
+- **Téléchargement de modèles.** Activer la recherche sémantique ou les notes vocales télécharge un modèle depuis Hugging Face (huggingface.co). Comme pour tout téléchargement, Hugging Face voit votre adresse IP ; rien de vos notes n'est envoyé.
+- **Aperçu des marque-pages.** Un lien web enregistré dans une note est prévisualisé en chargeant la page depuis son site.
+- **Synchronisation.** Elle se fait uniquement entre vos propres appareils, appairés par un code, directement sur votre réseau local, chiffrée. Aucun tiers ne reçoit vos notes.
+- **Les liens que vous ouvrez** s'ouvrent dans votre navigateur.
+
+**Autorisations.** Le micro n'est utilisé que pendant l'enregistrement d'une note vocale, transcrite sur l'appareil. Les notifications servent aux rappels de tâches que vous programmez. La biométrie, si vous activez le verrouillage, est vérifiée par le système : l'application n'y a jamais accès.
+
+**Reconnaissance de texte.** Sur Android et iOS, le texte de vos images est lu sur l'appareil par ML Kit de Google. Vos images et leur texte ne quittent pas l'appareil ; ML Kit peut envoyer à Google des informations techniques sur son propre fonctionnement, selon la politique de confidentialité de Google.
+
+**Enfants.** Cephal n'est pas destinée aux enfants.
+
+**Contact.** Pour toute question : ouvrez une issue sur https://github.com/cephal-dev/cephal/issues. Les modifications de cette politique sont publiées dans ce fichier, avec leur historique dans le dépôt.
