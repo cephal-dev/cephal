@@ -1,0 +1,17 @@
+# Embeddings : prototypes et modèles ONNX
+
+Les essais qui ont précédé la recherche sémantique. L'appli ne les utilise pas : elle a son propre calcul en Dart (`client/lib/semantic/`) et télécharge `TaylorAI/bge-micro-v2` quand on active la recherche sémantique.
+
+| Chemin | Contenu |
+|---|---|
+| `bge-micro-onnx/` | bge-micro en ONNX. **Utilisé par le dépôt** : `client/test/semantic_engine_test.dart` lit son `vocab.txt`, `client/tool/benchmark/vectors.py` son `model.onnx`, et les vecteurs de référence des tests en viennent |
+| `all-MiniLM-L6-v2-onnx/` | MiniLM en ONNX, le candidat non retenu |
+| `embed.py` | compare les temps de chargement et de calcul des deux modèles (sentence-transformers) |
+| `run_onnx.py` | petite recherche par similarité avec MiniLM en ONNX |
+| `requirements.txt` | l'environnement Python figé de ces deux scripts |
+
+```bash
+cd ia/embeddings && python3 run_onnx.py
+```
+
+Les fichiers ONNX (environ 160 Mo) sont encore dans git ; les en sortir reste à faire (`TODO.md`).
