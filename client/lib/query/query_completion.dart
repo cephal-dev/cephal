@@ -2,6 +2,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/property_search.dart';
 import 'package:Cephal/services/database/tag_database.dart';
+import 'package:Cephal/query/query_syntax.dart';
 
 /// What the word under the caret of a query is (FR-8.6).
 enum CompletionKind {
@@ -156,6 +157,7 @@ enum QueryHint {
   kind,
   due,
   folder,
+  root,
   created,
   modified,
   sort,
@@ -250,6 +252,17 @@ class QueryCompletion {
   static const _dates = ['7d', '30d', '365d'];
   static const _sortFields = ['title', 'created', 'modified', 'due'];
 
+  /// Every word of the query, offered while nothing is typed yet.
+  static List<QuerySuggestion> get commands => [
+    for (final MapEntry(:key, :value) in words.entries)
+      QuerySuggestion(
+        label: '$key:',
+        insert: '$key:',
+        hint: value,
+        finished: false,
+      ),
+  ];
+
   /// The suggestions for [slot], without the one already written whole.
   Future<List<QuerySuggestion>> suggest(CompletionSlot slot) async {
     final found = switch (slot.kind) {
@@ -318,16 +331,32 @@ class QueryCompletion {
               : ['${field.first}-asc', '${field.first}-desc'],
         );
       case 'in':
-        return [
+        final folders = [
           for (final title in await source.folders())
             if (title.toLowerCase().contains(wanted))
-              QuerySuggestion(label: title, insert: '$key:${_quoted(title)}'),
+              QuerySuggestion(
+                label: title,
+                // Without quotes, `root` is not a folder's name.
+                insert:
+                    title.toLowerCase() == InRootTerm.word
+                        ? '$key:"$title"'
+                        : '$key:${_quoted(title)}',
+              ),
         ]..sort((a, b) {
           // What starts with the typed text comes first.
           final aStarts = a.label.toLowerCase().startsWith(wanted);
           final bStarts = b.label.toLowerCase().startsWith(wanted);
           return aStarts == bStarts ? 0 : (aStarts ? -1 : 1);
         });
+        return [
+          if (InRootTerm.word.startsWith(wanted))
+            QuerySuggestion(
+              label: InRootTerm.word,
+              insert: '$key:${InRootTerm.word}',
+              hint: QueryHint.root,
+            ),
+          ...folders,
+        ];
       case 'view':
         return fixed(const ['list', 'board']);
       case 'group':

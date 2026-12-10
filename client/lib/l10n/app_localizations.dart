@@ -3633,6 +3633,108 @@ abstract class AppLocalizations {
   /// **'a folder and its sub-folders'**
   String get queryHintFolder;
 
+  /// No description provided for @queryHintRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'the notes in no folder'**
+  String get queryHintRoot;
+
+  /// No description provided for @queryHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Query help'**
+  String get queryHelpTitle;
+
+  /// No description provided for @queryHelpExamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Examples (tap to use)'**
+  String get queryHelpExamples;
+
+  /// No description provided for @queryHelpSyntax.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything a query can hold'**
+  String get queryHelpSyntax;
+
+  /// No description provided for @queryHelpWord.
+  ///
+  /// In en, this message translates to:
+  /// **'a word'**
+  String get queryHelpWord;
+
+  /// No description provided for @queryHelpPhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'an exact phrase'**
+  String get queryHelpPhrase;
+
+  /// No description provided for @queryHelpTag.
+  ///
+  /// In en, this message translates to:
+  /// **'a tag'**
+  String get queryHelpTag;
+
+  /// No description provided for @queryHelpProperty.
+  ///
+  /// In en, this message translates to:
+  /// **'a property and its value'**
+  String get queryHelpProperty;
+
+  /// No description provided for @queryHelpExclude.
+  ///
+  /// In en, this message translates to:
+  /// **'a - leaves out what matches'**
+  String get queryHelpExclude;
+
+  /// No description provided for @queryHelpOr.
+  ///
+  /// In en, this message translates to:
+  /// **'one or the other'**
+  String get queryHelpOr;
+
+  /// No description provided for @queryHelpGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'terms grouped together'**
+  String get queryHelpGroup;
+
+  /// No description provided for @queryExampleWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'tasks to do this week'**
+  String get queryExampleWeek;
+
+  /// No description provided for @queryExampleRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'the notes in no folder, latest changes first'**
+  String get queryExampleRoot;
+
+  /// No description provided for @queryExampleIdeas.
+  ///
+  /// In en, this message translates to:
+  /// **'ideas that are not archived'**
+  String get queryExampleIdeas;
+
+  /// No description provided for @queryExampleEither.
+  ///
+  /// In en, this message translates to:
+  /// **'books or articles'**
+  String get queryExampleEither;
+
+  /// No description provided for @queryExampleRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'notes changed in the last 7 days'**
+  String get queryExampleRecent;
+
+  /// No description provided for @queryExampleBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'a board of the projects by status'**
+  String get queryExampleBoard;
+
   /// No description provided for @queryHintCreated.
   ///
   /// In en, this message translates to:

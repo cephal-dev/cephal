@@ -390,7 +390,7 @@ Templates and the trash are left out. Works without the semantic features. [ ]
 ### 8.2 Queries, calendar, board and canvas (added on 2026-12-02)
 
 **FR-8.6** **Query block:** a block that shows a **live list** computed from a query, inserted from the `/` menu ("Query") or typed as a fenced block opening with ```` ```query ````.
-- **The query is text only**, typed with the same autocompletion as the search bar (tags, property keys and values, the `is:` / `due:` / `sort:` words); there is no form to build it.
+- **The query is text only**, typed with the same autocompletion as the search bar (tags, property keys and values, the `is:` / `due:` / `sort:` words); there is no form to build it. An **empty query lists every word** it can use, each with what it does, and a **help button** beside the query opens the whole syntax with examples that can be taken as they are.
 - **The syntax is the search syntax of GitHub and Gmail**, not a language of our own (decided on 2026-12-04: no two note apps share a query language, Dataview, Obsidian Bases, Logseq and SilverBullet each have theirs, and this one is the most widely known). It is the home search bar's syntax (FR-7.x, FR-2.9, FR-6.5), extended as follows; the search bar accepts the extensions too (an excluded tag or property is a chip marked as excluded).
   - **Terms**, separated by spaces, must all match: words, `"exact phrase"`, `#tag`, `key:value`, `key:"two words"` and `key:` (has the property).
   - **Exclusion:** `-` before a term leaves out what matches it: `-#archive`, `-status:done`, `-draft`, `-key:` (does not have the property). In quotes, `"-draft"` is plain text.
@@ -401,7 +401,7 @@ Templates and the trash are left out. Works without the semantic features. [ ]
   - `is:task`, `is:open` and `is:done`: to-do items instead of notes;
   - `is:block`: the matching blocks themselves (for example every block tagged `#idea`), each with its note;
   - `due:` for tasks by due date (FR-3.22): a date, a comparison or a range as above, or `due:today`, `due:week`, `due:overdue` and `due:none`;
-  - `in:"Folder"`: a folder and its sub-folders;
+  - `in:"Folder"`: a folder and its sub-folders; `in:root`: the notes that are in no folder (`in:"root"`, in quotes, is a folder of that name);
   - `sort:title`, `sort:created`, `sort:modified` and `sort:due`, with `-asc` or `-desc` as on GitHub (`sort:created-desc`); without it, title and due ascend and created and modified descend (newest first); several `sort:` apply in the order typed;
   - `limit:20`.
 - **The result** is drawn under the query and refreshed when the note opens and after each save, sync or change elsewhere.
