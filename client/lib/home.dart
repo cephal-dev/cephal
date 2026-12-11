@@ -1,3 +1,5 @@
+import 'package:Cephal/components/calendar_page.dart';
+import 'package:Cephal/services/calendar_settings.dart';
 import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/services/global_capture.dart';
@@ -59,6 +61,8 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     shareHandlerService = context.read<ShareHandlerService>();
+    // The calendar's buttons come and go with its setting (FR-8.7).
+    CalendarSettings.instance.addListener(_onCalendarSettings);
     shareHandlerService.initAndListen(_onShared);
     _initQuickActions();
 
@@ -117,6 +121,22 @@ class _HomePageState extends State<HomePage> {
         allowShift: true,
       )..attach();
     }
+  }
+
+  /// Opens the calendar (FR-8.7); null while the user turned it off.
+  VoidCallback? get _calendarAction =>
+      CalendarSettings.instance.enabled ? _openCalendar : null;
+
+  Future<void> _openCalendar() async {
+    await CalendarPage.open(
+      context,
+      onOpenNote: (id) => navigationService.openNoteById(context, id),
+    );
+    if (mounted) await stateManager.refreshCurrentView();
+  }
+
+  void _onCalendarSettings() {
+    if (mounted) setState(() {});
   }
 
   QuickNoteShortcut? _switcherShortcut;
@@ -444,6 +464,7 @@ class _HomePageState extends State<HomePage> {
               stateManager: stateManager,
               onCreateFolder: () => _showCreateFolderDialog(context),
               onOpenToday: () => navigationService.openDailyNote(context),
+              onOpenCalendar: _calendarAction,
               onNewFromTemplate: _newFromTemplate,
               showActions: !wide,
             ),
@@ -601,6 +622,7 @@ class _HomePageState extends State<HomePage> {
                               () => _showCreateFolderDialog(context),
                           onOpenToday:
                               () => navigationService.openDailyNote(context),
+                          onOpenCalendar: _calendarAction,
                         ),
                         const VerticalDivider(width: 1, thickness: 1),
                         Expanded(child: page),
@@ -631,6 +653,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    CalendarSettings.instance.removeListener(_onCalendarSettings);
     TaskReminders.current?.onOpenNote = null;
     AppLockService.current?.onDataReplaced = null;
     GlobalCapture.current?.onCapture = null;

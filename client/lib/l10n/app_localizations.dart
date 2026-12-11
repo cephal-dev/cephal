@@ -3873,6 +3873,138 @@ abstract class AppLocalizations {
   /// **'{count} more'**
   String boardMore(int count);
 
+  /// No description provided for @calendarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get calendarTitle;
+
+  /// No description provided for @calendarToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get calendarToday;
+
+  /// No description provided for @calendarPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get calendarPrevious;
+
+  /// No description provided for @calendarNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get calendarNext;
+
+  /// No description provided for @calendarPreviousWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous week'**
+  String get calendarPreviousWeek;
+
+  /// No description provided for @calendarNextWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Next week'**
+  String get calendarNextWeek;
+
+  /// No description provided for @calendarWeekView.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a week'**
+  String get calendarWeekView;
+
+  /// No description provided for @calendarMonthView.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the month'**
+  String get calendarMonthView;
+
+  /// No description provided for @calendarDailyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily note'**
+  String get calendarDailyNote;
+
+  /// No description provided for @calendarWriteDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the note of this day'**
+  String get calendarWriteDaily;
+
+  /// No description provided for @calendarTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks due'**
+  String get calendarTasks;
+
+  /// No description provided for @calendarDated.
+  ///
+  /// In en, this message translates to:
+  /// **'Dated this day'**
+  String get calendarDated;
+
+  /// No description provided for @calendarCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get calendarCreated;
+
+  /// No description provided for @calendarModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get calendarModified;
+
+  /// No description provided for @calendarNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing on this day.'**
+  String get calendarNothing;
+
+  /// No description provided for @calendarTasksDue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task due} other{{count} tasks due}}'**
+  String calendarTasksDue(int count);
+
+  /// No description provided for @calendarShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the calendar'**
+  String get calendarShow;
+
+  /// No description provided for @calendarShowHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off, the calendar leaves the menus and the bar.'**
+  String get calendarShowHint;
+
+  /// No description provided for @calendarDateKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Property that dates a note'**
+  String get calendarDateKey;
+
+  /// No description provided for @calendarDateKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A note with {key}:2026-12-24 shows on that day.'**
+  String calendarDateKeyHint(String key);
+
+  /// No description provided for @calendarDateKeyInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'One word, without spaces, colons or #.'**
+  String get calendarDateKeyInvalid;
+
+  /// No description provided for @calendarOpenDay.
+  ///
+  /// In en, this message translates to:
+  /// **'This day in the calendar'**
+  String get calendarOpenDay;
+
   /// No description provided for @todoViewTooltip.
   ///
   /// In en, this message translates to:

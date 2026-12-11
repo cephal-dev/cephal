@@ -1,3 +1,6 @@
+import 'package:Cephal/components/calendar_page.dart';
+import 'package:Cephal/query/query_syntax.dart';
+import 'package:Cephal/services/calendar_settings.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/backlinks_panel.dart';
 import 'package:Cephal/components/swipe_back.dart';
@@ -177,9 +180,55 @@ class _EditorState extends State<Editor> implements OpenEditor {
     _refactorSubscription = RefactoringEvents.stream.listen(_onRefactored);
     _syncSubscription = SyncEvents.stream.listen(_onRemoteChanges);
     OpenEditors.add(this);
+    _loadDailyDay();
+    CalendarSettings.instance.addListener(_onCalendarSettings);
     if (widget.scrollToBlockId != null || widget.scrollToHeading != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToTarget());
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // The calendar (FR-8.7)
+  // ---------------------------------------------------------------------------
+
+  /// The day of a daily note (FR-4.11), null for another note: its bar opens
+  /// that day in the calendar.
+  DateTime? _dailyDay;
+
+  Future<void> _loadDailyDay() async {
+    try {
+      final db = await BlockDatabase.instance.database;
+      final value = await BlockPropertyDatabase.getValue(
+        db,
+        widget.node.id,
+        BlockPropertyDatabase.keyDaily,
+      );
+      final day = value == null ? null : QueryDay.tryParse(value)?.start;
+      if (mounted && day != null) setState(() => _dailyDay = day);
+    } catch (e) {
+      debugPrint('Reading the day of the note failed: $e');
+    }
+  }
+
+  void _onCalendarSettings() {
+    if (mounted && _dailyDay != null) setState(() {});
+  }
+
+  bool get _showCalendar =>
+      _dailyDay != null && CalendarSettings.instance.enabled;
+
+  Future<void> _openCalendar() async {
+    if (!await _ensureUniqueTitle()) return;
+    await _save();
+    if (!mounted) return;
+    await CalendarPage.open(
+      context,
+      day: _dailyDay,
+      onOpenNote: (id) async {
+        if (id == widget.node.id || !mounted) return;
+        await _onNavigateToNote(id);
+      },
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -1289,6 +1338,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
 
   @override
   void dispose() {
+    CalendarSettings.instance.removeListener(_onCalendarSettings);
     OpenEditors.remove(this);
     _autosaveTimer?.cancel();
     _renameSubscription?.cancel();
@@ -1557,6 +1607,12 @@ class _EditorState extends State<Editor> implements OpenEditor {
                   value: _export,
                   child: Text(l10n.exportTooltip),
                 ),
+                if (_showCalendar)
+                  PopupMenuItem(
+                    key: const ValueKey('more-calendar'),
+                    value: _openCalendar,
+                    child: Text(l10n.calendarOpenDay),
+                  ),
                 const PopupMenuDivider(),
                 ..._refactorItems(),
               ],
@@ -1592,6 +1648,13 @@ class _EditorState extends State<Editor> implements OpenEditor {
           tooltip: l10n.exportTooltip,
           onPressed: _export,
         ),
+        if (_showCalendar)
+          IconButton(
+            key: const ValueKey('open-calendar-day'),
+            icon: const Icon(Icons.calendar_month_outlined),
+            tooltip: l10n.calendarOpenDay,
+            onPressed: _openCalendar,
+          ),
         _refactorMenu(),
       ],
     ];

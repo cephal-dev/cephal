@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:Cephal/services/calendar_settings.dart';
 import 'package:Cephal/components/app_lock_gate.dart';
 import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
@@ -49,6 +50,7 @@ Future<void> main() async {
   await carryOverLinuxSettings();
   final localeProvider = LocaleProvider();
   await localeProvider.load();
+  await CalendarSettings.instance.load();
   // On desktop the database lives in one fixed folder, whatever directory the
   // app is started from (FR-11.12); nothing may open it before this.
   if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
