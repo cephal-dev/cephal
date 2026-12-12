@@ -140,6 +140,20 @@ class _EditorState extends State<Editor> implements OpenEditor {
   /// A version of the note was kept at the first save of this session.
   bool _versionedThisSession = false;
 
+  /// The backlinks and related notes under the note, and their height, that
+  /// the microphone button keeps above while the keyboard is up (#184).
+  final _panelsKey = GlobalKey();
+  double _panelsHeight = 0;
+
+  void _measurePanels(Duration _) {
+    if (!mounted) return;
+    final box = _panelsKey.currentContext?.findRenderObject();
+    final height = box is RenderBox && box.hasSize ? box.size.height : 0.0;
+    if ((height - _panelsHeight).abs() > 0.5) {
+      setState(() => _panelsHeight = height);
+    }
+  }
+
   /// Bumped to rebuild the backlinks panel when coming back from another note.
   int _backlinksVersion = 0;
 
@@ -1355,6 +1369,10 @@ class _EditorState extends State<Editor> implements OpenEditor {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (keyboardUp) {
+      WidgetsBinding.instance.addPostFrameCallback(_measurePanels);
+    }
     final wide =
         MediaQuery.sizeOf(context).width >= NoteOutlinePanel.sideMinWidth;
     Widget editorArea = Padding(
@@ -1453,11 +1471,14 @@ class _EditorState extends State<Editor> implements OpenEditor {
               () => _setFocusMode(false),
       },
       child: Scaffold(
-        // Dictation into this note, at the caret (FR-9.7); hidden in focus mode, like the bar, and while the
-        // keyboard is up: it would sit on the chevron of the backlinks,
-        // just above the keyboard, and `/voice` does the same while typing.
+        // Dictation into this note, at the caret (FR-9.7); hidden in focus
+        // mode, like the bar. While the keyboard is up, it stands above the
+        // backlinks and related notes, whose chevrons sit just above the
+        // keyboard (#152, #184).
+        floatingActionButtonLocation:
+            keyboardUp ? _LiftedFabLocation(_panelsHeight) : null,
         floatingActionButton:
-            _focusMode || MediaQuery.viewInsetsOf(context).bottom > 0
+            _focusMode
                 ? null
                 : FloatingActionButton.small(
                   key: const ValueKey('editor-voice'),
@@ -1498,29 +1519,34 @@ class _EditorState extends State<Editor> implements OpenEditor {
                 Expanded(child: editorArea),
                 if (_focusMode)
                   _FocusBar(stats: _stats, onExit: () => _setFocusMode(false))
-                else ...[
-                  BacklinksPanel(
-                    key: ValueKey(
-                      'backlinks-${widget.node.id}-$_backlinksVersion',
-                    ),
-                    noteId: widget.node.id,
-                    noteTitle: _savedTitle,
-                    onOpenNote: _onNavigateToNote,
-                    onOpenBeside:
-                        (id, {blockId}) => _onNavigateToNote(
-                          id,
-                          blockId: blockId,
-                          beside: true,
+                else
+                  Column(
+                    key: _panelsKey,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BacklinksPanel(
+                        key: ValueKey(
+                          'backlinks-${widget.node.id}-$_backlinksVersion',
                         ),
+                        noteId: widget.node.id,
+                        noteTitle: _savedTitle,
+                        onOpenNote: _onNavigateToNote,
+                        onOpenBeside:
+                            (id, {blockId}) => _onNavigateToNote(
+                              id,
+                              blockId: blockId,
+                              beside: true,
+                            ),
+                      ),
+                      RelatedNotesPanel(
+                        key: ValueKey(
+                          'related-${widget.node.id}-$_backlinksVersion',
+                        ),
+                        noteId: widget.node.id,
+                        onOpenNote: _onNavigateToNote,
+                      ),
+                    ],
                   ),
-                  RelatedNotesPanel(
-                    key: ValueKey(
-                      'related-${widget.node.id}-$_backlinksVersion',
-                    ),
-                    noteId: widget.node.id,
-                    onOpenNote: _onNavigateToNote,
-                  ),
-                ],
               ],
             ),
           ),
@@ -1808,4 +1834,25 @@ class _FocusBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Where the microphone button goes while the keyboard is up: where it
+/// usually floats, [lift] higher (#184).
+class _LiftedFabLocation extends FloatingActionButtonLocation {
+  const _LiftedFabLocation(this.lift);
+
+  final double lift;
+
+  @override
+  Offset getOffset(ScaffoldPrelayoutGeometry geometry) =>
+      FloatingActionButtonLocation.endFloat
+          .getOffset(geometry)
+          .translate(0, -lift);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _LiftedFabLocation && other.lift == lift;
+
+  @override
+  int get hashCode => lift.hashCode;
 }

@@ -40,8 +40,8 @@ Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
   }
 }
 
-/// The voice button of a note gives way to the keyboard: above it, it would
-/// cover the chevron of the backlinks.
+/// The voice button of a note stays while the keyboard is up, above the
+/// backlinks, whose chevron sits just above the keyboard (#152, #184).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -63,9 +63,8 @@ void main() {
     await db.close();
   });
 
-  testWidgets('the voice button hides while the keyboard is up', (
-    tester,
-  ) async {
+  testWidgets('the voice button stays above the backlinks while the '
+      'keyboard is up', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -73,6 +72,40 @@ void main() {
     node.children!
       ..add(_node('n-t', BlockType.heading1, 'Plan', 0))
       ..add(_node('n-1', BlockType.paragraph, 'a line', 1));
+    // Another note links here: the backlinks panel shows.
+    await tester.runAsync(() async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final (id, parent, type, text) in [
+        ('n', null, 'note', 'Plan'),
+        ('n-t', 'n', 'heading1', 'Plan'),
+        ('n-1', 'n', 'paragraph', 'a line'),
+        ('m', null, 'note', 'Other'),
+        ('m-t', 'm', 'heading1', 'Other'),
+        ('m-1', 'm', 'paragraph', 'see [[Plan]]'),
+      ]) {
+        await db.insert('block', {
+          'id': id,
+          'parent_id': parent,
+          'type': type,
+          'order': 0,
+          'created_at': now,
+          'updated_at': now,
+        });
+        await db.insert('block_content', {
+          'id': 'c-$id',
+          'block_id': id,
+          'content': text,
+          'created_at': now,
+          'updated_at': now,
+        });
+      }
+      await db.insert('links', {
+        'id': 'l',
+        'source_block_id': 'm-1',
+        'target_note_id': 'n',
+        'created_at': now,
+      });
+    });
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
@@ -82,11 +115,17 @@ void main() {
     );
     await _settle(tester);
     final voice = find.byKey(const ValueKey('editor-voice'));
+    final backlinks = find.byType(ExpansionTile);
     expect(voice, findsOneWidget);
+    expect(backlinks, findsOneWidget);
 
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await _settle(tester);
-    expect(voice, findsNothing);
+    expect(voice, findsOneWidget);
+    // Above the panel, clear of its row and chevron, and above the keyboard.
+    final panelTop = tester.getTopLeft(backlinks).dy;
+    expect(tester.getRect(voice).bottom, lessThanOrEqualTo(panelTop));
+    expect(tester.getRect(voice).bottom, lessThan(844 - 300));
 
     tester.view.viewInsets = FakeViewPadding.zero;
     await _settle(tester);
