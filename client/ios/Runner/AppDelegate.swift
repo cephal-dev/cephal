@@ -25,6 +25,19 @@ import workmanager_apple
     if #available(iOS 10.0, *) {
       UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     }
+    // While a voice note is recorded (FR-9.7) the screen stays on: the
+    // microphone is not used in the background.
+    if let registrar = self.registrar(forPlugin: "CephalScreenAwake") {
+      FlutterMethodChannel(name: "cephal/screen_awake", binaryMessenger: registrar.messenger())
+        .setMethodCallHandler { call, result in
+          guard call.method == "keepOn" else {
+            result(FlutterMethodNotImplemented)
+            return
+          }
+          application.isIdleTimerDisabled = (call.arguments as? Bool) ?? false
+          result(nil)
+        }
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 }

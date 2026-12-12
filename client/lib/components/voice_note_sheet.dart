@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/services/app_lock_service.dart';
+import 'package:Cephal/services/screen_awake.dart';
 import 'package:Cephal/voice/transcriber.dart';
 import 'package:Cephal/voice/transcript.dart';
 import 'package:Cephal/voice/voice_note_service.dart';
@@ -80,7 +81,9 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
   String? _error;
   bool _stopping = false;
 
-  /// Releases the app lock's hold taken while recording (FR-11.11).
+  /// While recording, the app does not lock (FR-11.11) and the screen stays
+  /// on: [_hold] and [_release].
+  bool _held = false;
   VoidCallback? _keepUnlocked;
 
   /// Why the transcription failed, shown with Retry and "Keep the audio only".
@@ -98,7 +101,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
 
   @override
   void dispose() {
-    _releaseLock();
+    _release();
     _tick?.cancel();
     _levels?.cancel();
     _recorder.dispose();
@@ -113,12 +116,13 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       return;
     }
     final dir = await Directory.systemTemp.createTemp('cephal-recording-');
-    final path = _path = p.join(
-      dir.path,
-      'voice-${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.wav',
-    );
+    final path =
+        _path = p.join(
+          dir.path,
+          'voice-${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.wav',
+        );
     try {
-      _keepUnlocked ??= AppLockService.current?.keepUnlocked();
+      _hold();
       final levels = await _recorder.start(path);
       if (!mounted) return;
       _levels = levels.listen((level) {
@@ -134,15 +138,25 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       });
       setState(() => _step = _Step.recording);
     } catch (e) {
-      _releaseLock();
+      _release();
       debugPrint('Recording failed: $e');
       if (mounted) setState(() => _error = l10n.voiceRecordingFailed);
     }
   }
 
-  void _releaseLock() {
+  void _hold() {
+    if (_held) return;
+    _held = true;
+    _keepUnlocked = AppLockService.current?.keepUnlocked();
+    ScreenAwake.set(true);
+  }
+
+  void _release() {
+    if (!_held) return;
+    _held = false;
     _keepUnlocked?.call();
     _keepUnlocked = null;
+    ScreenAwake.set(false);
   }
 
   Future<void> _cancel() async {
@@ -155,7 +169,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
         debugPrint('Cancelling the recording failed: $e');
       }
     }
-    _releaseLock();
+    _release();
     await _deleteRecording();
     if (mounted) Navigator.pop(context);
   }
@@ -176,7 +190,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
     try {
       await _recorder.stop();
     } catch (e) {
-      _releaseLock();
+      _release();
       // Say so rather than stay on the recorder (#136); Close deletes the
       // file.
       debugPrint('Stopping the recording failed: $e');
@@ -189,7 +203,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       }
       return;
     }
-    _releaseLock();
+    _release();
     await _levels?.cancel();
     if (!mounted) return;
     final transcriber = Transcriber.current;
@@ -243,9 +257,10 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       if (mounted) {
         setState(() {
           _step = _Step.transcriptionFailed;
-          _failure = cause.length > failureLength
-              ? '${cause.substring(0, failureLength)}…'
-              : cause;
+          _failure =
+              cause.length > failureLength
+                  ? '${cause.substring(0, failureLength)}…'
+                  : cause;
         });
       }
       return;
@@ -458,10 +473,11 @@ class _LivePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const bars = 60;
     final step = size.width / bars;
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = (step * 0.6).clamp(1.5, 4.0)
-      ..strokeCap = StrokeCap.round;
+    final paint =
+        Paint()
+          ..color = color
+          ..strokeWidth = (step * 0.6).clamp(1.5, 4.0)
+          ..strokeCap = StrokeCap.round;
     for (var i = 0; i < bars; i++) {
       final at = levels.length - bars + i;
       final level = at < 0 ? 0.0 : levels[at];
