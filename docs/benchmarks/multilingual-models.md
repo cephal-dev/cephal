@@ -64,3 +64,25 @@ The vocabulary makes the size: 250 000 pieces × 384 dimensions is 384 MB in flo
 1. Time granite-107m on the iPhone and a mid-range Android (Dart, one block, 128 tokens): the choice depends on it.
 2. If it is fast enough: adopt it with a cut vocabulary (SentencePiece tokenizer in Dart, reference vectors from PyTorch as for bge-micro, a full reindex when the model changes).
 3. If it is too slow, or to get granite-97m-r2's quality at bge-micro's cost: distil granite-97m-r2 into a 3 or 4 layer student with a French and English vocabulary (a few GPU hours), judged on these same sets.
+
+## Adopted: granite-107m cut to French and English (2026-12-12)
+
+`ia/embeddings/granite_fr_en.py --min-count 3` keeps the pieces seen at least 3 times in 60 000 articles of French and 60 000 of English Wikipedia (44 million pieces in all), every one-character piece below U+2E80 and the emoji, and the special pieces: 53 643 of 250 002. The weights stay in bfloat16; the files the app downloads are `model.safetensors` (62.9 MB) and `tokenizer.json` (2.0 MB), against 214 MB for the full model and 35 MB for bge-micro.
+
+The measure sets, which the corpus did not include, are split exactly as by the full model for 85.5 % of their texts (the others have a rare word that gets another split), and the scores do not move:
+
+| | Alloprof | Syntec | XPQA FR | XPQA FR→EN | XPQA EN→FR | SciFact |
+|---|---|---|---|---|---|---|
+| full | 0.18 / 0.32 | 0.63 / 0.79 | 0.50 / 0.54 | 0.26 / 0.31 | 0.44 / 0.51 | 0.47 / 0.57 |
+| cut | 0.18 / 0.32 | 0.63 / 0.79 | 0.50 / 0.54 | 0.26 / 0.30 | 0.44 / 0.51 | 0.47 / 0.57 |
+
+**In Dart** (`tool/benchmark/embed_speed.dart`, compiled ahead of time, one core of the same 2015 i5):
+
+| | a line | a paragraph | 128 tokens |
+|---|---|---|---|
+| bge-micro | 38 ms | 145 ms | 243 ms |
+| granite cut | 63 ms | 270 ms | 481 ms |
+
+Twice the time, as twice the layers. Both spend it in the matrix products of `bert.dart`, about 15 times slower than PyTorch: the place to win time for both.
+
+**Similarity.** granite's cosines sit lower: on Syntec and XPQA FR, unrelated pairs have a median of 0.55 (bge-micro 0.63) and relevant ones 0.71 (0.74). The least similarity of a match goes from 0.6 to 0.53, which lets through the same share of unrelated pairs.

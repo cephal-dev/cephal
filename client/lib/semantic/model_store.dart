@@ -14,7 +14,7 @@ class ModelFile {
   final String sha256;
 }
 
-/// Where bge-micro lives on the device, and its download (FR-7.8). The model
+/// Where the semantic model lives on the device, and its download (FR-7.8). The model
 /// is not in the app: it is fetched once, when the user turns the semantic
 /// features on and agrees to the download. It is the only network use of
 /// those features, and nothing is sent: the files are only read.
@@ -33,32 +33,38 @@ class ModelStore {
   /// Folder that holds `models/` (next to the database).
   final String baseDir;
 
-  static const modelName = 'bge-micro-v2';
+  /// granite-embedding-107m-multilingual (IBM, Apache 2.0) with its
+  /// vocabulary cut to French and English by `ia/embeddings/granite_fr_en.py`
+  /// (`docs/benchmarks/multilingual-models.md`). A new build takes a new
+  /// name: the old folder is then deleted ([retired]).
+  static const modelName = 'granite-107m-fr-en-1';
 
-  /// Pinned to one commit of the model's page, so the files never change.
+  /// A release of the Cephal repository holds the files (with their licence
+  /// and how they were made); the tag never moves, and the checksums pin
+  /// the bytes.
   static const _source =
-      'https://huggingface.co/TaylorAI/bge-micro-v2/resolve/'
-      '3edf6d7de0faa426b09780416fe61009f26ae589';
+      'https://github.com/cephal-dev/cephal/releases/download/'
+      'model-$modelName';
 
   static const files = [
     ModelFile(
       'model.safetensors',
       '$_source/model.safetensors',
-      34785664,
-      '792472b64c3ca1c725e55f6a9d2a58143d4ce6b3ffde05bf55bc8427cb3733c8',
+      62900464,
+      'd16a717e62ab70db35b98235a32e6434bfa783319e26fd9147abf06d94bda99c',
     ),
     ModelFile(
-      'vocab.txt',
-      '$_source/vocab.txt',
-      231508,
-      '07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3',
+      'tokenizer.json',
+      '$_source/tokenizer.json',
+      1981603,
+      '88b356df8dffa0e069edf962aaa8fee7a8f179e4ca4ac3a07fb6356f6d00f3ba',
     ),
   ];
 
   /// The size of the download, to tell the user before asking.
   static int get downloadBytes => files.fold(0, (sum, f) => sum + f.bytes);
 
-  static const host = 'huggingface.co';
+  static const host = 'github.com';
 
   String get directory => p.join(baseDir, 'models', name);
 
@@ -127,6 +133,19 @@ class ModelStore {
       throw ModelDownloadException('network: ${e.message}');
     } finally {
       if (client == null) http.close();
+    }
+  }
+
+  /// Folders of semantic models the app no longer uses: bge-micro, English
+  /// only, until granite-embedding (2026-12).
+  static const retired = ['bge-micro-v2'];
+
+  /// Deletes the folders of the [retired] models, which nothing reads.
+  Future<void> deleteRetired() async {
+    for (final old in retired) {
+      if (old == name) continue;
+      final dir = Directory(p.join(baseDir, 'models', old));
+      if (await dir.exists()) await dir.delete(recursive: true);
     }
   }
 

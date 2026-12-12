@@ -161,6 +161,17 @@ class _SemanticSettingsState extends State<SemanticSettings> {
                   style: theme.textTheme.bodySmall,
                 )
               else if (!_index.enabled) ...[
+                if (_index.modelChanged)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      l10n.semanticModelChanged(_megabytes),
+                      key: const ValueKey('semantic-model-changed'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
                 Text(l10n.semanticOffBody, style: theme.textTheme.bodySmall),
                 if (_modelInstalled)
                   Align(

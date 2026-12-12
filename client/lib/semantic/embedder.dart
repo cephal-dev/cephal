@@ -4,7 +4,9 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:Cephal/semantic/bert.dart';
+import 'package:Cephal/semantic/piece_tokenizer.dart';
 import 'package:Cephal/semantic/safetensors.dart';
+import 'package:Cephal/semantic/unigram.dart';
 import 'package:Cephal/semantic/vectors.dart';
 import 'package:Cephal/semantic/wordpiece.dart';
 
@@ -18,26 +20,39 @@ abstract class Embedder {
   Future<void> close();
 }
 
-/// bge-micro run in this isolate: for tests and tools.
+/// The model run in this isolate: for tests and tools.
 class LocalEmbedder implements Embedder {
   LocalEmbedder(this._model, this._tokenizer, {this.maxTokens = 128});
 
-  /// Reads `model.safetensors` and `vocab.txt` from [directory].
+  /// Reads the model in [directory]: granite-embedding (`model.safetensors`
+  /// and `tokenizer.json`), the app's, or bge-micro (`model.safetensors` and
+  /// `vocab.txt`), still read by tests and benchmarks.
   static Future<LocalEmbedder> load(
     String directory, {
     int maxTokens = 128,
   }) async {
-    final weights = await File('$directory/model.safetensors').readAsBytes();
-    final vocab = await File('$directory/vocab.txt').readAsString();
+    final weights = SafeTensors.parse(
+      await File('$directory/model.safetensors').readAsBytes(),
+    );
+    // bge-micro's folder may also hold a `tokenizer.json` (a WordPiece one):
+    // its `vocab.txt` tells it apart.
+    final vocab = File('$directory/vocab.txt');
+    if (await vocab.exists()) {
+      return LocalEmbedder(
+        BertModel.fromSafeTensors(weights),
+        WordPiece.fromVocabText(await vocab.readAsString()),
+        maxTokens: maxTokens,
+      );
+    }
     return LocalEmbedder(
-      BertModel.fromSafeTensors(SafeTensors.parse(weights)),
-      WordPiece.fromVocabText(vocab),
+      BertModel.fromSafeTensors(weights, config: BertConfig.graniteFrEn),
+      Unigram.fromJson(await File('$directory/tokenizer.json').readAsString()),
       maxTokens: maxTokens,
     );
   }
 
   final BertModel _model;
-  final WordPiece _tokenizer;
+  final PieceTokenizer _tokenizer;
 
   /// Longer texts are cut: the time grows with the length, and the start of
   /// a paragraph says what it is about.
@@ -59,7 +74,7 @@ class LocalEmbedder implements Embedder {
   Future<void> close() async {}
 }
 
-/// bge-micro run in a background isolate (FR-7.14): computing a vector takes
+/// The model run in a background isolate (FR-7.14): computing a vector takes
 /// tens of milliseconds and must never hold up typing or the screen. The
 /// model is read once, when the isolate starts.
 class IsolateEmbedder implements Embedder {

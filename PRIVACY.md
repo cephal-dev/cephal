@@ -8,7 +8,7 @@ Cephal is a note-taking app that works on your devices only. It has no account, 
 
 **When the app uses the network.** Only for these, each started by you:
 
-- **Model downloads.** Turning on semantic search or voice notes downloads a model from Hugging Face (huggingface.co). As with any download, Hugging Face sees your IP address; nothing about your notes is sent.
+- **Model downloads.** Turning on semantic search downloads its model from GitHub (github.com, a release of the Cephal repository); turning on voice notes downloads a model from Hugging Face (huggingface.co). As with any download, the site sees your IP address; nothing about your notes is sent.
 - **Bookmark previews.** A web link saved in a note is previewed by fetching that page from its website.
 - **Sync.** Sync goes only between your own devices, paired with a code, directly over your local network, encrypted. No third party receives your notes.
 - **Links you open** open in your browser.
@@ -33,7 +33,7 @@ Cephal est une application de prise de notes qui fonctionne uniquement sur vos a
 
 **Quand l'application utilise le réseau.** Seulement dans ces cas, chacun déclenché par vous :
 
-- **Téléchargement de modèles.** Activer la recherche sémantique ou les notes vocales télécharge un modèle depuis Hugging Face (huggingface.co). Comme pour tout téléchargement, Hugging Face voit votre adresse IP ; rien de vos notes n'est envoyé.
+- **Téléchargement de modèles.** Activer la recherche sémantique télécharge son modèle depuis GitHub (github.com, une publication du dépôt Cephal) ; activer les notes vocales télécharge un modèle depuis Hugging Face (huggingface.co). Comme pour tout téléchargement, le site voit votre adresse IP ; rien de vos notes n'est envoyé.
 - **Aperçu des marque-pages.** Un lien web enregistré dans une note est prévisualisé en chargeant la page depuis son site.
 - **Synchronisation.** Elle se fait uniquement entre vos propres appareils, appairés par un code, directement sur votre réseau local, chiffrée. Aucun tiers ne reçoit vos notes.
 - **Les liens que vous ouvrez** s'ouvrent dans votre navigateur.

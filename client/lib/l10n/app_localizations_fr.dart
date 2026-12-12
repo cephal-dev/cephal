@@ -2,7 +2,6 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1210,11 +1209,16 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String semanticDownloadBody(String size, String host) {
-    return 'La recherche sémantique a besoin d\'un modèle de langue de $size Mo (bge-micro), téléchargé une seule fois depuis $host. Ensuite elle marche sans réseau, et aucun texte ne quitte ton appareil.';
+    return 'La recherche sémantique a besoin d\'un modèle de langue de $size Mo (granite-embedding, d\'IBM, qui lit le français et l\'anglais), téléchargé une seule fois depuis $host. Ensuite elle marche sans réseau, et aucun texte ne quitte ton appareil.';
   }
 
   @override
   String get semanticDownloadAction => 'Télécharger et activer';
+
+  @override
+  String semanticModelChanged(String size) {
+    return 'La recherche par le sens a un nouveau modèle, qui comprend le français comme l\'anglais. L\'ancien et son index ont été supprimés. Réactive-la pour télécharger le nouveau modèle ($size Mo).';
+  }
 
   @override
   String semanticDownloading(int percent) {

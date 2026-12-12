@@ -17,8 +17,9 @@ class SemanticMatchTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool dense;
 
-  /// The similarity as a percent. Cosines of bge-micro sit between about 0.5
-  /// (unrelated) and 1, so the figure is the cosine itself, not stretched.
+  /// The similarity as a percent. Cosines of the model sit between about
+  /// 0.5 (unrelated) and 1, so the figure is the cosine itself, not
+  /// stretched.
   static int percent(double similarity) =>
       (similarity.clamp(0.0, 1.0) * 100).round();
 

@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 /// Reads a `.safetensors` file (FR-7.8): an 8-byte little-endian header
 /// length, a JSON header naming each tensor (dtype, shape, byte range), then
-/// the raw data. Only `F32` and `F16` tensors are read, as `float32`.
+/// the raw data. Only `F32`, `F16` and `BF16` tensors are read, as `float32`.
 class SafeTensors {
   SafeTensors._(this._bytes, this._dataStart, this._entries);
 
@@ -79,6 +79,15 @@ class SafeTensors {
         if (data.lengthInBytes != count * 2) _sizeError(name);
         for (var i = 0; i < count; i++) {
           out[i] = halfToFloat(data.getUint16(i * 2, Endian.little));
+        }
+      case 'BF16':
+        // The top half of a float32: shifted back, exact.
+        if (data.lengthInBytes != count * 2) _sizeError(name);
+        final bits = Uint32List(1);
+        final asFloat = Float32List.view(bits.buffer);
+        for (var i = 0; i < count; i++) {
+          bits[0] = data.getUint16(i * 2, Endian.little) << 16;
+          out[i] = asFloat[0];
         }
       default:
         throw FormatException('safetensors: $name is ${e.dtype}');

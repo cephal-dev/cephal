@@ -1,8 +1,10 @@
+import 'package:Cephal/semantic/piece_tokenizer.dart';
+
 /// The BERT "uncased" tokenizer of bge-micro (FR-7.8): text is cleaned,
 /// lowercased, stripped of accents and split on spaces and punctuation, then
 /// each word is cut into the longest pieces found in the vocabulary
 /// (`play`, `##ing`).
-class WordPiece {
+class WordPiece implements PieceTokenizer {
   WordPiece(List<String> vocab)
     : _ids = {for (var i = 0; i < vocab.length; i++) vocab[i]: i} {
     cls = _ids['[CLS]'] ?? (throw const FormatException('vocab: no [CLS]'));
@@ -28,6 +30,7 @@ class WordPiece {
 
   /// The ids of [text], between `[CLS]` and `[SEP]`, at most [maxLength] in
   /// all (the end of a long text is left out).
+  @override
   List<int> encode(String text, {int maxLength = 256}) {
     final out = <int>[cls];
     for (final word in basicTokens(text)) {
