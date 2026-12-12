@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Cephal** is a local-first, block-based personal knowledge management (PKM) app (similar to Notion/Obsidian) for a single personal user. The Flutter client stores all data locally in SQLite. A Go backend skeleton exists in `server/` but is not integrated.
 
-Product requirements live in `FUNCTIONNAL_SPECIFICATION.md` (numbered FR-x.y). Implementation status and remaining work live in `TODO.md`. Keep both up to date when a feature lands.
+Product requirements live in `FUNCTIONNAL_SPECIFICATION.md` (numbered FR-x.y). Implementation status and remaining work live in `TODO.md`. Keep both up to date when a feature lands. What the owner tried and approved on real devices is listed in `docs/DEVICE_TESTS.md`: add a line there when they report a check.
 
 ## Commands
 
