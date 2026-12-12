@@ -245,13 +245,13 @@ file of each package is the reference; this table only summarizes it.
 
 ## Machine-learning models
 
-The models are not in the repository: the app downloads each one (from
-Hugging Face at a pinned commit, or from a release of this repository for the
-semantic model) and checks its SHA-256, only when the user turns the feature on.
+The models are not in the repository: the app downloads each one from
+Hugging Face at a pinned commit and checks its SHA-256, only when the user turns
+the feature on.
 
 | Model | Used for | Source | License |
 |---|---|---|---|
-| granite-embedding-107m-multilingual, vocabulary cut to French and English (`model.safetensors`, `tokenizer.json`) | Semantic search (FR-7.8) | [ibm-granite/granite-embedding-107m-multilingual](https://huggingface.co/ibm-granite/granite-embedding-107m-multilingual), cut by `ia/embeddings/granite_fr_en.py` and downloaded from a release of this repository | Apache-2.0 |
+| granite-embedding-107m-multilingual, vocabulary cut to French and English (`model.safetensors`, `tokenizer.json`) | Semantic search (FR-7.8) | [ibm-granite/granite-embedding-107m-multilingual](https://huggingface.co/ibm-granite/granite-embedding-107m-multilingual), cut by `ia/embeddings/granite_fr_en.py`, downloaded from [simpet/granite-embedding-107m-fr-en](https://huggingface.co/simpet/granite-embedding-107m-fr-en) | Apache-2.0 |
 | Whisper base, `ggml-base-q5_1.bin` | Voice note transcription (FR-9.7) | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp), converted from [OpenAI Whisper](https://github.com/openai/whisper) | MIT |
 
 The Python prototypes of `ia/embeddings/` hold copies of two ONNX models for experiments,

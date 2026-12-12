@@ -39,12 +39,11 @@ class ModelStore {
   /// name: the old folder is then deleted ([retired]).
   static const modelName = 'granite-107m-fr-en-1';
 
-  /// A release of the Cephal repository holds the files (with their licence
-  /// and how they were made); the tag never moves, and the checksums pin
-  /// the bytes.
+  /// Pinned to one commit of the model's page (with its licence and how it
+  /// was made), so the files never change.
   static const _source =
-      'https://github.com/cephal-dev/cephal/releases/download/'
-      'model-$modelName';
+      'https://huggingface.co/simpet/granite-embedding-107m-fr-en/resolve/'
+      'c9ffe320deb5cab3868de630b562cc7bcaf8c095';
 
   static const files = [
     ModelFile(
@@ -64,7 +63,7 @@ class ModelStore {
   /// The size of the download, to tell the user before asking.
   static int get downloadBytes => files.fold(0, (sum, f) => sum + f.bytes);
 
-  static const host = 'github.com';
+  static const host = 'huggingface.co';
 
   String get directory => p.join(baseDir, 'models', name);
 

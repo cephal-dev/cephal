@@ -70,7 +70,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('semantic-switch')));
     await _settle(tester);
     expect(find.textContaining('65 MB'), findsOneWidget);
-    expect(find.textContaining('github.com'), findsOneWidget);
+    expect(find.textContaining('huggingface.co'), findsOneWidget);
 
     // Cancelled: nothing downloaded, still off.
     await tester.tap(find.text('Cancel'));
