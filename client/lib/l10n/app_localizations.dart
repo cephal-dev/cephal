@@ -2625,12 +2625,6 @@ abstract class AppLocalizations {
   /// **'Not on this network'**
   String get syncOffNetwork;
 
-  /// No description provided for @syncLastError.
-  ///
-  /// In en, this message translates to:
-  /// **'Last error: {error}'**
-  String syncLastError(String error);
-
   /// No description provided for @syncForget.
   ///
   /// In en, this message translates to:
@@ -3266,6 +3260,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Up to the parent folder (home list: one finger, or two on the trackpad)'**
   String get shortcutParentFolder;
+
+  /// No description provided for @syncErrorUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Does not answer: open Cephal on that device, on the same Wi-Fi network'**
+  String get syncErrorUnreachable;
+
+  /// No description provided for @syncErrorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Did not answer in time: try again'**
+  String get syncErrorTimeout;
+
+  /// No description provided for @syncErrorUnpaired.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer knows this device: forget it, then pair them again'**
+  String get syncErrorUnpaired;
+
+  /// No description provided for @syncErrorInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection broke during sync: it will start again on its own'**
+  String get syncErrorInterrupted;
+
+  /// No description provided for @syncErrorOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed'**
+  String get syncErrorOther;
+
+  /// No description provided for @syncErrorDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'details'**
+  String get syncErrorDetail;
+
+  /// No description provided for @syncErrorClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get syncErrorClose;
+
+  /// No description provided for @syncErrorCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get syncErrorCopy;
 
   /// No description provided for @syncUpdateNeeded.
   ///

@@ -2,6 +2,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1630,11 +1631,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get syncOffNetwork => 'Absent de ce réseau';
 
   @override
-  String syncLastError(String error) {
-    return 'Dernière erreur : $error';
-  }
-
-  @override
   String get syncForget => 'Oublier cet appareil';
 
   @override
@@ -2001,6 +1997,33 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get shortcutParentFolder =>
       'Remonter au dossier parent (liste de l\'accueil : un doigt, ou deux sur le pavé tactile)';
+
+  @override
+  String get syncErrorUnreachable =>
+      'Ne répond pas : ouvre Cephal sur cet appareil, sur le même réseau Wi-Fi';
+
+  @override
+  String get syncErrorTimeout => 'N\'a pas répondu à temps : réessaie';
+
+  @override
+  String get syncErrorUnpaired =>
+      'Ne reconnaît plus cet appareil : oublie-le, puis appaire-les à nouveau';
+
+  @override
+  String get syncErrorInterrupted =>
+      'La connexion a été coupée pendant la synchro : elle reprendra d\'elle-même';
+
+  @override
+  String get syncErrorOther => 'La synchro a échoué';
+
+  @override
+  String get syncErrorDetail => 'détails';
+
+  @override
+  String get syncErrorClose => 'Fermer';
+
+  @override
+  String get syncErrorCopy => 'Copier';
 
   @override
   String get syncUpdateNeeded =>

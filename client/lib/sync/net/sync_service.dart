@@ -5,6 +5,7 @@ import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/secure_channel.dart';
+import 'package:Cephal/sync/net/sync_errors.dart';
 import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_session.dart';
 import 'package:Cephal/sync/net/wire.dart';
@@ -321,9 +322,11 @@ class SyncService extends ChangeNotifier {
     if (syncing.isNotEmpty) {
       return SyncStatus(SyncState.syncing, lastSync: last);
     }
+    // A device that did not answer is not a failure (#189).
     final failing = [
       for (final p in peers)
-        if (p.lastError != null) p.name,
+        if (p.lastError case final e? when SyncErrorKind.of(e).isFailure)
+          p.name,
     ];
     if (error != null || failing.isNotEmpty) {
       return SyncStatus(SyncState.error, lastSync: last, failing: failing);
@@ -490,6 +493,13 @@ class SyncService extends ChangeNotifier {
     if (e is ChannelException && e.message == _busy) return;
     debugPrint('sync with $id failed: $e');
     await SyncPeers(await database()).recordError(id, '$e');
+    // Found but not answering: its announcement is stale (it was closed, or
+    // restarted on another port). It is no longer shown on the network, and
+    // its next announcement starts a session again (#189).
+    if (SyncErrorKind.of('$e') == SyncErrorKind.unreachable &&
+        found.remove(id) != null) {
+      notifyListeners();
+    }
   }
 
   static const _busy = 'busy';
