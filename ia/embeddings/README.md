@@ -8,6 +8,7 @@ Les essais qui ont précédé la recherche sémantique. L'appli ne les utilise p
 | `all-MiniLM-L6-v2-onnx/` | MiniLM en ONNX, le candidat non retenu |
 | `embed.py` | compare les temps de chargement et de calcul des deux modèles (sentence-transformers) |
 | `run_onnx.py` | petite recherche par similarité avec MiniLM en ONNX |
+| `multilingual_bench.py` | compare des petits modèles multilingues sur des jeux publics en français et en anglais (qualité, temps par bloc) ; résultats dans `docs/benchmarks/multilingual-models.md`. Lancé dans un venv à part (sentence-transformers, model2vec, torch CPU) |
 | `requirements.txt` | l'environnement Python figé de ces deux scripts |
 
 ```bash
