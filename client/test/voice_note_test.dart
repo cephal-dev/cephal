@@ -12,6 +12,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/semantic/model_store.dart';
+import 'package:Cephal/services/app_lock_service.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
@@ -49,6 +50,14 @@ Future<void> _writeWav(String path, double seconds) async {
   final writer = await WavWriter.open(path);
   await writer.add(_tone(seconds));
   await writer.close();
+}
+
+class _NoBiometrics implements Biometrics {
+  @override
+  Future<bool> available() async => false;
+
+  @override
+  Future<bool> authenticate(String reason) async => false;
 }
 
 class _FakeRecorder implements VoiceRecorder {
@@ -192,11 +201,10 @@ Widget _app(void Function(String?) onDone) => MaterialApp(
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(
     body: Builder(
-      builder:
-          (context) => TextButton(
-            onPressed: () async => onDone(await VoiceNoteSheet.record(context)),
-            child: const Text('record'),
-          ),
+      builder: (context) => TextButton(
+        onPressed: () async => onDone(await VoiceNoteSheet.record(context)),
+        child: const Text('record'),
+      ),
     ),
   ),
 );
@@ -538,6 +546,43 @@ void main() {
       );
     });
 
+    testWidgets('the app does not lock while a voice note is recorded', (
+      tester,
+    ) async {
+      VoiceRecorder.create = _FakeRecorder.new;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      final lock = AppLockService(
+        store: MemoryLockStore(),
+        biometrics: _NoBiometrics(),
+        iterations: 10,
+      );
+      await tester.runAsync(() => lock.setCode('2468'));
+      AppLockService.current = lock;
+      addTearDown(() => AppLockService.current = null);
+      await tester.pumpWidget(_app((_) {}));
+
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      expect(lock.keptUnlocked, isTrue);
+      lock.onBackground();
+      expect(lock.locked, isFalse);
+      lock.onForeground();
+
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await _untilClosed(tester);
+      expect(lock.keptUnlocked, isFalse);
+
+      // Cancel lets it go too.
+      await tester.pumpWidget(_app((_) {}));
+      await tester.tap(find.text('record'));
+      await _settle(tester);
+      expect(lock.keptUnlocked, isTrue);
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+      expect(lock.keptUnlocked, isFalse);
+      expect(lock.locked, isFalse);
+    });
+
     testWidgets('a failed stop says so, and Close closes (#136)', (
       tester,
     ) async {
@@ -605,19 +650,16 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
-              builder:
-                  (context) => TextButton(
-                    onPressed:
-                        () async =>
-                            done = await VoiceNoteSheet.recordInto(context, (
-                              wav,
-                              paragraphs,
-                            ) async {
-                              expect(File(wav).existsSync(), isTrue);
-                              got = paragraphs;
-                            }),
-                    child: const Text('record'),
-                  ),
+              builder: (context) => TextButton(
+                onPressed: () async => done = await VoiceNoteSheet.recordInto(
+                  context,
+                  (wav, paragraphs) async {
+                    expect(File(wav).existsSync(), isTrue);
+                    got = paragraphs;
+                  },
+                ),
+                child: const Text('record'),
+              ),
             ),
           ),
         ),
@@ -782,11 +824,10 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
-              builder:
-                  (context) => TextButton(
-                    onPressed: () => VoiceNoteSheet.record(context),
-                    child: const Text('record'),
-                  ),
+              builder: (context) => TextButton(
+                onPressed: () => VoiceNoteSheet.record(context),
+                child: const Text('record'),
+              ),
             ),
           ),
         ),
