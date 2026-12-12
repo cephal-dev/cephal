@@ -4,8 +4,10 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/device_name.dart';
 import 'package:Cephal/sync/net/discovery.dart';
+import 'package:Cephal/sync/net/sync_errors.dart';
 import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
@@ -243,16 +245,7 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
                             : l10n.syncOffNetwork,
                       ),
                       if (peer.lastError case final error?)
-                        Text(
-                          // Another protocol: one of the two is an older
-                          // version of Cephal.
-                          error.contains('protocol ')
-                              ? l10n.syncUpdateNeeded
-                              : l10n.syncLastError(error),
-                          style: TextStyle(color: theme.colorScheme.error),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        SyncErrorLine(error: error, peerName: peer.name),
                     ],
                   ),
                   isThreeLine: true,
@@ -482,6 +475,98 @@ class _NameDialogState extends State<_NameDialog> {
           child: Text(l10n.save),
         ),
       ],
+    );
+  }
+}
+
+/// The last error with a paired device, as a sentence (#189): red when it
+/// is a failure, plain when the device only did not answer. A tap shows the
+/// error as it was caught, which can be copied.
+class SyncErrorLine extends StatelessWidget {
+  const SyncErrorLine({super.key, required this.error, required this.peerName});
+
+  final String error;
+  final String peerName;
+
+  static String describe(SyncErrorKind kind, AppLocalizations l10n) =>
+      switch (kind) {
+        SyncErrorKind.unreachable => l10n.syncErrorUnreachable,
+        SyncErrorKind.timeout => l10n.syncErrorTimeout,
+        SyncErrorKind.unpaired => l10n.syncErrorUnpaired,
+        SyncErrorKind.otherVersion => l10n.syncUpdateNeeded,
+        SyncErrorKind.interrupted => l10n.syncErrorInterrupted,
+        SyncErrorKind.other => l10n.syncErrorOther,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final kind = SyncErrorKind.of(error);
+    return InkWell(
+      key: const ValueKey('sync-error'),
+      onTap: () => _showDetail(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: describe(kind, l10n)),
+              TextSpan(
+                text: ' · ${l10n.syncErrorDetail}',
+                style: const TextStyle(decoration: TextDecoration.underline),
+              ),
+            ],
+          ),
+          style: TextStyle(
+            color:
+                kind.isFailure
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showDetail(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return showDialog<void>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: Text(peerName),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(describe(SyncErrorKind.of(error), l10n)),
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    error,
+                    key: const ValueKey('sync-error-text'),
+                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: error));
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: Text(l10n.syncErrorCopy),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(l10n.syncErrorClose),
+              ),
+            ],
+          ),
     );
   }
 }

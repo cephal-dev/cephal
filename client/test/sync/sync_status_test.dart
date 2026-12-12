@@ -9,6 +9,7 @@ import 'package:Cephal/l10n/app_localizations_en.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/device_name.dart';
 import 'package:Cephal/sync/net/discovery.dart';
+import 'package:Cephal/sync/net/sync_errors.dart';
 import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,6 +74,65 @@ void main() {
     s.error = 'no network';
     expect(s.status.state, SyncState.error);
     expect(s.status.failing, isEmpty);
+  });
+
+  test('an error is read as a kind, and an unreachable device is no failure '
+      '(#189)', () {
+    expect(
+      SyncErrorKind.of(
+        'ChannelException: cannot reach the device: SocketException: '
+        'Connection refused (OS Error: Connection refused, errno = 61)',
+      ),
+      SyncErrorKind.unreachable,
+    );
+    expect(SyncErrorKind.of('ChannelException: no address'),
+        SyncErrorKind.unreachable);
+    expect(SyncErrorKind.of('ChannelException: timeout'), SyncErrorKind.timeout);
+    expect(SyncErrorKind.of('ChannelException: unknown device'),
+        SyncErrorKind.unpaired);
+    expect(SyncErrorKind.of('ChannelException: protocol version 3'),
+        SyncErrorKind.otherVersion);
+    expect(SyncErrorKind.of('ChannelException: connection closed'),
+        SyncErrorKind.interrupted);
+    expect(SyncErrorKind.of('Bad state: something'), SyncErrorKind.other);
+
+    final s = service()
+      ..peers = [
+        peer(
+          'phone',
+          name: 'Phone',
+          lastError: 'ChannelException: cannot reach the device: x',
+          lastSync: now,
+        ),
+      ];
+    expect(s.status.state, SyncState.idle);
+  });
+
+  testWidgets('an error reads as a sentence, its detail one tap away (#189)', (
+    tester,
+  ) async {
+    const raw =
+        'ChannelException: cannot reach the device: SocketException: '
+        'Connection refused (OS Error: Connection refused, errno = 61), '
+        'address = 192.168.1.20, port = 53120';
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale('fr'),
+        home: Scaffold(body: SyncErrorLine(error: raw, peerName: 'PC')),
+      ),
+    );
+    expect(find.textContaining('Ne répond pas'), findsOneWidget);
+    expect(find.textContaining('ChannelException'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('sync-error')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sync-error-text')), findsOneWidget);
+    expect(find.text(raw), findsOneWidget);
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+    expect(find.text(raw), findsNothing);
   });
 
   test('the last sync reads as a time ago', () async {

@@ -5,6 +5,7 @@ import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/discovery.dart';
+import 'package:Cephal/sync/net/sync_errors.dart';
 import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -170,6 +171,28 @@ void main() {
       () async => (await SyncPeers(a.db).all()).single.lastError != null,
     );
     expect(await b.text('n-1'), 'one');
+  });
+
+  test('a device found but not answering is taken off the network (#189)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    final id = sb.identity!.id;
+    // Its announcement outlived it: the port it gave no longer answers.
+    final dead = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = dead.port;
+    await dead.close();
+    sa.found[id] = FoundDevice(
+      id: id,
+      platform: 'ios',
+      addresses: [InternetAddress.loopbackIPv4.address],
+      port: port,
+    );
+    await sa.syncWith(id);
+    final error = (await SyncPeers(a.db).all()).single.lastError!;
+    expect(SyncErrorKind.of(error), SyncErrorKind.unreachable);
+    expect(sa.found.containsKey(id), isFalse);
+    // Not a failure for the home screen.
+    expect(sa.status.state, isNot(SyncState.error));
   });
 
   test('after a restart, the paired devices sync again', () async {
