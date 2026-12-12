@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/semantic/model_store.dart';
+import 'package:Cephal/services/app_lock_service.dart';
+import 'package:Cephal/services/screen_awake.dart';
 import 'package:Cephal/voice/transcriber.dart';
 import 'package:Cephal/voice/transcript.dart';
 import 'package:Cephal/voice/voice_note_service.dart';
@@ -79,6 +81,11 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
   String? _error;
   bool _stopping = false;
 
+  /// While recording, the app does not lock (FR-11.11) and the screen stays
+  /// on: [_hold] and [_release].
+  bool _held = false;
+  VoidCallback? _keepUnlocked;
+
   /// Why the transcription failed, shown with Retry and "Keep the audio only".
   String? _failure;
 
@@ -94,6 +101,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
 
   @override
   void dispose() {
+    _release();
     _tick?.cancel();
     _levels?.cancel();
     _recorder.dispose();
@@ -114,6 +122,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
           'voice-${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.wav',
         );
     try {
+      _hold();
       final levels = await _recorder.start(path);
       if (!mounted) return;
       _levels = levels.listen((level) {
@@ -129,9 +138,25 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       });
       setState(() => _step = _Step.recording);
     } catch (e) {
+      _release();
       debugPrint('Recording failed: $e');
       if (mounted) setState(() => _error = l10n.voiceRecordingFailed);
     }
+  }
+
+  void _hold() {
+    if (_held) return;
+    _held = true;
+    _keepUnlocked = AppLockService.current?.keepUnlocked();
+    ScreenAwake.set(true);
+  }
+
+  void _release() {
+    if (!_held) return;
+    _held = false;
+    _keepUnlocked?.call();
+    _keepUnlocked = null;
+    ScreenAwake.set(false);
   }
 
   Future<void> _cancel() async {
@@ -144,6 +169,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
         debugPrint('Cancelling the recording failed: $e');
       }
     }
+    _release();
     await _deleteRecording();
     if (mounted) Navigator.pop(context);
   }
@@ -164,6 +190,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
     try {
       await _recorder.stop();
     } catch (e) {
+      _release();
       // Say so rather than stay on the recorder (#136); Close deletes the
       // file.
       debugPrint('Stopping the recording failed: $e');
@@ -176,6 +203,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       }
       return;
     }
+    _release();
     await _levels?.cancel();
     if (!mounted) return;
     final transcriber = Transcriber.current;

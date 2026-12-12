@@ -135,6 +135,8 @@ class AppLockService with ChangeNotifier {
   bool _locked = false;
   bool _biometricsAvailable = false;
   DateTime? _backgroundSince;
+  bool _inBackground = false;
+  int _holds = 0;
 
   /// Called after the data was replaced from the lock screen (a backup
   /// restored because the code was forgotten): the home screen reloads.
@@ -271,6 +273,27 @@ class AppLockService with ChangeNotifier {
   }
 
   /// Locks now (when the lock is on).
+  /// Whether something keeps the app from locking now.
+  bool get keptUnlocked => _holds > 0;
+
+  /// Keeps the app from locking until the returned callback is called: a
+  /// voice note being recorded (FR-9.7) goes on while the screen is off or
+  /// the user looks at another app. Once the last hold is released while the
+  /// app is in the background, the delay starts from then.
+  VoidCallback keepUnlocked() {
+    _holds++;
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      _holds--;
+      if (_holds == 0 && _inBackground) {
+        _backgroundSince = null;
+        onBackground();
+      }
+    };
+  }
+
   void lock() {
     if (!enabled || _locked) return;
     _locked = true;
@@ -279,13 +302,15 @@ class AppLockService with ChangeNotifier {
 
   /// The app went to the background.
   void onBackground() {
-    if (!enabled) return;
+    _inBackground = true;
+    if (!enabled || keptUnlocked) return;
     _backgroundSince ??= _clock();
     if (delay == LockDelay.immediately) lock();
   }
 
   /// The app came back: it locks if it stayed away at least [delay].
   void onForeground() {
+    _inBackground = false;
     final since = _backgroundSince;
     _backgroundSince = null;
     if (!enabled || since == null) return;
@@ -425,9 +450,8 @@ class _LockData {
     delay: LockDelay.values.asNameMap()[json['delay']] ?? LockDelay.immediately,
     biometrics: json['biometrics'] as bool? ?? false,
     failures: json['failures'] as int? ?? 0,
-    waitUntil:
-        json['waitUntil'] == null
-            ? null
-            : DateTime.fromMillisecondsSinceEpoch(json['waitUntil'] as int),
+    waitUntil: json['waitUntil'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(json['waitUntil'] as int),
   );
 }

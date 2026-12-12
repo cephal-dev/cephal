@@ -12,8 +12,10 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/semantic/model_store.dart';
+import 'package:Cephal/services/app_lock_service.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
+import 'package:Cephal/services/screen_awake.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/utils/file_kinds.dart';
@@ -49,6 +51,14 @@ Future<void> _writeWav(String path, double seconds) async {
   final writer = await WavWriter.open(path);
   await writer.add(_tone(seconds));
   await writer.close();
+}
+
+class _NoBiometrics implements Biometrics {
+  @override
+  Future<bool> available() async => false;
+
+  @override
+  Future<bool> authenticate(String reason) async => false;
 }
 
 class _FakeRecorder implements VoiceRecorder {
@@ -537,6 +547,52 @@ void main() {
         [BlockType.heading1, BlockType.audio, BlockType.paragraph],
       );
     });
+
+    testWidgets(
+      'the app does not lock and the screen stays on while recording',
+      (tester) async {
+        VoiceRecorder.create = _FakeRecorder.new;
+        Transcriber.current = _FakeTranscriber(ready: true);
+        final lock = AppLockService(
+          store: MemoryLockStore(),
+          biometrics: _NoBiometrics(),
+          iterations: 10,
+        );
+        await tester.runAsync(() => lock.setCode('2468'));
+        AppLockService.current = lock;
+        final screen = <bool>[];
+        ScreenAwake.set = (on) async => screen.add(on);
+        addTearDown(() {
+          AppLockService.current = null;
+          ScreenAwake.set = (_) async {};
+        });
+        await tester.pumpWidget(_app((_) {}));
+
+        await tester.tap(find.text('record'));
+        await _settle(tester);
+        expect(lock.keptUnlocked, isTrue);
+        expect(screen, [true]);
+        lock.onBackground();
+        expect(lock.locked, isFalse);
+        lock.onForeground();
+
+        await tester.tap(find.byKey(const ValueKey('voice-stop')));
+        await _untilClosed(tester);
+        expect(lock.keptUnlocked, isFalse);
+        expect(screen, [true, false]);
+
+        // Cancel lets it go too.
+        await tester.pumpWidget(_app((_) {}));
+        await tester.tap(find.text('record'));
+        await _settle(tester);
+        expect(lock.keptUnlocked, isTrue);
+        await tester.tap(find.text('Cancel'));
+        await _settle(tester);
+        expect(lock.keptUnlocked, isFalse);
+        expect(lock.locked, isFalse);
+        expect(screen, [true, false, true, false]);
+      },
+    );
 
     testWidgets('a failed stop says so, and Close closes (#136)', (
       tester,

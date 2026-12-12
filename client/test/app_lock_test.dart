@@ -145,6 +145,42 @@ void main() {
       expect(lock.locked, isTrue);
     });
 
+    test('a recording keeps the app unlocked until it ends (FR-9.7)', () async {
+      final lock = service();
+      await lock.setCode('2468');
+
+      // Immediately: no lock while held, a lock once released away.
+      final release = lock.keepUnlocked();
+      expect(lock.keptUnlocked, isTrue);
+      lock.onBackground();
+      now = now.add(const Duration(minutes: 10));
+      lock.onForeground();
+      expect(lock.locked, isFalse);
+      lock.onBackground();
+      expect(lock.locked, isFalse);
+      release();
+      expect(lock.keptUnlocked, isFalse);
+      expect(lock.locked, isTrue);
+      lock.onForeground();
+      await lock.unlock('2468');
+
+      // With a delay, it counts from the end of the recording.
+      await lock.setDelay(LockDelay.oneMinute);
+      final again = lock.keepUnlocked();
+      lock.onBackground();
+      now = now.add(const Duration(minutes: 5));
+      again();
+      again(); // A second call changes nothing.
+      now = now.add(const Duration(seconds: 59));
+      lock.onForeground();
+      expect(lock.locked, isFalse);
+
+      // Released in the foreground: nothing locks.
+      final third = lock.keepUnlocked();
+      third();
+      expect(lock.locked, isFalse);
+    });
+
     test('biometrics unlock only when turned on and available', () async {
       final lock = service();
       await lock.load();
