@@ -407,30 +407,47 @@ const _checkboxSize = 24.0;
 const _checkboxSquare = 18.0;
 
 /// An image or a PDF cannot be selected like text, so it gets a cross to be
-/// removed from the note.
+/// removed from the note, and a button that puts its text in the note.
 Widget _withRemoveButton(
   EditorBlock editorBlock,
   Widget media,
   BuildContext context,
 ) {
-  if (editorBlock.onRemove == null) return media;
+  final insertText = editorBlock.onInsertText;
+  if (editorBlock.onRemove == null && insertText == null) return media;
+  final l10n = AppLocalizations.of(context);
+  final style = IconButton.styleFrom(
+    backgroundColor: Colors.black45,
+    foregroundColor: Colors.white,
+  );
   return Stack(
     children: [
       media,
-      Positioned(
-        top: 2,
-        right: 2,
-        child: IconButton(
-          icon: const Icon(Icons.close, size: 16),
-          tooltip: AppLocalizations.of(context).remove,
-          visualDensity: VisualDensity.compact,
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.black45,
-            foregroundColor: Colors.white,
+      if (insertText != null)
+        Positioned(
+          top: 2,
+          right: editorBlock.onRemove == null ? 2 : 40,
+          child: IconButton(
+            key: const ValueKey('media-insert-text'),
+            icon: const Icon(Icons.notes, size: 16),
+            tooltip: l10n.mediaInsertText,
+            visualDensity: VisualDensity.compact,
+            style: style,
+            onPressed: () => insertText(editorBlock),
           ),
-          onPressed: () => editorBlock.onRemove!(editorBlock),
         ),
-      ),
+      if (editorBlock.onRemove != null)
+        Positioned(
+          top: 2,
+          right: 2,
+          child: IconButton(
+            icon: const Icon(Icons.close, size: 16),
+            tooltip: l10n.remove,
+            visualDensity: VisualDensity.compact,
+            style: style,
+            onPressed: () => editorBlock.onRemove!(editorBlock),
+          ),
+        ),
     ],
   );
 }

@@ -215,6 +215,36 @@ void main() {
     expect(await index.counts(), (blocks: 4, notes: 2));
   });
 
+  test('an image or a PDF is found by its extracted text, shown by its '
+      'name (#191)', () async {
+    await block(
+      'pdf',
+      'stars',
+      'attachments/1/catalogue.pdf',
+      type: 'document',
+    );
+    await index.update();
+    // No text yet: nothing to read, not even the file name.
+    expect(
+      (await db.query('block_embedding', where: "block_id = 'pdf'")),
+      isEmpty,
+    );
+    _clock += 1000000;
+    await db.insert('block_property', {
+      'id': 'x-pdf',
+      'block_id': 'pdf',
+      'key': 'extracted_text',
+      'value': 'Sourdough flour catalogue of mills',
+      'created_at': 1,
+      'updated_at': DateTime.now().millisecondsSinceEpoch + _clock,
+    });
+    await index.update();
+    final found = await index.search('sourdough mills', minSimilarity: 0.1);
+    final match = found.firstWhere((m) => m.blockId == 'pdf');
+    expect(match.noteId, 'stars');
+    expect(match.blockText, 'catalogue.pdf');
+  });
+
   test('related notes rank by the whole note', () async {
     await note('cook2', 'Pizza', ['Pizza dough in a hot oven with flour']);
     await index.update();

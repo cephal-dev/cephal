@@ -906,6 +906,14 @@ class RichTextEditorState extends State<RichTextEditor> {
       onSlashSearchStarted: _onSlashSearchStarted,
       onSlashSearchEnded: _onSlashSearchEnded,
       onRemove: _removeBlock,
+      onInsertText:
+          const {
+                BlockType.image,
+                BlockType.document,
+                BlockType.file,
+              }.contains(node.type)
+              ? insertTextOf
+              : null,
       onMarkdownPaste: _pasteMarkdown,
       onRefSearchStarted: _onRefSearchStarted,
       onRefSearchEnded: _onRefSearchEnded,
@@ -1463,9 +1471,59 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (anchor == null) return;
     final audio = await _insertFile(anchor, wavPath, BlockType.audio);
     if (audio == null || !mounted || paragraphs.isEmpty) return;
-    final index = editorBlocks.indexOf(audio);
+    _insertParagraphsAfter(audio, paragraphs);
+  }
+
+  /// Puts the text of the image, PDF or text file [media] in the note, as
+  /// paragraphs after it: to read it, copy it or correct it. Asks first when
+  /// it makes many paragraphs. One undo step.
+  Future<void> insertTextOf(EditorBlock media) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final text = await MediaIndexer.textToInsert(
+      media.node.id,
+      media.node.type,
+      media.node.blockContent.content ?? '',
+    );
+    final paragraphs =
+        text == null ? const <String>[] : MediaIndexer.paragraphsOf(text);
+    if (!mounted) return;
+    if (paragraphs.isEmpty) {
+      messenger?.showSnackBar(SnackBar(content: Text(l10n.mediaTextNone)));
+      return;
+    }
+    if (paragraphs.length > manyParagraphs) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder:
+            (context) => AlertDialog(
+              content: Text(l10n.mediaInsertTextMany(paragraphs.length)),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(l10n.cancel),
+                ),
+                FilledButton(
+                  key: const ValueKey('media-insert-text-confirm'),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(l10n.mediaInsertText),
+                ),
+              ],
+            ),
+      );
+      if (go != true || !mounted) return;
+    }
+    _insertParagraphsAfter(media, paragraphs);
+  }
+
+  /// Beyond this many paragraphs, [insertTextOf] asks first.
+  static const manyParagraphs = 100;
+
+  /// [paragraphs] as new paragraph blocks right after [anchor], at its level.
+  void _insertParagraphsAfter(EditorBlock anchor, List<String> paragraphs) {
+    final index = editorBlocks.indexOf(anchor);
     if (index == -1) return;
-    final parent = _parentOf(audio);
+    final parent = _parentOf(anchor);
     final fresh = [
       for (final text in paragraphs)
         () {

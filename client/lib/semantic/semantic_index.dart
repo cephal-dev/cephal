@@ -328,7 +328,19 @@ class SemanticIndex extends ChangeNotifier {
     return embedded;
   }
 
-  static String get _types => textTypes.map((t) => "'${t.name}'").join(', ');
+  /// Text blocks, and the media whose text was extracted (#191): a PDF or a
+  /// photo is found by the meaning of its text too.
+  static String get _types => [
+    ...textTypes,
+    ..._mediaTypes,
+  ].map((t) => "'${t.name}'").join(', ');
+
+  static const _mediaTypes = [
+    BlockType.image,
+    BlockType.document,
+    BlockType.file,
+  ];
+  static bool _isMedia(Object? type) => _mediaTypes.any((t) => t.name == type);
 
   /// Looks at every block, or only at the blocks of [notes] (and the
   /// blocks whose vector says they were in them).
@@ -394,14 +406,17 @@ class SemanticIndex extends ChangeNotifier {
     final rows = await db.rawQuery(
       '''
       WITH RECURSIVE $notesOf
-      SELECT b.id, bn.note_id AS note_id, c.content, e.hash,
-             e.note_id AS old_note
+      SELECT b.id, b.type, bn.note_id AS note_id, c.content,
+             x.value AS extracted, e.hash, e.note_id AS old_note
       FROM block_note bn
       CROSS JOIN block b ON b.id = bn.block_id
       JOIN block_content c ON c.block_id = b.id
+      LEFT JOIN block_property x
+        ON x.block_id = b.id AND x.key = 'extracted_text'
       LEFT JOIN block_embedding e ON e.block_id = b.id
       WHERE b.type IN ($_types)
         AND (e.block_id IS NULL OR c.updated_at > e.updated_at
+             OR x.updated_at > e.updated_at
              OR e.note_id <> bn.note_id)
         $inScope
     ''',
@@ -415,7 +430,11 @@ class SemanticIndex extends ChangeNotifier {
         final id = r['id'] as String;
         final note = r['note_id'] as String;
         final old = r['old_note'] as String?;
-        final text = prepare((r['content'] as String?) ?? '');
+        // A media block is read by its extracted text, not its file name.
+        final text = prepare(
+          ((_isMedia(r['type']) ? r['extracted'] : r['content']) as String?) ??
+              '',
+        );
         if (!worthEmbedding(text)) {
           if (old != null) {
             dirty.add(old);
@@ -634,8 +653,9 @@ class SemanticIndex extends ChangeNotifier {
     final marks = List.filled(shortlist.length, '?').join(',');
     final rows = await db.rawQuery('''
       SELECT e.block_id, e.note_id, e.scale, e.vector, c.content,
-             t.content AS title
+             t.content AS title, b.type
       FROM block_embedding e
+      JOIN block b ON b.id = e.block_id
       JOIN block_content c ON c.block_id = e.block_id
       JOIN block_content t ON t.block_id = e.note_id
       WHERE e.note_id IN ($marks)
@@ -654,7 +674,11 @@ class SemanticIndex extends ChangeNotifier {
         noteId: note,
         noteTitle: (r['title'] as String?) ?? '',
         blockId: r['block_id'] as String,
-        blockText: (r['content'] as String?) ?? '',
+        // A media block shows its file name.
+        blockText:
+            _isMedia(r['type'])
+                ? ((r['content'] as String?) ?? '').split('/').last
+                : (r['content'] as String?) ?? '',
         similarity: score,
       );
     }

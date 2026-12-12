@@ -4094,6 +4094,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 ticked task hidden} other{{count} ticked tasks hidden}}'**
   String todoHiddenCount(int count);
+
+  /// No description provided for @mediaInsertText.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert the text'**
+  String get mediaInsertText;
+
+  /// No description provided for @mediaTextNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No text found in this file'**
+  String get mediaTextNone;
+
+  /// No description provided for @mediaInsertTextMany.
+  ///
+  /// In en, this message translates to:
+  /// **'This text makes {count} paragraphs. Insert them all in the note?'**
+  String mediaInsertTextMany(int count);
 }
 
 class _AppLocalizationsDelegate

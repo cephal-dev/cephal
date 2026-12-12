@@ -507,7 +507,7 @@ Storage, sync and export:
 
 **FR-9.3** **OCR runs on-device**: ML Kit on mobile, Tesseract on desktop. The recognised text is stored with the image block and searchable. [~] *(wired and indexed; not yet tested on a device)*
 
-**FR-9.4** Text is extracted from PDFs and indexed for search. [x]
+**FR-9.4** Text is extracted from PDFs and indexed for search. [x] The text of an image, PDF or text file is found by meaning too, when it is in a note (FR-7.8), and "Insert the text" (a button on the card) puts it in the note as paragraphs after the file, to read, copy or correct it; it is read again from the file to keep its lines, and asks first beyond 100 paragraphs. The extracted text stays a property of the media block, not child blocks: a media block has no children (nesting design I4), a PDF may sit in a folder with no note, and a long PDF would make thousands of blocks.
 
 **FR-9.5** PDFs open in an in-app viewer. [x]
 

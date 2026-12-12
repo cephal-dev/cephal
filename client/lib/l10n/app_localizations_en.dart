@@ -2491,4 +2491,15 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get mediaInsertText => 'Insert the text';
+
+  @override
+  String get mediaTextNone => 'No text found in this file';
+
+  @override
+  String mediaInsertTextMany(int count) {
+    return 'This text makes $count paragraphs. Insert them all in the note?';
+  }
 }
