@@ -154,6 +154,8 @@ class _FakeTranscriber implements Transcriber {
 
 class _FakePlayback implements AudioPlayback {
   final played = <String>[];
+  final from = <Duration?>[];
+  final seeks = <Duration>[];
   final _position = StreamController<Duration>.broadcast();
   final _playing = StreamController<bool>.broadcast();
 
@@ -166,6 +168,7 @@ class _FakePlayback implements AudioPlayback {
   @override
   Future<void> play(String path, {Duration? from}) async {
     played.add(path);
+    this.from.add(from);
     _playing.add(true);
   }
 
@@ -173,7 +176,9 @@ class _FakePlayback implements AudioPlayback {
   Future<void> pause() async => _playing.add(false);
 
   @override
-  Future<void> seek(Duration to) async {}
+  Future<void> seek(Duration to) async => seeks.add(to);
+
+  void at(Duration position) => _position.add(position);
 
   @override
   Future<void> dispose() async {}
@@ -905,12 +910,74 @@ void main() {
       ),
     );
     await _settle(tester);
-    expect(find.text('0:02'), findsOneWidget);
+    expect(find.text('0:00 / 0:02'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('audio-play')));
     await _settle(tester);
     expect(playback.played, [AttachmentStore.instance.resolve(reference)]);
     expect(find.byTooltip('Pause'), findsOneWidget);
+  });
+
+  testWidgets('the audio block is one line, and the wave chooses where to '
+      'play from', (tester) async {
+    final playback = _FakePlayback();
+    AudioPlayback.create = () => playback;
+    final reference = await tester.runAsync(() async {
+      final wav = '${dir.path}/memo.wav';
+      await _writeWav(wav, 4);
+      return AttachmentStore.instance.import(wav);
+    });
+    var removed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 400,
+              child: AudioCard(
+                reference: reference!,
+                onRemove: () => removed = true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    expect(tester.getSize(find.byType(AudioCard)).height, lessThan(56));
+
+    // A tap on the wave, paused: playing starts there.
+    final wave = tester.getRect(find.byKey(const ValueKey('audio-wave')));
+    await tester.tapAt(Offset(wave.left + wave.width / 2, wave.center.dy));
+    await tester.pump();
+    expect(find.text('0:02 / 0:04'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('audio-play')));
+    await _settle(tester);
+    expect(playback.from.single!.inMilliseconds, closeTo(2000, 50));
+
+    // A drag while playing goes where the finger is let go.
+    final finger = await tester.startGesture(
+      Offset(wave.left + wave.width / 4, wave.center.dy),
+    );
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy(Offset(wave.width / 20, 0));
+      await tester.pump();
+    }
+    expect(playback.seeks, isEmpty);
+    await finger.up();
+    await tester.pump();
+    expect(playback.seeks.single.inMilliseconds, closeTo(3000, 100));
+    expect(find.text('0:03 / 0:04'), findsOneWidget);
+
+    // The player's own position is shown as it plays.
+    playback.at(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('0:01 / 0:04'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('audio-remove')));
+    expect(removed, isTrue);
   });
 
   test('the speech model is pinned by its checksum', () {

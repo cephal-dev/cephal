@@ -27,9 +27,14 @@ class SystemAudioPlayback implements AudioPlayback {
   Stream<bool> get playing =>
       _player.onPlayerStateChanged.map((s) => s == PlayerState.playing);
 
+  /// The source is set, then the position, then it plays: the position
+  /// given to `play` is not kept by every platform.
   @override
-  Future<void> play(String path, {Duration? from}) =>
-      _player.play(DeviceFileSource(path), position: from);
+  Future<void> play(String path, {Duration? from}) async {
+    await _player.setSource(DeviceFileSource(path));
+    if (from != null && from > Duration.zero) await _player.seek(from);
+    await _player.resume();
+  }
 
   @override
   Future<void> pause() => _player.pause();

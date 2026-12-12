@@ -72,9 +72,8 @@ Widget _withFold(EditorBlock editorBlock, BuildContext context) {
                 ),
                 child: Text(
                   '+${editorBlock.hiddenCount}',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
             ),
@@ -162,13 +161,11 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
   }
 
   if (editorBlock.node.type == BlockType.audio) {
-    return _withRemoveButton(
-      editorBlock,
-      AudioCard(
-        key: ValueKey('audio-${editorBlock.node.id}'),
-        reference: editorBlock.node.blockContent.content ?? '',
-      ),
-      context,
+    final remove = editorBlock.onRemove;
+    return AudioCard(
+      key: ValueKey('audio-${editorBlock.node.id}'),
+      reference: editorBlock.node.blockContent.content ?? '',
+      onRemove: remove == null ? null : () => remove(editorBlock),
     );
   }
 
@@ -253,13 +250,12 @@ Widget _listItem(EditorBlock editorBlock, BuildContext context) {
 /// item's.
 Widget _todoItem(EditorBlock editorBlock, BuildContext context) {
   final style = textStyleOf(editorBlock, context);
-  final lineHeight =
-      (TextPainter(
-        text: TextSpan(text: 'X', style: style),
-        strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
-        textDirection: TextDirection.ltr,
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout()).height;
+  final lineHeight = (TextPainter(
+    text: TextSpan(text: 'X', style: style),
+    strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout()).height;
   final box = SizedBox(
     width: _checkboxSize,
     height: _checkboxSize,
@@ -336,21 +332,20 @@ Widget _todoListBar(EditorBlock editorBlock, BuildContext context) {
                   color: view.filters ? scheme.primary : scheme.outline,
                 ),
                 onSelected: info.onChanged,
-                itemBuilder:
-                    (_) => [
-                      CheckedPopupMenuItem(
-                        key: ValueKey('todo-hide-done-$id'),
-                        checked: view.hideDone,
-                        value: view.copyWith(hideDone: !view.hideDone),
-                        child: Text(l10n.todoHideDone(info.done)),
-                      ),
-                      CheckedPopupMenuItem(
-                        key: ValueKey('todo-done-last-$id'),
-                        checked: view.doneLast,
-                        value: view.copyWith(doneLast: !view.doneLast),
-                        child: Text(l10n.todoDoneLast),
-                      ),
-                    ],
+                itemBuilder: (_) => [
+                  CheckedPopupMenuItem(
+                    key: ValueKey('todo-hide-done-$id'),
+                    checked: view.hideDone,
+                    value: view.copyWith(hideDone: !view.hideDone),
+                    child: Text(l10n.todoHideDone(info.done)),
+                  ),
+                  CheckedPopupMenuItem(
+                    key: ValueKey('todo-done-last-$id'),
+                    checked: view.doneLast,
+                    value: view.copyWith(doneLast: !view.doneLast),
+                    child: Text(l10n.todoDoneLast),
+                  ),
+                ],
               ),
             ),
             if (view.hideDone && info.hidden > 0)
@@ -359,9 +354,8 @@ Widget _todoListBar(EditorBlock editorBlock, BuildContext context) {
                 child: Text(
                   l10n.todoHiddenCount(info.hidden),
                   key: ValueKey('todo-hidden-$id'),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: scheme.outline),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: scheme.outline),
                 ),
               ),
           ],
