@@ -919,6 +919,11 @@ class _Merge {
           'updated_at': now,
         });
       }
+      // The text of a file read on another device (#191): searchable here.
+      if (p.key == BlockPropertyDatabase.keyExtractedText &&
+          _attachmentTypeNames.contains(block['type'])) {
+        _reindex.add(p.blockId);
+      }
       if (block['type'] == 'note' || block['type'] == 'folder') {
         result.changed.add(p.blockId);
         // An alias names the note too.

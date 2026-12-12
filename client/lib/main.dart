@@ -16,6 +16,7 @@ import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:Cephal/services/local_notifications_backend.dart';
 import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
+import 'package:Cephal/services/media_indexer.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -92,6 +93,10 @@ Future<void> main() async {
   await reminders.load();
   TaskReminders.current = reminders;
   reminders.start();
+
+  // The text of images, PDFs and files that came by sync or never got it
+  // (#191).
+  MediaIndexer.start();
 
   final autoBackup = AutoBackupService.forApp();
   await autoBackup.load();

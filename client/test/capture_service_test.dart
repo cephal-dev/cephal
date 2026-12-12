@@ -6,6 +6,7 @@ import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/media_indexer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -338,6 +339,49 @@ void main() {
       expect(text, contains('zebra'));
       final results = await BlockContentDatabase.instance.searchBlocks('zebra');
       expect(results.map((r) => r.blockId), contains(id));
+    });
+
+    test('catching up indexes the media still waiting for their text, once '
+        '(#191)', () async {
+      Future<String> add(String name, String text) async => capture.addMedia(
+        (await _pdfWithText(name, text)).path,
+        BlockType.document,
+        index: false,
+      );
+      final waiting = await add('a.pdf', 'Quarterly zebra report');
+      final blank = await add('blank.pdf', '');
+      final gone = await add('gone.pdf', 'Missing giraffe');
+      await File(
+        AttachmentStore.instance.resolve((await _content(gone))!),
+      ).delete();
+
+      expect(await MediaIndexer.catchUp(pause: Duration.zero), 1);
+      final found = await BlockContentDatabase.instance.searchBlocks('zebra');
+      expect(found.map((r) => r.blockId), [waiting]);
+      Future<int> marked(String id) async => (await db.query(
+        'block_property',
+        where: 'block_id = ? AND key = ?',
+        whereArgs: [id, BlockPropertyDatabase.keyTextChecked],
+      )).length;
+      // No text in it: not tried again. No file here: tried when it comes.
+      expect(await marked(blank), 1);
+      expect(await marked(gone), 0);
+      expect(await MediaIndexer.catchUp(pause: Duration.zero), 0);
+    });
+
+    test('a file that arrives by sync is indexed (#191)', () async {
+      final pdf = await _pdfWithText('late.pdf', 'Arrived okapi');
+      final id = await capture.addMedia(
+        pdf.path,
+        BlockType.document,
+        index: false,
+      );
+      final reference = (await _content(id))!;
+      expect(await MediaIndexer.indexArrived(reference), 1);
+      final found = await BlockContentDatabase.instance.searchBlocks('okapi');
+      expect(found.map((r) => r.blockId), [id]);
+      // Its text is here now: nothing more to do.
+      expect(await MediaIndexer.indexArrived(reference), 0);
     });
 
     test('a result shows the file name, not the extracted text', () async {

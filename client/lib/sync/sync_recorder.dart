@@ -57,9 +57,14 @@ class SyncRecorder {
 
   final Database db;
 
-  /// Properties that are not synced: OCR and PDF text is recomputed by each
-  /// device (§2).
-  static const unsyncedKeys = {'extracted_text'};
+  /// Properties that are not synced: a device's note that a file has no
+  /// text (§2). The text of a file (`extracted_text`) is synced since #191.
+  static const unsyncedKeys = {'text_checked'};
+
+  /// The key of [sync_meta] set once the texts of files extracted before
+  /// they were synced (#191) are recorded.
+  static const _extractedTextKey = 'extracted_text_recorded';
+  bool _extractedTextRecorded = false;
 
   /// Rows handled per transaction.
   static const batchSize = 500;
@@ -205,6 +210,7 @@ class SyncRecorder {
   /// session exchanges whole states. Does nothing while sync is off.
   Future<void> afterRestore() => _serial(() async {
     if (!await enabled) return;
+    _extractedTextRecorded = false;
     final replica = const Uuid().v4();
     final hlc = await _clock(db);
     await db.transaction((txn) async {
@@ -241,6 +247,7 @@ class SyncRecorder {
 
   Future<int> _flush() async {
     if (!await enabled) return 0;
+    await db.transaction(_recordExtractedText);
     var stamped = 0;
     while (true) {
       final count = await db.transaction(_flushBlocks);
@@ -261,6 +268,7 @@ class SyncRecorder {
 
   /// [flush] inside [txn], all of it. Call it from [exclusive] only.
   Future<int> flushIn(Transaction txn) async {
+    await _recordExtractedText(txn);
     var stamped = 0;
     while (true) {
       final count = await _flushBlocks(txn);
@@ -285,6 +293,28 @@ class SyncRecorder {
   /// Forgets the cached clock, so the next use reads it from the database
   /// (after a transaction that changed it failed).
   void forgetClock() => _hlc = null;
+
+  /// Once: the texts of files a device extracted while they were not synced
+  /// (before #191) become changes to send, as if just written.
+  Future<void> _recordExtractedText(Transaction txn) async {
+    if (_extractedTextRecorded) return;
+    final done = await txn.query(
+      'sync_meta',
+      where: 'key = ?',
+      whereArgs: [_extractedTextKey],
+    );
+    if (done.isEmpty) {
+      await txn.rawInsert('''
+        INSERT OR IGNORE INTO sync_dirty_property (block_id, key, at)
+        SELECT p.block_id, p.key, p.updated_at FROM block_property p
+        WHERE p.key = 'extracted_text'
+          AND NOT EXISTS (SELECT 1 FROM property_clock c
+                          WHERE c.block_id = p.block_id AND c.key = p.key)
+      ''');
+      await txn.insert('sync_meta', {'key': _extractedTextKey, 'value': '1'});
+    }
+    _extractedTextRecorded = true;
+  }
 
   /// One batch of dirty blocks; -1 when there were none. Reads the batch
   /// in one query and writes it in one batch.
