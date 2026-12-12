@@ -97,8 +97,42 @@ double _lineHeight(EditorBlock editorBlock, BuildContext context) {
   )..layout()).height;
 }
 
-Widget _withReferenceCount(EditorBlock editorBlock, BuildContext context) {
+/// After a block that holds dictations (FR-9.7), a microphone that shows
+/// or hides their recordings.
+Widget _withRecordings(EditorBlock editorBlock, BuildContext context) {
   final body = _buildBody(editorBlock, context);
+  if (editorBlock.recordings == 0) return body;
+  final scheme = Theme.of(context).colorScheme;
+  final l10n = AppLocalizations.of(context);
+  final shown = editorBlock.recordingsShown;
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(child: body),
+      SizedBox(
+        height: _lineHeight(editorBlock, context),
+        child: IconButton(
+          key: ValueKey('recordings-${editorBlock.node.id}'),
+          tooltip: shown ? l10n.dictationHide : l10n.dictationShow,
+          onPressed: editorBlock.onToggleRecordings,
+          padding: EdgeInsets.zero,
+          style: const ButtonStyle(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          constraints: const BoxConstraints.tightFor(width: 28),
+          icon: Icon(
+            shown ? Icons.mic : Icons.mic_none,
+            size: 16,
+            color: shown ? scheme.primary : scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+Widget _withReferenceCount(EditorBlock editorBlock, BuildContext context) {
+  final body = _withRecordings(editorBlock, context);
   if (editorBlock.referenceCount == 0) return body;
 
   // FR-5.13: how many blocks reference this one, tap to see them.

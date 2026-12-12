@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
@@ -42,6 +43,7 @@ import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
+
 import 'dart:async';
 
 import 'package:Cephal/editor/note_panes.dart';
@@ -1284,17 +1286,168 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
-  /// Opens the recorder, then inserts the recording and its transcript below
-  /// the block that has, or last had, the caret (the editor's microphone
-  /// button, FR-9.7).
+  /// Dictation (the editor's microphone button, FR-9.7): opens the recorder,
+  /// then writes the transcript at the caret of the block that has, or last
+  /// had, it, and keeps the recording as an audio block nested under that
+  /// block, hidden (a voice recording that shows is `/` "Voice recording").
   Future<void> recordVoiceHere() async {
     if (editorBlocks.isEmpty) return;
     final at =
         editorBlocks[focusedBlockIndex.clamp(0, editorBlocks.length - 1)];
+    final caret = at.selection;
     await VoiceNoteSheet.recordInto(
       context,
-      (wav, paragraphs) => insertVoiceRecording(wav, paragraphs, after: at),
+      (wav, paragraphs) =>
+          insertDictation(wav, paragraphs, into: at, at: caret),
     );
+  }
+
+  /// The block types a dictation writes into and nests its recording under.
+  static const dictationHosts = {
+    BlockType.paragraph,
+    BlockType.heading1,
+    BlockType.heading2,
+    BlockType.heading3,
+    BlockType.listItem,
+    BlockType.numberedItem,
+    BlockType.quote,
+    BlockType.todoItem,
+    BlockType.todoDone,
+  };
+
+  /// Whether [block] is a dictation: an audio block nested under a text
+  /// block (FR-9.7).
+  bool _isDictation(EditorBlock block, Map<String, EditorBlock> byId) {
+    if (block.node.type != BlockType.audio) return false;
+    final parent = byId[_parentOf(block)];
+    return parent != null &&
+        !isTitleBlock(parent.node) &&
+        dictationHosts.contains(parent.node.type);
+  }
+
+  /// The blocks whose dictations are shown, until the note closes.
+  final Set<String> _recordingsShown = {};
+
+  void toggleRecordings(EditorBlock block) {
+    setState(() {
+      if (!_recordingsShown.remove(block.node.id)) {
+        _recordingsShown.add(block.node.id);
+      }
+    });
+  }
+
+  /// Writes [paragraphs], the transcript of the WAV at [wavPath], into
+  /// [into] at [at] (its end when the selection is not in it), and nests the
+  /// recording under it as an audio block, hidden (FR-9.7). Into the title,
+  /// or a block that holds no text, it goes into a new paragraph below.
+  Future<void> insertDictation(
+    String wavPath,
+    List<String> paragraphs, {
+    EditorBlock? into,
+    TextSelection? at,
+  }) async {
+    final start = into ?? _lastFocusedOrLast();
+    if (start == null) return;
+    var host = start;
+    var caretAt = at;
+    final String reference;
+    try {
+      reference = await AttachmentStore.instance.import(wavPath);
+    } catch (e) {
+      debugPrint('Adding $wavPath failed: $e');
+      return;
+    }
+    if (!mounted || !editorBlocks.contains(host)) return;
+    final spoken = paragraphs.map((p) => p.trim()).where((p) => p.isNotEmpty);
+    final words = spoken.join(' ');
+
+    setState(() {
+      var index = editorBlocks.indexOf(host);
+      if (isTitleBlock(host.node) || !dictationHosts.contains(host.node.type)) {
+        final id = IdFactory.generate();
+        final node = BlockNode(
+          id: id,
+          parentId: _newBlockParent(index),
+          type: BlockType.paragraph,
+          order: host.node.order + 1,
+          blockContent: BlockContentFactory.create(blockId: id, content: ''),
+          children: [],
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+        final end = isTitleBlock(host.node) ? index + 1 : _subtreeEnd(index);
+        widget.node.children!.insert(end, node);
+        editorBlocks.insert(end, _makeEditorBlock(node));
+        host = editorBlocks[end];
+        index = end;
+        caretAt = null;
+      }
+      final block = host;
+      if (words.isNotEmpty) {
+        final text = block.text;
+        final sel = caretAt;
+        final caret =
+            sel != null && sel.isValid
+                ? sel.baseOffset.clamp(0, text.length)
+                : text.length;
+        final end =
+            sel != null && sel.isValid
+                ? sel.extentOffset.clamp(0, text.length)
+                : caret;
+        final from = caret < end ? caret : end;
+        final to = caret < end ? end : caret;
+        final before = text.substring(0, from);
+        final after = text.substring(to);
+        final lead = before.isEmpty || before.endsWith(' ') ? '' : ' ';
+        var said = words;
+        // Inside a sentence, the capital the transcript starts with goes
+        // (not that of a word in capitals); before a full stop, its own.
+        final sentenceStart =
+            before.trim().isEmpty ||
+            RegExp(r'[.!?…:]\s*$').hasMatch(before.trimRight());
+        if (!sentenceStart &&
+            said.length > 1 &&
+            said[1] == said[1].toLowerCase()) {
+          said = said[0].toLowerCase() + said.substring(1);
+        }
+        if (RegExp(r'^\s*[.!?…]').hasMatch(after)) {
+          said = said.replaceFirst(RegExp(r'[.!?…]+$'), '');
+        }
+        final trail =
+            after.isEmpty || after.startsWith(RegExp(r'[\s.,;:!?)]'))
+                ? ''
+                : ' ';
+        final inserted = '$lead$said$trail';
+        block.controller.value = TextEditingValue(
+          text: '$before$inserted$after',
+          selection: TextSelection.collapsed(
+            offset: before.length + inserted.length - trail.length,
+          ),
+        );
+      }
+      final id = IdFactory.generate();
+      final audio = BlockNode(
+        id: id,
+        parentId: block.node.id,
+        type: BlockType.audio,
+        order: 0,
+        blockContent: BlockContentFactory.create(
+          blockId: id,
+          content: reference,
+        ),
+        children: [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      // The first of its children: the place does not show.
+      widget.node.children!.insert(index + 1, audio);
+      editorBlocks.insert(index + 1, _makeEditorBlock(audio));
+      _structureChanged();
+    });
+    host.focusNode.requestFocus();
+    _observeSoon();
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }
 
   /// Inserts a voice recording after [after] (the block in use, else the
@@ -2983,6 +3136,23 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// Works out what can fold, what is folded and what that hides.
   void _computeFolds() {
     final hidden = <String>{};
+    // Dictations (FR-9.7) are hidden unless their block shows them, and do
+    // not make it foldable.
+    final byId = {for (final b in editorBlocks) b.node.id: b};
+    final dictations = <String>{};
+    for (final b in editorBlocks) {
+      b.recordings = 0;
+    }
+    for (final b in editorBlocks) {
+      if (!_isDictation(b, byId)) continue;
+      final parent = byId[_parentOf(b)]!;
+      parent.recordings++;
+      if (!_recordingsShown.contains(parent.node.id)) dictations.add(b.node.id);
+    }
+    for (final b in editorBlocks) {
+      b.recordingsShown = _recordingsShown.contains(b.node.id);
+      b.onToggleRecordings = () => toggleRecordings(b);
+    }
     var hideUntil = -1;
     for (var i = 0; i < editorBlocks.length; i++) {
       final b = editorBlocks[i];
@@ -2992,15 +3162,26 @@ class RichTextEditorState extends State<RichTextEditor> {
         b.folded = false;
         continue;
       }
+      if (dictations.contains(b.node.id)) {
+        hidden.add(b.node.id);
+        b.foldable = false;
+        b.folded = false;
+        continue;
+      }
       final end = _foldEnd(i);
+      final folds = editorBlocks
+          .sublist(i + 1, end)
+          .any((c) => !dictations.contains(c.node.id));
       // A list of to-dos does not fold: its items do (FR-3.32).
-      b.foldable = end > i + 1 && !isTitleBlock(b.node) && !_isTodoList(b);
+      b.foldable = folds && !isTitleBlock(b.node) && !_isTodoList(b);
       b.folded = b.foldable && _folded.contains(b.node.id);
       b.hiddenCount =
           b.folded
               ? editorBlocks
                   .sublist(i + 1, end)
-                  .where((c) => !_isTodoList(c))
+                  .where(
+                    (c) => !_isTodoList(c) && !dictations.contains(c.node.id),
+                  )
                   .length
               : 0;
       b.onToggleFold = () => toggleFold(b);

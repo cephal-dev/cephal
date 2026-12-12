@@ -3417,6 +3417,24 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get voiceRetry;
 
+  /// No description provided for @dictationShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the recording'**
+  String get dictationShow;
+
+  /// No description provided for @dictationHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the recording'**
+  String get dictationHide;
+
+  /// No description provided for @dictate.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictate'**
+  String get dictate;
+
   /// No description provided for @audioPlay.
   ///
   /// In en, this message translates to:

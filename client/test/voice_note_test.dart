@@ -770,13 +770,10 @@ void main() {
       expect(find.byType(AudioCard), findsOneWidget);
     });
 
-    testWidgets('the microphone button records below the caret\'s block', (
-      tester,
+    Future<RichTextEditorState> openNote(
+      WidgetTester tester,
+      List<String> texts,
     ) async {
-      VoiceRecorder.create = _FakeRecorder.new;
-      Transcriber.current = _FakeTranscriber(ready: true);
-      BlockNode para(String text) =>
-          BlockNode.paragraphFromScratch(0)..blockContent.content = text;
       final note = BlockNode(
         id: 'n1',
         parentId: null,
@@ -784,10 +781,9 @@ void main() {
         order: 0,
         blockContent: BlockNode.NoteFromScratch(0).blockContent,
         children: [
-          BlockNode.heading1FromScratch(0)..blockContent.content = 'Meeting',
-          para('One'),
-          para('Two'),
-          para('Three'),
+          BlockNode.heading1FromScratch(0)..blockContent.content = texts.first,
+          for (final t in texts.skip(1))
+            BlockNode.paragraphFromScratch(0)..blockContent.content = t,
         ],
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
@@ -800,32 +796,168 @@ void main() {
         ),
       );
       await tester.pump();
-      final editor = tester.state<RichTextEditorState>(
-        find.byType(RichTextEditor),
-      );
-      // The caret was in "Two", then the button took the focus away.
-      editor.editorBlocks[2].focusNode.requestFocus();
-      await tester.pump();
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pump();
+      return tester.state<RichTextEditorState>(find.byType(RichTextEditor));
+    }
 
+    Future<void> dictate(
+      WidgetTester tester,
+      RichTextEditorState editor,
+    ) async {
       unawaited(editor.recordVoiceHere());
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('voice-stop')));
       await _untilClosed(tester);
+    }
+
+    testWidgets('the microphone button dictates at the caret, the recording '
+        'nested and hidden', (tester) async {
+      VoiceRecorder.create = _FakeRecorder.new;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      final editor = await openNote(tester, [
+        'Meeting',
+        'One',
+        'Two words',
+        'Three',
+      ]);
+      // The caret was after "Two", then the button took the focus away.
+      final two = editor.editorBlocks[2];
+      two.focusNode.requestFocus();
+      await tester.pump();
+      two.selection = const TextSelection.collapsed(offset: 3);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+
+      await dictate(tester, editor);
 
       expect(
         [for (final b in editor.editorBlocks) b.node.blockContent.content],
         [
           'Meeting',
           'One',
-          'Two',
+          'Two buy bread and milk #shopping. Call the plumber. words',
           predicate<String>((s) => s.startsWith(AttachmentStore.folderName)),
-          'Buy bread and milk #shopping.',
-          'Call the plumber.',
           'Three',
         ],
       );
+      final audio = editor.editorBlocks[3];
+      expect(audio.node.type, BlockType.audio);
+      expect(audio.node.parentId, two.node.id);
+      expect(
+        two.selection.baseOffset,
+        'Two Buy bread and milk #shopping. '
+                'Call the plumber.'
+            .length,
+      );
+
+      // Hidden; the microphone after the block shows it, and hides it again.
+      expect(find.byType(AudioCard), findsNothing);
+      final mic = find.byKey(ValueKey('recordings-${two.node.id}'));
+      expect(mic, findsOneWidget);
+      expect(find.byKey(ValueKey('fold-${two.node.id}')), findsNothing);
+      await tester.tap(mic);
+      await tester.pump();
+      expect(find.byType(AudioCard), findsOneWidget);
+      await tester.tap(mic);
+      await tester.pump();
+      expect(find.byType(AudioCard), findsNothing);
+
+      // A second dictation at the end of the same block.
+      two.selection = TextSelection.collapsed(offset: two.text.length);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await dictate(tester, editor);
+      expect(
+        two.text,
+        'Two buy bread and milk #shopping. Call the plumber. words '
+        'buy bread and milk #shopping. Call the plumber.',
+      );
+      expect(
+        editor.editorBlocks.where((b) => b.node.parentId == two.node.id),
+        hasLength(2),
+      );
+
+      // Before a full stop, after one: the transcript's own stop goes, its
+      // capital stays.
+      two.controller.text = 'Done. Then.';
+      two.selection = const TextSelection.collapsed(offset: 10);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await dictate(tester, editor);
+      expect(
+        two.text,
+        'Done. Then buy bread and milk #shopping. Call the plumber.',
+      );
+      two.selection = const TextSelection.collapsed(offset: 5);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await dictate(tester, editor);
+      expect(
+        two.text,
+        startsWith(
+          'Done. Buy bread and milk #shopping. Call '
+          'the plumber. Then buy',
+        ),
+      );
+      expect(find.byType(AudioCard), findsNothing);
+    });
+
+    testWidgets('a dictation from the title goes into a new paragraph', (
+      tester,
+    ) async {
+      VoiceRecorder.create = _FakeRecorder.new;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      final editor = await openNote(tester, ['Meeting', 'One']);
+      editor.editorBlocks[0].focusNode.requestFocus();
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+
+      await dictate(tester, editor);
+
+      expect(
+        [for (final b in editor.editorBlocks) b.node.type],
+        [
+          BlockType.heading1,
+          BlockType.paragraph,
+          BlockType.audio,
+          BlockType.paragraph,
+        ],
+      );
+      final para = editor.editorBlocks[1];
+      expect(para.text, 'Buy bread and milk #shopping. Call the plumber.');
+      expect(editor.editorBlocks[2].node.parentId, para.node.id);
+      expect(editor.editorBlocks[3].text, 'One');
+      expect(find.byType(AudioCard), findsNothing);
+    });
+
+    testWidgets('"Voice recording" of the / menu keeps the player shown', (
+      tester,
+    ) async {
+      VoiceRecorder.create = _FakeRecorder.new;
+      Transcriber.current = _FakeTranscriber(ready: true);
+      final editor = await openNote(tester, ['Meeting', 'One']);
+      final wav = await tester.runAsync(() async {
+        final path = '${dir.path}/memo.wav';
+        await _writeWav(path, 1);
+        return path;
+      });
+      await tester.runAsync(
+        () => editor.insertVoiceRecording(wav!, [
+          'Said.',
+        ], after: editor.editorBlocks[1]),
+      );
+      await _settle(tester);
+      expect(
+        [for (final b in editor.editorBlocks) b.node.type],
+        [
+          BlockType.heading1,
+          BlockType.paragraph,
+          BlockType.audio,
+          BlockType.paragraph,
+          BlockType.paragraph,
+        ],
+      );
+      expect(find.byType(AudioCard), findsOneWidget);
     });
 
     testWidgets('the download offer fits a narrow phone in French (#139)', (
