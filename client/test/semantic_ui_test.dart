@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:Cephal/components/related_notes_panel.dart';
 import 'package:Cephal/components/search_results.dart';
@@ -68,7 +69,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('semantic-switch')));
     await _settle(tester);
-    expect(find.textContaining('35 MB'), findsOneWidget);
+    expect(find.textContaining('65 MB'), findsOneWidget);
     expect(find.textContaining('huggingface.co'), findsOneWidget);
 
     // Cancelled: nothing downloaded, still off.
@@ -83,6 +84,71 @@ void main() {
     );
     await tester.runAsync(() => dir.delete(recursive: true));
   });
+
+  testWidgets(
+    'a new model removes the old one and its vectors, and says so (FR-7.8)',
+    (tester) async {
+      // Semantic search was on with bge-micro.
+      SharedPreferences.setMockInitialValues({SemanticIndex.prefsKey: true});
+      final dir = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('cephal_model'),
+      );
+      final old = File('${dir!.path}/models/bge-micro-v2/model.safetensors');
+      Future<void> addVector() async {
+        await db.insert('block', {
+          'id': 'p1',
+          'type': 'paragraph',
+          'order': 1.0,
+          'created_at': 0,
+          'updated_at': 0,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        await db.insert('block_embedding', {
+          'block_id': 'p1',
+          'note_id': 'n1',
+          'hash': 1,
+          'scale': 1.0,
+          'vector': Uint8List(384),
+          'updated_at': 0,
+        });
+      }
+
+      await tester.runAsync(() async {
+        await old.create(recursive: true);
+        await old.writeAsString('weights');
+        await addVector();
+      });
+      expect(
+        await tester.runAsync(() => db.query('block_embedding')),
+        hasLength(1),
+      );
+      final index = SemanticIndex()..store = ModelStore(dir.path);
+      await tester.runAsync(index.init);
+
+      expect(old.parent.existsSync(), isFalse);
+      expect(await tester.runAsync(() => db.query('block_embedding')), isEmpty);
+      expect(index.enabled, isFalse);
+      expect(index.modelChanged, isTrue);
+      final prefs = await tester.runAsync(SharedPreferences.getInstance);
+      expect(prefs!.getString(SemanticIndex.modelKey), SemanticIndex.version);
+
+      await tester.pumpWidget(_app(SemanticSettings(index: index)));
+      await _settle(tester);
+      expect(
+        find.byKey(const ValueKey('semantic-model-changed')),
+        findsOneWidget,
+      );
+
+      // The next start keeps the vectors of the same model.
+      await tester.runAsync(addVector);
+      final again = SemanticIndex()..store = ModelStore(dir.path);
+      await tester.runAsync(again.init);
+      expect(
+        await tester.runAsync(() => db.query('block_embedding')),
+        hasLength(1),
+      );
+      await tester.runAsync(() => dir.delete(recursive: true));
+    },
+  );
 
   testWidgets('one list of notes, each saying how it was found', (
     tester,

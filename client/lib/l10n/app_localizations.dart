@@ -1956,7 +1956,7 @@ abstract class AppLocalizations {
   /// No description provided for @semanticDownloadBody.
   ///
   /// In en, this message translates to:
-  /// **'Semantic search needs a language model of {size} MB (bge-micro), downloaded once from {host}. After that it works without a network, and no text leaves your device.'**
+  /// **'Semantic search needs a language model of {size} MB (granite-embedding, by IBM, reads French and English), downloaded once from {host}. After that it works without a network, and no text leaves your device.'**
   String semanticDownloadBody(String size, String host);
 
   /// No description provided for @semanticDownloadAction.
@@ -1964,6 +1964,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Download and turn on'**
   String get semanticDownloadAction;
+
+  /// No description provided for @semanticModelChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by meaning has a new model that understands French as well as English. The old one and its index were removed. Turn it on again to download the new model ({size} MB).'**
+  String semanticModelChanged(String size);
 
   /// No description provided for @semanticDownloading.
   ///

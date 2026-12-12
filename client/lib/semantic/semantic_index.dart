@@ -30,8 +30,7 @@ class SemanticMatch {
   final String blockId;
   final String blockText;
 
-  /// Cosine similarity, from -1 to 1; above about 0.7 is close for
-  /// bge-micro.
+  /// Cosine similarity, from -1 to 1.
   final double similarity;
 
   @override
@@ -50,7 +49,7 @@ class IndexProgress {
 /// The semantic index (FR-7.8 to FR-7.14).
 ///
 /// Every text block of a note gets a vector, computed on the device by
-/// bge-micro ([Embedder]). Each note also gets the mean of its blocks' vectors,
+/// granite-embedding ([Embedder]), which reads French and English. Each note also gets the mean of its blocks' vectors,
 /// kept in memory: a search scores every note by that mean first, then the
 /// blocks of the best notes only. That keeps a search at 50 000 notes to a
 /// scan of 50 000 vectors.
@@ -75,9 +74,17 @@ class SemanticIndex extends ChangeNotifier {
 
   static const prefsKey = 'semantic.enabled';
 
-  /// Changing the model or how text is prepared changes this, so every
-  /// vector is computed again.
-  static const version = 'bge-micro-v2/1';
+  /// The [version] whose vectors are in the database, to notice a change.
+  static const modelKey = 'semantic.model';
+
+  /// Changing the model or how text is prepared changes this: the vectors
+  /// already there are deleted and every one is computed again.
+  static const version = '${ModelStore.modelName}/1';
+
+  /// The least cosine of a match. granite's cosines sit lower than
+  /// bge-micro's: 0.53 lets through the same share of unrelated pairs as 0.6
+  /// did with bge-micro (`docs/benchmarks/multilingual-models.md`).
+  static const defaultMinSimilarity = 0.53;
 
   /// Blocks with text worth a vector. Code is not: it is not prose.
   static const textTypes = [
@@ -124,6 +131,12 @@ class SemanticIndex extends ChangeNotifier {
   bool get enabled => _enabled;
   IndexProgress get progress => _progress;
 
+  /// The model changed while the features were on (granite after
+  /// bge-micro): the old model and its vectors are gone, and the new one
+  /// waits for the user to agree to its download.
+  bool get modelChanged => _modelChanged;
+  bool _modelChanged = false;
+
   ModelStore get store =>
       _store ??= ModelStore(AttachmentStore.instance.baseDir);
 
@@ -162,6 +175,7 @@ class SemanticIndex extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _enabled = prefs.getBool(prefsKey) ?? false;
+    await _retireOldModel(prefs);
     if (_enabled && await store.isInstalled()) {
       requestUpdate(immediately: true);
     } else if (_enabled) {
@@ -169,6 +183,17 @@ class SemanticIndex extends ChangeNotifier {
       _enabled = false;
     }
     notifyListeners();
+  }
+
+  /// After a change of model, nothing of the old one is kept: its files,
+  /// which nothing reads any more, and its vectors, which are in another
+  /// space and cannot be compared with the new ones.
+  Future<void> _retireOldModel(SharedPreferences prefs) async {
+    await store.deleteRetired();
+    if (prefs.getString(modelKey) == version) return;
+    await clear();
+    await prefs.setString(modelKey, version);
+    _modelChanged = _enabled && !await store.isInstalled();
   }
 
   /// Turns the semantic features on, downloading the model first when it is
@@ -182,7 +207,9 @@ class SemanticIndex extends ChangeNotifier {
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(prefsKey, true);
+    await prefs.setString(modelKey, version);
     _enabled = true;
+    _modelChanged = false;
     notifyListeners();
     requestUpdate(immediately: true);
   }
@@ -193,6 +220,7 @@ class SemanticIndex extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(prefsKey, false);
     _enabled = false;
+    _modelChanged = false;
     _generation++;
     _updateTimer?.cancel();
     final embedder = _embedder;
@@ -522,7 +550,7 @@ class SemanticIndex extends ChangeNotifier {
   Future<List<SemanticMatch>> search(
     String query, {
     int limit = 10,
-    double minSimilarity = 0.6,
+    double minSimilarity = defaultMinSimilarity,
     Set<String> excludeNoteIds = const {},
   }) async {
     final ready = _ready();
@@ -569,7 +597,7 @@ class SemanticIndex extends ChangeNotifier {
   Future<List<SemanticMatch>> related(
     String noteId, {
     int limit = 5,
-    double minSimilarity = 0.6,
+    double minSimilarity = defaultMinSimilarity,
   }) async {
     if (!_enabled) return const [];
     final db = await BlockDatabase.instance.database;

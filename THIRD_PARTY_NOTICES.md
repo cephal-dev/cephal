@@ -47,7 +47,7 @@ file of each package is the reference; this table only summarizes it.
 | [bonsoir_platform_interface](https://pub.dev/packages/bonsoir_platform_interface) | 7.0.1 | transitive | MIT | yes |
 | [bonsoir_windows](https://pub.dev/packages/bonsoir_windows) | 7.3.1 | transitive | MIT | yes |
 | [boolean_selector](https://pub.dev/packages/boolean_selector) | 2.1.2 | transitive | BSD-3-Clause | yes |
-| [characters](https://pub.dev/packages/characters) | 1.4.1 | transitive | BSD-3-Clause | yes |
+| [characters](https://pub.dev/packages/characters) | 1.4.1 | direct | BSD-3-Clause | yes |
 | [checked_yaml](https://pub.dev/packages/checked_yaml) | 2.0.4 | transitive | BSD-3-Clause | yes |
 | [cli_util](https://pub.dev/packages/cli_util) | 0.4.2 | transitive | BSD-3-Clause | yes |
 | [clock](https://pub.dev/packages/clock) | 1.1.3 | transitive | Apache-2.0 | yes |
@@ -251,7 +251,7 @@ the feature on.
 
 | Model | Used for | Source | License |
 |---|---|---|---|
-| bge-micro-v2 (`model.safetensors`, `vocab.txt`) | Semantic search (FR-7.8) | [TaylorAI/bge-micro-v2](https://huggingface.co/TaylorAI/bge-micro-v2) | MIT |
+| granite-embedding-107m-multilingual, vocabulary cut to French and English (`model.safetensors`, `tokenizer.json`) | Semantic search (FR-7.8) | [ibm-granite/granite-embedding-107m-multilingual](https://huggingface.co/ibm-granite/granite-embedding-107m-multilingual), cut by `ia/embeddings/granite_fr_en.py`, downloaded from [simpet/granite-embedding-107m-fr-en](https://huggingface.co/simpet/granite-embedding-107m-fr-en) | Apache-2.0 |
 | Whisper base, `ggml-base-q5_1.bin` | Voice note transcription (FR-9.7) | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp), converted from [OpenAI Whisper](https://github.com/openai/whisper) | MIT |
 
 The Python prototypes of `ia/embeddings/` hold copies of two ONNX models for experiments,

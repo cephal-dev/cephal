@@ -345,7 +345,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 ### 7.2 Semantic search (v1, local)
 
-**FR-7.8** Each block has a text embedding computed **on the device**. The model is **bge-micro**, **downloaded the first time the user turns the semantic features on** (they are off by default, FR-7.13): it is not in the app package and not in the repository. The download is the only network use, it asks first and states the size, and everything works offline afterwards. No text leaves the device. [x] *(bge-micro-v2 run in plain Dart in a background isolate, its vectors checked equal to onnxruntime; `model.safetensors` and `vocab.txt` (35 MB) fetched from huggingface.co at a pinned commit, checksums checked; one vector per text block, 384 signed bytes)*
+**FR-7.8** Each block has a text embedding computed **on the device**. The model is **granite-embedding-107m-multilingual** (IBM, Apache 2.0) with its vocabulary cut to French and English, **downloaded the first time the user turns the semantic features on** (they are off by default, FR-7.13): it is not in the app package and not in the repository. The download is the only network use, it asks first and states the size, and everything works offline afterwards. No text leaves the device. When the model changes, the files and the vectors of the old one are deleted at the next start, and the user is told that the new one waits for its download. [x] *(granite run in plain Dart in a background isolate, its tokenizer and vectors checked equal to `tokenizers` and sentence-transformers; `model.safetensors` and `tokenizer.json` (65 MB) fetched from huggingface.co (`simpet/granite-embedding-107m-fr-en`) at a pinned commit, checksums checked; one vector per text block, 384 signed bytes. Until 2026-12 the model was bge-micro, English only, `docs/benchmarks/multilingual-models.md`)*
 
 **FR-7.9** Search can be switched to include semantic results, merged with keyword results; each semantic result says it is a semantic match. [x] *(hybrid: one list of notes merging keyword (bm25) and semantic results by reciprocal rank fusion, each labelled "Words", "Meaning · %" or "Words + meaning"; tag and property filters kept; measured on 30 queries at 50 000 notes in `docs/benchmarks/50k-notes.md`: first result right for 80 % of queries, against 53 % for words alone and 70 % for meaning alone)*
 
@@ -678,7 +678,7 @@ Status: functional, not yet measured or hardened. [ ]
 | Richer blocks | Collapsible blocks, tables, callouts: Later (FR-3.24) |
 | Web capture | v1 keeps the bookmark with a preview; readable text and page archive are Later (FR-9.8) |
 | CRDT scope | Text of each block only; moves, renames and deletes: last change wins, an edit beats a concurrent delete (FR-12.6) |
-| Embedding model | bge-micro, downloaded on first use of the (optional) feature, never bundled (FR-7.8) |
+| Embedding model | granite-embedding-107m-multilingual cut to French and English, downloaded on first use of the (optional) feature, never bundled (FR-7.8) |
 | Block reference in Markdown export | The text of the referenced block (FR-11.2) |
 | Graph | Drawn by the app, global graph sampled above about 500 nodes (FR-8.2, FR-8.5) |
 | Mobile and desktop reminders | Local notifications only, no push, no server |

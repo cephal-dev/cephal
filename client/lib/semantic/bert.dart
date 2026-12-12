@@ -3,6 +3,15 @@ import 'dart:typed_data';
 
 import 'package:Cephal/semantic/safetensors.dart';
 
+/// How the sentence vector is made from the token vectors.
+enum Pooling {
+  /// The mean of every token's vector (bge-micro).
+  mean,
+
+  /// The first token's vector (granite-embedding).
+  first,
+}
+
 /// The shape of a BERT encoder.
 class BertConfig {
   const BertConfig({
@@ -14,10 +23,27 @@ class BertConfig {
     this.maxPositions = 512,
     this.typeVocab = 2,
     this.layerNormEps = 1e-12,
+    this.positionOffset = 0,
+    this.pooling = Pooling.mean,
   });
 
-  /// bge-micro-v2 (TaylorAI), the model of FR-7.8.
+  /// bge-micro-v2 (TaylorAI), the first model of FR-7.8, English only.
   static const bgeMicro = BertConfig();
+
+  /// granite-embedding-107m-multilingual (IBM) with its vocabulary cut to
+  /// French and English (`ia/embeddings/granite_fr_en.py`), the model of
+  /// FR-7.8 since bge-micro. An XLM-RoBERTa: a BERT whose positions start at
+  /// 2, read from its first token.
+  static const graniteFrEn = BertConfig(
+    vocabSize: graniteVocabSize,
+    layers: 6,
+    maxPositions: 514,
+    positionOffset: 2,
+    pooling: Pooling.first,
+  );
+
+  /// The pieces kept by `granite_fr_en.py --min-count 3`.
+  static const graniteVocabSize = 53643;
 
   final int vocabSize;
   final int hidden;
@@ -27,6 +53,11 @@ class BertConfig {
   final int maxPositions;
   final int typeVocab;
   final double layerNormEps;
+
+  /// The position of the first token (XLM-RoBERTa counts from the padding
+  /// id plus one).
+  final int positionOffset;
+  final Pooling pooling;
 }
 
 class _Layer {
@@ -152,9 +183,9 @@ class _Norm {
   }
 }
 
-/// A BERT encoder run in plain Dart, with mean pooling (FR-7.8): no native
-/// library, so it runs on every platform and in tests. bge-micro is small
-/// (3 layers of 384), which keeps a paragraph to a few milliseconds.
+/// A BERT encoder run in plain Dart (FR-7.8): no native library, so it runs
+/// on every platform and in tests. The models are small (3 or 6 layers of
+/// 384), which keeps a paragraph to tens of milliseconds.
 class BertModel {
   BertModel._(
     this.config,
@@ -208,7 +239,8 @@ class BertModel {
   /// rows of [BertConfig.hidden] floats.
   Float32List tokenVectors(List<int> ids) {
     final h = config.hidden;
-    final n = math.min(ids.length, config.maxPositions);
+    final n = math.min(ids.length, config.maxPositions - config.positionOffset);
+    final p0 = config.positionOffset;
     var x = Float32List(n * h);
     for (var t = 0; t < n; t++) {
       final id = ids[t];
@@ -216,7 +248,8 @@ class BertModel {
         throw RangeError.range(id, 0, config.vocabSize - 1, 'token id');
       }
       for (var i = 0; i < h; i++) {
-        x[t * h + i] = _words[id * h + i] + _positions[t * h + i] + _types[i];
+        x[t * h + i] =
+            _words[id * h + i] + _positions[(p0 + t) * h + i] + _types[i];
       }
     }
     _embeddingNorm.apply(x, n, config.layerNormEps);
@@ -250,11 +283,14 @@ class BertModel {
     return x;
   }
 
-  /// The mean of the token vectors of [ids], as bge-micro's sentence
-  /// embedding is (not normalized).
+  /// The sentence vector of [ids] (not normalized): the mean of the token
+  /// vectors, or the first one, as [BertConfig.pooling] says.
   Float32List embed(List<int> ids) {
     final h = config.hidden;
     final x = tokenVectors(ids);
+    if (config.pooling == Pooling.first) {
+      return Float32List.fromList(x.sublist(0, h));
+    }
     final n = x.length ~/ h;
     final out = Float32List(h);
     for (var t = 0; t < n; t++) {
