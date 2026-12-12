@@ -1453,8 +1453,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
               () => _setFocusMode(false),
       },
       child: Scaffold(
-        // Records a voice note into this note, below the block of the caret
-        // (FR-9.7); hidden in focus mode, like the bar, and while the
+        // Dictation into this note, at the caret (FR-9.7); hidden in focus mode, like the bar, and while the
         // keyboard is up: it would sit on the chevron of the backlinks,
         // just above the keyboard, and `/voice` does the same while typing.
         floatingActionButton:
@@ -1463,7 +1462,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
                 : FloatingActionButton.small(
                   key: const ValueKey('editor-voice'),
                   heroTag: null,
-                  tooltip: AppLocalizations.of(context).slashVoice,
+                  tooltip: AppLocalizations.of(context).dictate,
                   onPressed: () => _editorKey.currentState?.recordVoiceHere(),
                   child: const Icon(Icons.mic_none),
                 ),

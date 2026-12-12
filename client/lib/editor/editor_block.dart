@@ -80,6 +80,14 @@ class EditorBlock {
   /// Folds or unfolds it; set by the editor.
   VoidCallback? onToggleFold;
 
+  /// How many dictations it holds: audio blocks nested under it, hidden
+  /// unless [recordingsShown] (FR-9.7); set by the editor.
+  int recordings = 0;
+  bool recordingsShown = false;
+
+  /// Shows or hides its dictations; set by the editor.
+  VoidCallback? onToggleRecordings;
+
   /// Code or a query (FR-8.6): its text is kept as typed.
   bool get isCode => node.type.isVerbatim;
 

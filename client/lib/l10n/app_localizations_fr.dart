@@ -2,6 +2,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2091,6 +2092,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get voiceRetry => 'Réessayer';
+
+  @override
+  String get dictationShow => 'Afficher l\'enregistrement';
+
+  @override
+  String get dictationHide => 'Masquer l\'enregistrement';
+
+  @override
+  String get dictate => 'Dicter';
 
   @override
   String get audioPlay => 'Lire';
