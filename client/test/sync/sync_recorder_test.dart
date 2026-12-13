@@ -181,6 +181,7 @@ void main() {
     await _block('img', 'image', 'attachments/x/a.png', parentId: 'n');
     await BlockPropertyDatabase.setValue(db, 'n', 'status', 'draft');
     await BlockPropertyDatabase.setValue(db, 'img', 'extracted_text', 'OCR');
+    await BlockPropertyDatabase.setValue(db, 'img', 'text_checked', '1');
     await recorder.enable();
     final replica = (await recorder.replicaId())!;
     final zero = Stamp.zero(replica);
@@ -193,9 +194,10 @@ void main() {
     expect((await _clock('img'))!['value'], 'attachments/x/a.png');
     expect(await _crdtText('img'), isNull);
     expect(await _crdtText('n'), isNull, reason: 'a note title is derived');
-    final props = await db.query('property_clock');
-    expect(props.map((r) => r['key']), ['status']);
-    expect(props.single['stamp'], zero);
+    // The text of a file is synced (#191); a device's "no text here" is not.
+    final props = await db.query('property_clock', orderBy: 'key');
+    expect(props.map((r) => r['key']), ['extracted_text', 'status']);
+    expect(props.map((r) => r['stamp']).toSet(), {zero});
     await _recorded();
 
     // Turning it on again changes nothing.
@@ -354,12 +356,12 @@ void main() {
     expect(await _clock('tmp'), isNull);
   });
 
-  test('properties: set, changed, removed; OCR text is not synced', () async {
+  test('properties: set, changed, removed; "no text" is not synced', () async {
     await _note('n', 'Title', []);
     await recorder.enable();
     await PinService.instance.pin('n');
     await BlockPropertyDatabase.setValue(db, 'n', 'status', 'draft');
-    await BlockPropertyDatabase.setValue(db, 'n', 'extracted_text', 'OCR');
+    await BlockPropertyDatabase.setValue(db, 'n', 'text_checked', '1');
     await recorder.flush();
     Future<Map<String, Object?>> prop(String key) async =>
         (await db.query(
@@ -369,7 +371,7 @@ void main() {
         )).single;
     final first = (await prop('status'))['stamp'] as String;
     expect(
-      await db.query('property_clock', where: "key = 'extracted_text'"),
+      await db.query('property_clock', where: "key = 'text_checked'"),
       isEmpty,
     );
 

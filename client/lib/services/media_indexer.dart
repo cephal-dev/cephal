@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/ocr_service.dart';
 
 import 'package:flutter/foundation.dart';
@@ -31,24 +34,131 @@ class MediaIndexer {
     String reference,
   ) async {
     try {
-      final path = AttachmentStore.instance.resolve(reference);
-      final text = switch (type) {
-        BlockType.document => await pdfText(path),
-        BlockType.image => await _ocr(path),
-        // A file is found by its name, and by its text when it is plain text.
-        BlockType.file =>
-          '${reference.split('/').last} ${await plainText(path) ?? ''}',
-        _ => null,
-      };
-      final clean = normalize(text ?? '');
-      if (clean.isEmpty) return null;
-
-      await BlockContentDatabase.instance.indexExtractedText(blockId, clean);
-      return clean;
+      return await _serial(() => _index(blockId, type, reference));
     } catch (e) {
       debugPrint('Indexing $reference failed: $e');
       return null;
     }
+  }
+
+  /// [index] without its catch. A file read with no text in it is marked
+  /// [BlockPropertyDatabase.keyTextChecked], so [catchUp] leaves it.
+  static Future<String?> _index(
+    String blockId,
+    BlockType type,
+    String reference,
+  ) async {
+    final path = AttachmentStore.instance.resolve(reference);
+    final text = switch (type) {
+      BlockType.document => await pdfText(path),
+      BlockType.image => await _ocr(path),
+      // A file is found by its name, and by its text when it is plain text.
+      BlockType.file =>
+        '${reference.split('/').last} ${await plainText(path) ?? ''}',
+      _ => null,
+    };
+    if (text == null) return null;
+    final clean = normalize(text);
+    if (clean.isEmpty) {
+      await BlockPropertyDatabase.setValue(
+        await BlockDatabase.instance.database,
+        blockId,
+        BlockPropertyDatabase.keyTextChecked,
+        '1',
+      );
+      return null;
+    }
+    await BlockContentDatabase.instance.indexExtractedText(blockId, clean);
+    return clean;
+  }
+
+  /// One extraction at a time: PDFium and OCR are heavy.
+  static Future<void> _queue = Future.value();
+  static Future<T> _serial<T>(Future<T> Function() action) {
+    final result = _queue.then((_) => action());
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  /// The media blocks whose file is here but whose text this device has not
+  /// (#191): a file that came by sync before its text, one added before the
+  /// indexer, or whose extraction failed (app closed, Tesseract missing).
+  /// A text read on another device and synced counts as here.
+  static const _waitingSql = """
+    SELECT b.id, b.type, c.content FROM block b
+    JOIN block_content c ON c.block_id = b.id
+    WHERE b.type IN ('image', 'document', 'file')
+      AND NOT EXISTS (
+        SELECT 1 FROM block_property p
+        WHERE p.block_id = b.id AND p.key IN ('extracted_text', 'text_checked'))
+  """;
+
+  /// Indexes every media block waiting for its text, one at a time with
+  /// [pause] between them (FR-15.5). OCR stops for this run at its first
+  /// failure: without Tesseract, every image would fail the same way.
+  /// Returns how many got a text.
+  static Future<int> catchUp({
+    Duration pause = const Duration(milliseconds: 300),
+  }) async {
+    final db = await BlockDatabase.instance.database;
+    return _indexRows(await db.rawQuery(_waitingSql), pause: pause);
+  }
+
+  /// Indexes the media blocks of [reference], a file that just arrived from
+  /// another device, unless its text came with them.
+  static Future<int> indexArrived(String reference) async {
+    final db = await BlockDatabase.instance.database;
+    return _indexRows(
+      await db.rawQuery('$_waitingSql AND c.content = ?', [reference]),
+    );
+  }
+
+  static Future<int> _indexRows(
+    List<Map<String, Object?>> rows, {
+    Duration pause = Duration.zero,
+  }) async {
+    var indexed = 0;
+    var ocrBroken = false;
+    for (final r in rows) {
+      final type = BlockType.values.byName(r['type'] as String);
+      final reference = (r['content'] as String?) ?? '';
+      if (reference.isEmpty || !AttachmentStore.instance.has(reference)) {
+        continue;
+      }
+      if (type == BlockType.image && ocrBroken) continue;
+      try {
+        final text = await _serial(
+          () => _index(r['id'] as String, type, reference),
+        );
+        if (text != null) indexed++;
+      } on OcrException catch (e) {
+        ocrBroken = true;
+        debugPrint('OCR unavailable: $e');
+      } on ProcessException catch (e) {
+        ocrBroken = true;
+        debugPrint('OCR unavailable: $e');
+      } catch (e) {
+        debugPrint('Indexing $reference failed: $e');
+      }
+      if (pause > Duration.zero) await Future<void>.delayed(pause);
+    }
+    return indexed;
+  }
+
+  static StreamSubscription<String>? _arrivals;
+
+  /// For the app: indexes the files that arrive by sync, and after [delay]
+  /// catches up with the media still waiting for their text.
+  static void start({Duration delay = const Duration(seconds: 20)}) {
+    _arrivals ??= AttachmentStore.arrived.listen(
+      (reference) => unawaited(indexArrived(reference)),
+    );
+    Timer(delay, () {
+      catchUp().catchError((Object e) {
+        debugPrint('Media catch-up failed: $e');
+        return 0;
+      });
+    });
   }
 
   /// The extensions of the files whose text is indexed (FR-9.12).

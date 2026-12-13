@@ -37,6 +37,10 @@ class BlockPropertyDatabase {
   static const keyCollapsed = 'collapsed'; // '1' on a folded block (FR-3.29)
   static const keyBoard = 'board_layout'; // order of a board (FR-8.8)
   static const keyTodoView = 'todo_view'; // ticked to-dos of a note (FR-3.32)
+  /// On a media block whose file this device read and found no text in
+  /// (a photo with no words): not tried again. Not synced: another device
+  /// may read more (#191).
+  static const keyTextChecked = 'text_checked';
 
   /// Keys the app sets itself: not shown or edited in the property panel.
   static const internalKeys = {
@@ -48,6 +52,7 @@ class BlockPropertyDatabase {
     keyCollapsed,
     keyBoard,
     keyTodoView,
+    keyTextChecked,
   };
 
   /// Sets [key] on [blockId], replacing any previous value.

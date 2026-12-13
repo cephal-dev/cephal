@@ -191,6 +191,7 @@ block = {
 |---|---|
 | `system` | `inbox`, `journal` or `templates`: Cephal's own folders |
 | `extracted_text` | the text read from an image (OCR) or a PDF; for a file, its name and, for `.txt` / `.md` / `.csv`, its text |
+| `text_checked` | `1` on an image, PDF or file this device read and found no text in (not read again) |
 | `pinned` | the place of a pinned item |
 | `daily` | the day of a daily note |
 | `aliases` | a JSON list of the note's other names |

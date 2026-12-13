@@ -24,11 +24,12 @@ These are not goals: real-time co-editing with cursors, several users or permiss
 | `block_content.content` of text blocks | yes | text CRDT, one per block (§4.3) |
 | `block_content.content` of a note block (its title) | no, it is derived | rebuilt from the first child after merging (§5.8) |
 | `block_content.content` of media blocks (the attachment reference) | yes | LWW, it never changes after creation |
-| `block_property`, user and app keys | yes, except `extracted_text` | LWW per `(block_id, key)` (§4.4) |
+| `block_property`, user and app keys | yes, except `text_checked` | LWW per `(block_id, key)` (§4.4) |
 | Deletions | yes | tombstones (§4.5) |
 | Attachment files | yes | content transferred after the blocks, checked by SHA-256 (§7.6) |
 | `links`, `block_tags`, `block_references`, FTS, embeddings | no | derived from the text, rebuilt locally after a merge |
-| `extracted_text` (OCR, PDF text) | no | recomputed by each device's `MediaIndexer`. OCR differs between ML Kit and Tesseract, and it would be odd to sync one result over the other |
+| `extracted_text` (OCR, PDF text) | yes, since #191 (LWW like any property) | read once, by the first device that has the file; the others take it with the block and index it, so a desktop without Tesseract still finds a photo's words, a phone does not read a PDF again, and the text is searchable before its file arrives. A device reads a file only when no text came (`MediaIndexer.indexArrived`, `catchUp`); if two read it at once, the later write wins. Texts extracted before #191 are recorded once by `SyncRecorder` (`sync_meta` key `extracted_text_recorded`). The first design kept it local because ML Kit and Tesseract read differently; that mattered less than every device doing the work, or not being able to |
+| `text_checked` (a file read with no text in it) | no | a device's own note, so it does not read the file at every start; another device may find text in it |
 | Trash, version history | no | per device (spec §19, v1 answer). A remote deletion lands in the local trash |
 | `shared_preferences` (language, theme, daily note format, reminder switch, semantic search on/off) | no | per device |
 
@@ -199,7 +200,7 @@ Done in step 2 (`client/lib/sync/sync_recorder.dart`, `sync_schema.dart`). **Cha
 - **A block created and deleted between two flushes** leaves nothing.
 - **The first text of a new block** gets the same text-derived ids as text that existed before sync (§4.3). Two devices that create the same block with the same text (deterministic ids, §5.6) therefore do not double it.
 - **Content kinds:** text blocks go through the CRDT. Folders, images, PDFs and bookmarks are a plain value, last writer wins, so a concurrent folder rename keeps one name rather than both. A note's own content (its title) is not synced (§5.8).
-- **Properties** are one per `(block_id, key)`; the most recent row wins locally. `extracted_text` is not synced.
+- **Properties** are one per `(block_id, key)`; the most recent row wins locally. `text_checked` is not synced (§2).
 
 `SyncRecorder.mismatches` lists every difference between the live tables and what was recorded. The tests run the real services (trash, refactoring, tags, tasks, import, sample content) and check that it is empty after a flush.
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/daily_note_service.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
@@ -430,6 +431,61 @@ void main() {
       await a.count('block_property', "block_id = 'n' AND key = 'pinned'"),
       0,
     );
+  });
+
+  test('the text of a file travels and is searchable on the other device '
+      '(#191)', () async {
+    await a.note('n', 'Note', ['x']);
+    await a.block('d', 'document', 'attachments/1/a.pdf', parentId: 'n');
+    await a.block('i', 'image', 'attachments/2/b.png', parentId: 'n');
+    await _start();
+    await a.run(
+      () => BlockContentDatabase.instance.indexExtractedText(
+        'd',
+        'quarterly zebra report',
+      ),
+    );
+    // A photo with no words: this device's note only.
+    await a.run(
+      () async => BlockPropertyDatabase.setValue(
+        a.db,
+        'i',
+        BlockPropertyDatabase.keyTextChecked,
+        '1',
+      ),
+    );
+    await sync(a, b);
+    await expectConverged([a, b]);
+    final found = await b.run(
+      () => BlockContentDatabase.instance.searchBlocks('zebra'),
+    );
+    expect(found.map((r) => r.blockId), ['d']);
+    expect(await b.count('block_property', "key = 'text_checked'"), 0);
+  });
+
+  test('texts extracted before they were synced are sent once '
+      '(#191)', () async {
+    await a.note('n', 'Note', ['x']);
+    await a.block('d', 'document', 'attachments/1/a.pdf', parentId: 'n');
+    await _start();
+    // As an older version left it: the text written, never recorded.
+    await a.run(
+      () => BlockContentDatabase.instance.indexExtractedText('d', 'zebra'),
+    );
+    await a.db.delete('sync_dirty_property');
+    await a.db.delete('sync_meta', where: "key = 'extracted_text_recorded'");
+    await a.db.close();
+    a = await Replica.open(tmp, 'a');
+
+    await sync(a, b);
+    expect(
+      await b.count(
+        'block_property',
+        "block_id = 'd' AND key = 'extracted_text'",
+      ),
+      1,
+    );
+    expect(await a.recorder.mismatches(), isEmpty);
   });
 
   test('a note changed by a sync keeps a version first (§9)', () async {

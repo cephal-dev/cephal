@@ -207,7 +207,7 @@ class Replica {
     ''');
     final properties = await db.rawQuery('''
       SELECT block_id, key, value FROM block_property
-      WHERE key != 'extracted_text' ORDER BY block_id, key, value
+      WHERE key != 'text_checked' ORDER BY block_id, key, value
     ''');
     final tags = await db.rawQuery(
       'SELECT block_id, tag FROM block_tags ORDER BY block_id, tag',
