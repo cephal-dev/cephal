@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -69,6 +70,12 @@ class MediaIndexer {
       return null;
     }
     await BlockContentDatabase.instance.indexExtractedText(blockId, clean);
+    // Its note may now be found by the meaning of this text too.
+    final note = await BlockDatabase.noteIdOf(
+      await BlockDatabase.instance.database,
+      blockId,
+    );
+    if (note != null) SemanticIndex.instance.requestUpdate(noteId: note);
     return clean;
   }
 
@@ -159,6 +166,84 @@ class MediaIndexer {
         return 0;
       });
     });
+  }
+
+  /// The text of the file of a media block as it reads, lines kept, to put
+  /// it in a note: read again from the file when it is here (OCR, PDF, a
+  /// text file), else the indexed text, which has lost its lines. Null when
+  /// there is none.
+  static Future<String?> textToInsert(
+    String blockId,
+    BlockType type,
+    String reference,
+  ) async {
+    if (AttachmentStore.instance.has(reference)) {
+      try {
+        final path = AttachmentStore.instance.resolve(reference);
+        final text = await _serial(
+          () async => switch (type) {
+            BlockType.document => await pdfText(path),
+            BlockType.image => await _ocr(path),
+            BlockType.file => await plainText(path),
+            _ => null,
+          },
+        );
+        if (text != null && text.trim().isNotEmpty) return text;
+      } catch (e) {
+        debugPrint('Reading $reference failed: $e');
+      }
+    }
+    if (type == BlockType.file) return null; // only its name is indexed
+    final stored = await BlockPropertyDatabase.getValue(
+      await BlockDatabase.instance.database,
+      blockId,
+      BlockPropertyDatabase.keyExtractedText,
+    );
+    return stored == null || stored.isEmpty ? null : stored;
+  }
+
+  /// [text] as paragraphs: a blank line ends one, and so does a line ending
+  /// a sentence; other line breaks (a PDF's, an OCR's) are spaces. A long
+  /// run with no line break (the indexed text) is cut after sentences, at
+  /// about [length] characters.
+  static List<String> paragraphsOf(String text, {int length = 600}) {
+    final out = <String>[];
+    void add(String paragraph) {
+      if (paragraph.length <= length * 2) {
+        out.add(paragraph);
+        return;
+      }
+      final sentences = paragraph.split(RegExp(r'(?<=[.!?…])\s+'));
+      final part = StringBuffer();
+      for (final sentence in sentences) {
+        if (part.isNotEmpty && part.length + sentence.length > length) {
+          out.add(part.toString());
+          part.clear();
+        }
+        if (part.isNotEmpty) part.write(' ');
+        part.write(sentence);
+      }
+      if (part.isNotEmpty) out.add(part.toString());
+    }
+
+    final ends = RegExp(r'[.!?…:»"”)]$');
+    for (final chunk in text.replaceAll('\r\n', '\n').split(
+      RegExp(r'\n\s*\n'),
+    )) {
+      final paragraph = StringBuffer();
+      for (final raw in chunk.split('\n')) {
+        final line = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+        if (line.isEmpty) continue;
+        if (paragraph.isNotEmpty) paragraph.write(' ');
+        paragraph.write(line);
+        if (ends.hasMatch(line)) {
+          add(paragraph.toString());
+          paragraph.clear();
+        }
+      }
+      if (paragraph.isNotEmpty) add(paragraph.toString());
+    }
+    return out;
   }
 
   /// The extensions of the files whose text is indexed (FR-9.12).

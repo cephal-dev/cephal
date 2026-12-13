@@ -665,5 +665,8 @@
   "todoViewTooltip": "Tâches cochées",
   "todoHideDone": "Masquer les tâches cochées ({count})",
   "todoDoneLast": "Placer les tâches cochées en bas",
-  "todoHiddenCount": "{count, plural, =1{1 tâche cochée masquée} other{{count} tâches cochées masquées}}"
+  "todoHiddenCount": "{count, plural, =1{1 tâche cochée masquée} other{{count} tâches cochées masquées}}",
+  "mediaInsertText": "Insérer le texte",
+  "mediaTextNone": "Aucun texte trouvé dans ce fichier",
+  "mediaInsertTextMany": "Ce texte fait {count} paragraphes. Les insérer tous dans la note ?"
 }

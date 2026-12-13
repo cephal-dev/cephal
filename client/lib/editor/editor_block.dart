@@ -165,6 +165,10 @@ class EditorBlock {
   /// Removes this block (the cross on an image or a PDF).
   final void Function(EditorBlock self)? onRemove;
 
+  /// Puts the text of this image, PDF or text file in the note, as
+  /// paragraphs after it.
+  final void Function(EditorBlock self)? onInsertText;
+
   /// Gives the editor first refusal on a key press, so that note-wide
   /// shortcuts (select all blocks, copy as Markdown) can take over from the
   /// text field. [command] is true while Ctrl or Cmd is held. Return true when
@@ -223,6 +227,7 @@ class EditorBlock {
     this.onSlashSearchStarted,
     this.onSlashSearchEnded,
     this.onRemove,
+    this.onInsertText,
     this.onMarkdownPaste,
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {

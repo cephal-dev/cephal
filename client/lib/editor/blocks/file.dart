@@ -2,6 +2,7 @@ import 'package:Cephal/components/attachment_presence.dart';
 import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/services/media_indexer.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +21,12 @@ Widget buildFile(EditorBlock editorBlock, BuildContext context) {
               editorBlock.onRemove == null
                   ? null
                   : () => editorBlock.onRemove!(editorBlock),
+          // Only a text file's text can be put in the note.
+          onInsertText:
+              editorBlock.onInsertText == null ||
+                      !MediaIndexer.isPlainText(reference)
+                  ? null
+                  : () => editorBlock.onInsertText!(editorBlock),
         ),
   );
 }
@@ -32,11 +39,13 @@ class FileCard extends StatefulWidget {
     required this.reference,
     required this.state,
     this.onRemove,
+    this.onInsertText,
   });
 
   final String reference;
   final AttachmentState state;
   final VoidCallback? onRemove;
+  final VoidCallback? onInsertText;
 
   @override
   State<FileCard> createState() => _FileCardState();
@@ -157,6 +166,13 @@ class _FileCardState extends State<FileCard> {
                     tooltip: l10n.fileSaveCopy,
                     onPressed:
                         () => FileAttachment.saveCopy(context, reference),
+                  ),
+                if (widget.onInsertText case final insert? when here)
+                  IconButton(
+                    key: const ValueKey('media-insert-text'),
+                    icon: const Icon(Icons.notes, size: 20),
+                    tooltip: l10n.mediaInsertText,
+                    onPressed: insert,
                   ),
                 if (onRemove != null)
                   IconButton(

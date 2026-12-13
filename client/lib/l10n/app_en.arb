@@ -975,5 +975,9 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+  "mediaInsertText": "Insert the text",
+  "mediaTextNone": "No text found in this file",
+  "mediaInsertTextMany": "This text makes {count} paragraphs. Insert them all in the note?",
+  "@mediaInsertTextMany": {"placeholders": {"count": {"type": "int"}}}
 }
