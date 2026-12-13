@@ -77,7 +77,7 @@ The usual strategies of retrieval-augmented generation (RAG), and what they mean
 | `chunk128+ov+title` | 0.799 (0.821) | same as `chunk128+ov` | 0.663 (0.662) |
 | **`chunk128+title`** | 0.805 (0.826) | same as `chunk128` | **0.666** (0.662) |
 | `chunk256+ov+title` | 0.816 (0.815) | **0.384** (0.422) | 0.649 (0.648) |
-| `chunk256+title` | 0.808 (0.797) | not run | 0.638 (0.638) |
+| `chunk256+title` | 0.808 (0.797) | 0.370 (0.404), no title | 0.638 (0.638) |
 | `late128` (untrained) | 0.559 (0.568) | 0.305 (0.323) | 0.541 (0.539) |
 
 - **Alloprof's documents have no title** in the MTEB set, so the `+title` variants equal the ones without. Its documents are long (28 blocks on average, 2 556 notes), the case closest to a large workspace.
@@ -105,7 +105,7 @@ Four shopping queries on the developer's own notes (about 20 notes, read on the 
 - **The title in front helps wherever there is one**: on Syntec, SciFact and the real notes. On the real notes it is what puts the expected note first: the short title blocks and the sample notes no longer stand alone.
 - **Overlap never helped.** Against the same cut without it, it loses 0.004 to 0.024 on the three sets, and changes little on the real notes. It also makes more vectors. It is left out.
 - **`blocks+title` is best on Syntec** (0.830 against 0.805), but it cannot help long documents (Alloprof: 0.299 against 0.366 for chunks) and keeps twice as many vectors. Differences of ±0.02 on 100 queries are within noise.
-- **256 tokens against 128** is mixed: better on Alloprof and on the real notes, worse on SciFact, for about twice the time per chunk. 128 stays, until phones are timed.
+- **256 tokens against 128** brings nothing measurable, even on long documents: Alloprof 0.370 against 0.366 (without overlap or title), Syntec 0.808 against 0.805, SciFact 0.638 against 0.666; on the real notes 1, 1, 1, 1 against 2, 1, 1, 1. A long note is not lost at 128: it is cut into more chunks. Each save would embed twice as many tokens, and the passage shown under a result would be twice as long. 128 stays; the size is a setting in the code, to look at again with the private test set and the timings on phones.
 - **Ranking by a blend with the mean** helps on Alloprof (+0.03 to +0.04) and Syntec, and changes little on SciFact. To decide on the private test set.
 - **Late chunking with today's granite fails**: below packed chunks on every set (0.56 against 0.80 on Syntec, 0.31 against 0.37 on Alloprof, 0.54 against 0.65 on SciFact), as expected from a model that pools its first token. It is kept for the distillation.
 - **Four queries on real notes are not a measure.** A test set of about 50 queries on the user's notes, kept on the PC, is still to write.
