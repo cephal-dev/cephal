@@ -39,19 +39,36 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 final benchDir = Platform.environment['CEPHAL_BENCH_DIR'];
 final modelDir = Platform.environment['CEPHAL_MODEL_DIR'];
 
-/// Counts what it is asked: only the "Getting started" notes of a new
-/// database lack a vector.
-class _CountingEmbedder implements Embedder {
-  int texts = 0;
-  final seen = <String>[];
+/// Looks up a passage's vector from the vectors stored for its blocks:
+/// the mean of the blocks of the note (found by the title in front) whose
+/// text is in the passage. The model is not run.
+class _StoredEmbedder implements Embedder {
+  _StoredEmbedder(this.byTitle);
+
+  final Map<String, List<(String, Float32List)>> byTitle;
+
   @override
   int get dimension => 384;
+
   @override
-  Future<List<Float32List>> embed(List<String> list) async {
-    texts += list.length;
-    seen.addAll(list);
-    return [for (final _ in list) Vectors.normalize(Float32List(384)..[0] = 1)];
-  }
+  Future<List<Float32List>> embed(List<String> list) async => [
+    for (final t in list)
+      () {
+        final blocks = byTitle[t.split(' › ').first] ?? const [];
+        final mine = [
+          for (final (text, v) in blocks)
+            if (t.contains(text)) v,
+        ];
+        if (mine.isEmpty) return Vectors.normalize(Float32List(384)..[0] = 1);
+        return Vectors.normalize(Vectors.mean(mine, 384));
+      }(),
+  ];
+
+  /// About 1.4 tokens per word.
+  @override
+  Future<List<int>> countTokens(List<String> texts) async => [
+    for (final t in texts) (t.split(' ').length * 1.4).ceil() + 2,
+  ];
 
   @override
   Future<void> close() async {}
@@ -173,6 +190,12 @@ void main() {
         });
       }
       final loadTime = sw.elapsed;
+      // The title of a note is its first block.
+      final titleIndex = <String, int>{};
+      for (var i = 0; i < blockIds.length; i++) {
+        titleIndex.putIfAbsent(blockNotes[i], () => i);
+      }
+      int blockIndexOfTitle(int i) => titleIndex[blockNotes[i]]!;
       line('## Loading\n');
       line(
         '- ${notes.length} notes, ${blockIds.length} text blocks, in 50 folders: '
@@ -347,49 +370,30 @@ void main() {
       final bytes = File(p.join(benchDir!, 'vectors.bin')).readAsBytesSync();
       expect(bytes.length, blockIds.length * 388);
       final data = ByteData.sublistView(bytes);
-      sw = Stopwatch()..start();
-      var stored = 0;
-      final at = DateTime.now().millisecondsSinceEpoch + 1000;
-      for (var start = 0; start < blockIds.length; start += 5000) {
-        await db.transaction((txn) async {
-          final batch = txn.batch();
-          for (var i = start; i < start + 5000 && i < blockIds.length; i++) {
-            final scale = data.getFloat32(i * 388, Endian.little);
-            if (scale == 0) continue;
-            batch.insert('block_embedding', {
-              'block_id': blockIds[i],
-              'note_id': blockNotes[i],
-              'hash': SemanticIndex.textHash(
-                SemanticIndex.prepare(blockTexts[i]),
-              ),
-              'scale': scale,
-              'vector': Uint8List.sublistView(
-                bytes,
-                i * 388 + 4,
-                i * 388 + 388,
-              ),
-              'updated_at': at,
-            });
-            stored++;
-          }
-          await batch.commit(noResult: true);
-        });
+      // Passages get the mean of the stored vectors of their blocks: the
+      // vectors were made one per block.
+      final byTitle = <String, List<(String, Float32List)>>{};
+      for (var i = 0; i < blockIds.length; i++) {
+        final scale = data.getFloat32(i * 388, Endian.little);
+        if (scale == 0) continue;
+        final title = SemanticIndex.prepare(blockTexts[blockIndexOfTitle(i)]);
+        (byTitle[title] ??= []).add((
+          SemanticIndex.prepare(blockTexts[i]),
+          Vectors.dequantize(
+            Uint8List.sublistView(bytes, i * 388 + 4, i * 388 + 388),
+            scale,
+          ),
+        ));
       }
-      line('- $stored block vectors written: ${_ms(sw.elapsed)}');
-
-      final counting = _CountingEmbedder();
-      final index = SemanticIndex(pause: Duration.zero)..useEmbedder(counting);
+      final stored = _StoredEmbedder(byTitle);
+      final index = SemanticIndex(pause: Duration.zero)..useEmbedder(stored);
       final (embedded, catchUp) = await _time(index.update);
-      // Every Wikipedia block already has its vector: only the blocks of the
-      // "Getting started" notes of a new database are embedded.
-      final bench = {for (final t in blockTexts) SemanticIndex.prepare(t)};
-      expect(counting.seen.where(bench.contains), isEmpty);
-      expect(embedded, lessThan(100));
       final counts = await index.counts();
       expect(counts.notes, greaterThanOrEqualTo(50000));
       line(
-        '- an update over 50 000 notes with nothing to embed (it checks every '
-        'block, then computes the mean of each note): ${_ms(catchUp)}',
+        '- the first update over 50 000 notes: each note cut into passages, '
+        '$embedded passages written (their vectors looked up, not computed): '
+        '${_ms(catchUp)}',
       );
       final (_, second) = await _time(index.update);
       line('- the next update, nothing changed: ${_ms(second)}');
@@ -405,8 +409,8 @@ void main() {
       final (one, saved) = await _time(() => index.updateNotes({'n123'}));
       expect(one, 1);
       line(
-        '- after a save, the update of that note only (one block embedded '
-        'by the test embedder): ${_ms(saved)}',
+        '- after a save, the update of that note only (cut again, one passage '
+        'embedded): ${_ms(saved)}',
       );
       final size2 = File(p.join(dir.path, BlockDatabase.fileName)).lengthSync();
       line(

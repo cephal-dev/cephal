@@ -24,21 +24,20 @@ The scripts are in [`ia/embeddings/`](../../ia/embeddings/): `multilingual_bench
 1. **Model.** granite-embedding-107m-multilingual (IBM, Apache 2.0), with its vocabulary cut to French and English (53 643 of 250 002 pieces). It is an XLM-RoBERTa with 6 layers and 384 dimensions, and a text's vector is its first token's output.
    - The download is 65 MB: `model.safetensors` + `tokenizer.json`, pinned to one commit of `simpet/granite-embedding-107m-fr-en`, with each file's SHA-256 checked (`ModelStore`).
    - Code: `lib/semantic/bert.dart` (the forward pass in plain Dart), `unigram.dart` (the tokenizer), `embedder.dart` (one background isolate).
-2. **What is embedded.** One vector per text block: paragraph, heading, list item, quote, to-do (`SemanticIndex.textTypes`).
-   - The text is read without its markup (`SemanticText.prepare`). A block with fewer than 3 letters or digits is skipped (`worthEmbedding`).
-   - The text is cut at **128 tokens** (`LocalEmbedder.maxTokens`).
-   - Since PR #193, images, PDFs and files in a note are embedded too, by their extracted text.
-   - See [CHUNKING.md](CHUNKING.md).
-3. **Storage.** `block_embedding` holds one int8 vector per block (`Vectors.quantize`). `note_embedding` holds the mean per note, kept in memory.
+2. **What is embedded.** Each note is cut into passages of at most **128 tokens** (`NoteChunker`, `lib/semantic/note_chunks.dart`), one vector each. See [CHUNKING.md](CHUNKING.md) §6.
+   - Text blocks are read: paragraph, headings, list item, quote, to-do (`SemanticIndex.textTypes`), without their markup (`SemanticText.prepare`). A block with fewer than 3 letters or digits is skipped (`worthEmbedding`).
+   - Consecutive blocks are packed, with "Title › Heading › " in front; a heading starts a passage; a long block is cut at sentence ends; no overlap.
+   - Images, PDFs and files in a note are read by their extracted text, cut on their own, with their file name in front.
+3. **Storage.** `chunk_embedding` holds one int8 vector per passage (`Vectors.quantize`) and the blocks it reads. `note_embedding` holds the mean per note, kept in memory. `semantic_note` holds a fingerprint of each note's blocks.
    - The vectors are not synced: each device computes its own.
    - Turning the feature off deletes them.
-4. **Updates.** After each save (`requestUpdate`), and a full check every 2 minutes, only blocks whose text changed are embedded again (hash of the prepared text, `textHash`). This runs in the background, 8 blocks at a time.
+4. **Updates.** After each save (`requestUpdate`) the note is cut again; a full check every 2 minutes cuts again the notes whose fingerprint changed. Only passages whose text changed are embedded again (hash of the passage, `textHash`). This runs in the background, 8 passages at a time.
 5. **Search.**
    1. Every note is scored by its mean vector.
    2. The best 50 to 200 notes are kept.
-   3. Each kept note is ranked by its best block (`SemanticIndex._matches`).
+   3. Each kept note is ranked by its best passage (`SemanticIndex._matches`).
 
-   A match must reach a similarity of at least 0.53 (`defaultMinSimilarity`). Each result shows its closest block and a percentage (FR-7.12).
+   A match must reach a similarity of at least 0.53 (`defaultMinSimilarity`). Each result shows the block of its passage that shares most words with the query, and a percentage (FR-7.12).
 6. **Hybrid search.** The home search merges keyword results (FTS5, bm25) and meaning results by reciprocal rank fusion (`HybridSearch.fuse`, k = 60). The words never wait for the meaning.
 7. **Related notes.** Notes are compared by their mean vectors (`SemanticIndex.related`, FR-7.10).
 
@@ -55,7 +54,7 @@ The scripts are in [`ia/embeddings/`](../../ia/embeddings/): `multilingual_bench
 
 ## Open, in the order proposed
 
-1. **Ship a better cut** of notes into chunks (blocks packed up to 128 tokens, the title in front, no overlap): [CHUNKING.md](CHUNKING.md) §6. Measured first on a test set of the user's own notes, kept on the PC.
+1. **A test set of the user's own notes** (about 50 queries, kept on the PC): to decide the blend with the note's mean, and 128 or 256 tokens ([CHUNKING.md](CHUNKING.md) §6). The cut itself shipped on 2026-12-13.
 2. **Time granite on phones** (iPhone, mid-range Android). It has never been measured there.
 3. **A faster matrix product** in `bert.dart`, or int8 weights: it is about 15 times slower than PyTorch.
 4. **Measure again once the transcript refiner ships** (voice notes, FR-9.7): dictated notes will be cleaner text, which may change both the cut and the models' ranks. Same scripts, same sets, plus the private test set.

@@ -96,19 +96,19 @@ void main() {
       final old = File('${dir!.path}/models/bge-micro-v2/model.safetensors');
       Future<void> addVector() async {
         await db.insert('block', {
-          'id': 'p1',
-          'type': 'paragraph',
+          'id': 'n1',
+          'type': 'note',
           'order': 1.0,
           'created_at': 0,
           'updated_at': 0,
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
-        await db.insert('block_embedding', {
-          'block_id': 'p1',
+        await db.insert('chunk_embedding', {
           'note_id': 'n1',
+          'seq': 0,
+          'block_ids': 'p1',
           'hash': 1,
           'scale': 1.0,
           'vector': Uint8List(384),
-          'updated_at': 0,
         });
       }
 
@@ -118,14 +118,14 @@ void main() {
         await addVector();
       });
       expect(
-        await tester.runAsync(() => db.query('block_embedding')),
+        await tester.runAsync(() => db.query('chunk_embedding')),
         hasLength(1),
       );
       final index = SemanticIndex()..store = ModelStore(dir.path);
       await tester.runAsync(index.init);
 
       expect(old.parent.existsSync(), isFalse);
-      expect(await tester.runAsync(() => db.query('block_embedding')), isEmpty);
+      expect(await tester.runAsync(() => db.query('chunk_embedding')), isEmpty);
       expect(index.enabled, isFalse);
       expect(index.modelChanged, isTrue);
       final prefs = await tester.runAsync(SharedPreferences.getInstance);
@@ -143,7 +143,7 @@ void main() {
       final again = SemanticIndex()..store = ModelStore(dir.path);
       await tester.runAsync(again.init);
       expect(
-        await tester.runAsync(() => db.query('block_embedding')),
+        await tester.runAsync(() => db.query('chunk_embedding')),
         hasLength(1),
       );
       await tester.runAsync(() => dir.delete(recursive: true));

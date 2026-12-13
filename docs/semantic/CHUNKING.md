@@ -4,7 +4,9 @@ A model reads at most 128 tokens at a time in the app, and gives one vector for 
 
 This page records today's cut, the known strategies, what was measured, and the cut proposed. Script: `ia/embeddings/chunking_bench.py`. Raw numbers: [`docs/benchmarks/chunking.json`](../benchmarks/chunking.json).
 
-## 1. Today
+## 1. Before 2026-12-13
+
+The cut below was the app's until the passages of §6 shipped.
 
 - **One vector per block**, for the text blocks only: paragraph, headings, list item, numbered item, quote, to-do (`SemanticIndex.textTypes`). Since PR #193, images, PDFs and files are embedded by their extracted text.
 - **The text is read alone.** The note's title is a block of its own (heading 1), embedded like the others, and no block sees the title or the heading above it.
@@ -110,14 +112,14 @@ Four shopping queries on the developer's own notes (about 20 notes, read on the 
 - **Late chunking with today's granite fails**: below packed chunks on every set (0.56 against 0.80 on Syntec, 0.31 against 0.37 on Alloprof, 0.54 against 0.65 on SciFact), as expected from a model that pools its first token. It is kept for the distillation.
 - **Four queries on real notes are not a measure.** A test set of about 50 queries on the user's notes, kept on the PC, is still to write.
 
-## 6. Proposed cut
+## 6. The cut (shipped)
 
-`chunk128+title` in the measures above: the best or close to it on every set, and on the real notes. Adopted on 2026-12-13; the blend with the mean and the size (128 or 256) are checked on a private test set before it ships, and measured again once the transcript refiner cleans dictated notes.
+`chunk128+title` in the measures above: the best or close to it on every set, and on the real notes. Adopted and shipped on 2026-12-13 (`lib/semantic/note_chunks.dart`, `SemanticIndex`). The blend with the mean and the size (128 or 256) are to check on a private test set, and everything is measured again once the transcript refiner cleans dictated notes.
 
 1. **Units.** The blocks of the note in document order, without their markup. A block longer than the chunk is split at sentence ends.
-2. **Chunks.** Consecutive units are packed up to 128 tokens (256 if the timings on phones allow it). A heading always starts a new chunk, and a block stays with its children (FR-3.28) when they fit.
+2. **Chunks.** Consecutive units are packed up to 128 tokens (`NoteChunker.maxTokens`; 256 if the timings on phones and the private set say so). A heading always starts a new chunk. Children follow their block in document order, so they are packed with it when they fit.
 3. **No overlap.** It was measured and never helped (§5.3).
 4. **Context.** "Title › Heading › " is put in front of each chunk. The title is no longer a block of its own.
-5. **Ranking.** The best chunk, among the notes shortlisted by their mean, as today. The blend with the mean is to decide on the private set.
-6. **Storage.** A table `chunk_embedding`: chunk id, note id, first and last block, hash of the text, scale, vector. It replaces `block_embedding`, by an additive migration and a full reindex. Each result shows the block of the chunk closest to the query.
+5. **Ranking.** The best chunk, among the notes shortlisted by their mean. The blend with the mean is to decide on the private set.
+6. **Storage.** A table `chunk_embedding`: note id, place, the blocks it reads, hash of the text, scale, vector. It replaced `block_embedding` (schema version 15, then every vector computed again). A note is cut again after a save, or at a full check when the fingerprint of its blocks (`semantic_note`) changed; a chunk whose text did not change keeps its vector. Each result shows the block of the chunk that shares most words with the query, its first block when none does.
 7. **Media.** The extracted text of a PDF or an image is cut the same way, as its own units, with "Title › file name › " in front.

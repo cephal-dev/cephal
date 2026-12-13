@@ -26,7 +26,7 @@ class BlockDatabase {
   static Database? _database;
 
   /// Current schema version; a backup made by a newer one cannot be restored.
-  static const schemaVersion = 14;
+  static const schemaVersion = 15;
 
   /// File name of the database inside the databases folder.
   static const fileName = 'pkm_database.db';
@@ -173,6 +173,10 @@ class BlockDatabase {
     } else if (oldVersion < 14) {
       // A deleted block keeps what was last known of it (sync design §4.5).
       await SyncSchema.upgradeTo14(db);
+    }
+    if (oldVersion >= 11 && oldVersion < 15) {
+      // Semantic search by passages of notes, not one vector per block.
+      await SemanticIndex.upgradeTo15(db);
     }
     if (oldVersion < 6) {
       // Tags (FR-6.x): index the tags already typed in existing blocks.

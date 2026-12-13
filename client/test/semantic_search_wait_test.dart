@@ -35,6 +35,11 @@ class GatedEmbedder implements Embedder {
   }
 
   @override
+  Future<List<int>> countTokens(List<String> texts) async => [
+    for (final t in texts) t.split(' ').length + 2,
+  ];
+
+  @override
   Future<void> close() async {}
 }
 
