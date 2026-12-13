@@ -11,6 +11,7 @@ Bigger models do much better on the same public sets (nDCG@10, texts cut at 128 
 | Model | Parameters | Alloprof | Syntec | XPQA FR | FR→EN | EN→FR | SciFact | Mean | ms/block (PyTorch, 1 thread) |
 |---|---|---|---|---|---|---|---|---|---|
 | granite-107m (the app) | 107 M | 0.32 | 0.79 | 0.54 | 0.31 | 0.51 | 0.57 | **0.50** | 56 |
+| granite-97m-multilingual-r2 (ModernBERT) | 97 M | 0.36 | 0.77 | 0.66 | 0.33 | 0.55 | 0.65 | 0.55 | 129 |
 | granite-278m-multilingual | 278 M | 0.36 | 0.79 | 0.59 | 0.34 | 0.55 | 0.59 | 0.54 | 367 |
 | multilingual-e5-base | 278 M | 0.32 | 0.78 | 0.61 | 0.24 | 0.54 | 0.64 | 0.52 | 378 |
 | bge-m3 | 568 M | 0.39 | 0.82 | 0.71 | 0.42 | 0.61 | 0.56 | 0.59 | 1 886 |
@@ -165,6 +166,7 @@ Rough GPU cost: an hour or two for the LLM writing queries and notes, under an h
 
 - **A 3 or 4 layer student,** for slow phones: start from granite-107m-fr-en with every other layer kept, and distil from the step 3 model or from Qwen3 directly. This needs `BertConfig` with fewer layers, no new code.
 - **Qwen3-Embedding as an optional desktop model** ("more precise search"): new Dart code for a decoder, or llama.cpp (MIT). Vectors are not synced, so each device computes its own.
+- **granite-97m-r2 as the student:** already 0.55 without training (§1), but a ModernBERT (rotary positions, GeGLU, local and global attention), so new Dart code and 2.3 times the time per block. Worth it only if the granite-107m student stays below 0.55.
 - **Notes in context:** giving each block its note's title when it is embedded. This is cheap, and worth measuring on the private set before or beside this work.
 
 ## 10. Risks
