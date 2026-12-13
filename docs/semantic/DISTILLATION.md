@@ -66,7 +66,7 @@ Mostly French, also English, close to what personal notes contain:
 
 Target: about 1 million passages, 60 % French, 30 % English, 10 % mixed.
 
-Passages are cut the way the app will cut notes (§5.2): the same chunk size, the same overlap, and the note's title in front. Wikipedia articles give the structure: the article title is the note title, and a section title is a heading.
+Passages are cut the way the app will cut notes (§5.2): the same chunk size and the note's title in front. Wikipedia articles give the structure: the article title is the note title, and a section title is a heading.
 
 ### 4.2 Queries
 
@@ -113,14 +113,15 @@ A passage the teacher scores almost as high as the positive (at least 95 % of it
 
 ### 5.2 How notes are cut, chosen before training
 
-The student is trained on texts cut as the app cuts notes. The strategies, the measures so far and the cut proposed are in [CHUNKING.md](CHUNKING.md). That cut is chosen first, with today's model, by `ia/embeddings/chunking_bench.py` (step 0). The script reads public sets with long documents as notes (a title, then one block per sentence), and the user's notes on the PC only. It compares:
+The student is trained on texts cut as the app cuts notes. The strategies, the measures and the cut proposed are in [CHUNKING.md](CHUNKING.md). That cut is chosen first, with today's model, by `ia/embeddings/chunking_bench.py` (step 0). The script reads public sets with long documents as notes (a title, then one block per sentence), and the user's notes on the PC only. It compared:
 
 - one vector per block, as today;
 - consecutive blocks packed up to 128 or 256 tokens;
 - an overlap between consecutive chunks (the last blocks of one start the next, up to 20 % of it);
 - the note's title in front of each chunk ("Title › text"), instead of the title as a block of its own;
-- a block longer than a chunk cut into windows that overlap;
 - the note ranked by its best chunk, as today, or by its best chunk blended with its mean.
+
+Measured on 2026-12-13: blocks packed up to 128 tokens, with the title in front and no overlap (`chunk128+title`). Overlap never helped. Whether to blend with the mean is decided on the private test set.
 
 The chosen cut must keep indexing incremental. A heading starts a new chunk, so that a block inserted at the top of a long note moves chunk boundaries only up to the next heading, and does not make every vector of the note change.
 

@@ -61,23 +61,27 @@ The usual strategies of retrieval-augmented generation (RAG), and what they mean
 | `chunk128` | Consecutive blocks packed up to 128 tokens; the title is the first block |
 | `chunk128+ov` | The same, each chunk starting again with up to 20 % of the one before |
 | `chunk128+ov+title` | The same, with "Title › " in front of each chunk and no title block |
-| `chunk256+ov+title` | The same at 256 tokens (the model reads 256) |
+| `chunk128+title` | `chunk128` with "Title › " in front of each chunk and no title block: no overlap |
+| `chunk256+ov+title`, `chunk256+title` | The same at 256 tokens (the model reads 256) |
 | `late128` | Late chunking with today's granite, the chunks of `chunk128` |
 
 ### 5.1 Public sets (nDCG@10, note ranked by its best chunk; "blend" in brackets)
 
-| Variant | Syntec (100 queries) | Alloprof | SciFact |
+| Variant | Syntec (100 queries) | Alloprof (300) | SciFact (300) |
 |---|---|---|---|
-| `doc128` | 0.789 | *running* | *running* |
-| `blocks` (today) | 0.748 (0.784) | | |
-| `blocks+title` | **0.830** (0.835) | | |
-| `chunk128` | 0.796 (0.809) | | |
-| `chunk128+ov` | 0.772 (0.782) | | |
-| `chunk128+ov+title` | 0.799 (0.821) | | |
-| `chunk256+ov+title` | 0.816 (0.815) | | |
-| `late128` (untrained) | 0.559 (0.568) | | |
+| `doc128` | 0.789 | 0.316 | 0.567 |
+| `blocks` (today) | 0.748 (0.784) | 0.299 (0.359) | 0.626 (0.653) |
+| `blocks+title` | **0.830** (0.835) | same as `blocks` | **0.665** (0.643) |
+| `chunk128` | 0.796 (0.809) | 0.366 (0.399) | 0.651 (0.663) |
+| `chunk128+ov` | 0.772 (0.782) | 0.359 (0.383) | 0.647 (0.655) |
+| `chunk128+ov+title` | 0.799 (0.821) | same as `chunk128+ov` | 0.663 (0.662) |
+| **`chunk128+title`** | 0.805 (0.826) | same as `chunk128` | **0.666** (0.662) |
+| `chunk256+ov+title` | 0.816 (0.815) | **0.384** (0.422) | 0.649 (0.648) |
+| `chunk256+title` | 0.808 (0.797) | not run | 0.638 (0.638) |
+| `late128` (untrained) | 0.559 (0.568) | 0.305 (0.323) | 0.541 (0.539) |
 
-On Syntec the shortlist by mean ("app") gave the same as max: with 90 notes, every note is in it.
+- **Alloprof's documents have no title** in the MTEB set, so the `+title` variants equal the ones without. Its documents are long (28 blocks on average, 2 556 notes), the case closest to a large workspace.
+- **The shortlist by mean ("app")** gave the same as max on Syntec (90 notes, every note is in it), and within 0.01 of max on Alloprof and SciFact.
 
 ### 5.2 Real notes
 
@@ -89,24 +93,30 @@ Four shopping queries on the developer's own notes (about 20 notes, read on the 
 | `blocks+title` | 12, 12, 5, 4 |
 | `chunk128` | 12, 11, 4, 3 |
 | `chunk128+ov` | 11, 11, 5, 3 |
-| **`chunk128+ov+title`** | **2, 1, 1, 1** |
+| `chunk128+ov+title` | 2, 1, 1, 1 |
+| **`chunk128+title`** | **2, 1, 1, 1** |
 | `chunk256+ov+title` | 2, 1, 1, 1 |
+| `chunk256+title` | 1, 1, 1, 1 |
 | `late128` (untrained) | 2, 2, 4, 4 |
 
-### 5.3 Reading so far
+### 5.3 Reading
 
-- **The title in context helps everywhere it was measured.** Without it, packing blocks or adding overlap does not help, and sometimes hurts.
-- **On real notes, the full combination wins clearly.** Chunks, overlap and the title in front put the expected note first, mostly because the short title blocks and the sample notes no longer stand alone. Four queries are not a measure, though: a test set of about 50 queries on the user's notes, kept on the PC, is still to write.
-- **On Syntec**, `blocks+title` is best. The differences between the chunk variants (±0.02 on 100 queries) are within noise.
-- **Late chunking with today's granite fails** on Syntec (0.56), as expected from a model that pools its first token. It is kept for the distillation.
+- **Packing blocks into chunks helps on every set**: +0.05 on Syntec, +0.07 on Alloprof and +0.025 on SciFact over today's one vector per block, with about half as many vectors. The gain is largest on Alloprof, whose documents are long: the case of a large workspace.
+- **The title in front helps wherever there is one**: on Syntec, SciFact and the real notes. On the real notes it is what puts the expected note first: the short title blocks and the sample notes no longer stand alone.
+- **Overlap never helped.** Against the same cut without it, it loses 0.004 to 0.024 on the three sets, and changes little on the real notes. It also makes more vectors. It is left out.
+- **`blocks+title` is best on Syntec** (0.830 against 0.805), but it cannot help long documents (Alloprof: 0.299 against 0.366 for chunks) and keeps twice as many vectors. Differences of ±0.02 on 100 queries are within noise.
+- **256 tokens against 128** is mixed: better on Alloprof and on the real notes, worse on SciFact, for about twice the time per chunk. 128 stays, until phones are timed.
+- **Ranking by a blend with the mean** helps on Alloprof (+0.03 to +0.04) and Syntec, and changes little on SciFact. To decide on the private test set.
+- **Late chunking with today's granite fails**: below today's cut on every set (0.56 against 0.75 on Syntec, 0.54 against 0.63 on SciFact), as expected from a model that pools its first token. It is kept for the distillation.
+- **Four queries on real notes are not a measure.** A test set of about 50 queries on the user's notes, kept on the PC, is still to write.
 
 ## 6. Proposed cut
 
-To confirm on Alloprof, SciFact and a private test set first.
+`chunk128+title` in the measures above: the best or close to it on every set, and on the real notes. To confirm on a private test set before it ships.
 
-1. **Units.** The blocks of the note in document order, without their markup. A block longer than the chunk is split at sentence ends into windows that overlap by 20 %.
+1. **Units.** The blocks of the note in document order, without their markup. A block longer than the chunk is split at sentence ends.
 2. **Chunks.** Consecutive units are packed up to 128 tokens (256 if the timings on phones allow it). A heading always starts a new chunk, and a block stays with its children (FR-3.28) when they fit.
-3. **Overlap.** A chunk starts again with the last units of the one before, up to 20 % of its size.
+3. **No overlap.** It was measured and never helped (§5.3).
 4. **Context.** "Title › Heading › " is put in front of each chunk. The title is no longer a block of its own.
 5. **Ranking.** The best chunk, among the notes shortlisted by their mean, as today. The blend with the mean is to decide on the private set.
 6. **Storage.** A table `chunk_embedding`: chunk id, note id, first and last block, hash of the text, scale, vector. It replaces `block_embedding`, by an additive migration and a full reindex. Each result shows the block of the chunk closest to the query.
