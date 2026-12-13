@@ -129,6 +129,17 @@ CANDIDATES = [
     Candidate("granite-107m-multi", "ibm-granite/granite-embedding-107m-multilingual"),
     Candidate("granite-97m-multi-r2", "ibm-granite/granite-embedding-97m-multilingual-r2"),
     Candidate("e5-small-multi", "intfloat/multilingual-e5-small", query_prefix="query: ", doc_prefix="passage: "),
+    # Bigger ones (XLM-RoBERTa base / large, or a Qwen3 decoder): the same
+    # code reads the first three; Qwen3 would need a decoder in Dart.
+    Candidate("granite-278m-multi", "ibm-granite/granite-embedding-278m-multilingual"),
+    Candidate("e5-base-multi", "intfloat/multilingual-e5-base", query_prefix="query: ", doc_prefix="passage: "),
+    Candidate("bge-m3", "BAAI/bge-m3", note="XLM-RoBERTa large, dense vectors only"),
+    Candidate(
+        "qwen3-embedding-0.6b",
+        "Qwen/Qwen3-Embedding-0.6B",
+        query_prefix="Instruct: Given a search query, retrieve the notes that answer it\nQuery:",
+        note="decoder, last-token pooling",
+    ),
 ]
 
 

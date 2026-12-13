@@ -17,6 +17,11 @@ abstract class Embedder {
 
   Future<List<Float32List>> embed(List<String> texts);
 
+  /// How many tokens the model reads for each text, its start and end
+  /// tokens included, before any cut: what passages are measured with
+  /// (`NoteChunker`).
+  Future<List<int>> countTokens(List<String> texts);
+
   Future<void> close();
 }
 
@@ -70,6 +75,14 @@ class LocalEmbedder implements Embedder {
     for (final t in texts) embedOne(t),
   ];
 
+  int countOne(String text) =>
+      _tokenizer.encode(text, maxLength: 1 << 30).length;
+
+  @override
+  Future<List<int>> countTokens(List<String> texts) async => [
+    for (final t in texts) countOne(t),
+  ];
+
   @override
   Future<void> close() async {}
 }
@@ -116,17 +129,26 @@ class IsolateEmbedder implements Embedder {
 
   @override
   Future<List<Float32List>> embed(List<String> texts) async {
-    final id = _next++;
-    final reply = _responses.firstWhere(
-      (m) => m is (int, Object?) && m.$1 == id,
-    );
-    _requests.send((id, texts));
-    final (_, Object? result) = await reply as (int, Object?);
-    if (result is String) throw StateError(result);
+    final result = await _ask(texts, count: false);
     return [
       for (final t in result as List)
         Float32List.view((t as TransferableTypedData).materialize()),
     ];
+  }
+
+  @override
+  Future<List<int>> countTokens(List<String> texts) async =>
+      (await _ask(texts, count: true) as List).cast<int>();
+
+  Future<Object?> _ask(List<String> texts, {required bool count}) async {
+    final id = _next++;
+    final reply = _responses.firstWhere(
+      (m) => m is (int, Object?) && m.$1 == id,
+    );
+    _requests.send((id, texts, count));
+    final (_, Object? result) = await reply as (int, Object?);
+    if (result is String) throw StateError(result);
+    return result;
   }
 
   @override
@@ -144,14 +166,17 @@ class IsolateEmbedder implements Embedder {
     final requests = ReceivePort();
     reply.send((requests.sendPort, local.dimension));
     await for (final message in requests) {
-      final (int id, List<String> texts) = message as (int, List<String>);
+      final (int id, List<String> texts, bool count) =
+          message as (int, List<String>, bool);
       try {
         reply.send((
           id,
-          [
-            for (final t in texts)
-              TransferableTypedData.fromList([local.embedOne(t)]),
-          ],
+          count
+              ? [for (final t in texts) local.countOne(t)]
+              : [
+                for (final t in texts)
+                  TransferableTypedData.fromList([local.embedOne(t)]),
+              ],
         ));
       } catch (e) {
         reply.send((id, '$e'));

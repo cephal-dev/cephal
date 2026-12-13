@@ -29,7 +29,7 @@ class _SemanticSettingsState extends State<SemanticSettings> {
   double? _download;
   bool _busy = false;
   bool _modelInstalled = false;
-  ({int blocks, int notes})? _counts;
+  ({int passages, int notes})? _counts;
 
   static String get _megabytes =>
       (ModelStore.downloadBytes / 1000000).toStringAsFixed(0);
@@ -157,7 +157,7 @@ class _SemanticSettingsState extends State<SemanticSettings> {
                 ),
               ] else if (_index.enabled && _counts != null)
                 Text(
-                  l10n.semanticReady(_counts!.blocks, _counts!.notes),
+                  l10n.semanticReady(_counts!.passages, _counts!.notes),
                   style: theme.textTheme.bodySmall,
                 )
               else if (!_index.enabled) ...[
