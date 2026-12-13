@@ -1,4 +1,5 @@
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
@@ -108,6 +109,8 @@ class SampleContent {
   ) {
     String t(String en, String french) => fr ? french : en;
     final titles = _titles(fr ? 'fr' : 'en');
+    // The size of the model downloaded today: it changes with the model.
+    final mb = (ModelStore.downloadBytes / 1000000).round();
     final items = <(BlockType, String)>[
       (BlockType.heading1, titles.welcome),
       (
@@ -466,13 +469,13 @@ class SampleContent {
           'Turn on Settings → Semantic search to find notes by what they mean, '
               'not only by their words: "how do I grow vegetables" finds a note '
               'about tomatoes. Each note then lists its related notes, and '
-              'typing [[ suggests close ones. A 35 MB model is downloaded once; '
+              'typing [[ suggests close ones. A $mb MB model is downloaded once; '
               'after that everything stays on this device.',
           'Active Réglages → Recherche sémantique pour trouver les notes par ce '
               'qu\'elles veulent dire, pas seulement par leurs mots : « comment '
               'faire pousser des légumes » trouve une note sur les tomates. '
               'Chaque note montre alors ses notes proches, et taper [[ en '
-              'suggère. Un modèle de 35 Mo est téléchargé une fois ; ensuite '
+              'suggère. Un modèle de $mb Mo est téléchargé une fois ; ensuite '
               'tout reste sur cet appareil.',
         ),
       ),

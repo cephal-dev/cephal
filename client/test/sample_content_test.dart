@@ -1,3 +1,4 @@
+import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
@@ -68,6 +69,18 @@ void main() {
       expect(blocks, isEmpty);
     },
   );
+
+  test('the note says the size of the model downloaded today (#195)', () async {
+    await SampleContent.seed(db);
+    final mb = (ModelStore.downloadBytes / 1000000).round();
+    final said = await db.query(
+      'block_content',
+      where: 'content LIKE ? OR content LIKE ?',
+      whereArgs: ['%$mb MB model%', '%modèle de $mb Mo%'],
+    );
+    expect(said, hasLength(1));
+    expect(mb, isNot(35));
+  });
 
   test('the two notes link to each other, so each has a backlink', () async {
     await SampleContent.seed(db);
