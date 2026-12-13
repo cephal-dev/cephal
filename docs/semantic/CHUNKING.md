@@ -107,7 +107,7 @@ Four shopping queries on the developer's own notes (about 20 notes, read on the 
 - **`blocks+title` is best on Syntec** (0.830 against 0.805), but it cannot help long documents (Alloprof: 0.299 against 0.366 for chunks) and keeps twice as many vectors. Differences of ±0.02 on 100 queries are within noise.
 - **256 tokens against 128** is mixed: better on Alloprof and on the real notes, worse on SciFact, for about twice the time per chunk. 128 stays, until phones are timed.
 - **Ranking by a blend with the mean** helps on Alloprof (+0.03 to +0.04) and Syntec, and changes little on SciFact. To decide on the private test set.
-- **Late chunking with today's granite fails**: below today's cut on every set (0.56 against 0.75 on Syntec, 0.54 against 0.63 on SciFact), as expected from a model that pools its first token. It is kept for the distillation.
+- **Late chunking with today's granite fails**: below packed chunks on every set (0.56 against 0.80 on Syntec, 0.31 against 0.37 on Alloprof, 0.54 against 0.65 on SciFact), as expected from a model that pools its first token. It is kept for the distillation.
 - **Four queries on real notes are not a measure.** A test set of about 50 queries on the user's notes, kept on the PC, is still to write.
 
 ## 6. Proposed cut
