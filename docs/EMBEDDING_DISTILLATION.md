@@ -45,7 +45,7 @@ Out of scope here (possible later steps, §9):
   - Teacher and student: Qwen3-Embedding and granite-embedding are both Apache 2.0.
   - MS MARCO and its translation mMARCO are non-commercial: leave them out.
   - Check each dataset's licence before using it, and write it down in the data manifest (§4.4).
-- **Same architecture.** The student keeps `BertConfig.graniteFrEn`: 6 layers, 384 dimensions, 12 heads, positions from 2, first-token pooling. It also keeps the cut tokenizer (53 643 pieces) and no query prefix. `bert.dart`, the tokenizer and `SemanticIndex` stay as they are.
+- **Same architecture.** The student keeps `BertConfig.graniteFrEn`: 6 layers, 384 dimensions, 12 heads, positions from 2, first-token pooling. It also keeps the cut tokenizer (53 643 pieces) and no query prefix. `bert.dart` and the tokenizer stay as they are. `SemanticIndex` changes only for the way notes are cut (§5.2), and for late chunking if it is adopted (§5.3): `bert.dart` already has mean pooling (`Pooling.mean`, from bge-micro).
 - **Same speed.** Same architecture, so the same time per block: 481 ms for 128 tokens in Dart on the 2015 i5. This must be checked, not assumed.
 - **Where the code lives.** The training code goes in a private repository, as model training already does (`cephal-dev/cephal-transcript-refiner`). This repository gets this spec, the measures and the changes in the app.
 - **Rented GPU.** Only public data goes there. The hourly price is stated before anything is created; tokens and keys are entered by the user.
@@ -65,6 +65,8 @@ Mostly French, also English, close to what personal notes contain:
   - notes mixing French and English.
 
 Target: about 1 million passages, 60 % French, 30 % English, 10 % mixed.
+
+Passages are cut the way the app will cut notes (§5.2): the same chunk size, the same overlap, and the note's title in front. Wikipedia articles give the structure: the article title is the note title, and a section title is a heading.
 
 ### 4.2 Queries
 
@@ -91,6 +93,8 @@ A passage the teacher scores almost as high as the positive (at least 95 % of it
 
 ## 5. Training
 
+### 5.1 Student, teacher and losses
+
 - **Student:** start from granite-107m-fr-en (the weights the app downloads today), in bfloat16.
 - **Teacher:** Qwen3-Embedding-0.6B, with its retrieval instruction on queries. Qwen3-Embedding-4B (Apache 2.0) is a stronger teacher if the measures show the 0.6B one is the limit. It only runs on the GPU, once, to compute scores.
 - **Loss:** the sum of two terms.
@@ -106,6 +110,39 @@ A passage the teacher scores almost as high as the positive (at least 95 % of it
   - with or without the synthetic notes;
   - Qwen3 0.6B or 4B as the teacher.
 - **Checkpoints:** every half epoch, each one measured on §6.1. The best checkpoint on the *validation* queries is kept, never the best on the test queries.
+
+### 5.2 How notes are cut, chosen before training
+
+The student is trained on texts cut as the app cuts notes. That cut is chosen first, with today's model, by `ia/embeddings/chunking_bench.py` (step 0). The script reads public sets with long documents as notes (a title, then one block per sentence), and the user's notes on the PC only. It compares:
+
+- one vector per block, as today;
+- consecutive blocks packed up to 128 or 256 tokens;
+- an overlap between consecutive chunks (the last blocks of one start the next, up to 20 % of it);
+- the note's title in front of each chunk ("Title › text"), instead of the title as a block of its own;
+- a block longer than a chunk cut into windows that overlap;
+- the note ranked by its best chunk, as today, or by its best chunk blended with its mean.
+
+The chosen cut must keep indexing incremental. A heading starts a new chunk, so that a block inserted at the top of a long note moves chunk boundaries only up to the next heading, and does not make every vector of the note change.
+
+### 5.3 Late chunking
+
+In late chunking, the whole note goes through the model once, up to 512 tokens (longer notes in windows of 510 tokens). Each chunk's vector is then the mean of the output vectors of its own tokens. Each chunk has thus "read" the rest of the note (its title, the blocks before it) without a prefix or an overlap.
+
+granite-107m is trained for first-token pooling, not for the mean of a span, so late chunking does not work well with it as it is. Measured untrained, on Syntec it gets 0.56 of nDCG@10, against 0.79 for whole documents. On the user's shopping queries it already ranks the expected note 1st to 4th, against 3rd to 8th today. Training can teach it:
+
+- **Two poolings.** The first token stays the pooling of queries and of `SemanticIndex.search`'s query. The mean over a span is learned for chunks read in their note. Mean pooling for queries too is an ablation.
+- **Training texts.** Notes of several blocks (synthetic notes, Wikipedia sections), cut into chunks as in §5.2, each chunk with the queries written for it (§4.2).
+- **Losses**, added to those of §5:
+  - the contrastive and distillation terms, with the chunk's late vector as the passage;
+  - a teacher target per chunk: Qwen3's vector of the chunk with its context ("Title › Section › chunk"), learned by cosine distance;
+  - consistency: the student's late vector of a chunk close to its own first-token vector of "Title › chunk". The two poolings then agree, and the index can mix them during a migration.
+- **Acceptance.** Late chunking replaces the cut of §5.2 only if it beats it on both:
+  - at least +0.02 of nDCG@10 on the long-document sets (Alloprof, SciFact);
+  - no loss on the private set.
+- **What the app would change:**
+  - `bert.dart` returns one vector per token span (the mean pooling exists);
+  - `SemanticIndex` embeds a note by windows of 510 tokens, and a change in a block embeds its window again, not only its chunk. A save therefore costs up to one window (about 1 s on the 2015 i5 in Dart);
+  - the vectors are stored per chunk, as with §5.2.
 
 ## 6. Evaluation
 
@@ -153,10 +190,10 @@ A new model ships only if all of these hold:
 
 | # | Step | Where | Output |
 |---|---|---|---|
-| 0 | Baseline: the validation/test split, the int8 measure, the private-set script; granite-107m measured on all of them | PC | lists of query ids, baseline numbers |
+| 0 | Baseline: the validation/test split, the int8 measure, the private-set script; granite-107m measured on all of them. The cut of notes chosen (§5.2) and shipped on its own if it is better | PC | lists of query ids, baseline numbers, the cut |
 | 1 | Data: passages, synthetic notes, queries, filtering, leakage check, manifest | rented GPU | dataset + manifest |
 | 2 | Teacher: embeddings of every passage and query, hard negatives, scores | rented GPU | scores |
-| 3 | Training and ablations | rented GPU | checkpoints, measures |
+| 3 | Training and ablations, then late chunking (§5.3) | rented GPU | checkpoints, measures |
 | 4 | Evaluation: public test splits, int8, private set, Dart parity and speed | PC | measures page |
 | 5 | Shipping: weights, `ModelStore`, threshold, docs | PC + Hugging Face | pull request |
 
@@ -167,7 +204,6 @@ Rough GPU cost: an hour or two for the LLM writing queries and notes, under an h
 - **A 3 or 4 layer student,** for slow phones: start from granite-107m-fr-en with every other layer kept, and distil from the step 3 model or from Qwen3 directly. This needs `BertConfig` with fewer layers, no new code.
 - **Qwen3-Embedding as an optional desktop model** ("more precise search"): new Dart code for a decoder, or llama.cpp (MIT). Vectors are not synced, so each device computes its own.
 - **granite-97m-r2 as the student:** already 0.55 without training (§1), but a ModernBERT (rotary positions, GeGLU, local and global attention), so new Dart code and 2.3 times the time per block. Worth it only if the granite-107m student stays below 0.55.
-- **Notes in context:** giving each block its note's title when it is embedded. This is cheap, and worth measuring on the private set before or beside this work.
 
 ## 10. Risks
 
