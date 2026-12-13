@@ -86,3 +86,7 @@ The measure sets, which the corpus did not include, are split exactly as by the 
 Twice the time, as twice the layers. Both spend it in the matrix products of `bert.dart`, about 15 times slower than PyTorch: the place to win time for both.
 
 **Similarity.** granite's cosines sit lower: on Syntec and XPQA FR, unrelated pairs have a median of 0.55 (bge-micro 0.63) and relevant ones 0.71 (0.74). The least similarity of a match goes from 0.6 to 0.53, which lets through the same share of unrelated pairs.
+
+## Bigger models (2026-12-13)
+
+granite-embedding-278m-multilingual, multilingual-e5-base, bge-m3 and Qwen3-Embedding-0.6B were measured with the same script (`--models`), and their results added to `multilingual-models.json`. Qwen3 is the best (0.61 of mean nDCG@10 against 0.50 for granite-107m), but 40 times slower. The summary and the conclusion are in [`docs/semantic/MODELS.md`](../semantic/MODELS.md).

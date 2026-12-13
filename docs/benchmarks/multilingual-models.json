@@ -458,5 +458,269 @@
     "seconds": 277.8
    }
   }
+ },
+ "granite-278m-multi": {
+  "repo": "ibm-granite/granite-embedding-278m-multilingual",
+  "note": "",
+  "layers": 12,
+  "dim": 768,
+  "vocab": 250002,
+  "params_m": 278.0,
+  "non_embedding_params_m": 86.0,
+  "ms_per_block_1_thread": 366.82,
+  "sets": {
+   "alloprof": {
+    "queries": 300,
+    "docs": 2556,
+    "hit@1": 0.21,
+    "hit@5": 0.437,
+    "mrr@10": 0.308,
+    "ndcg@10": 0.365,
+    "seconds": 501.5
+   },
+   "syntec": {
+    "queries": 100,
+    "docs": 90,
+    "hit@1": 0.64,
+    "hit@5": 0.9,
+    "mrr@10": 0.741,
+    "ndcg@10": 0.785,
+    "seconds": 24.7
+   },
+   "xpqa-fr": {
+    "queries": 300,
+    "docs": 1548,
+    "hit@1": 0.553,
+    "hit@5": 0.71,
+    "mrr@10": 0.621,
+    "ndcg@10": 0.586,
+    "seconds": 76.6
+   },
+   "xpqa-fr>en": {
+    "queries": 300,
+    "docs": 1674,
+    "hit@1": 0.303,
+    "hit@5": 0.51,
+    "mrr@10": 0.386,
+    "ndcg@10": 0.338,
+    "seconds": 153.5
+   },
+   "xpqa-en>fr": {
+    "queries": 300,
+    "docs": 1548,
+    "hit@1": 0.5,
+    "hit@5": 0.687,
+    "mrr@10": 0.58,
+    "ndcg@10": 0.554,
+    "seconds": 73.1
+   },
+   "scifact": {
+    "queries": 300,
+    "docs": 5183,
+    "hit@1": 0.473,
+    "hit@5": 0.68,
+    "mrr@10": 0.556,
+    "ndcg@10": 0.586,
+    "seconds": 999.2
+   }
+  }
+ },
+ "e5-base-multi": {
+  "repo": "intfloat/multilingual-e5-base",
+  "note": "",
+  "layers": 12,
+  "dim": 768,
+  "vocab": 250002,
+  "params_m": 278.0,
+  "non_embedding_params_m": 86.0,
+  "ms_per_block_1_thread": 377.76,
+  "sets": {
+   "alloprof": {
+    "queries": 300,
+    "docs": 2556,
+    "hit@1": 0.197,
+    "hit@5": 0.39,
+    "mrr@10": 0.28,
+    "ndcg@10": 0.323,
+    "seconds": 494.7
+   },
+   "syntec": {
+    "queries": 100,
+    "docs": 90,
+    "hit@1": 0.6,
+    "hit@5": 0.92,
+    "mrr@10": 0.72,
+    "ndcg@10": 0.78,
+    "seconds": 21.6
+   },
+   "xpqa-fr": {
+    "queries": 300,
+    "docs": 1548,
+    "hit@1": 0.57,
+    "hit@5": 0.727,
+    "mrr@10": 0.629,
+    "ndcg@10": 0.609,
+    "seconds": 80.1
+   },
+   "xpqa-fr>en": {
+    "queries": 300,
+    "docs": 1674,
+    "hit@1": 0.227,
+    "hit@5": 0.34,
+    "mrr@10": 0.284,
+    "ndcg@10": 0.243,
+    "seconds": 160.0
+   },
+   "xpqa-en>fr": {
+    "queries": 300,
+    "docs": 1548,
+    "hit@1": 0.47,
+    "hit@5": 0.67,
+    "mrr@10": 0.554,
+    "ndcg@10": 0.538,
+    "seconds": 81.8
+   },
+   "scifact": {
+    "queries": 300,
+    "docs": 5183,
+    "hit@1": 0.513,
+    "hit@5": 0.727,
+    "mrr@10": 0.605,
+    "ndcg@10": 0.637,
+    "seconds": 1438.3
+   }
+  }
+ },
+ "bge-m3": {
+  "repo": "BAAI/bge-m3",
+  "note": "XLM-RoBERTa large, dense vectors only",
+  "layers": 24,
+  "dim": 1024,
+  "vocab": 250002,
+  "params_m": 567.8,
+  "non_embedding_params_m": 311.8,
+  "ms_per_block_1_thread": 1886.34,
+  "sets": {
+   "alloprof": {
+    "queries": 300,
+    "docs": 2556,
+    "hit@1": 0.237,
+    "hit@5": 0.473,
+    "mrr@10": 0.34,
+    "ndcg@10": 0.394,
+    "seconds": 2150.9
+   },
+   "syntec": {
+    "queries": 100,
+    "docs": 90,
+    "hit@1": 0.65,
+    "hit@5": 0.95,
+    "mrr@10": 0.773,
+    "ndcg@10": 0.82,
+    "seconds": 73.1
+   },
+   "xpqa-fr": {
+    "queries": 300,
+    "docs": 1548,
+    "hit@1": 0.64,
+    "hit@5": 0.823,
+    "mrr@10": 0.724,
+    "ndcg@10": 0.708,
+    "seconds": 273.1
+   },
+   "xpqa-fr>en": {
+    "queries": 300,
+    "docs": 1674,
+    "hit@1": 0.387,
+    "hit@5": 0.573,
+    "mrr@10": 0.474,
+    "ndcg@10": 0.421,
+    "seconds": 539.2
+   },
+   "xpqa-en>fr": {
+    "queries": 300,
+    "docs": 1548,
+    "hit@1": 0.537,
+    "hit@5": 0.74,
+    "mrr@10": 0.625,
+    "ndcg@10": 0.612,
+    "seconds": 261.5
+   },
+   "scifact": {
+    "queries": 300,
+    "docs": 5183,
+    "hit@1": 0.44,
+    "hit@5": 0.64,
+    "mrr@10": 0.523,
+    "ndcg@10": 0.559,
+    "seconds": 3441.6
+   }
+  }
+ },
+ "qwen3-embedding-0.6b": {
+  "repo": "Qwen/Qwen3-Embedding-0.6B",
+  "note": "decoder, last-token pooling",
+  "layers": 28,
+  "dim": 1024,
+  "vocab": 151669,
+  "params_m": 595.8,
+  "non_embedding_params_m": 440.5,
+  "ms_per_block_1_thread": 2260.74,
+  "sets": {
+   "alloprof": {
+    "queries": 300,
+    "docs": 2556,
+    "hit@1": 0.303,
+    "hit@5": 0.59,
+    "mrr@10": 0.42,
+    "ndcg@10": 0.48,
+    "seconds": 2768.6
+   },
+   "syntec": {
+    "queries": 100,
+    "docs": 90,
+    "hit@1": 0.62,
+    "hit@5": 0.91,
+    "mrr@10": 0.762,
+    "ndcg@10": 0.816,
+    "seconds": 136.1
+   },
+   "xpqa-fr": {
+    "queries": 300,
+    "docs": 1548,
+    "hit@1": 0.643,
+    "hit@5": 0.83,
+    "mrr@10": 0.718,
+    "ndcg@10": 0.707,
+    "seconds": 518.5
+   },
+   "xpqa-fr>en": {
+    "queries": 300,
+    "docs": 1674,
+    "hit@1": 0.337,
+    "hit@5": 0.567,
+    "mrr@10": 0.435,
+    "ndcg@10": 0.41,
+    "seconds": 912.1
+   },
+   "xpqa-en>fr": {
+    "queries": 300,
+    "docs": 1548,
+    "hit@1": 0.523,
+    "hit@5": 0.73,
+    "mrr@10": 0.611,
+    "ndcg@10": 0.593,
+    "seconds": 509.4
+   },
+   "scifact": {
+    "queries": 300,
+    "docs": 5183,
+    "hit@1": 0.537,
+    "hit@5": 0.76,
+    "mrr@10": 0.632,
+    "ndcg@10": 0.667,
+    "seconds": 5377.2
+   }
+  }
  }
 }

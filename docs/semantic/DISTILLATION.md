@@ -113,7 +113,7 @@ A passage the teacher scores almost as high as the positive (at least 95 % of it
 
 ### 5.2 How notes are cut, chosen before training
 
-The student is trained on texts cut as the app cuts notes. That cut is chosen first, with today's model, by `ia/embeddings/chunking_bench.py` (step 0). The script reads public sets with long documents as notes (a title, then one block per sentence), and the user's notes on the PC only. It compares:
+The student is trained on texts cut as the app cuts notes. The strategies, the measures so far and the cut proposed are in [CHUNKING.md](CHUNKING.md). That cut is chosen first, with today's model, by `ia/embeddings/chunking_bench.py` (step 0). The script reads public sets with long documents as notes (a title, then one block per sentence), and the user's notes on the PC only. It compares:
 
 - one vector per block, as today;
 - consecutive blocks packed up to 128 or 256 tokens;

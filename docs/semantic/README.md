@@ -1,0 +1,61 @@
+# Semantic search: where it stands and where to restart
+
+Semantic search finds notes by meaning (FR-7.8 to FR-7.17). It is off by default. Everything runs on the device: the model is downloaded once, and no text leaves the device.
+
+This folder keeps what was learned, so that later work starts from it rather than from scratch.
+
+| File | What it holds |
+|---|---|
+| [README.md](README.md) | This page: how it works today, the decisions so far and their dates, and what is open |
+| [MODELS.md](MODELS.md) | Every embedding model measured, why granite-107m was chosen, and what bigger models would bring |
+| [CHUNKING.md](CHUNKING.md) | How notes are cut into texts before they are embedded: today's cut, the known strategies, the measures, and the cut proposed |
+| [DISTILLATION.md](DISTILLATION.md) | The spec of a fine-tuned and distilled granite (Qwen3 as the teacher), with late chunking |
+
+Raw measures stay in [`docs/benchmarks/`](../benchmarks/):
+
+- [`multilingual-models.md`](../benchmarks/multilingual-models.md) and its `.json`: the models on public sets;
+- [`chunking.json`](../benchmarks/chunking.json): the ways of cutting notes;
+- [`50k-notes.md`](../benchmarks/50k-notes.md): search speed at 50 000 notes.
+
+The scripts are in [`ia/embeddings/`](../../ia/embeddings/): `multilingual_bench.py`, `chunking_bench.py` and `granite_fr_en.py`.
+
+## How it works today
+
+1. **Model.** granite-embedding-107m-multilingual (IBM, Apache 2.0), with its vocabulary cut to French and English (53 643 of 250 002 pieces). It is an XLM-RoBERTa with 6 layers and 384 dimensions, and a text's vector is its first token's output.
+   - The download is 65 MB: `model.safetensors` + `tokenizer.json`, pinned to one commit of `simpet/granite-embedding-107m-fr-en`, with each file's SHA-256 checked (`ModelStore`).
+   - Code: `lib/semantic/bert.dart` (the forward pass in plain Dart), `unigram.dart` (the tokenizer), `embedder.dart` (one background isolate).
+2. **What is embedded.** One vector per text block: paragraph, heading, list item, quote, to-do (`SemanticIndex.textTypes`).
+   - The text is read without its markup (`SemanticText.prepare`). A block with fewer than 3 letters or digits is skipped (`worthEmbedding`).
+   - The text is cut at **128 tokens** (`LocalEmbedder.maxTokens`).
+   - Since PR #193, images, PDFs and files in a note are embedded too, by their extracted text.
+   - See [CHUNKING.md](CHUNKING.md).
+3. **Storage.** `block_embedding` holds one int8 vector per block (`Vectors.quantize`). `note_embedding` holds the mean per note, kept in memory.
+   - The vectors are not synced: each device computes its own.
+   - Turning the feature off deletes them.
+4. **Updates.** After each save (`requestUpdate`), and a full check every 2 minutes, only blocks whose text changed are embedded again (hash of the prepared text, `textHash`). This runs in the background, 8 blocks at a time.
+5. **Search.**
+   1. Every note is scored by its mean vector.
+   2. The best 50 to 200 notes are kept.
+   3. Each kept note is ranked by its best block (`SemanticIndex._matches`).
+
+   A match must reach a similarity of at least 0.53 (`defaultMinSimilarity`). Each result shows its closest block and a percentage (FR-7.12).
+6. **Hybrid search.** The home search merges keyword results (FTS5, bm25) and meaning results by reciprocal rank fusion (`HybridSearch.fuse`, k = 60). The words never wait for the meaning.
+7. **Related notes.** Notes are compared by their mean vectors (`SemanticIndex.related`, FR-7.10).
+
+## Decisions so far
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-11 | bge-micro-v2, in plain Dart, downloaded on first use | Small and fast, no native library; English only |
+| 2026-12-12 | granite-107m cut to French and English replaces it | bge-micro is weak in French and fails across languages ([MODELS.md](MODELS.md)) |
+| 2026-12-13 | Keep granite-107m; do not ship a bigger model | Qwen3-Embedding-0.6B is 21 % better, but 40 times slower and 6 times bigger |
+| 2026-12-13 | Spec of a distilled granite (Qwen3 as teacher) | Get part of Qwen3's quality at granite's cost ([DISTILLATION.md](DISTILLATION.md)) |
+| 2026-12-13 | Measure how notes are cut before distilling | A cheap gain, and the cut sets the format of the training texts ([CHUNKING.md](CHUNKING.md)) |
+
+## Open, in the order proposed
+
+1. **Ship a better cut** of notes into chunks (chunks of blocks, overlap, the title in front): [CHUNKING.md](CHUNKING.md) §6. Measured first on a test set of the user's own notes, kept on the PC.
+2. **Time granite on phones** (iPhone, mid-range Android). It has never been measured there.
+3. **A faster matrix product** in `bert.dart`, or int8 weights: it is about 15 times slower than PyTorch.
+4. **Distillation**, with late chunking as its second step: [DISTILLATION.md](DISTILLATION.md).
+5. **FR-7.15 to FR-7.17**: Rediscover, suggested links, duplicates.
