@@ -51,12 +51,13 @@ The scripts are in [`ia/embeddings/`](../../ia/embeddings/): `multilingual_bench
 | 2026-12-13 | Keep granite-107m; do not ship a bigger model | Qwen3-Embedding-0.6B is 21 % better, but 40 times slower and 6 times bigger |
 | 2026-12-13 | Spec of a distilled granite (Qwen3 as teacher) | Get part of Qwen3's quality at granite's cost ([DISTILLATION.md](DISTILLATION.md)) |
 | 2026-12-13 | Measure how notes are cut before distilling | A cheap gain, and the cut sets the format of the training texts ([CHUNKING.md](CHUNKING.md)) |
-| 2026-12-13 | Proposed cut: blocks packed up to 128 tokens, the title in front, no overlap | Better than today on every set measured; overlap never helped ([CHUNKING.md](CHUNKING.md) §5) |
+| 2026-12-13 | Cut adopted: blocks packed up to 128 tokens, the title in front, no overlap | Better than today on every set measured; overlap never helped ([CHUNKING.md](CHUNKING.md) §5) |
 
 ## Open, in the order proposed
 
 1. **Ship a better cut** of notes into chunks (blocks packed up to 128 tokens, the title in front, no overlap): [CHUNKING.md](CHUNKING.md) §6. Measured first on a test set of the user's own notes, kept on the PC.
 2. **Time granite on phones** (iPhone, mid-range Android). It has never been measured there.
 3. **A faster matrix product** in `bert.dart`, or int8 weights: it is about 15 times slower than PyTorch.
-4. **Distillation**, with late chunking as its second step: [DISTILLATION.md](DISTILLATION.md).
-5. **FR-7.15 to FR-7.17**: Rediscover, suggested links, duplicates.
+4. **Measure again once the transcript refiner ships** (voice notes, FR-9.7): dictated notes will be cleaner text, which may change both the cut and the models' ranks. Same scripts, same sets, plus the private test set.
+5. **Distillation**, with late chunking as its second step: [DISTILLATION.md](DISTILLATION.md).
+6. **FR-7.15 to FR-7.17**: Rediscover, suggested links, duplicates.

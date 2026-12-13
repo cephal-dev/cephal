@@ -112,7 +112,7 @@ Four shopping queries on the developer's own notes (about 20 notes, read on the 
 
 ## 6. Proposed cut
 
-`chunk128+title` in the measures above: the best or close to it on every set, and on the real notes. To confirm on a private test set before it ships.
+`chunk128+title` in the measures above: the best or close to it on every set, and on the real notes. Adopted on 2026-12-13; the blend with the mean and the size (128 or 256) are checked on a private test set before it ships, and measured again once the transcript refiner cleans dictated notes.
 
 1. **Units.** The blocks of the note in document order, without their markup. A block longer than the chunk is split at sentence ends.
 2. **Chunks.** Consecutive units are packed up to 128 tokens (256 if the timings on phones allow it). A heading always starts a new chunk, and a block stays with its children (FR-3.28) when they fit.
