@@ -626,7 +626,37 @@ Applies to every assistive feature (§7.2 and any later feature):
 
 **FR-14.3** Text scales with the system font size; colour contrast meets WCAG AA in both themes; interactive elements have accessible labels. [ ]
 
-**FR-14.4** **Side menu on wide windows:** on a window at least 840 logical pixels wide (desktop), the actions of the home screen (today's note, tasks, tags, trash, new folder, view, theme, backup, settings) are in a menu at the left, each with its name, instead of icons in the top bar, which keeps the folder path. The menu folds to a column of icons (names as tooltips) and unfolds from its top button; the choice is remembered. Narrow windows (phones) keep today's note and the tasks as icons in the top bar and put the other actions in a "More" menu. The folder path folds the folders between the root and the last two into a `…` menu; on a phone only the folder being shown stays in sight. [x]
+**FR-14.4** **Side menu on wide windows:** on a window at least 840 logical pixels wide (desktop), the actions of the home screen (today's note, tasks, tags, trash, new folder, view, theme, backup, settings) are in a menu at the left, each with its name, instead of icons in the top bar, which keeps the folder path. The menu folds to a column of icons (names as tooltips) and unfolds from its top button; the choice is remembered. Narrow windows (phones) keep today's note and the tasks as icons in the top bar and put the other actions in a "More" menu. The folder path folds the folders between the root and the last two into a `…` menu; on a phone only the folder being shown stays in sight. [x] *(narrow windows: replaced by the tab bar of FR-14.5)*
+
+**FR-14.5** **Tab bar on phones** (specified on 2026-12-14): on a window narrower than 840 logical pixels, the app's main places are tabs in a bar at the **bottom** of the screen, within reach of the thumb, each with an icon and its name:
+
+1. **Notes:** the folders and notes, as the home screen today. Its top bar keeps the folder path, and gives the tags, the graph and the trash as icons, and the rest (new folder, new note from a template, list or grid, sort) in a "More" menu. The add button (quick note, voice note) stays on this tab.
+2. **Today:** today's note, open in place, its bar giving the calendar (FR-8.7) to go to another day. With the calendar turned off, the tab still shows today's note.
+3. **Tasks:** the open tasks (FR-3.21).
+4. **Search:** the search bar, focused when the tab is chosen, its chips and results (FR-7.9, FR-8.6). The search bar leaves the Notes tab.
+5. **Settings:** the settings page (FR-14.6). Its icon carries a dot when something waits for the user (a new model to download, a sync error).
+
+- **Each tab keeps its state** (folder shown, scroll, search typed) when another is chosen; choosing the tab shown again brings it back to its start (the root folder, the top of the list, today).
+- **A note opens over the tabs**, full screen, as today; going back shows the tab it was opened from.
+- **Back** (Android) goes up a folder on the Notes tab, then from any other tab to the Notes tab, then leaves the app.
+- **Wide windows** (840 pixels and more) keep the side menu (FR-14.4) with the same places, in the same order, and Settings at its foot, opening the settings page.
+- The theme, backup and settings menus of today's "More" menu move to the settings page.
+
+[ ]
+
+**FR-14.6** **Settings page** (specified on 2026-12-14): the settings are a page of their own, a full screen, not a menu. Each setting that is a dialog or a menu today becomes a section of it, or a page of its own opened from it. It reads as a list of sections, each with an icon, a name and a short line saying its state ("French", "On, 1 device", "Off"):
+
+- **General:** language (system, English, French) and theme (system, light, dark).
+- **Journal and calendar:** title format and template of the daily note (FR-4.11), the calendar on or off, its date property and its week view (FR-8.7).
+- **Writing:** spell check (FR-3.25).
+- **Semantic search** (FR-7.13) and **Voice notes** (FR-9.7): on or off, the model's download and deletion, the index's progress.
+- **Devices and sync** (FR-12.x).
+- **Backup and data:** back up, restore, automatic backup (FR-11.4, FR-11.8), import Markdown files, export everything (FR-11.2, FR-11.3).
+- **Security:** app lock (FR-11.11).
+- **Capture** (desktop only): the global shortcut and the tray (FR-9.9).
+- **Help and about:** keyboard shortcuts (desktop), version, licence (AGPL-3.0-or-later), third-party notices, privacy policy.
+
+On a wide window the page shows the sections at the left and the one chosen at the right; on a phone a section opens as its own page, with a back arrow. A change applies at once: there is no "Save" button. [ ]
 
 ---
 
