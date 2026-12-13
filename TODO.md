@@ -32,7 +32,7 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
     3. ~~**Calendar** (FR-8.7)~~ (done on 2026-12-05, with a setting to turn it off): daily notes and due dates, small and independent.
     4. ~~**Flashcards and review** (FR-8.10, FR-8.11)~~ **Later** (2026-12-13: not a priority); specified, not started.
     5. ~~**Canvas** (FR-8.9)~~ **Later** (2026-12-14: not a priority); specified, not started.
-14. **Next, decided on 2026-12-14: the interface** — a tab bar at the bottom on phones (FR-14.5: Notes, Today, Tasks, Search, Settings) and a settings page of its own instead of menus (FR-14.6). Before the canvas.
+14. **Next, decided on 2026-12-14: the interface** — a tab bar at the bottom on phones with a search bar always in sight above it (FR-14.5: Notes, Today, Tasks, Settings) and a settings page of its own instead of menus (FR-14.6). Before the canvas.
 15. **Future feature, asked on 2026-12-12, not specified yet:** sync the dated to-dos (FR-3.22) with a Google calendar (Gmail account), see the entry after FR-3.22. Not before the features of point 13.
 
 ---
@@ -254,8 +254,8 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 - [x] FR-14.1 French and English UI: ARB files in `client/lib/l10n/` (`app_en.arb` is the template, `app_fr.arb`), generated `AppLocalizations`, system language with a manual override (language button in the home bar, saved with `shared_preferences`). Every new user-facing string goes in both ARB files (`test/l10n_test.dart` checks they match). Left in English on purpose: text stored as data (the `Inbox` folder, `Untitled` titles given to captured notes), the Markdown export and debug messages
 - [x] FR-14.4 Side menu on wide windows (`components/home_sidebar.dart`): from 840 px wide the home actions move from the bar to a menu at the left (names shown, folded to icons by its top button, state in `shared_preferences` as `sidebar_folded`); the bar keeps the breadcrumb and the back button; the backup and settings menus are shared with the bar (`CephalAppBar.backupMenuItems` / `settingsMenuItems`); narrow windows keep today's note and the tasks in the bar, the rest in a "More" menu (`MenuAnchor`); the breadcrumb (`components/breadcrumb.dart`) folds long paths into a `…` menu. **Not done:** the pinned items and the folder tree are not in the menu yet; the editor keeps its own bar
 - [ ] FR-14.3 Font scaling, WCAG AA contrast in both themes, accessible labels
-- [ ] FR-14.5 Tab bar at the bottom on phones: Notes, Today, Tasks, Search, Settings (specified 2026-12-14)
-- [ ] FR-14.6 Settings page: a full screen of sections instead of the settings, theme and backup menus (specified 2026-12-14)
+- [ ] FR-14.5 Tab bar at the bottom on phones: Notes, Today, Tasks, Settings, and the search bar above it on every tab (specified 2026-12-14)
+- [ ] FR-14.6 Settings page: a full screen of sections instead of the settings, theme and backup menus, with its own search (specified 2026-12-14)
 
 ## 13. Performance (spec 15)
 
