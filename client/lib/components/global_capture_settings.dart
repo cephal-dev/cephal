@@ -7,7 +7,14 @@ import 'package:hotkey_manager/hotkey_manager.dart';
 /// The settings of the global capture (FR-9.9): the shortcut, whether the
 /// system took it, and keeping Cephal in the tray.
 class GlobalCaptureSettings extends StatelessWidget {
-  const GlobalCaptureSettings({super.key, required this.capture});
+  const GlobalCaptureSettings({
+    super.key,
+    required this.capture,
+    this.showTitle = true,
+  });
+
+  /// False inside the settings page, whose section already says it.
+  final bool showTitle;
 
   final GlobalCapture capture;
 
@@ -61,13 +68,14 @@ class GlobalCaptureSettings extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    l10n.captureMenu,
-                    style: theme.textTheme.titleLarge,
+                if (showTitle)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      l10n.captureMenu,
+                      style: theme.textTheme.titleLarge,
+                    ),
                   ),
-                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Text(

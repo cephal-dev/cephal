@@ -2,7 +2,6 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2502,4 +2501,115 @@ class AppLocalizationsEn extends AppLocalizations {
   String mediaInsertTextMany(int count) {
     return 'This text makes $count paragraphs. Insert them all in the note?';
   }
+
+  @override
+  String get settingsGeneral => 'General';
+
+  @override
+  String get settingsJournal => 'Journal and calendar';
+
+  @override
+  String get settingsWriting => 'Writing';
+
+  @override
+  String get settingsData => 'Backup and data';
+
+  @override
+  String get settingsSecurity => 'Security';
+
+  @override
+  String get settingsAbout => 'Help and about';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeLightName => 'Light';
+
+  @override
+  String get themeDarkName => 'Dark';
+
+  @override
+  String get settingsSearchHint => 'Search the settings';
+
+  @override
+  String get settingsNoMatch => 'No setting matches';
+
+  @override
+  String get settingsOn => 'On';
+
+  @override
+  String get settingsOff => 'Off';
+
+  @override
+  String get settingsLockOn => 'Locked by a code';
+
+  @override
+  String get settingsLockOff => 'No lock';
+
+  @override
+  String settingsDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count devices paired',
+      one: '1 device paired',
+      zero: 'No device paired',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsLicence => 'Licence: AGPL-3.0-or-later';
+
+  @override
+  String get settingsNotices => 'Open source licences';
+
+  @override
+  String get settingsPrivacy => 'Privacy policy';
+
+  @override
+  String get settingsSource => 'Source code';
+
+  @override
+  String get settingsKeywordsGeneral =>
+      'language, theme, dark, light, appearance, colours, night mode';
+
+  @override
+  String get settingsKeywordsJournal =>
+      'daily note, journal, date, title format, template, calendar, week';
+
+  @override
+  String get settingsKeywordsWriting =>
+      'spell check, spelling, dictionary, mistakes';
+
+  @override
+  String get settingsKeywordsSemantic =>
+      'semantic search, meaning, AI, model, related notes, embeddings';
+
+  @override
+  String get settingsKeywordsVoice =>
+      'voice, dictation, transcription, microphone, speech model';
+
+  @override
+  String get settingsKeywordsSync => 'sync, devices, pairing, phone, computer';
+
+  @override
+  String get settingsKeywordsData =>
+      'backup, restore, export, import, Markdown, archive';
+
+  @override
+  String get settingsKeywordsSecurity =>
+      'lock, code, password, biometrics, fingerprint, privacy';
+
+  @override
+  String get settingsKeywordsCapture =>
+      'global shortcut, hotkey, tray, capture';
+
+  @override
+  String get settingsKeywordsAbout =>
+      'help, keyboard shortcuts, licence, privacy, source, about';
 }

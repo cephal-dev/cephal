@@ -155,7 +155,7 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (context) => ThemeProvider()),
+        ChangeNotifierProvider(create: (context) => ThemeProvider()..load()),
         ChangeNotifierProvider.value(value: localeProvider),
         ChangeNotifierProvider.value(value: appLock),
         ChangeNotifierProvider.value(value: autoBackup),

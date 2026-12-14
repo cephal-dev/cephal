@@ -7,7 +7,10 @@ import 'package:material_ui/material_ui.dart';
 /// The speech model of the voice notes (FR-9.7): whether it is on the
 /// device, its download (asked first, with its size) and its removal.
 class VoiceSettings extends StatefulWidget {
-  const VoiceSettings({super.key});
+  const VoiceSettings({super.key, this.showTitle = true});
+
+  /// False inside the settings page, whose section already says it.
+  final bool showTitle;
 
   static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
     context: context,
@@ -112,7 +115,8 @@ class _VoiceSettingsState extends State<VoiceSettings> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.voiceModelTitle, style: theme.textTheme.titleLarge),
+          if (widget.showTitle)
+            Text(l10n.voiceModelTitle, style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           Text(l10n.voiceModelExplain, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 16),

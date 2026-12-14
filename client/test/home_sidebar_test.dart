@@ -2,6 +2,7 @@ import 'package:Cephal/components/home_app_bar.dart';
 import 'package:Cephal/components/home_sidebar.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -18,6 +19,7 @@ Widget _home(HomeStateManager stateManager, {required void Function() today}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ChangeNotifierProvider(create: (_) => LocaleProvider()),
       Provider(create: (_) => NavigationService(stateManager)),
     ],
     child: MaterialApp(

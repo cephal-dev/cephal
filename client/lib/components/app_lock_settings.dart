@@ -8,7 +8,10 @@ import 'package:provider/provider.dart';
 /// before it locks again, biometrics. Turning it off, changing the code and
 /// turning biometrics on first ask for the current code.
 class AppLockSettingsPage extends StatelessWidget {
-  const AppLockSettingsPage({super.key});
+  const AppLockSettingsPage({super.key, this.embedded = false});
+
+  /// Inside the settings page (FR-14.6): the list alone, without a bar.
+  final bool embedded;
 
   static Future<void> open(BuildContext context) => Navigator.of(
     context,
@@ -27,77 +30,73 @@ class AppLockSettingsPage extends StatelessWidget {
       LockDelay.fiveMinutes => l10n.lockDelayFiveMinutes,
     };
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.lockMenu)),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
+    final body = ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: [
+        SwitchListTile(
+          key: const ValueKey('lock-switch'),
+          title: Text(l10n.lockSwitch),
+          subtitle: Text(l10n.lockSwitchHint),
+          value: on,
+          onChanged: (value) => value ? _turnOn(context) : _turnOff(context),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Text(
+            l10n.lockNotice,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        if (on) ...[
+          const Divider(),
+          ListTile(
+            key: const ValueKey('lock-change-code'),
+            leading: const Icon(Icons.password),
+            title: Text(l10n.lockChangeCode),
+            onTap: () => _changeCode(context),
+          ),
           SwitchListTile(
-            key: const ValueKey('lock-switch'),
-            title: Text(l10n.lockSwitch),
-            subtitle: Text(l10n.lockSwitchHint),
-            value: on,
-            onChanged: (value) => value ? _turnOn(context) : _turnOff(context),
+            key: const ValueKey('lock-biometrics-switch'),
+            secondary: const Icon(Icons.fingerprint),
+            title: Text(l10n.lockBiometrics),
+            subtitle:
+                lock.biometricsAvailable
+                    ? null
+                    : Text(l10n.lockBiometricsUnavailable),
+            value: lock.biometricsEnabled && lock.biometricsAvailable,
+            onChanged:
+                lock.biometricsAvailable
+                    ? (value) => _setBiometrics(context, value)
+                    : null,
           ),
+          const Divider(),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Text(
-              l10n.lockNotice,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(l10n.lockDelayTitle, style: theme.textTheme.titleSmall),
+          ),
+          RadioGroup<LockDelay>(
+            groupValue: lock.delay,
+            onChanged: (d) {
+              if (d != null) lock.setDelay(d);
+            },
+            child: Column(
+              children: [
+                for (final d in LockDelay.values)
+                  RadioListTile<LockDelay>(
+                    key: ValueKey('lock-delay-${d.name}'),
+                    value: d,
+                    title: Text(delayLabel(d)),
+                  ),
+              ],
             ),
           ),
-          if (on) ...[
-            const Divider(),
-            ListTile(
-              key: const ValueKey('lock-change-code'),
-              leading: const Icon(Icons.password),
-              title: Text(l10n.lockChangeCode),
-              onTap: () => _changeCode(context),
-            ),
-            SwitchListTile(
-              key: const ValueKey('lock-biometrics-switch'),
-              secondary: const Icon(Icons.fingerprint),
-              title: Text(l10n.lockBiometrics),
-              subtitle:
-                  lock.biometricsAvailable
-                      ? null
-                      : Text(l10n.lockBiometricsUnavailable),
-              value: lock.biometricsEnabled && lock.biometricsAvailable,
-              onChanged:
-                  lock.biometricsAvailable
-                      ? (value) => _setBiometrics(context, value)
-                      : null,
-            ),
-            const Divider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text(
-                l10n.lockDelayTitle,
-                style: theme.textTheme.titleSmall,
-              ),
-            ),
-            RadioGroup<LockDelay>(
-              groupValue: lock.delay,
-              onChanged: (d) {
-                if (d != null) lock.setDelay(d);
-              },
-              child: Column(
-                children: [
-                  for (final d in LockDelay.values)
-                    RadioListTile<LockDelay>(
-                      key: ValueKey('lock-delay-${d.name}'),
-                      value: d,
-                      title: Text(delayLabel(d)),
-                    ),
-                ],
-              ),
-            ),
-          ],
         ],
-      ),
+      ],
     );
+    if (embedded) return body;
+    return Scaffold(appBar: AppBar(title: Text(l10n.lockMenu)), body: body);
   }
 
   static void _tell(BuildContext context, String text) =>

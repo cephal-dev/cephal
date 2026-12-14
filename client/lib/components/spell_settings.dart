@@ -5,7 +5,10 @@ import 'package:material_ui/material_ui.dart';
 /// The spell check settings (FR-3.25): on or off, the languages checked
 /// together, and the words of the personal dictionary.
 class SpellSettings extends StatefulWidget {
-  const SpellSettings({super.key, this.checker});
+  const SpellSettings({super.key, this.checker, this.showTitle = true});
+
+  /// False inside the settings page, whose section already says it.
+  final bool showTitle;
 
   final SpellChecker? checker;
 
@@ -79,13 +82,14 @@ class _SpellSettingsState extends State<SpellSettings> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                l10n.spellCheckTitle,
-                style: theme.textTheme.titleMedium,
+            if (widget.showTitle)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  l10n.spellCheckTitle,
+                  style: theme.textTheme.titleMedium,
+                ),
               ),
-            ),
             SwitchListTile(
               key: const ValueKey('spell-enabled'),
               title: Text(l10n.spellCheckEnable),

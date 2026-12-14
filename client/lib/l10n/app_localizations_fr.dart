@@ -2,7 +2,6 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2517,4 +2516,116 @@ class AppLocalizationsFr extends AppLocalizations {
   String mediaInsertTextMany(int count) {
     return 'Ce texte fait $count paragraphes. Les insérer tous dans la note ?';
   }
+
+  @override
+  String get settingsGeneral => 'Général';
+
+  @override
+  String get settingsJournal => 'Journal et calendrier';
+
+  @override
+  String get settingsWriting => 'Écriture';
+
+  @override
+  String get settingsData => 'Sauvegarde et données';
+
+  @override
+  String get settingsSecurity => 'Sécurité';
+
+  @override
+  String get settingsAbout => 'Aide et à propos';
+
+  @override
+  String get settingsTheme => 'Thème';
+
+  @override
+  String get themeSystem => 'Système';
+
+  @override
+  String get themeLightName => 'Clair';
+
+  @override
+  String get themeDarkName => 'Sombre';
+
+  @override
+  String get settingsSearchHint => 'Chercher un réglage';
+
+  @override
+  String get settingsNoMatch => 'Aucun réglage ne correspond';
+
+  @override
+  String get settingsOn => 'Activée';
+
+  @override
+  String get settingsOff => 'Désactivée';
+
+  @override
+  String get settingsLockOn => 'Protégée par un code';
+
+  @override
+  String get settingsLockOff => 'Pas de verrouillage';
+
+  @override
+  String settingsDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count appareils appairés',
+      one: '1 appareil appairé',
+      zero: 'Aucun appareil appairé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsLicence => 'Licence : AGPL-3.0 ou ultérieure';
+
+  @override
+  String get settingsNotices => 'Licences open source';
+
+  @override
+  String get settingsPrivacy => 'Politique de confidentialité';
+
+  @override
+  String get settingsSource => 'Code source';
+
+  @override
+  String get settingsKeywordsGeneral =>
+      'langue, thème, sombre, clair, apparence, couleurs, mode nuit';
+
+  @override
+  String get settingsKeywordsJournal =>
+      'note du jour, journal, date, format du titre, modèle, calendrier, semaine';
+
+  @override
+  String get settingsKeywordsWriting =>
+      'orthographe, correction, dictionnaire, fautes';
+
+  @override
+  String get settingsKeywordsSemantic =>
+      'recherche sémantique, sens, IA, modèle, notes proches';
+
+  @override
+  String get settingsKeywordsVoice =>
+      'voix, dictée, transcription, micro, modèle vocal';
+
+  @override
+  String get settingsKeywordsSync =>
+      'synchronisation, appareils, appairage, téléphone, ordinateur';
+
+  @override
+  String get settingsKeywordsData =>
+      'sauvegarde, restaurer, exporter, importer, Markdown, archive';
+
+  @override
+  String get settingsKeywordsSecurity =>
+      'verrouillage, verrou, code, mot de passe, empreinte, biométrie, confidentialité';
+
+  @override
+  String get settingsKeywordsCapture =>
+      'raccourci global, capture, barre système';
+
+  @override
+  String get settingsKeywordsAbout =>
+      'aide, raccourcis clavier, licence, confidentialité, code source, à propos';
 }

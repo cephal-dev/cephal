@@ -7,9 +7,12 @@ import 'package:material_ui/material_ui.dart';
 /// The semantic search settings (FR-7.8, FR-7.13): on or off, the model
 /// download (asked first, with its size), and how far the index is.
 class SemanticSettings extends StatefulWidget {
-  const SemanticSettings({super.key, this.index});
+  const SemanticSettings({super.key, this.index, this.showTitle = true});
 
   final SemanticIndex? index;
+
+  /// False inside the settings page, whose section already says it.
+  final bool showTitle;
 
   static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
     context: context,
@@ -125,7 +128,8 @@ class _SemanticSettingsState extends State<SemanticSettings> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.semanticTitle, style: theme.textTheme.titleLarge),
+              if (widget.showTitle)
+                Text(l10n.semanticTitle, style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
               Text(l10n.semanticExplain, style: theme.textTheme.bodyMedium),
               const SizedBox(height: 12),
