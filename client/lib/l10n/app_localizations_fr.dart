@@ -2628,4 +2628,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsKeywordsAbout =>
       'aide, raccourcis clavier, licence, confidentialité, code source, à propos';
+
+  @override
+  String get tabNotes => 'Notes';
+
+  @override
+  String get tabToday => 'Aujourd\'hui';
+
+  @override
+  String get settingsWaiting => 'Un réglage t\'attend';
 }

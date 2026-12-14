@@ -645,7 +645,7 @@ Why at the bottom: on a phone held in one hand, the top of the screen is out of 
 - **Wide windows** (840 pixels and more) keep the side menu (FR-14.4) with the same places, in the same order, and Settings at its foot, opening the settings page; the search field stays at the top of the content, with Ctrl/Cmd+F.
 - The theme, backup and settings menus of today's "More" menu move to the settings page.
 
-[ ]
+[x]
 
 **FR-14.6** **Settings page** (specified on 2026-12-14): the settings are a page of their own, a full screen, not a menu. Each setting that is a dialog or a menu today becomes a section of it, or a page of its own opened from it. It reads as a list of sections, each with an icon, a name and a short line saying its state ("French", "On, 1 device", "Off"):
 
@@ -661,7 +661,7 @@ Why at the bottom: on a phone held in one hand, the top of the screen is out of 
 
 On a wide window the page shows the sections at the left and the one chosen at the right; on a phone a section opens as its own page, with a back arrow. A change applies at once: there is no "Save" button.
 
-**Searching the settings:** the search bar of the Settings tab (a field at the top of the page on a wide window) finds a setting by its name, its section or a word of its description, in the language of the interface ("thème", "dark", "verrou", "backup"), and opens its section on it. The search of the notes also lists, after the notes, the settings whose name matches. Settings are not blocks: some belong to one device (the app lock, the paired devices, the downloaded models) and must not sync, some are needed before the database opens (the language, the lock), and as blocks they would show in the notes' search, links and exports. They are a list in the code, each with its words in both languages. [ ]
+**Searching the settings:** the search bar of the Settings tab (a field at the top of the page on a wide window) finds a setting by its name, its section or a word of its description, in the language of the interface ("thème", "dark", "verrou", "backup"), and opens its section on it. The search of the notes also lists, after the notes, the settings whose name matches. Settings are not blocks: some belong to one device (the app lock, the paired devices, the downloaded models) and must not sync, some are needed before the database opens (the language, the lock), and as blocks they would show in the notes' search, links and exports. They are a list in the code, each with its words in both languages. [ ] [x] *(the version of the app is not shown yet in Help and about)*
 
 ---
 

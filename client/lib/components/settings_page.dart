@@ -135,10 +135,14 @@ class SettingsHit {
 /// The settings whose name, section or section's words match [query], in
 /// the language of the interface and in the other one ("dark" finds the
 /// theme in French too). Settings matched by their own name come first.
+///
+/// With [namesOnly], only the settings matched by their own name: what the
+/// notes' search lists after the notes.
 List<SettingsHit> searchSettings(
   String query,
   AppLocalizations l10n, {
   List<SettingsSection>? sections,
+  bool namesOnly = false,
 }) {
   final languages = {
     l10n,
@@ -161,7 +165,7 @@ List<SettingsHit> searchSettings(
       }
     }
   }
-  return [...byName, ...bySection];
+  return namesOnly ? byName : [...byName, ...bySection];
 }
 
 /// A menu label without its "…".
@@ -198,6 +202,31 @@ class SettingsPage extends StatefulWidget {
                   title: Text(AppLocalizations.of(context).settingsMenu),
                 ),
                 body: SettingsPage(initial: section),
+              ),
+            ),
+      ),
+    );
+  }
+
+  /// Opens [section]: its own page on a phone, the settings page showing
+  /// it on a wide window.
+  static Future<void> openSection(
+    BuildContext context,
+    SettingsSection section,
+  ) {
+    if (MediaQuery.sizeOf(context).width >= twoPanesWidth) {
+      return open(context, section: section);
+    }
+    final state = context.read<HomeStateManager?>();
+    final l10n = AppLocalizations.of(context);
+    return Navigator.of(context).push(
+      MaterialPageRoute(
+        builder:
+            (_) => _withState(
+              state,
+              Scaffold(
+                appBar: AppBar(title: Text(section.title(l10n))),
+                body: SettingsSectionView(section: section),
               ),
             ),
       ),
@@ -243,20 +272,7 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() => _selected = section);
       return;
     }
-    final state = context.read<HomeStateManager?>();
-    final l10n = AppLocalizations.of(context);
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder:
-            (_) => _withState(
-              state,
-              Scaffold(
-                appBar: AppBar(title: Text(section.title(l10n))),
-                body: SettingsSectionView(section: section),
-              ),
-            ),
-      ),
-    );
+    SettingsPage.openSection(context, section);
   }
 
   @override
@@ -329,21 +345,8 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _field(AppLocalizations l10n) => SearchBar(
-    key: const ValueKey('settings-search'),
-    controller: _search,
-    hintText: l10n.settingsSearchHint,
-    leading: const Icon(Icons.search),
-    elevation: const WidgetStatePropertyAll(0),
-    trailing: [
-      if (_search.text.isNotEmpty)
-        IconButton(
-          tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-          icon: const Icon(Icons.close),
-          onPressed: _search.clear,
-        ),
-    ],
-  );
+  Widget _field(AppLocalizations l10n) =>
+      SettingsSearchField(controller: _search);
 
   Widget _list(
     BuildContext context,
@@ -748,6 +751,59 @@ class _About extends StatelessWidget {
           onTap: () => open(source),
         ),
       ],
+    );
+  }
+}
+
+/// The field that searches the settings (FR-14.6): at the top of the page
+/// on a wide window, at the bottom on a phone, above the tabs (FR-14.5).
+class SettingsSearchField extends StatelessWidget {
+  const SettingsSearchField({
+    super.key,
+    required this.controller,
+    this.focusNode,
+  });
+
+  final TextEditingController controller;
+  final FocusNode? focusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: controller,
+      builder:
+          (context, _) => SearchBar(
+            key: const ValueKey('settings-search'),
+            controller: controller,
+            focusNode: focusNode,
+            hintText: l10n.settingsSearchHint,
+            leading: const Icon(Icons.search),
+            elevation: const WidgetStatePropertyAll(0),
+            // The look of the notes' search bar, which takes its place on
+            // the other tabs (FR-14.5).
+            backgroundColor: WidgetStatePropertyAll(
+              Theme.of(context).colorScheme.surfaceContainerLow,
+            ),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
+            ),
+            constraints: const BoxConstraints(minHeight: 48),
+            trailing: [
+              if (controller.text.isNotEmpty)
+                IconButton(
+                  tooltip:
+                      MaterialLocalizations.of(context).deleteButtonTooltip,
+                  icon: const Icon(Icons.close),
+                  onPressed: controller.clear,
+                ),
+            ],
+          ),
     );
   }
 }

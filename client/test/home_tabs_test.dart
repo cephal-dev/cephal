@@ -1,0 +1,259 @@
+import 'package:Cephal/components/home_tabs.dart';
+import 'package:Cephal/components/search_bar.dart';
+import 'package:Cephal/editor/editor.dart';
+import 'package:Cephal/home.dart';
+import 'package:Cephal/l10n/app_delegates.dart';
+import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/l10n/locale_provider.dart';
+import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/auto_backup_service.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
+import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/factories/block_content_factory.dart';
+import 'package:Cephal/services/factories/block_factory.dart';
+import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/media_picker_service.dart';
+import 'package:Cephal/services/navigation_service.dart';
+import 'package:Cephal/services/share_handler_service.dart';
+import 'package:Cephal/theme/theme_provider.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// The tabs of a phone and the search bar above them (FR-14.5).
+late Database db;
+
+/// How many times the app asked the system to leave it.
+var _exits = 0;
+
+Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+Future<String> _add(BlockType type, String title, String? parent) async {
+  final block = BlockFactory.create(type: type, parent: parent);
+  await BlockDatabase.instance.insertBlock(block);
+  await BlockContentDatabase.instance.insertBlockContent(
+    BlockContentFactory.create(content: title, blockId: block.id),
+    block,
+  );
+  return block.id;
+}
+
+/// The home screen showing Outer / Inner, or the root with [atRoot].
+Future<HomeStateManager> _open(
+  WidgetTester tester, {
+  bool atRoot = false,
+}) async {
+  late HomeStateManager manager;
+  await tester.runAsync(() async {
+    final outer = await _add(BlockType.folder, 'Outer', null);
+    final inner = await _add(BlockType.folder, 'Inner', outer);
+    await _add(BlockType.note, 'A note', inner);
+    manager = HomeStateManager();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    if (!atRoot) await manager.openFolderById(inner);
+  });
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider.value(value: manager),
+        ChangeNotifierProvider(create: (_) => LocaleProvider()),
+        Provider(create: (_) => NavigationService(manager)),
+        Provider(create: (_) => ShareHandlerService()),
+        Provider(create: (_) => MediaPickerService()),
+        ChangeNotifierProvider(create: (_) => AutoBackupService.forApp()),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: HomePage(),
+      ),
+    ),
+  );
+  await _settle(tester);
+  return manager;
+}
+
+Future<void> _close(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await _settle(tester, rounds: 8);
+}
+
+/// What Android does for its back button and gesture.
+Future<void> _back(WidgetTester tester) async {
+  await tester.binding.handlePopRoute();
+  await _settle(tester);
+}
+
+Future<void> _type(WidgetTester tester, String text) async {
+  await tester.enterText(find.byType(TextField), text);
+  await _settle(tester, rounds: 20);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+
+  setUp(() async {
+    _exits = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'SystemNavigator.pop') _exits++;
+          return null;
+        });
+    SharedPreferences.setMockInitialValues({});
+    databaseFactory = databaseFactoryFfi;
+    AttachmentStore.instance = AttachmentStore('/nowhere');
+    db = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(
+        version: BlockDatabase.schemaVersion,
+        onCreate: BlockDatabase.onCreate,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      ),
+    );
+    BlockDatabase.useDatabaseForTesting(db);
+  });
+
+  tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+    BlockDatabase.useDatabaseForTesting(null);
+    await db.close();
+  });
+
+  Future<void> tap(WidgetTester tester, String key) async {
+    await tester.tap(find.byKey(ValueKey(key)));
+    await _settle(tester, rounds: 20);
+  }
+
+  testWidgets('a phone has four tabs; back comes to Notes, then leaves', (
+    tester,
+  ) async {
+    await _open(tester, atRoot: true);
+    expect(find.byType(HomeTabBar), findsOneWidget);
+    expect(find.text('Outer'), findsOneWidget);
+    // Today, the tasks and the settings are tabs, not bar buttons.
+    expect(find.byKey(const ValueKey('open-tasks')), findsNothing);
+    expect(find.byKey(const ValueKey('open-trash')), findsOneWidget);
+
+    await tap(tester, 'tab-tasks');
+    expect(find.text('Tasks'), findsWidgets);
+    expect(find.text('Outer'), findsNothing);
+
+    await _back(tester);
+    expect(find.text('Outer'), findsOneWidget);
+    expect(_exits, 0);
+    await _back(tester);
+    expect(_exits, 1);
+    await _close(tester);
+  });
+
+  testWidgets('the Notes tab keeps its folder; chosen again, it goes to the '
+      'root', (tester) async {
+    final manager = await _open(tester);
+    await tap(tester, 'tab-settings');
+    await tap(tester, 'tab-notes');
+    expect(manager.currentPath, ['Outer', 'Inner']);
+
+    await tap(tester, 'tab-notes');
+    expect(manager.currentPath, isEmpty);
+    await _close(tester);
+  });
+
+  testWidgets('the Today tab shows today\'s note; a search shows over it, '
+      'back closes it', (tester) async {
+    final manager = await _open(tester);
+    await tap(tester, 'tab-today');
+    expect(find.byType(Editor), findsOneWidget);
+    expect(find.byType(TextField), findsWidgets);
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(CephalSearchBar),
+        matching: find.byType(TextField),
+      ),
+      'note',
+    );
+    await _settle(tester, rounds: 20);
+    expect(manager.isTextSearch, isTrue);
+    expect(find.byKey(const ValueKey('results-over-tab')), findsOneWidget);
+    expect(find.text('A note'), findsOneWidget);
+
+    await _back(tester);
+    expect(manager.hasSearchInput, isFalse);
+    expect(find.byKey(const ValueKey('results-over-tab')), findsNothing);
+    expect(find.byType(Editor), findsOneWidget);
+
+    await _back(tester);
+    expect(find.byType(Editor), findsNothing);
+    expect(manager.currentPath, ['Outer', 'Inner']);
+    await _close(tester);
+  });
+
+  testWidgets('on the Settings tab the bar searches the settings', (
+    tester,
+  ) async {
+    await _open(tester, atRoot: true);
+    await tap(tester, 'tab-settings');
+    expect(find.byKey(const ValueKey('settings-search')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings-section-general')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('settings-search')),
+      'dark',
+    );
+    await _settle(tester);
+    expect(
+      find.byKey(const ValueKey('settings-hit-general-Theme')),
+      findsOneWidget,
+    );
+
+    // Back empties the search, then shows the notes.
+    await _back(tester);
+    expect(
+      find.byKey(const ValueKey('settings-section-general')),
+      findsOneWidget,
+    );
+    await _back(tester);
+    expect(find.text('Outer'), findsOneWidget);
+    await _close(tester);
+  });
+
+  testWidgets('the notes\' search lists the settings named like it, after '
+      'the notes', (tester) async {
+    await _open(tester, atRoot: true);
+    await _type(tester, 'theme');
+    expect(
+      find.byKey(const ValueKey('search-setting-general-Theme')),
+      findsOneWidget,
+    );
+    await _close(tester);
+  });
+
+  testWidgets('a wide window keeps the side menu, without tabs', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _open(tester, atRoot: true);
+    expect(find.byType(HomeTabBar), findsNothing);
+    expect(find.byKey(const ValueKey('settings-menu')), findsOneWidget);
+    await _close(tester);
+  });
+}

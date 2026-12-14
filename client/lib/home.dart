@@ -14,6 +14,9 @@ import 'package:Cephal/components/move_dialog.dart';
 import 'package:Cephal/components/folder_creation_dialog.dart';
 import 'package:Cephal/components/home_app_bar.dart';
 import 'package:Cephal/components/home_sidebar.dart';
+import 'package:Cephal/components/home_tabs.dart';
+import 'package:Cephal/components/settings_page.dart';
+import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/components/pinned_section.dart';
 import 'package:Cephal/components/note_switcher.dart';
@@ -61,6 +64,10 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     shareHandlerService = context.read<ShareHandlerService>();
+    _searchFocus.addListener(_onSearchFocus);
+    _settingsFocus.addListener(_onSearchFocus);
+    // Back empties the settings search first: the page follows its text.
+    _settingsSearch.addListener(_onSearchFocus);
     // The calendar's buttons come and go with its setting (FR-8.7).
     CalendarSettings.instance.addListener(_onCalendarSettings);
     shareHandlerService.initAndListen(_onShared);
@@ -152,6 +159,8 @@ class _HomePageState extends State<HomePage> {
   Future<void> _backHome() => _leaving.run(() async {
     if (!await OpenEditors.saveAllForLeaving() || !mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
+    // The note of the Today tab is left too: back to the Notes tab.
+    if (_tab == HomeTab.today) setState(() => _tab = HomeTab.notes);
     await stateManager.refreshCurrentView();
   });
 
@@ -272,6 +281,14 @@ class _HomePageState extends State<HomePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Today's note is saved before a note opens over the tabs, and read
+    // again when the home screen shows again (FR-14.5).
+    context.read<NavigationService>().beforeNoteOpens = _saveToday;
+    final current = ModalRoute.of(context)?.isCurrent ?? true;
+    if (_wasCurrent == false && current && _tab == HomeTab.today) {
+      _todayKey.currentState?.reload();
+    }
+    _wasCurrent = current;
     if (!Platform.isAndroid && !Platform.isIOS) return;
     // Titled in the current language; refreshed when the language changes.
     const QuickActions().setShortcutItems([
@@ -294,8 +311,98 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Ctrl/Cmd+D: the note of today (FR-4.11), only from the home screen's
-  /// route so that a dialog or an open note keeps the key.
-  Future<void> _dailyNote() => navigationService.openDailyNote(context);
+  /// route so that a dialog or an open note keeps the key. On a phone it is
+  /// the Today tab (FR-14.5).
+  Future<void> _dailyNote() async {
+    if (HomeSidebar.fits(context)) {
+      return navigationService.openDailyNote(context);
+    }
+    if (_tab == HomeTab.today) {
+      return _todayKey.currentState?.reload(focus: true);
+    }
+    _todayFocus = true;
+    await _selectTab(HomeTab.today);
+  }
+
+  /// The Today tab opens with the caret in its note (Ctrl/Cmd+D), not
+  /// when its tab is tapped.
+  var _todayFocus = false;
+
+  // ---------------------------------------------------------------------------
+  // Tabs (FR-14.5): on windows narrower than HomeSidebar.minWidth
+  // ---------------------------------------------------------------------------
+
+  HomeTab _tab = HomeTab.notes;
+  final _todayKey = GlobalKey<TodayTabState>();
+  var _tasksVersion = 0;
+  final _settingsSearch = TextEditingController();
+  final _settingsFocus = FocusNode();
+
+  /// Whether the home route was the top one at the last look.
+  bool? _wasCurrent;
+
+  Future<void> _saveToday() async => _todayKey.currentState?.save();
+
+  /// Shows [tab]; the tab shown again goes back to its start (the root
+  /// folder, today, the tasks read again, no settings search).
+  Future<void> _selectTab(HomeTab tab) async {
+    if (tab == _tab) {
+      switch (tab) {
+        case HomeTab.notes:
+          stateManager.navigateToRoot();
+        case HomeTab.today:
+          await _todayKey.currentState?.reload();
+        case HomeTab.tasks:
+          setState(() => _tasksVersion++);
+        case HomeTab.settings:
+          _settingsSearch.clear();
+      }
+      return;
+    }
+    if (_tab == HomeTab.today) await _saveToday();
+    // Read once, when the tab is built (Ctrl/Cmd+D).
+    if (tab != HomeTab.today) _todayFocus = false;
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (!mounted) return;
+    setState(() {
+      _tab = tab;
+      // Notes changed on another tab change the tasks.
+      if (tab == HomeTab.tasks) _tasksVersion++;
+    });
+  }
+
+  void _onSearchFocus() {
+    if (mounted) setState(() {});
+  }
+
+  /// The settings named like the words searched (FR-14.6), after the notes.
+  List<Widget> _settingsHits(HomeStateManager stateManager) {
+    final query = stateManager.searchText;
+    if (query.trim().isEmpty) return const [];
+    final l10n = AppLocalizations.of(context);
+    final hits = searchSettings(query, l10n, namesOnly: true).take(3);
+    if (hits.isEmpty) return const [];
+    final theme = Theme.of(context);
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Text(
+          l10n.settingsMenu,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.primary,
+          ),
+        ),
+      ),
+      for (final hit in hits)
+        ListTile(
+          key: ValueKey('search-setting-${hit.section.name}-${hit.name}'),
+          leading: Icon(hit.section.icon),
+          title: Text(hit.name),
+          subtitle: Text(hit.section.title(l10n)),
+          onTap: () => SettingsPage.openSection(context, hit.section),
+        ),
+    ];
+  }
 
   /// Saves content shared from another app into the Inbox (FR-9.2).
   Future<void> _onShared(SharedMedia media) async {
@@ -447,6 +554,212 @@ class _HomePageState extends State<HomePage> {
   // Build
   // ---------------------------------------------------------------------------
 
+  /// The search bar of the notes: at the top on a wide window, at the bottom
+  /// above the tabs on a phone (FR-14.5). A tap on its chips and buttons
+  /// keeps the keyboard; anywhere else hides it (FR-3.30).
+  Widget _searchBar(
+    HomeStateManager stateManager, {
+    EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(16, 12, 16, 4),
+  }) => TextFieldTapRegion(
+    child: CephalSearchBar(
+      query: stateManager.searchQuery,
+      tags: stateManager.activeTags,
+      excludedTags: stateManager.excludedTags,
+      onRemoveExcludedTag: stateManager.removeExcludedTag,
+      onChanged: stateManager.onSearchChanged,
+      onSubmitted: stateManager.submitSearch,
+      onRemoveTag: stateManager.removeTagFilter,
+      properties: stateManager.activeProperties,
+      onRemoveProperty: stateManager.removePropertyFilter,
+      onClear: stateManager.clearSearch,
+      focusNode: _searchFocus,
+      padding: padding,
+    ),
+  );
+
+  Widget _suggestions(HomeStateManager stateManager) => TextFieldTapRegion(
+    child: TagSuggestions(
+      tags: stateManager.tagSuggestions,
+      onSelected: stateManager.selectTagSuggestion,
+      properties: stateManager.propertySuggestions,
+      onPropertySelected: stateManager.selectPropertySuggestion,
+    ),
+  );
+
+  /// The notes found, or the folder shown.
+  Widget _notesContent(HomeStateManager stateManager) =>
+    stateManager.isTextSearch
+        ? CephalSearchResults(
+          isSearching: stateManager.isSearching,
+          query: stateManager.searchText,
+          results: stateManager.searchResults,
+          hybridResults: stateManager.hybridResults,
+          isSemanticSearching:
+              stateManager.isSemanticSearching,
+          onTap: (result) => _openResult(result),
+          onOpenBeside:
+              (result) => _openResult(result, beside: true),
+          footer: _settingsHits(stateManager),
+        )
+        : SwipeBack(
+          // Not under a filter: the list then shows notes
+          // of every folder.
+          onBack:
+              stateManager.currentFolderId == null ||
+                      stateManager.hasSearchInput
+                  ? null
+                  : stateManager.navigateBack,
+          child: Column(
+            children: [
+              PinnedSection(
+                items: stateManager.pinned,
+                onOpen: _openPinned,
+                onUnpin:
+                    (item) => stateManager.togglePin(item.id),
+                onReorder: stateManager.reorderPins,
+              ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder:
+                      (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0.04, 0),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                  child: BlockListView(
+                    key: ValueKey(
+                      stateManager.currentFolderId,
+                    ),
+                    nodes: stateManager.nodes,
+                    isGridView: stateManager.isGridView,
+                    onDelete: _deleteNode,
+                    onTap:
+                        (context, order, {node}) =>
+                            _openTile(context, order, node),
+                    onOpenBeside:
+                        (node) => navigationService
+                            .openBeside(context, node.id),
+                    onDroppedOntoFolder:
+                        stateManager.onDroppedOntoFolder,
+                    onDroppedToRoot:
+                        stateManager.onDroppedToRoot,
+                    onFolderTap:
+                        (folder) => navigationService
+                            .navigateToFolder(folder),
+                    pinnedIds: {
+                      for (final p in stateManager.pinned)
+                        p.id,
+                    },
+                    onMove: _moveNode,
+                    onTogglePin:
+                        (node) =>
+                            stateManager.togglePin(node.id),
+                    onExport:
+                        (node) => ExportActions.exportBlock(
+                          context,
+                          node.id,
+                        ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+  /// A phone's home (FR-14.5): the tab chosen, the search bar always in
+  /// sight at the bottom, and the tabs under it. The keyboard lifts both;
+  /// the tabs hide while it is up, the search bar too when the keyboard is
+  /// for writing in the note of the Today tab.
+  Widget _tabs(
+    BuildContext context,
+    HomeStateManager stateManager,
+    Widget notes,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final searching = _searchFocus.hasFocus || _settingsFocus.hasFocus;
+    final showSearch = keyboard == 0 || searching;
+    final other = switch (_tab) {
+      HomeTab.notes => const SizedBox.shrink(),
+      HomeTab.today => TodayTab(key: _todayKey, focusBody: _todayFocus),
+      HomeTab.tasks => TasksPage(
+        key: ValueKey('tasks-$_tasksVersion'),
+        navigationService: navigationService,
+      ),
+      HomeTab.settings => Scaffold(
+        appBar: AppBar(title: Text(l10n.settingsMenu)),
+        body: SettingsPage(search: _settingsSearch),
+      ),
+    };
+    // Typed on the Today or Tasks tab, the search shows its notes over it;
+    // back closes them.
+    final resultsOver =
+        (_tab == HomeTab.today || _tab == HomeTab.tasks) &&
+        stateManager.hasSearchInput;
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: keyboard),
+        child: MediaQuery.removeViewInsets(
+          context: context,
+          removeBottom: true,
+          child: Column(
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    IndexedStack(
+                      index: _tab == HomeTab.notes ? 0 : 1,
+                      children: [notes, other],
+                    ),
+                    if (resultsOver)
+                      Positioned.fill(
+                        child: Material(
+                          key: const ValueKey('results-over-tab'),
+                          color: scheme.surface,
+                          child: SafeArea(
+                            bottom: false,
+                            child: _notesContent(stateManager),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (showSearch)
+                if (_tab == HomeTab.settings)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: SettingsSearchField(
+                      controller: _settingsSearch,
+                      focusNode: _settingsFocus,
+                    ),
+                  )
+                else ...[
+                  _suggestions(stateManager),
+                  _searchBar(
+                    stateManager,
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  ),
+                ],
+              if (keyboard == 0)
+                HomeTabBar(tab: _tab, onSelected: _selectTab),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     stateManager = context.watch<HomeStateManager>();
@@ -467,122 +780,14 @@ class _HomePageState extends State<HomePage> {
               onOpenCalendar: _calendarAction,
               onNewFromTemplate: _newFromTemplate,
               showActions: !wide,
+              tabs: !wide,
             ),
             body: Column(
               children: [
-                // A tap on the bar's chips and buttons, or on a suggestion,
-                // keeps the keyboard; anywhere else hides it (FR-3.30).
-                TextFieldTapRegion(
-                  child: CephalSearchBar(
-                    query: stateManager.searchQuery,
-                    tags: stateManager.activeTags,
-                    excludedTags: stateManager.excludedTags,
-                    onRemoveExcludedTag: stateManager.removeExcludedTag,
-                    onChanged: stateManager.onSearchChanged,
-                    onSubmitted: stateManager.submitSearch,
-                    onRemoveTag: stateManager.removeTagFilter,
-                    properties: stateManager.activeProperties,
-                    onRemoveProperty: stateManager.removePropertyFilter,
-                    onClear: stateManager.clearSearch,
-                    focusNode: _searchFocus,
-                  ),
-                ),
+                if (wide) _searchBar(stateManager),
                 const AutoBackupBanner(),
-                TextFieldTapRegion(
-                  child: TagSuggestions(
-                    tags: stateManager.tagSuggestions,
-                    onSelected: stateManager.selectTagSuggestion,
-                    properties: stateManager.propertySuggestions,
-                    onPropertySelected: stateManager.selectPropertySuggestion,
-                  ),
-                ),
-                Expanded(
-                  child:
-                      stateManager.isTextSearch
-                          ? CephalSearchResults(
-                            isSearching: stateManager.isSearching,
-                            query: stateManager.searchText,
-                            results: stateManager.searchResults,
-                            hybridResults: stateManager.hybridResults,
-                            isSemanticSearching:
-                                stateManager.isSemanticSearching,
-                            onTap: (result) => _openResult(result),
-                            onOpenBeside:
-                                (result) => _openResult(result, beside: true),
-                          )
-                          : SwipeBack(
-                            // Not under a filter: the list then shows notes
-                            // of every folder.
-                            onBack:
-                                stateManager.currentFolderId == null ||
-                                        stateManager.hasSearchInput
-                                    ? null
-                                    : stateManager.navigateBack,
-                            child: Column(
-                              children: [
-                                PinnedSection(
-                                  items: stateManager.pinned,
-                                  onOpen: _openPinned,
-                                  onUnpin:
-                                      (item) => stateManager.togglePin(item.id),
-                                  onReorder: stateManager.reorderPins,
-                                ),
-                                Expanded(
-                                  child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 280),
-                                    switchInCurve: Curves.easeOutCubic,
-                                    switchOutCurve: Curves.easeInCubic,
-                                    transitionBuilder:
-                                        (child, animation) => FadeTransition(
-                                          opacity: animation,
-                                          child: SlideTransition(
-                                            position: Tween<Offset>(
-                                              begin: const Offset(0.04, 0),
-                                              end: Offset.zero,
-                                            ).animate(animation),
-                                            child: child,
-                                          ),
-                                        ),
-                                    child: BlockListView(
-                                      key: ValueKey(
-                                        stateManager.currentFolderId,
-                                      ),
-                                      nodes: stateManager.nodes,
-                                      isGridView: stateManager.isGridView,
-                                      onDelete: _deleteNode,
-                                      onTap:
-                                          (context, order, {node}) =>
-                                              _openTile(context, order, node),
-                                      onOpenBeside:
-                                          (node) => navigationService
-                                              .openBeside(context, node.id),
-                                      onDroppedOntoFolder:
-                                          stateManager.onDroppedOntoFolder,
-                                      onDroppedToRoot:
-                                          stateManager.onDroppedToRoot,
-                                      onFolderTap:
-                                          (folder) => navigationService
-                                              .navigateToFolder(folder),
-                                      pinnedIds: {
-                                        for (final p in stateManager.pinned)
-                                          p.id,
-                                      },
-                                      onMove: _moveNode,
-                                      onTogglePin:
-                                          (node) =>
-                                              stateManager.togglePin(node.id),
-                                      onExport:
-                                          (node) => ExportActions.exportBlock(
-                                            context,
-                                            node.id,
-                                          ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                ),
+                if (wide) _suggestions(stateManager),
+                Expanded(child: _notesContent(stateManager)),
               ],
             ),
             floatingActionButton: CephalFab(
@@ -597,16 +802,26 @@ class _HomePageState extends State<HomePage> {
             ),
           );
           // The system's back (Android button or gesture) empties the search
-          // bar first, then goes up one folder; at the root it is left to the
-          // system (FR-4.4).
+          // bar first, then shows the Notes tab, then goes up one folder; at
+          // the root it is left to the system (FR-4.4, FR-14.5).
+          final tab = wide ? HomeTab.notes : _tab;
+          final searchShown =
+              tab == HomeTab.settings
+                  ? _settingsSearch.text.isNotEmpty
+                  : stateManager.hasSearchInput;
           final scaffold = PopScope(
             canPop:
-                !stateManager.hasSearchInput &&
+                !searchShown &&
+                tab == HomeTab.notes &&
                 stateManager.currentFolderId == null,
             onPopInvokedWithResult: (didPop, _) {
               if (didPop) return;
-              if (stateManager.hasSearchInput) {
+              if (searchShown && tab == HomeTab.settings) {
+                _settingsSearch.clear();
+              } else if (searchShown) {
                 stateManager.clearSearch();
+              } else if (tab != HomeTab.notes) {
+                _selectTab(HomeTab.notes);
               } else {
                 stateManager.navigateBack();
               }
@@ -628,7 +843,7 @@ class _HomePageState extends State<HomePage> {
                         Expanded(child: page),
                       ],
                     )
-                    : page,
+                    : _tabs(context, stateManager, page),
           );
           if (!_canDropFiles) return scaffold;
           return DropTarget(
@@ -664,6 +879,8 @@ class _HomePageState extends State<HomePage> {
     _helpShortcut?.detach();
     _leaveShortcut?.detach();
     _searchFocus.dispose();
+    _settingsFocus.dispose();
+    _settingsSearch.dispose();
     shareHandlerService.dispose();
     super.dispose();
   }

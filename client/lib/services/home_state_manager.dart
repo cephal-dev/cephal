@@ -820,6 +820,13 @@ class HomeStateManager with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Back to the root folder: the Notes tab chosen again (FR-14.5).
+  void navigateToRoot() {
+    if (_folderStack.isEmpty) return;
+    _folderStack.clear();
+    refreshCurrentView();
+  }
+
   void navigateBack() {
     if (_folderStack.isNotEmpty) {
       _folderStack.removeLast();

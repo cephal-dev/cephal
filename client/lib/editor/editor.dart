@@ -1776,6 +1776,14 @@ class _EditorState extends State<Editor> implements OpenEditor {
               PopupMenuItem(value: _export, child: Text(l10n.exportTooltip)),
             ],
       ),
+      // The note of the Today tab (FR-14.5) is a daily note.
+      if (_showCalendar)
+        IconButton(
+          key: const ValueKey('open-calendar-day'),
+          icon: const Icon(Icons.calendar_month_outlined),
+          tooltip: l10n.calendarOpenDay,
+          onPressed: _openCalendar,
+        ),
       _refactorMenu(),
       if (pane.split)
         IconButton(
