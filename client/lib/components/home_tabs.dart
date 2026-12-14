@@ -8,16 +8,31 @@ import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The tabs of a phone (FR-14.5), in their order in the bar.
-enum HomeTab { notes, today, tasks, settings }
+/// The tabs of a phone (FR-14.5), in their order in the bar. The calendar
+/// has one only while it is turned on (FR-8.7).
+enum HomeTab { notes, today, calendar, tasks, settings }
 
 /// The bar of tabs at the bottom of a phone's screen (FR-14.5). The
 /// Settings tab carries a dot while something there waits for the user.
 class HomeTabBar extends StatelessWidget {
-  const HomeTabBar({super.key, required this.tab, required this.onSelected});
+  const HomeTabBar({
+    super.key,
+    required this.tab,
+    required this.onSelected,
+    this.calendar = false,
+  });
 
   final HomeTab tab;
   final ValueChanged<HomeTab> onSelected;
+
+  /// Whether the Calendar tab is shown (the calendar turned on).
+  final bool calendar;
+
+  /// The tabs in the bar, in their order.
+  List<HomeTab> get tabs => [
+    for (final t in HomeTab.values)
+      if (t != HomeTab.calendar || calendar) t,
+  ];
 
   /// A new speech or embedding model to download, or sync failing.
   static bool settingsWaiting() =>
@@ -28,6 +43,7 @@ class HomeTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final sync = SyncService.instance;
+    final tabs = this.tabs;
     return ListenableBuilder(
       listenable: Listenable.merge([
         SemanticIndex.instance,
@@ -37,8 +53,8 @@ class HomeTabBar extends StatelessWidget {
         final waiting = settingsWaiting();
         return NavigationBar(
           key: const ValueKey('home-tabs'),
-          selectedIndex: tab.index,
-          onDestinationSelected: (i) => onSelected(HomeTab.values[i]),
+          selectedIndex: tabs.indexOf(tab),
+          onDestinationSelected: (i) => onSelected(tabs[i]),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           height: 68,
           destinations: [
@@ -54,6 +70,13 @@ class HomeTabBar extends StatelessWidget {
               selectedIcon: const Icon(Icons.today),
               label: l10n.tabToday,
             ),
+            if (calendar)
+              NavigationDestination(
+                key: const ValueKey('tab-calendar'),
+                icon: const Icon(Icons.calendar_month_outlined),
+                selectedIcon: const Icon(Icons.calendar_month),
+                label: l10n.calendarTitle,
+              ),
             NavigationDestination(
               key: const ValueKey('tab-tasks'),
               icon: const Icon(Icons.checklist),

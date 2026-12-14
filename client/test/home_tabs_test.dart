@@ -1,3 +1,4 @@
+import 'package:Cephal/components/calendar_page.dart';
 import 'package:Cephal/components/home_tabs.dart';
 import 'package:Cephal/components/search_bar.dart';
 import 'package:Cephal/editor/editor.dart';
@@ -8,6 +9,7 @@ import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
+import 'package:Cephal/services/calendar_settings.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
@@ -130,6 +132,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null);
     BlockDatabase.useDatabaseForTesting(null);
+    CalendarSettings.instance.reset();
     await db.close();
   });
 
@@ -138,7 +141,7 @@ void main() {
     await _settle(tester, rounds: 20);
   }
 
-  testWidgets('a phone has four tabs; back comes to Notes, then leaves', (
+  testWidgets('a phone has its tabs; back comes to Notes, then leaves', (
     tester,
   ) async {
     await _open(tester, atRoot: true);
@@ -199,6 +202,23 @@ void main() {
     await _back(tester);
     expect(find.byType(Editor), findsNothing);
     expect(manager.currentPath, ['Outer', 'Inner']);
+    await _close(tester);
+  });
+
+  testWidgets('the calendar has a tab while it is turned on', (tester) async {
+    await _open(tester, atRoot: true);
+    await tap(tester, 'tab-calendar');
+    expect(find.byType(CalendarPage), findsOneWidget);
+    expect(find.text('Outer'), findsNothing);
+
+    // Turned off while its tab shows, its tab goes and
+    // the Notes tab shows.
+    await tester.runAsync(() => CalendarSettings.instance.setEnabled(false));
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('tab-calendar')), findsNothing);
+    expect(find.byType(CalendarPage), findsNothing);
+    expect(find.text('Outer'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tab-tasks')), findsOneWidget);
     await _close(tester);
   });
 

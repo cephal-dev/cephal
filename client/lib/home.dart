@@ -143,7 +143,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _onCalendarSettings() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {
+      // Its tab goes with the calendar.
+      if (_tab == HomeTab.calendar && !CalendarSettings.instance.enabled) {
+        _tab = HomeTab.notes;
+      }
+    });
   }
 
   QuickNoteShortcut? _switcherShortcut;
@@ -335,6 +341,7 @@ class _HomePageState extends State<HomePage> {
   HomeTab _tab = HomeTab.notes;
   final _todayKey = GlobalKey<TodayTabState>();
   var _tasksVersion = 0;
+  var _calendarVersion = 0;
   final _settingsSearch = TextEditingController();
   final _settingsFocus = FocusNode();
 
@@ -344,7 +351,8 @@ class _HomePageState extends State<HomePage> {
   Future<void> _saveToday() async => _todayKey.currentState?.save();
 
   /// Shows [tab]; the tab shown again goes back to its start (the root
-  /// folder, today, the tasks read again, no settings search).
+  /// folder, today, the calendar on today, the tasks read again, no
+  /// settings search).
   Future<void> _selectTab(HomeTab tab) async {
     if (tab == _tab) {
       switch (tab) {
@@ -352,6 +360,8 @@ class _HomePageState extends State<HomePage> {
           stateManager.navigateToRoot();
         case HomeTab.today:
           await _todayKey.currentState?.reload();
+        case HomeTab.calendar:
+          setState(() => _calendarVersion++);
         case HomeTab.tasks:
           setState(() => _tasksVersion++);
         case HomeTab.settings:
@@ -690,6 +700,10 @@ class _HomePageState extends State<HomePage> {
     final other = switch (_tab) {
       HomeTab.notes => const SizedBox.shrink(),
       HomeTab.today => TodayTab(key: _todayKey, focusBody: _todayFocus),
+      HomeTab.calendar => CalendarPage(
+        key: ValueKey('calendar-$_calendarVersion'),
+        onOpenNote: (id) => navigationService.openNoteById(context, id),
+      ),
       HomeTab.tasks => TasksPage(
         key: ValueKey('tasks-$_tasksVersion'),
         navigationService: navigationService,
@@ -699,10 +713,11 @@ class _HomePageState extends State<HomePage> {
         body: SettingsPage(search: _settingsSearch),
       ),
     };
-    // Typed on the Today or Tasks tab, the search shows its notes over it;
-    // back closes them.
+    // Typed on the Today, Calendar or Tasks tab, the search shows its notes
+    // over it; back closes them.
     final resultsOver =
-        (_tab == HomeTab.today || _tab == HomeTab.tasks) &&
+        _tab != HomeTab.notes &&
+        _tab != HomeTab.settings &&
         stateManager.hasSearchInput;
     final scheme = Theme.of(context).colorScheme;
     return Material(
@@ -752,7 +767,11 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               if (keyboard == 0)
-                HomeTabBar(tab: _tab, onSelected: _selectTab),
+                HomeTabBar(
+                  tab: _tab,
+                  onSelected: _selectTab,
+                  calendar: CalendarSettings.instance.enabled,
+                ),
             ],
           ),
         ),
