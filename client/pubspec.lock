@@ -817,8 +817,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "8ff7dfd1047de81ab3e4ab49fa0cf10a331b3e3d"
-      resolved-ref: "8ff7dfd1047de81ab3e4ab49fa0cf10a331b3e3d"
+      ref: "9a447eb4d5eeec011404687680773856cb2cd869"
+      resolved-ref: "9a447eb4d5eeec011404687680773856cb2cd869"
       url: "https://github.com/cephal-dev/parakeet_ggml.git"
     source: git
     version: "0.1.0"
