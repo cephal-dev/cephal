@@ -97,7 +97,7 @@ enum SettingsSection {
     ],
     writing => [l10n.spellCheckTitle],
     semantic => [l10n.semanticTitle],
-    voice => [l10n.voiceModelTitle],
+    voice => [l10n.voiceModelTitle, l10n.voiceModelChoice],
     sync => [l10n.syncTitle],
     data => [
       l10n.backupCreate,
