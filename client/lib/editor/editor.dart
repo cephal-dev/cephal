@@ -335,7 +335,9 @@ class _EditorState extends State<Editor> implements OpenEditor {
     if (route != null) Navigator.of(context).removeRoute(route);
   }
 
-  /// Brings the block or heading the note was opened for into view.
+  /// Brings the block or heading the note was opened for into view. On a
+  /// phone the caret goes to its end, to write there, as it goes to the
+  /// note's end when the note is opened for itself (FR-3.31).
   Future<void> _scrollToTarget() async {
     final editor = _editorKey.currentState;
     if (editor == null) return;
@@ -344,7 +346,9 @@ class _EditorState extends State<Editor> implements OpenEditor {
     if (id == null && heading != null) {
       id = NoteOutline.find(editor.headings, heading)?.blockId;
     }
-    if (id != null) await editor.scrollToBlock(id);
+    if (id != null) {
+      await editor.scrollToBlock(id, focus: _isPhone && widget.pane == null);
+    }
   }
 
   /// A heading of the outline was chosen (FR-4.13).

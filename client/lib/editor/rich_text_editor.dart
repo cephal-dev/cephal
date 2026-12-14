@@ -564,12 +564,14 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   /// Scrolls until the block [blockId] is at the top of the window, and puts
-  /// the caret at its end when [focus]. False when the note has no such block.
+  /// the caret at its end when [focus] and the block takes text (not an
+  /// image, a file, a bookmark or a transclusion). False when the note has
+  /// no such block.
   Future<bool> scrollToBlock(String blockId, {bool focus = false}) async {
     final block = editorBlocks.where((b) => b.node.id == blockId).firstOrNull;
     if (block == null) return false;
     await _reveal(block, alignment: 0.05);
-    if (focus && mounted) {
+    if (focus && mounted && !_isProtectedBlock(block)) {
       block.selection = TextSelection.collapsed(offset: block.text.length);
       block.focusNode.requestFocus();
     }

@@ -108,10 +108,19 @@ void main() {
     );
   }
 
-  testWidgets('opened for a block, the note keeps the caret out', (
+  testWidgets('opened for a block, the caret goes to that block\'s end', (
     tester,
   ) async {
     await open(tester, scrollToBlockId: 'n-5');
+    final controller = focused();
+    expect(controller?.text, 'line 5');
+    expect(controller?.selection.baseOffset, 'line 5'.length);
+  });
+
+  testWidgets('on a desktop, opened for a block, the caret stays out', (
+    tester,
+  ) async {
+    await open(tester, platform: TargetPlatform.linux, scrollToBlockId: 'n-5');
     expect(focused(), isNull);
   });
 

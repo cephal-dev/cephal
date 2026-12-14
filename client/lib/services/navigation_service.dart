@@ -32,6 +32,7 @@ class NavigationService {
     BlockNode? node,
     String? parentId,
     bool focusBody = false,
+    String? scrollToBlockId,
   }) async {
     BlockNode editorNode;
     await beforeNoteOpens?.call();
@@ -67,7 +68,11 @@ class NavigationService {
       context,
       PageRouteBuilder(
         pageBuilder:
-            (_, __, ___) => Editor(node: editorNode, focusBody: focusBody),
+            (_, __, ___) => Editor(
+              node: editorNode,
+              focusBody: focusBody,
+              scrollToBlockId: scrollToBlockId,
+            ),
         transitionDuration: const Duration(milliseconds: 350),
         reverseTransitionDuration: const Duration(milliseconds: 300),
         transitionsBuilder: (_, animation, __, child) {
@@ -232,7 +237,13 @@ class NavigationService {
       default:
         final parentNode = await stateManager.nodeById(result.noteId);
         if (parentNode == null || !context.mounted) return;
-        await navigateToEditor(context, 0, node: parentNode);
+        // The block found, in view, with the caret in it on a phone.
+        await navigateToEditor(
+          context,
+          0,
+          node: parentNode,
+          scrollToBlockId: result.blockId,
+        );
     }
   }
 
