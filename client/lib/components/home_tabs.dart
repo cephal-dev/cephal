@@ -51,51 +51,59 @@ class HomeTabBar extends StatelessWidget {
       ]),
       builder: (context, _) {
         final waiting = settingsWaiting();
-        return NavigationBar(
-          key: const ValueKey('home-tabs'),
-          selectedIndex: tabs.indexOf(tab),
-          onDestinationSelected: (i) => onSelected(tabs[i]),
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          height: 68,
-          destinations: [
-            NavigationDestination(
-              key: const ValueKey('tab-notes'),
-              icon: const Icon(Icons.description_outlined),
-              selectedIcon: const Icon(Icons.description),
-              label: l10n.tabNotes,
-            ),
-            NavigationDestination(
-              key: const ValueKey('tab-today'),
-              icon: const Icon(Icons.today_outlined),
-              selectedIcon: const Icon(Icons.today),
-              label: l10n.tabToday,
-            ),
-            if (calendar)
+        // The bar sits at the foot of the page, not in a scaffold's
+        // bottomNavigationBar, which would remove the status bar's height
+        // from its safe area: without this, that height stands above the
+        // icons (#203).
+        return MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          child: NavigationBar(
+            key: const ValueKey('home-tabs'),
+            selectedIndex: tabs.indexOf(tab),
+            onDestinationSelected: (i) => onSelected(tabs[i]),
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            height: 68,
+            destinations: [
               NavigationDestination(
-                key: const ValueKey('tab-calendar'),
-                icon: const Icon(Icons.calendar_month_outlined),
-                selectedIcon: const Icon(Icons.calendar_month),
-                label: l10n.calendarTitle,
+                key: const ValueKey('tab-notes'),
+                icon: const Icon(Icons.description_outlined),
+                selectedIcon: const Icon(Icons.description),
+                label: l10n.tabNotes,
               ),
-            NavigationDestination(
-              key: const ValueKey('tab-tasks'),
-              icon: const Icon(Icons.checklist),
-              label: l10n.tasksTitle,
-            ),
-            NavigationDestination(
-              key: const ValueKey('tab-settings'),
-              icon: Badge(
-                isLabelVisible: waiting,
-                child: const Icon(Icons.settings_outlined),
+              NavigationDestination(
+                key: const ValueKey('tab-today'),
+                icon: const Icon(Icons.today_outlined),
+                selectedIcon: const Icon(Icons.today),
+                label: l10n.tabToday,
               ),
-              selectedIcon: Badge(
-                isLabelVisible: waiting,
-                child: const Icon(Icons.settings),
+              if (calendar)
+                NavigationDestination(
+                  key: const ValueKey('tab-calendar'),
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  selectedIcon: const Icon(Icons.calendar_month),
+                  label: l10n.calendarTitle,
+                ),
+              NavigationDestination(
+                key: const ValueKey('tab-tasks'),
+                icon: const Icon(Icons.checklist),
+                label: l10n.tasksTitle,
               ),
-              label: l10n.settingsMenu,
-              tooltip: waiting ? l10n.settingsWaiting : null,
-            ),
-          ],
+              NavigationDestination(
+                key: const ValueKey('tab-settings'),
+                icon: Badge(
+                  isLabelVisible: waiting,
+                  child: const Icon(Icons.settings_outlined),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: waiting,
+                  child: const Icon(Icons.settings),
+                ),
+                label: l10n.settingsMenu,
+                tooltip: waiting ? l10n.settingsWaiting : null,
+              ),
+            ],
+          ),
         );
       },
     );
