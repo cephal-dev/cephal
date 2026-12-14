@@ -3414,7 +3414,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceModelExplain.
   ///
   /// In en, this message translates to:
-  /// **'The text of a voice note is written out on this device by a speech model (Whisper). It is downloaded once from huggingface.co; the recordings and their text never leave the device.'**
+  /// **'The text of a voice note is written out on this device by a speech model. It is downloaded once from huggingface.co; the recordings and their text never leave the device.'**
   String get voiceModelExplain;
 
   /// No description provided for @voiceModelInstalled.
@@ -3462,13 +3462,13 @@ abstract class AppLocalizations {
   /// No description provided for @voiceModelFast.
   ///
   /// In en, this message translates to:
-  /// **'Fast'**
+  /// **'Light'**
   String get voiceModelFast;
 
   /// No description provided for @voiceModelFastDetail.
   ///
   /// In en, this message translates to:
-  /// **'{size} MB · a few mistakes on rare words and names'**
+  /// **'{size} MB · the smallest, mistakes on rare words and names'**
   String voiceModelFastDetail(String size);
 
   /// No description provided for @voiceModelAccurate.
@@ -3480,7 +3480,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceModelAccurateDetail.
   ///
   /// In en, this message translates to:
-  /// **'{size} MB · fewer mistakes, about three times slower'**
+  /// **'{size} MB · far fewer mistakes, with punctuation'**
   String voiceModelAccurateDetail(String size);
 
   /// No description provided for @voiceModelSwitchAsk.
@@ -4302,7 +4302,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsVoice.
   ///
   /// In en, this message translates to:
-  /// **'voice, dictation, transcription, microphone, speech model, whisper, fast, accurate'**
+  /// **'voice, dictation, transcription, microphone, speech model, whisper, transcribepsy, light, accurate'**
   String get settingsKeywordsVoice;
 
   /// No description provided for @settingsKeywordsSync.

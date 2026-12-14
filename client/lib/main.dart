@@ -60,6 +60,8 @@ Future<void> main() async {
     await useFixedDataFolder(localeProvider.locale);
   }
   await AttachmentStore.init();
+  // Remove the speech models the app no longer offers; no need to wait.
+  SpeechModel.removeRetired(AttachmentStore.instance.baseDir);
   // Copy media added before attachments were managed (FR-2.11); no need to wait.
   BlockDatabase.instance.database
       .then(AttachmentStore.instance.migrateLegacy)

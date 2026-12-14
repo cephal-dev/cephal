@@ -47,6 +47,7 @@ file of each package is the reference; this table only summarizes it.
 | [bonsoir_platform_interface](https://pub.dev/packages/bonsoir_platform_interface) | 7.0.1 | transitive | MIT | yes |
 | [bonsoir_windows](https://pub.dev/packages/bonsoir_windows) | 7.3.1 | transitive | MIT | yes |
 | [boolean_selector](https://pub.dev/packages/boolean_selector) | 2.1.2 | transitive | BSD-3-Clause | yes |
+| [change_case](https://pub.dev/packages/change_case) | 2.2.0 | transitive | MIT | yes |
 | [characters](https://pub.dev/packages/characters) | 1.4.1 | direct | BSD-3-Clause | yes |
 | [checked_yaml](https://pub.dev/packages/checked_yaml) | 2.0.4 | transitive | BSD-3-Clause | yes |
 | [cli_util](https://pub.dev/packages/cli_util) | 0.4.2 | transitive | BSD-3-Clause | yes |
@@ -123,12 +124,14 @@ file of each package is the reference; this table only summarizes it.
 | [material_ui](https://pub.dev/packages/material_ui) | 1.12.0 | direct | BSD-3-Clause | yes |
 | [meta](https://pub.dev/packages/meta) | 1.19.0 | transitive | BSD-3-Clause | yes |
 | [native_toolchain_c](https://pub.dev/packages/native_toolchain_c) | 0.19.6 | transitive | BSD-3-Clause | yes |
+| [native_toolchain_cmake](https://pub.dev/packages/native_toolchain_cmake) | 0.3.4 | transitive | Apache-2.0 | yes |
 | [nativeapi](https://pub.dev/packages/nativeapi) | 0.6.2 | transitive | MIT | yes |
 | [nativeapi_flutter](https://pub.dev/packages/nativeapi_flutter) | 0.6.2 | transitive | MIT | yes |
 | [nested](https://pub.dev/packages/nested) | 1.0.0 | transitive | MIT | yes |
 | [objective_c](https://pub.dev/packages/objective_c) | 9.6.4 | transitive | BSD-3-Clause | yes |
 | [open_filex](https://pub.dev/packages/open_filex) | 5.0.0 | direct | BSD-3-Clause | yes |
 | [package_config](https://pub.dev/packages/package_config) | 3.0.0 | transitive | BSD-3-Clause | yes |
+| [parakeet_ggml](https://github.com/cephal-dev/parakeet_ggml) (our package) | 0.1.0 | direct | MIT | yes |
 | [path](https://pub.dev/packages/path) | 1.9.1 | direct | BSD-3-Clause | yes |
 | [path_parsing](https://pub.dev/packages/path_parsing) | 1.1.0 | transitive | MIT | yes |
 | [path_provider](https://pub.dev/packages/path_provider) | 2.1.6 | direct | BSD-3-Clause | yes |
@@ -236,6 +239,7 @@ file of each package is the reference; this table only summarizes it.
 | Flutter engine and framework | every platform | BSD-3-Clause (and the licenses of its own dependencies, shown in the app's license page) |
 | SQLite | bundled by `sqlite3` / `sqflite` | Public domain |
 | whisper.cpp and ggml | built from source by `whisper_ggml` | MIT |
+| qvac-fabric-speech.cpp (Parakeet engine) and the ggml of qvac-fabric-llm.cpp | built from source at pinned commits by the native-assets hook of `parakeet_ggml` | MIT |
 | PDFium | bundled by `pdfrx` / `pdfium_dart` | BSD-3-Clause and Apache-2.0 |
 | nativeapi | built by the native-assets hook of `hotkey_manager` / `tray_manager` | MIT |
 | Hunspell (`libhunspell`) | Linux, the system's library, opened at run time | MPL-1.1 / GPL-2.0 / LGPL-2.1 (tri-license) |
@@ -252,8 +256,8 @@ the feature on.
 | Model | Used for | Source | License |
 |---|---|---|---|
 | granite-embedding-107m-multilingual, vocabulary cut to French and English (`model.safetensors`, `tokenizer.json`) | Semantic search (FR-7.8) | [ibm-granite/granite-embedding-107m-multilingual](https://huggingface.co/ibm-granite/granite-embedding-107m-multilingual), cut by `ia/embeddings/granite_fr_en.py`, downloaded from [simpet/granite-embedding-107m-fr-en](https://huggingface.co/simpet/granite-embedding-107m-fr-en) | Apache-2.0 |
-| Whisper base, `ggml-base-q5_1.bin` | Voice note transcription (FR-9.7), the Fast model | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp), converted from [OpenAI Whisper](https://github.com/openai/whisper) | MIT |
-| Whisper small, `ggml-small-q5_1.bin` | Voice note transcription (FR-9.7), the Accurate model | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp), converted from [OpenAI Whisper](https://github.com/openai/whisper) | MIT |
+| Whisper base, `ggml-base-q5_1.bin` | Voice note transcription (FR-9.7), the Light model | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp), converted from [OpenAI Whisper](https://github.com/openai/whisper) | MIT |
+| TranscribePsy2-250M-EU-sub, `transcribepsy2-250m-eu-sub-q5_0-imat.gguf` | Voice note transcription (FR-9.7), the Accurate model | [qvac/TranscribePsy2-250M-EU-sub-ggufs](https://huggingface.co/qvac/TranscribePsy2-250M-EU-sub-ggufs) (Tether Data), from NVIDIA Parakeet; its training data and their licenses are listed in its `ATTRIBUTIONS.md` | Apache-2.0 |
 
 The Python prototypes of `ia/embeddings/` hold copies of two ONNX models for experiments,
 not used by the app:

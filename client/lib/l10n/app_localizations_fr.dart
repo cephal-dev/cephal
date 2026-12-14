@@ -2085,7 +2085,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get voiceModelExplain =>
-      'Le texte d\'une note vocale est écrit sur cet appareil par un modèle de parole (Whisper). Il est téléchargé une fois depuis huggingface.co ; les enregistrements et leur texte ne quittent jamais l\'appareil.';
+      'Le texte d\'une note vocale est écrit sur cet appareil par un modèle de parole. Il est téléchargé une fois depuis huggingface.co ; les enregistrements et leur texte ne quittent jamais l\'appareil.';
 
   @override
   String voiceModelInstalled(String size) {
@@ -2116,11 +2116,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get voiceModelChoice => 'Modèle de parole';
 
   @override
-  String get voiceModelFast => 'Rapide';
+  String get voiceModelFast => 'Léger';
 
   @override
   String voiceModelFastDetail(String size) {
-    return '$size Mo · quelques erreurs sur les mots rares et les noms';
+    return '$size Mo · le plus petit, des erreurs sur les mots rares et les noms';
   }
 
   @override
@@ -2128,7 +2128,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String voiceModelAccurateDetail(String size) {
-    return '$size Mo · moins d\'erreurs, environ trois fois plus lent';
+    return '$size Mo · bien moins d\'erreurs, avec la ponctuation';
   }
 
   @override
@@ -2631,7 +2631,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsKeywordsVoice =>
-      'voix, dictée, transcription, micro, modèle vocal, whisper, rapide, précis';
+      'voix, dictée, transcription, micro, modèle vocal, whisper, transcribepsy, léger, précis';
 
   @override
   String get settingsKeywordsSync =>
