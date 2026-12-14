@@ -4298,6 +4298,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'help, keyboard shortcuts, licence, privacy, source, about'**
   String get settingsKeywordsAbout;
+
+  /// No description provided for @tabNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get tabNotes;
+
+  /// No description provided for @tabToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get tabToday;
+
+  /// No description provided for @settingsWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Something in the settings waits for you'**
+  String get settingsWaiting;
 }
 
 class _AppLocalizationsDelegate

@@ -32,6 +32,7 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onOpenCalendar,
     this.onNewFromTemplate,
     this.showActions = true,
+    this.tabs = false,
   });
 
   /// Opens the calendar (FR-8.7); null when it is turned off.
@@ -44,6 +45,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// False when the sidebar holds the actions (wide windows): the bar then
   /// shows the breadcrumb only.
   final bool showActions;
+
+  /// Above the Notes tab (FR-14.5): today, the tasks and the settings are
+  /// tabs, so the tags, the graph and the trash take their place as icons.
+  final bool tabs;
 
   /// Lets the user pick how the title of the next daily notes is written.
   static Future<void> pickDailyFormat(BuildContext context) async {
@@ -184,53 +189,74 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       child: Text(label),
     );
 
+    final tagsAction =
+        () => TagsPage.open(context, context.read<NavigationService>());
+    final graphAction =
+        () => GlobalGraphPage.open(context, context.read<NavigationService>());
+    final trashAction = () => TrashPage.open(context, stateManager);
     return [
-      if (onOpenToday != null)
+      if (tabs) ...[
+        IconButton(
+          key: const ValueKey('open-tags'),
+          icon: const Icon(Icons.sell_outlined),
+          onPressed: tagsAction,
+          tooltip: l10n.tags,
+        ),
+        IconButton(
+          key: const ValueKey('open-graph'),
+          icon: const Icon(Icons.hub_outlined),
+          onPressed: graphAction,
+          tooltip: l10n.globalGraphTitle,
+        ),
+        IconButton(
+          key: const ValueKey('open-trash'),
+          icon: const Icon(Icons.delete_outline),
+          onPressed: trashAction,
+          tooltip: l10n.trashTitle,
+        ),
+      ],
+      if (!tabs && onOpenToday != null)
         IconButton(
           key: const ValueKey('open-today'),
           icon: const Icon(Icons.today),
           onPressed: onOpenToday,
           tooltip: l10n.todayNote,
         ),
-      if (onOpenCalendar != null)
+      if (!tabs && onOpenCalendar != null)
         IconButton(
           key: const ValueKey('open-calendar'),
           icon: const Icon(Icons.calendar_month_outlined),
           onPressed: onOpenCalendar,
           tooltip: l10n.calendarTitle,
         ),
-      IconButton(
-        key: const ValueKey('open-tasks'),
-        icon: const Icon(Icons.checklist),
-        onPressed:
-            () => TasksPage.open(context, context.read<NavigationService>()),
-        tooltip: l10n.tasksTitle,
-      ),
+      if (!tabs)
+        IconButton(
+          key: const ValueKey('open-tasks'),
+          icon: const Icon(Icons.checklist),
+          onPressed:
+              () => TasksPage.open(context, context.read<NavigationService>()),
+          tooltip: l10n.tasksTitle,
+        ),
       // When a device is paired (FR-12.7).
       const SyncStatusButton(),
       MenuAnchor(
         alignmentOffset: const Offset(-180, 0),
         menuChildren: [
-          entry(
-            Icons.sell_outlined,
-            l10n.tags,
-            () => TagsPage.open(context, context.read<NavigationService>()),
-          ),
-          entry(
-            Icons.hub_outlined,
-            l10n.globalGraphTitle,
-            () => GlobalGraphPage.open(
-              context,
-              context.read<NavigationService>(),
+          if (!tabs) ...[
+            entry(Icons.sell_outlined, l10n.tags, tagsAction),
+            entry(
+              Icons.hub_outlined,
+              l10n.globalGraphTitle,
+              graphAction,
+              key: const ValueKey('open-graph'),
             ),
-            key: const ValueKey('open-graph'),
-          ),
-          entry(
-            Icons.delete_outline,
-            l10n.trashTitle,
-            () => TrashPage.open(context, stateManager),
-            key: const ValueKey('open-trash'),
-          ),
+            entry(
+              Icons.delete_outline,
+              l10n.trashTitle,
+              trashAction,
+              key: const ValueKey('open-trash'),
+            ),
+          ],
           entry(
             Icons.create_new_folder_outlined,
             l10n.createFolder,
@@ -257,13 +283,14 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
             key: const ValueKey('sort-menu'),
           ),
           // The theme, the backups and the settings are on the settings
-          // page (FR-14.6).
-          entry(
-            Icons.settings_outlined,
-            l10n.settingsMenu,
-            () => SettingsPage.open(context),
-            key: const ValueKey('settings-menu'),
-          ),
+          // page (FR-14.6), a tab of its own on a phone.
+          if (!tabs)
+            entry(
+              Icons.settings_outlined,
+              l10n.settingsMenu,
+              () => SettingsPage.open(context),
+              key: const ValueKey('settings-menu'),
+            ),
         ],
         builder:
             (context, controller, _) => IconButton(

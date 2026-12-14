@@ -1011,5 +1011,8 @@
   "settingsKeywordsData": "backup, restore, export, import, Markdown, archive",
   "settingsKeywordsSecurity": "lock, code, password, biometrics, fingerprint, privacy",
   "settingsKeywordsCapture": "global shortcut, hotkey, tray, capture",
-  "settingsKeywordsAbout": "help, keyboard shortcuts, licence, privacy, source, about"
+  "settingsKeywordsAbout": "help, keyboard shortcuts, licence, privacy, source, about",
+  "tabNotes": "Notes",
+  "tabToday": "Today",
+  "settingsWaiting": "Something in the settings waits for you"
 }

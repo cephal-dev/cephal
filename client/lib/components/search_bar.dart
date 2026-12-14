@@ -24,6 +24,10 @@ class CephalSearchBar extends StatefulWidget {
   /// Given by the home screen, which focuses it on Ctrl/Cmd+F (FR-3.19).
   final FocusNode? focusNode;
 
+  /// Around the bar: at the top of the home screen, or at the bottom above
+  /// the tabs (FR-14.5).
+  final EdgeInsetsGeometry padding;
+
   const CephalSearchBar({
     super.key,
     required this.query,
@@ -37,6 +41,7 @@ class CephalSearchBar extends StatefulWidget {
     this.onRemoveProperty,
     required this.onClear,
     this.focusNode,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 4),
   });
 
   @override
@@ -95,7 +100,7 @@ class _CephalSearchBarState extends State<CephalSearchBar> {
     final hasInput = widget.query.isNotEmpty || hasChips;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: widget.padding,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(

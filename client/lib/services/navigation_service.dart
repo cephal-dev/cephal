@@ -22,6 +22,10 @@ class NavigationService {
 
   NavigationService(this.stateManager);
 
+  /// Called before a note opens over the home screen: the note of the
+  /// Today tab saves what was typed, so the note opened reads it (FR-14.5).
+  Future<void> Function()? beforeNoteOpens;
+
   Future<void> navigateToEditor(
     BuildContext context,
     int order, {
@@ -30,6 +34,8 @@ class NavigationService {
     bool focusBody = false,
   }) async {
     BlockNode editorNode;
+    await beforeNoteOpens?.call();
+    if (!context.mounted) return;
 
     // Only notes have an editor. Saving a media block from it would overwrite
     // its file reference with an empty content.

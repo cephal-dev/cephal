@@ -33,7 +33,12 @@ class CephalSearchResults extends StatelessWidget {
     this.onOpenBeside,
     this.hybridResults,
     this.isSemanticSearching = false,
+    this.footer = const [],
   });
+
+  /// Shown after the notes found: the settings whose name matches
+  /// (FR-14.6).
+  final List<Widget> footer;
 
   @override
   Widget build(BuildContext context) {
@@ -43,11 +48,33 @@ class CephalSearchResults extends StatelessWidget {
     final hybrid = hybridResults;
     final empty = hybrid == null ? results.isEmpty : hybrid.isEmpty;
     if (empty && !isSemanticSearching) {
-      return Center(
-        child: Text(
-          AppLocalizations.of(context).noResultsFor(query),
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+      final none = Text(
+        AppLocalizations.of(context).noResultsFor(query),
+        style: Theme.of(context).textTheme.bodyMedium,
+      );
+      if (footer.isEmpty) return Center(child: none);
+      return ListView(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(child: none),
+          ),
+          ...footer,
+        ],
+      );
+    }
+    if (hybrid == null && footer.isNotEmpty) {
+      return ListView(
+        children: [
+          for (final r in results)
+            SearchResultTile(
+              result: r,
+              onTap: () => onTap(r),
+              onOpenBeside:
+                  onOpenBeside == null ? null : () => onOpenBeside!(r),
+            ),
+          ...footer,
+        ],
       );
     }
     if (hybrid == null) {
@@ -80,6 +107,7 @@ class CephalSearchResults extends StatelessWidget {
               ),
             ),
           ),
+        ...footer,
       ],
     );
   }

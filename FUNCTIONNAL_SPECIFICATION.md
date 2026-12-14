@@ -631,21 +631,22 @@ Applies to every assistive feature (§7.2 and any later feature):
 **FR-14.5** **Tab bar and search bar on phones** (specified on 2026-12-14): on a window narrower than 840 logical pixels, the app's main places are tabs in a bar at the **bottom** of the screen, within reach of the thumb, each with an icon and its name:
 
 1. **Notes:** the folders and notes, as the home screen today. Its top bar keeps the folder path, and gives the tags, the graph and the trash as icons, and the rest (new folder, new note from a template, list or grid, sort) in a "More" menu. The add button (quick note, voice note) stays on this tab.
-2. **Today:** today's note, open in place, its bar giving the calendar (FR-8.7) to go to another day. With the calendar turned off, the tab still shows today's note.
-3. **Tasks:** the open tasks (FR-3.21).
-4. **Settings:** the settings page (FR-14.6). Its icon carries a dot when something waits for the user (a new model to download, a sync error).
+2. **Today:** today's note, open in place, its bar giving the calendar (FR-8.7) on its day. With the calendar turned off, the tab still shows today's note.
+3. **Calendar** (FR-8.7), only while the calendar is turned on: five tabs then, the most a bar holds. Turned off, the tab goes.
+4. **Tasks:** the open tasks (FR-3.21).
+5. **Settings:** the settings page (FR-14.6). Its icon carries a dot when something waits for the user (a new model to download, a sync error).
 
-**The search bar is always in sight**, on every tab, **at the bottom**, just above the tabs, where the thumb reaches it and right above the keyboard once it opens. On the Notes, Today and Tasks tabs it searches the notes (FR-7.9, FR-8.6): its results open over the tab, and going back closes them. On the Settings tab it searches the settings (FR-14.6). It hides while the keyboard is open for writing in a note, and comes back when the keyboard closes.
+**The search bar is always in sight**, on every tab, **at the bottom**, just above the tabs, where the thumb reaches it and right above the keyboard once it opens. On the Notes, Today, Calendar and Tasks tabs it searches the notes (FR-7.9, FR-8.6): its results open over the tab, and going back closes them. On the Settings tab it searches the settings (FR-14.6). It hides while the keyboard is open for writing in a note, and comes back when the keyboard closes.
 
 Why at the bottom: on a phone held in one hand, the top of the screen is out of the thumb's reach (Steven Hoober's thumb zone); iOS 26 moved its apps' search to the bottom (Notes, Settings, Safari). Android's Material 3 still puts it at the top, so this departs from Android's habit, deliberately: the app looks and works the same on both, and search is used often.
 
-- **Each tab keeps its state** (folder shown, scroll) when another is chosen; choosing the tab shown again brings it back to its start (the root folder, the top of the list, today).
+- **Each tab keeps its state** (folder shown, scroll) when another is chosen; choosing the tab shown again brings it back to its start (the root folder, the top of the list, today, the calendar on today).
 - **A note opens over the tabs**, full screen, as today; going back shows the tab it was opened from.
 - **Back** (Android) closes the search results, goes up a folder on the Notes tab, then from any other tab to the Notes tab, then leaves the app.
 - **Wide windows** (840 pixels and more) keep the side menu (FR-14.4) with the same places, in the same order, and Settings at its foot, opening the settings page; the search field stays at the top of the content, with Ctrl/Cmd+F.
 - The theme, backup and settings menus of today's "More" menu move to the settings page.
 
-[ ]
+[x]
 
 **FR-14.6** **Settings page** (specified on 2026-12-14): the settings are a page of their own, a full screen, not a menu. Each setting that is a dialog or a menu today becomes a section of it, or a page of its own opened from it. It reads as a list of sections, each with an icon, a name and a short line saying its state ("French", "On, 1 device", "Off"):
 
@@ -661,7 +662,9 @@ Why at the bottom: on a phone held in one hand, the top of the screen is out of 
 
 On a wide window the page shows the sections at the left and the one chosen at the right; on a phone a section opens as its own page, with a back arrow. A change applies at once: there is no "Save" button.
 
-**Searching the settings:** the search bar of the Settings tab (a field at the top of the page on a wide window) finds a setting by its name, its section or a word of its description, in the language of the interface ("thème", "dark", "verrou", "backup"), and opens its section on it. The search of the notes also lists, after the notes, the settings whose name matches. Settings are not blocks: some belong to one device (the app lock, the paired devices, the downloaded models) and must not sync, some are needed before the database opens (the language, the lock), and as blocks they would show in the notes' search, links and exports. They are a list in the code, each with its words in both languages. [ ]
+**Searching the settings:** the search bar of the Settings tab (a field at the top of the page on a wide window) finds a setting by its name, its section or a word of its description, in the language of the interface ("thème", "dark", "verrou", "backup"), and opens its section on it. The search of the notes also lists, after the notes, the settings whose name matches. Settings are not blocks: some belong to one device (the app lock, the paired devices, the downloaded models) and must not sync, some are needed before the database opens (the language, the lock), and as blocks they would show in the notes' search, links and exports. They are a list in the code, each with its words in both languages. [ ] [x] *(the version of the app is not shown yet in Help and about)*
+
+**FR-14.7** **Journal tab with a week strip** (specified on 2026-12-14, later): on a phone, the Today and Calendar tabs (FR-14.5) become one tab, **Journal**, that "zooms out" from the day's note to the calendar. Above the note, a strip of the week's seven days: today marked, a dot under each day with a note or tasks. Swiping the strip changes the week; tapping a day shows its note in place (made on demand, as the calendar does). Pulling the strip down, or tapping the month's name, unfolds it into the whole month; a pinch on the strip does the same, as a shortcut, never as the only way. What the calendar shows of a day today (tasks due, notes written or changed, FR-8.7) stays reachable, under the note or in the month. Choosing the tab again comes back to today. Four tabs again, and the calendar's main use on a phone, going to another day, starts from the note itself. [ ]
 
 ---
 

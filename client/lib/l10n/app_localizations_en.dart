@@ -2612,4 +2612,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsKeywordsAbout =>
       'help, keyboard shortcuts, licence, privacy, source, about';
+
+  @override
+  String get tabNotes => 'Notes';
+
+  @override
+  String get tabToday => 'Today';
+
+  @override
+  String get settingsWaiting => 'Something in the settings waits for you';
 }
