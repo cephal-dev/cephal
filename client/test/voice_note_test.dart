@@ -28,6 +28,7 @@ import 'package:Cephal/voice/wav.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Voice notes (FR-9.7): the WAV file, the transcript's paragraphs, the note
@@ -98,9 +99,14 @@ class _FakeRecorder implements VoiceRecorder {
 }
 
 class _FakeTranscriber implements Transcriber {
-  _FakeTranscriber({this.ready = false, this.failures = 0});
+  _FakeTranscriber({
+    this.ready = false,
+    this.failures = 0,
+    this.bytes = 60000000,
+  });
 
   bool ready;
+  final int bytes;
 
   /// How many transcriptions fail before one works.
   int failures;
@@ -108,7 +114,7 @@ class _FakeTranscriber implements Transcriber {
   String? heard;
 
   @override
-  int get downloadBytes => 60000000;
+  int get downloadBytes => bytes;
 
   @override
   Future<bool> isReady() async => ready;
@@ -265,6 +271,8 @@ void main() {
 
   tearDown(() async {
     Transcriber.current = null;
+    Transcriber.create = WhisperTranscriber.forApp;
+    SpeechModelChoice.chosen = SpeechModel.fast;
     VoiceRecorder.create = MicrophoneRecorder.new;
     AudioPlayback.create = SystemAudioPlayback.new;
     BlockDatabase.useDatabaseForTesting(null);
@@ -458,8 +466,11 @@ void main() {
     testWidgets('the settings download the speech model, then delete it', (
       tester,
     ) async {
+      SharedPreferences.setMockInitialValues({});
       final transcriber = _FakeTranscriber();
-      Transcriber.current = transcriber;
+      final accurate = _FakeTranscriber(bytes: 190000000);
+      Transcriber.create =
+          (m) => m == SpeechModel.fast ? transcriber : accurate;
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -470,7 +481,7 @@ void main() {
       await _settle(tester);
       final download = find.byKey(const ValueKey('voice-model-download'));
       expect(download, findsOneWidget);
-      expect(find.textContaining('60 MB'), findsOneWidget);
+      expect(find.text('Download the model (60 MB)'), findsOneWidget);
 
       // Asked first; Cancel downloads nothing.
       await tester.tap(download);
@@ -492,6 +503,54 @@ void main() {
       await _settle(tester);
       expect(transcriber.ready, isFalse);
       expect(download, findsOneWidget);
+    });
+
+    testWidgets('choosing the accurate model downloads it, then deletes the '
+        'fast one', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final fast = _FakeTranscriber(ready: true);
+      final accurate = _FakeTranscriber(bytes: 190000000);
+      Transcriber.create = (m) => m == SpeechModel.fast ? fast : accurate;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: VoiceSettings()),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.textContaining('190 MB'), findsOneWidget);
+
+      // Cancelled: the fast model stays, and stays chosen.
+      await tester.tap(find.byKey(const ValueKey('voice-model-accurate')));
+      await _settle(tester);
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+      expect(accurate.downloads, 0);
+      expect(SpeechModelChoice.chosen, SpeechModel.fast);
+      expect(Transcriber.current, same(fast));
+
+      await tester.tap(find.byKey(const ValueKey('voice-model-accurate')));
+      await _settle(tester);
+      expect(
+        find.textContaining('The accurate model (190 MB)'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('voice-model-confirm')));
+      await _settle(tester);
+      expect(accurate.downloads, 1);
+      expect(SpeechModelChoice.chosen, SpeechModel.accurate);
+      expect(Transcriber.current, same(accurate));
+      expect(fast.ready, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(SpeechModelChoice.prefsKey), 'accurate');
+
+      // Read back at the next launch.
+      SpeechModelChoice.chosen = SpeechModel.fast;
+      await SpeechModelChoice.load();
+      expect(SpeechModelChoice.chosen, SpeechModel.accurate);
     });
     for (final retry in [true, false]) {
       testWidgets('a failed transcription says why, then '
@@ -1112,11 +1171,18 @@ void main() {
     expect(removed, isTrue);
   });
 
-  test('the speech model is pinned by its checksum', () {
+  test('the speech models are pinned by their checksum', () {
     final store = WhisperTranscriber.store('/data');
     expect(store.directory, p.join('/data', 'models', 'whisper-base-q5_1'));
     expect(store.modelFiles.single.url, contains('/resolve/5359861c'));
     expect(store.totalBytes, 59707625);
+    final small = WhisperTranscriber.store(
+      '/data',
+      model: SpeechModel.accurate,
+    );
+    expect(small.directory, p.join('/data', 'models', 'whisper-small-q5_1'));
+    expect(small.modelFiles.single.url, endsWith('/ggml-small-q5_1.bin'));
+    expect(small.totalBytes, 190085487);
     expect(ModelStore('/data').totalBytes, ModelStore.downloadBytes);
   });
 }

@@ -31,6 +31,7 @@ import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:Cephal/theme/theme_config.dart';
 import 'package:Cephal/theme/theme_provider.dart';
+import 'package:Cephal/voice/transcriber.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,6 +53,7 @@ Future<void> main() async {
   final localeProvider = LocaleProvider();
   await localeProvider.load();
   await CalendarSettings.instance.load();
+  await SpeechModelChoice.load();
   // On desktop the database lives in one fixed folder, whatever directory the
   // app is started from (FR-11.12); nothing may open it before this.
   if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {

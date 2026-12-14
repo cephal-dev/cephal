@@ -3453,6 +3453,42 @@ abstract class AppLocalizations {
   /// **'Delete the model'**
   String get voiceModelDelete;
 
+  /// No description provided for @voiceModelChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech model'**
+  String get voiceModelChoice;
+
+  /// No description provided for @voiceModelFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast'**
+  String get voiceModelFast;
+
+  /// No description provided for @voiceModelFastDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB · a few mistakes on rare words and names'**
+  String voiceModelFastDetail(String size);
+
+  /// No description provided for @voiceModelAccurate.
+  ///
+  /// In en, this message translates to:
+  /// **'Accurate'**
+  String get voiceModelAccurate;
+
+  /// No description provided for @voiceModelAccurateDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB · fewer mistakes, about three times slower'**
+  String voiceModelAccurateDetail(String size);
+
+  /// No description provided for @voiceModelSwitchAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'The {name} model ({size} MB) is downloaded once from huggingface.co. The model on the device stays until it is here, then it is deleted.'**
+  String voiceModelSwitchAsk(String name, String size);
+
   /// No description provided for @voiceTranscriptionFailed.
   ///
   /// In en, this message translates to:
@@ -4266,7 +4302,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsVoice.
   ///
   /// In en, this message translates to:
-  /// **'voice, dictation, transcription, microphone, speech model'**
+  /// **'voice, dictation, transcription, microphone, speech model, whisper, fast, accurate'**
   String get settingsKeywordsVoice;
 
   /// No description provided for @settingsKeywordsSync.

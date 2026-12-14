@@ -2113,6 +2113,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get voiceModelDelete => 'Supprimer le modèle';
 
   @override
+  String get voiceModelChoice => 'Modèle de parole';
+
+  @override
+  String get voiceModelFast => 'Rapide';
+
+  @override
+  String voiceModelFastDetail(String size) {
+    return '$size Mo · quelques erreurs sur les mots rares et les noms';
+  }
+
+  @override
+  String get voiceModelAccurate => 'Précis';
+
+  @override
+  String voiceModelAccurateDetail(String size) {
+    return '$size Mo · moins d\'erreurs, environ trois fois plus lent';
+  }
+
+  @override
+  String voiceModelSwitchAsk(String name, String size) {
+    return 'Le modèle $name ($size Mo) est téléchargé une fois depuis huggingface.co. Le modèle présent reste jusqu\'à son arrivée, puis il est supprimé.';
+  }
+
+  @override
   String get voiceTranscriptionFailed =>
       'Le texte n\'a pas pu être écrit. L\'enregistrement est gardé. Cause :';
 
@@ -2607,7 +2631,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsKeywordsVoice =>
-      'voix, dictée, transcription, micro, modèle vocal';
+      'voix, dictée, transcription, micro, modèle vocal, whisper, rapide, précis';
 
   @override
   String get settingsKeywordsSync =>
