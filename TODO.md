@@ -255,7 +255,7 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 - [x] FR-14.4 Side menu on wide windows (`components/home_sidebar.dart`): from 840 px wide the home actions move from the bar to a menu at the left (names shown, folded to icons by its top button, state in `shared_preferences` as `sidebar_folded`); the bar keeps the breadcrumb and the back button; the backup and settings menus are shared with the bar (`CephalAppBar.backupMenuItems` / `settingsMenuItems`); narrow windows keep today's note and the tasks in the bar, the rest in a "More" menu (`MenuAnchor`); the breadcrumb (`components/breadcrumb.dart`) folds long paths into a `…` menu. **Not done:** the pinned items and the folder tree are not in the menu yet; the editor keeps its own bar
 - [ ] FR-14.3 Font scaling, WCAG AA contrast in both themes, accessible labels
 - [ ] FR-14.5 Tab bar at the bottom on phones: Notes, Today, Tasks, Settings, and the search bar above it on every tab (specified 2026-12-14)
-- [ ] FR-14.6 Settings page: a full screen of sections instead of the settings, theme and backup menus, with its own search (specified 2026-12-14)
+- [x] FR-14.6 Settings page: a full screen of sections instead of the settings, theme and backup menus, with its own search (done 2026-12-14: `components/settings_page.dart`; the notes' search listing matching settings comes with FR-14.5's search bar)
 
 ## 13. Performance (spec 15)
 

@@ -15,9 +15,16 @@ import 'package:intl/intl.dart';
 /// paired ones with their last sync, and the devices nearby to pair. While
 /// the page is open, another device may ask to pair with this one.
 class SyncDevicesPage extends StatefulWidget {
-  const SyncDevicesPage({super.key, required this.service});
+  const SyncDevicesPage({
+    super.key,
+    required this.service,
+    this.embedded = false,
+  });
 
   final SyncService service;
+
+  /// Inside the settings page (FR-14.6): the list alone, without a bar.
+  final bool embedded;
 
   static Future<void> show(BuildContext context) {
     final service = SyncService.instance;
@@ -158,159 +165,158 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.syncTitle)),
-      body: ListenableBuilder(
-        listenable: _service,
-        builder: (context, _) {
-          final identity = _service.identity;
-          final nearby = [
-            for (final d in _service.found.values)
-              if (!_service.isPaired(d.id)) d,
-          ];
-          final anyReachable = _service.peers.any(
-            (p) => _service.found.containsKey(p.id),
-          );
-          return ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
+    final body = ListenableBuilder(
+      listenable: _service,
+      builder: (context, _) {
+        final identity = _service.identity;
+        final nearby = [
+          for (final d in _service.found.values)
+            if (!_service.isPaired(d.id)) d,
+        ];
+        final anyReachable = _service.peers.any(
+          (p) => _service.found.containsKey(p.id),
+        );
+        return ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Text(l10n.syncIntro, style: theme.textTheme.bodyMedium),
+            ),
+            if (_service.error case final error?)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Text(l10n.syncIntro, style: theme.textTheme.bodyMedium),
-              ),
-              if (_service.error case final error?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    l10n.syncCannotStart(error),
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  l10n.syncCannotStart(error),
+                  style: TextStyle(color: theme.colorScheme.error),
                 ),
-              _Header(l10n.syncThisDevice),
+              ),
+            _Header(l10n.syncThisDevice),
+            ListTile(
+              key: const ValueKey('sync-this-device'),
+              leading: const Icon(Icons.devices_outlined),
+              title: Text(_service.deviceName()),
+              trailing: IconButton(
+                key: const ValueKey('sync-rename-this'),
+                tooltip: l10n.syncRenameThis,
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: _renameThis,
+              ),
+              subtitle:
+                  identity == null
+                      ? null
+                      : Text(
+                        '${_platformLabel(DeviceIdentity.platform)} · ${shortId(identity.id)}',
+                      ),
+            ),
+            _Header(l10n.syncPairedDevices),
+            if (_service.peers.isEmpty)
               ListTile(
-                key: const ValueKey('sync-this-device'),
-                leading: const Icon(Icons.devices_outlined),
-                title: Text(_service.deviceName()),
-                trailing: IconButton(
-                  key: const ValueKey('sync-rename-this'),
-                  tooltip: l10n.syncRenameThis,
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: _renameThis,
+                title: Text(
+                  l10n.syncNoPaired,
+                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                 ),
-                subtitle:
-                    identity == null
-                        ? null
-                        : Text(
-                          '${_platformLabel(DeviceIdentity.platform)} · ${shortId(identity.id)}',
-                        ),
               ),
-              _Header(l10n.syncPairedDevices),
-              if (_service.peers.isEmpty)
-                ListTile(
-                  title: Text(
-                    l10n.syncNoPaired,
-                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                  ),
+            for (final peer in _service.peers)
+              ListTile(
+                key: ValueKey('sync-peer-${peer.id}'),
+                leading: Icon(
+                  _service.found.containsKey(peer.id)
+                      ? Icons.wifi_tethering
+                      : Icons.wifi_tethering_off,
+                  color:
+                      _service.found.containsKey(peer.id)
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
                 ),
-              for (final peer in _service.peers)
-                ListTile(
-                  key: ValueKey('sync-peer-${peer.id}'),
-                  leading: Icon(
-                    _service.found.containsKey(peer.id)
-                        ? Icons.wifi_tethering
-                        : Icons.wifi_tethering_off,
-                    color:
-                        _service.found.containsKey(peer.id)
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
-                  ),
-                  title: Text(peer.name),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _service.syncing.contains(peer.id)
-                            ? l10n.syncRunning
-                            : peer.lastSync == null
-                            ? l10n.syncNever
-                            : l10n.syncLast(
-                              DateFormat.yMMMd(
-                                locale,
-                              ).add_Hm().format(peer.lastSync!),
-                            ),
-                      ),
-                      Text(
-                        _service.found.containsKey(peer.id)
-                            ? l10n.syncOnNetwork
-                            : l10n.syncOffNetwork,
-                      ),
-                      if (peer.lastError case final error?)
-                        SyncErrorLine(error: error, peerName: peer.name),
-                    ],
-                  ),
-                  isThreeLine: true,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        key: ValueKey('sync-rename-${peer.id}'),
-                        tooltip: l10n.syncRenamePeer,
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () => _renamePeer(peer),
-                      ),
-                      IconButton(
-                        tooltip: l10n.syncForget,
-                        icon: const Icon(Icons.link_off),
-                        onPressed: () => _forget(peer),
-                      ),
-                    ],
-                  ),
-                ),
-              if (_service.peers.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilledButton.tonalIcon(
-                      key: const ValueKey('sync-now'),
-                      onPressed:
-                          anyReachable && _service.syncing.isEmpty
-                              ? _service.syncNow
-                              : null,
-                      icon: const Icon(Icons.sync),
-                      label: Text(l10n.syncNow),
+                title: Text(peer.name),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _service.syncing.contains(peer.id)
+                          ? l10n.syncRunning
+                          : peer.lastSync == null
+                          ? l10n.syncNever
+                          : l10n.syncLast(
+                            DateFormat.yMMMd(
+                              locale,
+                            ).add_Hm().format(peer.lastSync!),
+                          ),
                     ),
+                    Text(
+                      _service.found.containsKey(peer.id)
+                          ? l10n.syncOnNetwork
+                          : l10n.syncOffNetwork,
+                    ),
+                    if (peer.lastError case final error?)
+                      SyncErrorLine(error: error, peerName: peer.name),
+                  ],
+                ),
+                isThreeLine: true,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: ValueKey('sync-rename-${peer.id}'),
+                      tooltip: l10n.syncRenamePeer,
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => _renamePeer(peer),
+                    ),
+                    IconButton(
+                      tooltip: l10n.syncForget,
+                      icon: const Icon(Icons.link_off),
+                      onPressed: () => _forget(peer),
+                    ),
+                  ],
+                ),
+              ),
+            if (_service.peers.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    key: const ValueKey('sync-now'),
+                    onPressed:
+                        anyReachable && _service.syncing.isEmpty
+                            ? _service.syncNow
+                            : null,
+                    icon: const Icon(Icons.sync),
+                    label: Text(l10n.syncNow),
                   ),
                 ),
-              _Header(l10n.syncNearby),
-              if (nearby.isEmpty)
-                ListTile(
-                  leading: const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  title: Text(
-                    l10n.syncLooking,
-                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                  ),
+              ),
+            _Header(l10n.syncNearby),
+            if (nearby.isEmpty)
+              ListTile(
+                leading: const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-              for (final device in nearby)
-                ListTile(
-                  key: ValueKey('sync-nearby-${device.id}'),
-                  leading: Icon(_platformIcon(device.platform)),
-                  title: Text(_platformLabel(device.platform)),
-                  subtitle: Text(shortId(device.id)),
-                  trailing: FilledButton(
-                    onPressed: () => _pair(device),
-                    child: Text(l10n.syncPair),
-                  ),
+                title: Text(
+                  l10n.syncLooking,
+                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                 ),
-            ],
-          );
-        },
-      ),
+              ),
+            for (final device in nearby)
+              ListTile(
+                key: ValueKey('sync-nearby-${device.id}'),
+                leading: Icon(_platformIcon(device.platform)),
+                title: Text(_platformLabel(device.platform)),
+                subtitle: Text(shortId(device.id)),
+                trailing: FilledButton(
+                  onPressed: () => _pair(device),
+                  child: Text(l10n.syncPair),
+                ),
+              ),
+          ],
+        );
+      },
     );
+    if (widget.embedded) return body;
+    return Scaffold(appBar: AppBar(title: Text(l10n.syncTitle)), body: body);
   }
 }
 

@@ -4112,6 +4112,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This text makes {count} paragraphs. Insert them all in the note?'**
   String mediaInsertTextMany(int count);
+
+  /// No description provided for @settingsGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsGeneral;
+
+  /// No description provided for @settingsJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'Journal and calendar'**
+  String get settingsJournal;
+
+  /// No description provided for @settingsWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing'**
+  String get settingsWriting;
+
+  /// No description provided for @settingsData.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup and data'**
+  String get settingsData;
+
+  /// No description provided for @settingsSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get settingsSecurity;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Help and about'**
+  String get settingsAbout;
+
+  /// No description provided for @settingsTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
+  /// No description provided for @themeLightName.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLightName;
+
+  /// No description provided for @themeDarkName.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDarkName;
+
+  /// No description provided for @settingsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the settings'**
+  String get settingsSearchHint;
+
+  /// No description provided for @settingsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No setting matches'**
+  String get settingsNoMatch;
+
+  /// No description provided for @settingsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get settingsOn;
+
+  /// No description provided for @settingsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsOff;
+
+  /// No description provided for @settingsLockOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked by a code'**
+  String get settingsLockOn;
+
+  /// No description provided for @settingsLockOff.
+  ///
+  /// In en, this message translates to:
+  /// **'No lock'**
+  String get settingsLockOff;
+
+  /// No description provided for @settingsDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No device paired} =1{1 device paired} other{{count} devices paired}}'**
+  String settingsDevices(int count);
+
+  /// No description provided for @settingsLicence.
+  ///
+  /// In en, this message translates to:
+  /// **'Licence: AGPL-3.0-or-later'**
+  String get settingsLicence;
+
+  /// No description provided for @settingsNotices.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source licences'**
+  String get settingsNotices;
+
+  /// No description provided for @settingsPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get settingsPrivacy;
+
+  /// No description provided for @settingsSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source code'**
+  String get settingsSource;
+
+  /// No description provided for @settingsKeywordsGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'language, theme, dark, light, appearance, colours, night mode'**
+  String get settingsKeywordsGeneral;
+
+  /// No description provided for @settingsKeywordsJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'daily note, journal, date, title format, template, calendar, week'**
+  String get settingsKeywordsJournal;
+
+  /// No description provided for @settingsKeywordsWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'spell check, spelling, dictionary, mistakes'**
+  String get settingsKeywordsWriting;
+
+  /// No description provided for @settingsKeywordsSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'semantic search, meaning, AI, model, related notes, embeddings'**
+  String get settingsKeywordsSemantic;
+
+  /// No description provided for @settingsKeywordsVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'voice, dictation, transcription, microphone, speech model'**
+  String get settingsKeywordsVoice;
+
+  /// No description provided for @settingsKeywordsSync.
+  ///
+  /// In en, this message translates to:
+  /// **'sync, devices, pairing, phone, computer'**
+  String get settingsKeywordsSync;
+
+  /// No description provided for @settingsKeywordsData.
+  ///
+  /// In en, this message translates to:
+  /// **'backup, restore, export, import, Markdown, archive'**
+  String get settingsKeywordsData;
+
+  /// No description provided for @settingsKeywordsSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'lock, code, password, biometrics, fingerprint, privacy'**
+  String get settingsKeywordsSecurity;
+
+  /// No description provided for @settingsKeywordsCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'global shortcut, hotkey, tray, capture'**
+  String get settingsKeywordsCapture;
+
+  /// No description provided for @settingsKeywordsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'help, keyboard shortcuts, licence, privacy, source, about'**
+  String get settingsKeywordsAbout;
 }
 
 class _AppLocalizationsDelegate

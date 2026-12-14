@@ -1,29 +1,18 @@
 import 'package:Cephal/l10n/app_localizations.dart';
-import 'package:Cephal/components/global_capture_settings.dart';
-import 'package:Cephal/components/app_lock_settings.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/backup_actions.dart';
-import 'package:Cephal/components/calendar_page.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/sync_status.dart';
-import 'package:Cephal/components/semantic_settings.dart';
-import 'package:Cephal/components/voice_settings.dart';
-import 'package:Cephal/components/sync_devices_page.dart';
-import 'package:Cephal/components/spell_settings.dart';
-import 'package:Cephal/components/shortcuts_help.dart';
+import 'package:Cephal/components/settings_page.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
-import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/graph/global_graph_page.dart';
-import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/models/home_sort.dart';
-import 'package:Cephal/services/global_capture.dart';
 import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
-import 'package:Cephal/theme/theme_provider.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -100,24 +89,6 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     if (picked != null && picked != current) await service.setFormat(picked);
   }
 
-  /// The items of the backup menu, shared with the sidebar.
-  static List<PopupMenuEntry<String>> backupMenuItems(AppLocalizations l10n) =>
-      [
-        PopupMenuItem(value: 'create', child: Text(l10n.backupCreate)),
-        PopupMenuItem(value: 'auto', child: Text(l10n.autoBackupMenu)),
-        PopupMenuItem(value: 'restore', child: Text(l10n.backupRestore)),
-        PopupMenuItem(
-          key: const ValueKey('import-markdown'),
-          value: 'import',
-          child: Text(l10n.importMarkdown),
-        ),
-        PopupMenuItem(
-          key: const ValueKey('export-everything'),
-          value: 'export',
-          child: Text(l10n.exportEverything),
-        ),
-      ];
-
   static void onBackupSelected(
     BuildContext context,
     HomeStateManager stateManager,
@@ -170,115 +141,12 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
   static void onSortSelected(HomeStateManager stateManager, String value) =>
       stateManager.setSort(HomeSort.fromName(value));
 
-  /// The items of the settings menu, shared with the sidebar.
-  static List<PopupMenuEntry<String>> settingsMenuItems(
-    AppLocalizations l10n,
-  ) => [
-    PopupMenuItem(enabled: false, height: 32, child: Text(l10n.language)),
-    PopupMenuItem(value: '', child: Text(l10n.languageSystem)),
-    const PopupMenuItem(value: 'en', child: Text('English')),
-    const PopupMenuItem(value: 'fr', child: Text('Français')),
-    const PopupMenuDivider(),
-    PopupMenuItem(value: 'daily-format', child: Text(l10n.dailyFormatMenu)),
-    PopupMenuItem(value: 'daily-template', child: Text(l10n.dailyTemplateMenu)),
-    PopupMenuItem(
-      key: const ValueKey('calendar-settings'),
-      value: 'calendar',
-      child: Text(l10n.calendarTitle),
-    ),
-    const PopupMenuDivider(),
-    PopupMenuItem(
-      key: const ValueKey('semantic-settings'),
-      value: 'semantic',
-      child: Text(l10n.semanticMenu),
-    ),
-    PopupMenuItem(
-      key: const ValueKey('voice-settings'),
-      value: 'voice',
-      child: Text(l10n.voiceModelMenu),
-    ),
-    PopupMenuItem(
-      key: const ValueKey('spell-settings'),
-      value: 'spell',
-      child: Text(l10n.spellCheckTitle),
-    ),
-    PopupMenuItem(
-      key: const ValueKey('sync-settings'),
-      value: 'sync',
-      child: Text(l10n.syncMenu),
-    ),
-    if (GlobalCapture.current?.desktop ?? false)
-      PopupMenuItem(
-        key: const ValueKey('capture-settings'),
-        value: 'capture',
-        child: Text(l10n.captureMenu),
-      ),
-    PopupMenuItem(
-      key: const ValueKey('lock-settings'),
-      value: 'app-lock',
-      child: Text(l10n.lockMenu),
-    ),
-    const PopupMenuDivider(),
-    PopupMenuItem(
-      key: const ValueKey('shortcuts-help'),
-      value: 'shortcuts',
-      child: Text(l10n.shortcutsMenu),
-    ),
-  ];
-
-  static void onSettingsSelected(BuildContext context, String value) {
-    if (value == 'daily-format') {
-      pickDailyFormat(context);
-      return;
-    }
-    if (value == 'calendar') {
-      CalendarSettingsDialog.show(context);
-      return;
-    }
-    if (value == 'app-lock') {
-      AppLockSettingsPage.open(context);
-      return;
-    }
-    if (value == 'daily-template') {
-      TemplatePicker.pickDaily(context);
-      return;
-    }
-    if (value == 'semantic') {
-      SemanticSettings.show(context);
-      return;
-    }
-    if (value == 'voice') {
-      VoiceSettings.show(context);
-      return;
-    }
-    if (value == 'spell') {
-      SpellSettings.show(context);
-      return;
-    }
-    if (value == 'capture') {
-      GlobalCaptureSettings.show(context);
-      return;
-    }
-    if (value == 'sync') {
-      SyncDevicesPage.show(context);
-      return;
-    }
-    if (value == 'shortcuts') {
-      ShortcutsHelp.show(context);
-      return;
-    }
-    context.read<LocaleProvider>().setLocale(
-      value.isEmpty ? null : Locale(value),
-    );
-  }
-
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   /// The bar's actions on narrow windows: the note of today and the tasks
   /// stay in sight, the rest goes in a "More" menu.
   List<Widget> _actions(BuildContext context, AppLocalizations l10n) {
-    final themeProvider = context.watch<ThemeProvider>();
     MenuItemButton entry(
       IconData icon,
       String label,
@@ -388,24 +256,12 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
             (value) => onSortSelected(stateManager, value),
             key: const ValueKey('sort-menu'),
           ),
+          // The theme, the backups and the settings are on the settings
+          // page (FR-14.6).
           entry(
-            themeProvider.isDarkMode
-                ? Icons.light_mode_outlined
-                : Icons.dark_mode_outlined,
-            themeProvider.isDarkMode ? l10n.themeLight : l10n.themeDark,
-            themeProvider.toggleTheme,
-          ),
-          submenu(
-            Icons.backup_outlined,
-            l10n.backupMenu,
-            backupMenuItems(l10n),
-            (action) => onBackupSelected(context, stateManager, action),
-          ),
-          submenu(
             Icons.settings_outlined,
             l10n.settingsMenu,
-            settingsMenuItems(l10n),
-            (value) => onSettingsSelected(context, value),
+            () => SettingsPage.open(context),
             key: const ValueKey('settings-menu'),
           ),
         ],
