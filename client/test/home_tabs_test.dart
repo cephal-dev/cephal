@@ -205,6 +205,32 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('the bar is as tall as its tabs and the bottom inset, under a '
+      'status bar (#203)', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(400, 800),
+            padding: EdgeInsets.only(top: 59, bottom: 34),
+          ),
+          child: Scaffold(
+            body: Column(
+              children: [
+                const Expanded(child: SizedBox()),
+                HomeTabBar(tab: HomeTab.notes, onSelected: (_) {}),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.getSize(find.byType(HomeTabBar)).height, 68 + 34);
+  });
+
   testWidgets('the calendar has a tab while it is turned on', (tester) async {
     await _open(tester, atRoot: true);
     await tap(tester, 'tab-calendar');
