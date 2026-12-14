@@ -20,6 +20,7 @@ import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/utils/file_kinds.dart';
 import 'package:Cephal/voice/audio_playback.dart';
+import 'package:Cephal/voice/transcribepsy_transcriber.dart';
 import 'package:Cephal/voice/transcriber.dart';
 import 'package:Cephal/voice/transcript.dart';
 import 'package:Cephal/voice/voice_note_service.dart';
@@ -271,7 +272,7 @@ void main() {
 
   tearDown(() async {
     Transcriber.current = null;
-    Transcriber.create = WhisperTranscriber.forApp;
+    Transcriber.create = Transcriber.forApp;
     SpeechModelChoice.chosen = SpeechModel.fast;
     VoiceRecorder.create = MicrophoneRecorder.new;
     AudioPlayback.create = SystemAudioPlayback.new;
@@ -1172,17 +1173,70 @@ void main() {
   });
 
   test('the speech models are pinned by their checksum', () {
-    final store = WhisperTranscriber.store('/data');
+    final store = SpeechModel.fast.store('/data');
     expect(store.directory, p.join('/data', 'models', 'whisper-base-q5_1'));
     expect(store.modelFiles.single.url, contains('/resolve/5359861c'));
     expect(store.totalBytes, 59707625);
-    final small = WhisperTranscriber.store(
-      '/data',
-      model: SpeechModel.accurate,
+    final accurate = SpeechModel.accurate.store('/data');
+    expect(
+      accurate.directory,
+      p.join('/data', 'models', 'transcribepsy2-250m-eu-sub-q5_0'),
     );
-    expect(small.directory, p.join('/data', 'models', 'whisper-small-q5_1'));
-    expect(small.modelFiles.single.url, endsWith('/ggml-small-q5_1.bin'));
-    expect(small.totalBytes, 190085487);
+    expect(
+      accurate.modelFiles.single.url,
+      'https://huggingface.co/qvac/TranscribePsy2-250M-EU-sub-ggufs/resolve/'
+      'f1e93df6b578d31f9f48a74b588f3de6c7206cab/'
+      'transcribepsy2-250m-eu-sub-q5_0-imat.gguf',
+    );
+    expect(accurate.totalBytes, 221505216);
     expect(ModelStore('/data').totalBytes, ModelStore.downloadBytes);
   });
+
+  test('the model offered before is removed', () async {
+    final base = await Directory.systemTemp.createTemp('retired');
+    addTearDown(() => base.delete(recursive: true));
+    final old = Directory(p.join(base.path, 'models', 'whisper-small-q5_1'));
+    await File(p.join(old.path, 'ggml-small-q5_1.bin')).create(recursive: true);
+    final kept = Directory(p.join(base.path, 'models', 'whisper-base-q5_1'));
+    await kept.create(recursive: true);
+
+    await SpeechModel.removeRetired(base.path);
+
+    expect(old.existsSync(), isFalse);
+    expect(kept.existsSync(), isTrue);
+  });
+
+  test('the samples of a WAV are read after its data header', () {
+    final pcm = Int16List.fromList([0, 1000, -1000, 32767]);
+    final bytes = BytesBuilder()
+      ..add(WavFormat.header(pcm.lengthInBytes))
+      ..add(pcm.buffer.asUint8List());
+    expect(
+      TranscribePsyTranscriber.samplesOfWav(bytes.toBytes()),
+      orderedEquals(pcm),
+    );
+    expect(TranscribePsyTranscriber.samplesOfWav(Uint8List(10)), isEmpty);
+  });
+
+  test(
+    'TranscribePsy2 transcribes a recording piece by piece',
+    () async {
+      final found = TranscribePsyTranscriber.transcribeFile(
+        Platform.environment['CEPHAL_SPEECH_MODEL']!,
+        Platform.environment['CEPHAL_SPEECH_WAV']!,
+        threads: 4,
+      );
+      expect(found, isNotEmpty);
+      for (final (start, end, text) in found) {
+        expect(end, greaterThan(start));
+        expect(text.trim(), isNotEmpty);
+      }
+    },
+    // A TranscribePsy GGUF and a 16 kHz mono WAV of speech.
+    skip:
+        Platform.environment['CEPHAL_SPEECH_MODEL'] == null ||
+            Platform.environment['CEPHAL_SPEECH_WAV'] == null
+        ? 'no model or WAV given'
+        : false,
+  );
 }
