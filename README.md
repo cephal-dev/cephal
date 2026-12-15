@@ -66,7 +66,7 @@ Every version is on the [releases page](https://github.com/cephal-dev/cephal/rel
 | **Linux** (Ubuntu 24.04 and later, Debian-based) | Download `cephal_…_amd64.deb` and open it, or see [below](#linux). |
 | **iPhone, iPad** | Through TestFlight, for invited testers, while the App Store version is being prepared. |
 | **Android** | Coming to Google Play. Until then, build it from source. |
-| **macOS** | Not packaged yet: build it from source. |
+| **macOS** 12 and later | Download `cephal-…-macos.dmg`, open it and drag Cephal into Applications. Until the app is signed by Apple, macOS refuses it the first time: open **System Settings → Privacy & Security** and click **Open Anyway**, see [below](#macos). |
 
 Your notes are kept when you update or uninstall the app on a computer.
 
@@ -132,15 +132,22 @@ The installer installs for the current user in `%LOCALAPPDATA%\Programs\Cephal` 
 
 The notes live in `%APPDATA%\Cephal\Cephal\data` (FR-11.12), which installing, updating or uninstalling never touches. Image OCR needs Tesseract (the [UB Mannheim installer](https://github.com/UB-Mannheim/tesseract/wiki), with the French data if wanted); without it images are simply not searchable by their text. To build the packages by hand: `flutter build windows --release`, then `client\windows\packaging\build_installer.ps1 <version>` (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)).
 
-### iOS, Android and macOS
+### macOS
+
+The disk image holds `Cephal.app` for Apple silicon and Intel Macs, macOS 12 or later. Drag it into Applications; to update, drag the newer one over it. The notes live in `~/Library/Application Support/fr.cephal.cephal/data` (FR-11.12), which updating or deleting the app never touches.
+
+Until the release is signed and notarized by Apple, macOS says it cannot check the app the first time it is opened. Click **Done**, then in **System Settings → Privacy & Security** click **Open Anyway** next to Cephal (on macOS 14 and earlier, Control-click the app and choose **Open**). This is asked once.
+
+To build it by hand on a Mac: `flutter build macos --release`, then `client/macos/packaging/build_dmg.sh <version>`.
+
+### iOS and Android
 
 - **iOS**: builds go to TestFlight (`.github/workflows/ios.yml`, run by hand or on a `v*` tag), for testers invited by the developer.
 - **Android**: Google Play is being set up (`.github/workflows/android.yml`, [docs/PLAY_STORE.md](docs/PLAY_STORE.md)); meanwhile build it from source (`flutter build apk --release`, or `flutter run -d <device>`).
-- **macOS**: build it from source.
 
 ### Releases
 
-Pushing a tag `vX.Y.Z` builds and publishes the Linux and Windows packages (`.github/workflows/release.yml`), and sends iOS and Android builds on their way:
+Pushing a tag `vX.Y.Z` builds and publishes the Linux, Windows and macOS packages (`.github/workflows/release.yml`), and sends iOS and Android builds on their way:
 
 ```bash
 git tag v0.6.0 && git push origin v0.6.0
