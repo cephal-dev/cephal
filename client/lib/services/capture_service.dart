@@ -219,15 +219,16 @@ class CaptureService {
 
   /// Saves what another app shared into the Inbox: a URL becomes a bookmark,
   /// other text a note, images, PDFs and any other file attachment blocks
-  /// (FR-9.12).
+  /// (FR-9.12). A page shared by a browser is a bookmark too, even with its
+  /// title beside the URL ([sharedPage]).
   Future<CaptureResult> handleShared(SharedMedia media) async {
     final result = CaptureResult();
     final inbox = await ensureInbox();
 
     final text = media.content?.trim() ?? '';
     if (text.isNotEmpty) {
-      if (BlockParser.isUrl(text)) {
-        await createBookmark(text, parentId: inbox);
+      if (sharedPage(text) case final url?) {
+        await createBookmark(url, parentId: inbox);
         result.bookmarks++;
       } else {
         await createNote(text, parentId: inbox);
@@ -250,6 +251,25 @@ class CaptureService {
       }
     }
     return result;
+  }
+
+  /// The URL of a page shared by a browser, or null when [text] is
+  /// something else. Safari shares the URL alone; Firefox and Chrome on iOS
+  /// share the URL and the page's title, which the share extension joins
+  /// with a line break, in either order. So: one line that is a URL, and at
+  /// most two short lines without one beside it. A message that only holds
+  /// a link ("Look at this: https://…" on one line) stays a note.
+  static String? sharedPage(String text) {
+    final lines = [
+      for (final line in text.split(RegExp(r'\r?\n')))
+        if (line.trim().isNotEmpty) line.trim(),
+    ];
+    final urls = lines.where(BlockParser.isUrl).toList();
+    if (urls.length != 1) return null;
+    final others = lines.where((l) => !BlockParser.isUrl(l)).toList();
+    if (others.length > 2) return null;
+    if (others.any((l) => l.length > 200 || l.contains('://'))) return null;
+    return urls.single;
   }
 
   static BlockType? _mediaTypeOf(SharedAttachment attachment) {
