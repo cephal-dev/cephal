@@ -1,0 +1,4 @@
+// The version and build number of the app (FLUTTER_BUILD_NAME / NUMBER), which an
+// extension must share, and the settings of its pods.
+#include? "../../Pods/Target Support Files/Pods-Runner-ShareExtension/Pods-Runner-ShareExtension.debug.xcconfig"
+#include "../../Flutter/Generated.xcconfig"

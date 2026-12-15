@@ -86,6 +86,19 @@
 		<false/>
 		<key>NSLocalNetworkUsageDescription</key>
 		<string>Cephal finds your other devices on the local network to keep your notes in sync.</string>
+		<key>CFBundleURLTypes</key>
+		<array>
+			<!-- The share extension opens the app through this scheme, then the app reads
+			     what was shared from the app group (share_handler, FR-9.2). -->
+			<dict>
+				<key>CFBundleTypeRole</key>
+				<string>Editor</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>ShareMedia-$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+				</array>
+			</dict>
+		</array>
 		<key>NSBonjourServices</key>
 		<array>
 			<string>_cephal._tcp</string>
