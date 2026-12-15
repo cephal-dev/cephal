@@ -299,6 +299,32 @@ void main() {
     expect(find.text('Move the block up or down'), findsOneWidget);
   });
 
+  testWidgets('on a phone each shortcut keeps a readable description (#212)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder:
+              (context) => TextButton(
+                onPressed: () => ShortcutsHelp.show(context),
+                child: const Text('open'),
+              ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final description = tester.getRect(find.text('Go to a note by its name'));
+    expect(description.width, greaterThan(150));
+    // The keys stand above their description, not beside it.
+    final keys = tester.getRect(find.text('Ctrl + K'));
+    expect(keys.bottom, lessThanOrEqualTo(description.top));
+  });
+
   testWidgets('Ctrl+Shift+arrows move the block; the title stays; undo', (
     tester,
   ) async {
