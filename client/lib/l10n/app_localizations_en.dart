@@ -2299,31 +2299,130 @@ class AppLocalizationsEn extends AppLocalizations {
   String get queryHelpTitle => 'Query help';
 
   @override
+  String get queryGuideTitle => 'Query syntax';
+
+  @override
+  String get queryGuideIntro =>
+      'A query lists the notes, tasks or blocks that match it, and stays up to date. Write one in a query block: type / in a note, then Query. The search bar of the home screen reads the same words, tags, properties, -, OR, parentheses, created: and modified:.';
+
+  @override
+  String get queryGuideExamplesCopy => 'Examples (tap one to copy it)';
+
+  @override
+  String get queryGuideCopied => 'Query copied';
+
+  @override
+  String get queryGuideBasics => 'Combining terms';
+
+  @override
+  String get queryGuideContent => 'What the notes hold';
+
+  @override
+  String get queryGuideTasks => 'Tasks and blocks';
+
+  @override
+  String get queryGuidePlace => 'Where';
+
+  @override
+  String get queryGuideDates => 'When';
+
+  @override
+  String get queryGuideDisplay => 'How the results are shown';
+
+  @override
+  String get queryGuideDisplayIntro =>
+      'These options go at the top level of the query: not inside parentheses, not after a -.';
+
+  @override
+  String get queryGuideAnd =>
+      'Notes that hold both words: terms separated by spaces must all match.';
+
+  @override
+  String get queryGuidePhrase => 'These words together, in this order.';
+
+  @override
+  String get queryGuideOr =>
+      'Either one. OR, in capitals, binds tighter than a space: tea OR coffee cake reads (tea OR coffee) and cake.';
+
+  @override
+  String get queryGuideNot => 'A - before a term leaves out what matches it.';
+
+  @override
+  String get queryGuideGroup => 'Parentheses group terms.';
+
+  @override
+  String get queryGuideTag =>
+      'Notes with this tag or a tag nested in it (#idea/later). A tag in the title covers the whole note; a tag in a block covers the blocks nested under it.';
+
+  @override
+  String get queryGuideProperty =>
+      'Notes whose property status contains done, capitals or not.';
+
+  @override
+  String get queryGuideCompare =>
+      'Numbers, dates and text compare with >, >=, <, <=, or a range a..b; * leaves an end open (10..*).';
+
+  @override
+  String get queryGuideIsTask => 'Tasks instead of notes, ticked or not.';
+
+  @override
+  String get queryGuideIsOpen => 'Tasks still to do, or done.';
+
+  @override
+  String get queryGuideDueWords =>
+      'Tasks by due date: due today; from today to six days on; past their date and not done; with no date.';
+
+  @override
+  String get queryGuideDueDays =>
+      'Tasks due on that day (year-month-day), before or after it, or between two days (2026-12-01..2026-12-31). A due: term lists tasks even without is:task.';
+
+  @override
+  String get queryGuideIsBlock =>
+      'The matching blocks themselves rather than their notes. It needs a word, a phrase or a tag.';
+
+  @override
+  String get queryGuideIn =>
+      'Notes in this folder and in its subfolders. Quotes are needed when the name has spaces.';
+
+  @override
+  String get queryGuideInRoot => 'Notes outside any folder.';
+
+  @override
+  String get queryGuideLastDays =>
+      'Created, or last changed, today or in the days before: 30d is the last 30 days.';
+
+  @override
+  String get queryGuideOnDay => 'On that day (year-month-day).';
+
+  @override
+  String get queryGuideDayRange =>
+      'After or before a day (>, >=, <, <=), or between two days; * leaves an end open.';
+
+  @override
+  String get queryGuideSort =>
+      'The order of the list: dates newest first, titles from A to Z. Add -asc or -desc to turn it (sort:due-desc). sort:due needs tasks.';
+
+  @override
+  String get queryGuideLimit => 'At most this many results.';
+
+  @override
+  String get queryGuideView =>
+      'A board: columns of cards. Dragging a card to another column changes its note (the property, the tag, the state or the date). view:list is the default.';
+
+  @override
+  String get queryGuideGroupBy =>
+      'The columns of a board: one per value of a property, or one per tag nested in a tag (#project/…).';
+
+  @override
+  String get queryGuideGroupTasks =>
+      'For tasks: to do and done (the default of a board of tasks), or overdue, today, this week, later and no date.';
+
+  @override
+  String get queryGuideShow =>
+      'Up to three values written on each card of a board: properties, created, modified, due.';
+
+  @override
   String get queryHelpExamples => 'Examples (tap to use)';
-
-  @override
-  String get queryHelpSyntax => 'Everything a query can hold';
-
-  @override
-  String get queryHelpWord => 'a word';
-
-  @override
-  String get queryHelpPhrase => 'an exact phrase';
-
-  @override
-  String get queryHelpTag => 'a tag';
-
-  @override
-  String get queryHelpProperty => 'a property and its value';
-
-  @override
-  String get queryHelpExclude => 'a - leaves out what matches';
-
-  @override
-  String get queryHelpOr => 'one or the other';
-
-  @override
-  String get queryHelpGroup => 'terms grouped together';
 
   @override
   String get queryExampleWeek => 'tasks to do this week';
@@ -2635,7 +2734,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAbout =>
-      'help, keyboard shortcuts, licence, privacy, source, about';
+      'help, query syntax, query, keyboard shortcuts, licence, privacy, source, about';
 
   @override
   String get tabNotes => 'Notes';

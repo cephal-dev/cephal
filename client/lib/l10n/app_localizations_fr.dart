@@ -2311,31 +2311,132 @@ class AppLocalizationsFr extends AppLocalizations {
   String get queryHelpTitle => 'Aide des requêtes';
 
   @override
+  String get queryGuideTitle => 'Syntaxe des requêtes';
+
+  @override
+  String get queryGuideIntro =>
+      'Une requête liste les notes, les tâches ou les blocs qui y correspondent, et reste à jour. Écrivez-en une dans un bloc requête : tapez / dans une note, puis Requête. La barre de recherche de l’accueil lit les mêmes mots, tags, propriétés, -, OR, parenthèses, created: et modified:.';
+
+  @override
+  String get queryGuideExamplesCopy =>
+      'Exemples (touchez-en un pour le copier)';
+
+  @override
+  String get queryGuideCopied => 'Requête copiée';
+
+  @override
+  String get queryGuideBasics => 'Combiner les termes';
+
+  @override
+  String get queryGuideContent => 'Ce que contiennent les notes';
+
+  @override
+  String get queryGuideTasks => 'Tâches et blocs';
+
+  @override
+  String get queryGuidePlace => 'Où';
+
+  @override
+  String get queryGuideDates => 'Quand';
+
+  @override
+  String get queryGuideDisplay => 'Comment les résultats s’affichent';
+
+  @override
+  String get queryGuideDisplayIntro =>
+      'Ces options se placent au premier niveau de la requête : ni entre parenthèses, ni après un -.';
+
+  @override
+  String get queryGuideAnd =>
+      'Les notes qui contiennent les deux mots : les termes séparés par des espaces doivent tous correspondre.';
+
+  @override
+  String get queryGuidePhrase => 'Ces mots ensemble, dans cet ordre.';
+
+  @override
+  String get queryGuideOr =>
+      'L’un ou l’autre. OR, en majuscules, lie plus fort qu’un espace : tea OR coffee cake se lit (tea OR coffee) et cake.';
+
+  @override
+  String get queryGuideNot =>
+      'Un - devant un terme écarte ce qui y correspond.';
+
+  @override
+  String get queryGuideGroup => 'Les parenthèses regroupent des termes.';
+
+  @override
+  String get queryGuideTag =>
+      'Les notes qui ont ce tag ou un tag rangé dessous (#idea/later). Un tag dans le titre vaut pour toute la note ; un tag dans un bloc vaut pour les blocs imbriqués sous lui.';
+
+  @override
+  String get queryGuideProperty =>
+      'Les notes dont la propriété status contient done, majuscules ou non.';
+
+  @override
+  String get queryGuideCompare =>
+      'Nombres, dates et textes se comparent avec >, >=, <, <=, ou un intervalle a..b ; * laisse un bout ouvert (10..*).';
+
+  @override
+  String get queryGuideIsTask => 'Les tâches au lieu des notes, faites ou non.';
+
+  @override
+  String get queryGuideIsOpen => 'Les tâches encore à faire, ou faites.';
+
+  @override
+  String get queryGuideDueWords =>
+      'Les tâches par échéance : pour aujourd’hui ; d’aujourd’hui à six jours plus tard ; en retard et pas faites ; sans date.';
+
+  @override
+  String get queryGuideDueDays =>
+      'Les tâches prévues ce jour-là (année-mois-jour), avant ou après, ou entre deux jours (2026-12-01..2026-12-31). Un terme due: liste les tâches même sans is:task.';
+
+  @override
+  String get queryGuideIsBlock =>
+      'Les blocs eux-mêmes plutôt que leurs notes. Il faut un mot, une expression ou un tag.';
+
+  @override
+  String get queryGuideIn =>
+      'Les notes de ce dossier et de ses sous-dossiers. Les guillemets sont nécessaires quand le nom a des espaces.';
+
+  @override
+  String get queryGuideInRoot => 'Les notes hors de tout dossier.';
+
+  @override
+  String get queryGuideLastDays =>
+      'Créées, ou modifiées en dernier, aujourd’hui ou les jours d’avant : 30d, ce sont les 30 derniers jours.';
+
+  @override
+  String get queryGuideOnDay => 'Ce jour-là (année-mois-jour).';
+
+  @override
+  String get queryGuideDayRange =>
+      'Après ou avant un jour (>, >=, <, <=), ou entre deux jours ; * laisse un bout ouvert.';
+
+  @override
+  String get queryGuideSort =>
+      'L’ordre de la liste : les dates des plus récentes aux plus anciennes, les titres de A à Z. Ajoutez -asc ou -desc pour l’inverser (sort:due-desc). sort:due demande des tâches.';
+
+  @override
+  String get queryGuideLimit => 'Au plus ce nombre de résultats.';
+
+  @override
+  String get queryGuideView =>
+      'Un tableau : des colonnes de cartes. Glisser une carte dans une autre colonne change sa note (la propriété, le tag, l’état ou la date). view:list est l’affichage par défaut.';
+
+  @override
+  String get queryGuideGroupBy =>
+      'Les colonnes d’un tableau : une par valeur d’une propriété, ou une par tag rangé sous un tag (#project/…).';
+
+  @override
+  String get queryGuideGroupTasks =>
+      'Pour des tâches : à faire et fait (par défaut sur un tableau de tâches), ou en retard, aujourd’hui, cette semaine, plus tard et sans date.';
+
+  @override
+  String get queryGuideShow =>
+      'Jusqu’à trois valeurs écrites sur chaque carte d’un tableau : des propriétés, created, modified, due.';
+
+  @override
   String get queryHelpExamples => 'Exemples (toucher pour les utiliser)';
-
-  @override
-  String get queryHelpSyntax => 'Tout ce qu’une requête peut contenir';
-
-  @override
-  String get queryHelpWord => 'un mot';
-
-  @override
-  String get queryHelpPhrase => 'une expression exacte';
-
-  @override
-  String get queryHelpTag => 'un tag';
-
-  @override
-  String get queryHelpProperty => 'une propriété et sa valeur';
-
-  @override
-  String get queryHelpExclude => 'un - écarte ce qui correspond';
-
-  @override
-  String get queryHelpOr => 'l’un ou l’autre';
-
-  @override
-  String get queryHelpGroup => 'des termes groupés';
 
   @override
   String get queryExampleWeek => 'les tâches à faire cette semaine';
@@ -2651,7 +2752,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsKeywordsAbout =>
-      'aide, raccourcis clavier, licence, confidentialité, code source, à propos';
+      'aide, syntaxe des requêtes, requête, raccourcis clavier, licence, confidentialité, code source, à propos';
 
   @override
   String get tabNotes => 'Notes';
