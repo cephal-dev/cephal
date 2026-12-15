@@ -80,8 +80,8 @@
 		CE5A00000000000000000007 /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
 		CE5A00000000000000000008 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE5A00000000000000000009 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
-		CE5A0000000000000000000A /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
-		CE5A0000000000000000000B /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		CE5A0000000000000000000A /* ShareExtension-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "ShareExtension-Debug.xcconfig"; path = "Flutter/ShareExtension-Debug.xcconfig"; sourceTree = "<group>"; };
+		CE5A0000000000000000000B /* ShareExtension-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "ShareExtension-Release.xcconfig"; path = "Flutter/ShareExtension-Release.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -117,6 +117,8 @@
 				9740EEB21CF90195004384FC /* Debug.xcconfig */,
 				7AFA3C8E1D35360C0083082E /* Release.xcconfig */,
 				9740EEB31CF90195004384FC /* Generated.xcconfig */,
+				CE5A0000000000000000000A /* ShareExtension-Debug.xcconfig */,
+				CE5A0000000000000000000B /* ShareExtension-Release.xcconfig */,
 			);
 			name = Flutter;
 			sourceTree = "<group>";
@@ -164,18 +166,8 @@
 				CE5A00000000000000000005 /* ShareViewController.swift */,
 				CE5A00000000000000000006 /* Info.plist */,
 				CE5A00000000000000000007 /* ShareExtension.entitlements */,
-				CE5A0000000000000000000E /* Config */,
 			);
 			path = ShareExtension;
-			sourceTree = "<group>";
-		};
-		CE5A0000000000000000000E /* Config */ = {
-			isa = PBXGroup;
-			children = (
-				CE5A0000000000000000000A /* Debug.xcconfig */,
-				CE5A0000000000000000000B /* Release.xcconfig */,
-			);
-			path = Config;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -682,7 +674,7 @@
 		};
 		CE5A00000000000000000013 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = CE5A0000000000000000000A /* Debug.xcconfig */;
+			baseConfigurationReference = CE5A0000000000000000000A /* ShareExtension-Debug.xcconfig */;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
@@ -709,7 +701,7 @@
 		};
 		CE5A00000000000000000014 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = CE5A0000000000000000000B /* Release.xcconfig */;
+			baseConfigurationReference = CE5A0000000000000000000B /* ShareExtension-Release.xcconfig */;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
@@ -734,7 +726,7 @@
 		};
 		CE5A00000000000000000015 /* Profile */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = CE5A0000000000000000000B /* Release.xcconfig */;
+			baseConfigurationReference = CE5A0000000000000000000B /* ShareExtension-Release.xcconfig */;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
