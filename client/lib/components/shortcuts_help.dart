@@ -11,6 +11,23 @@ class ShortcutsHelp extends StatelessWidget {
   /// Below this width the keys go above their description.
   static const narrowWidth = 480.0;
 
+  /// Below this shortest side a phone or tablet counts as a phone.
+  static const phoneSide = 600.0;
+
+  /// Whether the settings offer the list: not on a phone, which seldom has
+  /// a keyboard. A tablet often has one, and Ctrl/Cmd+/ still opens the list
+  /// wherever a keyboard is.
+  static bool get offered {
+    final mobile =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (!mobile) return true;
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    if (view == null) return true;
+    return (view.physicalSize / view.devicePixelRatio).shortestSide >=
+        phoneSide;
+  }
+
   static Future<void> show(BuildContext context) =>
       showDialog<void>(context: context, builder: (_) => const ShortcutsHelp());
 

@@ -1,9 +1,11 @@
 import 'package:Cephal/components/settings_page.dart';
+import 'package:Cephal/components/shortcuts_help.dart';
 import 'package:Cephal/components/settings_search.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/theme/theme_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -194,5 +196,48 @@ void main() {
     final theme = ThemeProvider();
     await theme.load();
     expect(theme.themeMode, ThemeMode.system);
+  });
+
+  group('the list of shortcuts (#212)', () {
+    final fr = lookupAppLocalizations(const Locale('fr'));
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    testWidgets('is not offered on a phone', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await _size(tester, 400);
+      expect(ShortcutsHelp.offered, isFalse);
+      expect(
+        searchSettings(
+          'raccourcis',
+          fr,
+          sections: SettingsSection.values,
+        ).map((h) => h.name),
+        isNot(contains(fr.shortcutsMenu)),
+      );
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-section-about')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('shortcuts-help')), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('is offered on a tablet and on a computer', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await _size(tester, 1200);
+      expect(ShortcutsHelp.offered, isTrue);
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      await _size(tester, 400);
+      expect(ShortcutsHelp.offered, isTrue);
+      expect(
+        searchSettings(
+          'raccourcis',
+          fr,
+          sections: SettingsSection.values,
+        ).map((h) => h.name),
+        contains(fr.shortcutsMenu),
+      );
+      debugDefaultTargetPlatformOverride = null;
+    });
   });
 }
