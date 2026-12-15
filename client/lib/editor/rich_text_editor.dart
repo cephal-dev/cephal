@@ -27,6 +27,7 @@ import 'package:Cephal/editor/widgets/link_preview.dart';
 import 'package:Cephal/spell/spell_checker.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/models/table_model.dart';
 import 'package:Cephal/utils/block_orders.dart';
 import 'package:Cephal/services/block_text_events.dart';
 import 'package:Cephal/components/file_attachment.dart';
@@ -469,7 +470,11 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// The text of every block that holds words, the title left out (FR-3.27).
   List<String> get bodyTexts => [
     for (final b in editorBlocks.skip(1))
-      if (_holdsWords(b.node.type)) b.text,
+      if (b.node.type == BlockType.table)
+        // The words of its cells, not the pipes (FR-3.24).
+        TableModel.parse(b.text).cells.expand((row) => row).join(' ')
+      else if (_holdsWords(b.node.type))
+        b.text,
   ];
 
   static bool _holdsWords(BlockType type) => switch (type) {
@@ -1249,6 +1254,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     if (command.isMedia) {
       await _insertMedia(block, command.type);
+    } else if (command.type == BlockType.table) {
+      insertTable(block);
     } else {
       block.setType(command.type);
       block.focusNode.requestFocus();
@@ -1578,6 +1585,33 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
     if (!mounted) return null;
 
+    final mediaBlock = _insertBlock(after, type, reference);
+    if (mediaBlock == null) return null;
+    _pendingIndex.add((mediaBlock.node.id, type, reference));
+    _filesToCheck.add(reference);
+    return mediaBlock;
+  }
+
+  /// Inserts a table (FR-3.24) after [after], or in its place when it is an
+  /// empty paragraph, and puts the caret in its first cell.
+  EditorBlock? insertTable(EditorBlock after) {
+    final table = _insertBlock(
+      after,
+      BlockType.table,
+      TableModel.empty().toMarkdown(),
+    );
+    if (table == null) return null;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => table.onEnterView?.call(fromBelow: false),
+    );
+    return table;
+  }
+
+  /// Inserts a block of [type] holding [content] after [after], or in its
+  /// place when it is an empty paragraph; a paragraph follows it when it
+  /// ends the note, to carry on writing. For blocks without a field of
+  /// their own: media, tables.
+  EditorBlock? _insertBlock(EditorBlock after, BlockType type, String content) {
     final index = editorBlocks.indexOf(after);
     if (index == -1) return null;
 
@@ -1595,7 +1629,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       parentId: replace ? _parentOf(after) : _newBlockParent(index),
       type: type,
       order: after.node.order + 1,
-      blockContent: BlockContentFactory.create(blockId: id, content: reference),
+      blockContent: BlockContentFactory.create(blockId: id, content: content),
       children: [],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
@@ -1632,8 +1666,6 @@ class RichTextEditorState extends State<RichTextEditor> {
       }
     });
 
-    _pendingIndex.add((id, type, reference));
-    _filesToCheck.add(reference);
     _observeSoon();
     widget.onContentChanged?.call();
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
@@ -2468,9 +2500,11 @@ class RichTextEditorState extends State<RichTextEditor> {
         editorBlocks.insert(at + k, _makeEditorBlock(fresh[k]));
       }
 
-      // A note must not end on a bookmark: keep a line to carry on writing.
+      // A note must not end on a bookmark or a table: keep a line to carry
+      // on writing.
       if (editorBlocks.isNotEmpty &&
-          editorBlocks.last.node.type == BlockType.webbookmark) {
+          (editorBlocks.last.node.type == BlockType.webbookmark ||
+              editorBlocks.last.node.type == BlockType.table)) {
         final next = nodeFor(ParsedBlock(BlockType.paragraph, ''));
         children.add(next);
         editorBlocks.add(_makeEditorBlock(next));
@@ -2495,6 +2529,12 @@ class RichTextEditorState extends State<RichTextEditor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = caretBlock;
       if (!mounted || target == null) return;
+      // A table takes the caret in its last row (FR-3.24).
+      if (target.onEnterView case final enter?) {
+        enter(fromBelow: true);
+        _closeOverlays();
+        return;
+      }
       target.focusNode.requestFocus();
       target.selection = TextSelection.collapsed(
         offset: caretAtStart ? 0 : target.text.length,
@@ -2592,6 +2632,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     final prevType = prev.node.type;
     return prevType == BlockType.webbookmark ||
         prevType == BlockType.image ||
+        prevType == BlockType.table ||
         prev.referenceId != null;
   }
 
@@ -2615,6 +2656,11 @@ class RichTextEditorState extends State<RichTextEditor> {
         setState(() => focusedBlockIndex = i);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
+            // A table takes the caret into its cells (FR-3.24).
+            if (target.onEnterView case final enter?) {
+              enter(fromBelow: true);
+              return;
+            }
             FocusScope.of(context).requestFocus(target.focusNode);
             target.selection = TextSelection.collapsed(
               offset: target.text.length,
@@ -2636,6 +2682,11 @@ class RichTextEditorState extends State<RichTextEditor> {
         });
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
+            // A table takes the caret into its cells (FR-3.24).
+            if (target.onEnterView case final enter?) {
+              enter(fromBelow: false);
+              return;
+            }
             FocusScope.of(context).requestFocus(target.focusNode);
             target.selection = TextSelection.collapsed(
               offset: target.text.length,
@@ -2849,7 +2900,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   bool _canHoldChildren(EditorBlock block) =>
       !isTitleBlock(block.node) &&
       !block.node.type.isAttachment &&
-      block.node.type != BlockType.webbookmark;
+      block.node.type != BlockType.webbookmark &&
+      block.node.type != BlockType.table;
 
   /// Gives the direct children of [block] to [parentId], in place.
   void _handChildrenTo(EditorBlock block, String parentId) {

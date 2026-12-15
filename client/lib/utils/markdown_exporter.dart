@@ -1,4 +1,5 @@
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/table_model.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
@@ -109,6 +110,16 @@ class MarkdownExporter {
           // A query is kept as its text, never its result (FR-8.6).
           case BlockType.query:
             line = '```query\n$raw\n```';
+          // A table is written as its Markdown, references in its cells
+          // resolved (FR-3.24).
+          case BlockType.table:
+            final table = TableModel.parse(raw);
+            for (var r = 0; r < table.cells.length; r++) {
+              for (var c = 0; c < table.columns; c++) {
+                table.setCell(r, c, resolve(table.cells[r][c]));
+              }
+            }
+            line = table.toMarkdown();
           case BlockType.webbookmark:
             line = '$item<$raw>';
           case BlockType.image:

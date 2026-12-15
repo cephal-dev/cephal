@@ -29,6 +29,9 @@ enum BlockType {
   // has no text, and carries how they show (`todo_view`). The editor makes
   // and removes it; Markdown does not see it.
   todoList,
+  // A table (FR-3.24): its text is the Markdown table, read and changed
+  // through `TableModel`; drawn as a grid of cells.
+  table,
 }
 
 /// The block types whose content is an attachment reference

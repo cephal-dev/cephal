@@ -103,6 +103,15 @@ class EditorBlock {
   /// query block); true when it used the key. Set by that view.
   bool Function(LogicalKeyboardKey key)? onViewKey;
 
+  /// A view with fields of its own (a table's cells, FR-3.24) takes the
+  /// caret when the arrows bring it there, from the block below when
+  /// [fromBelow]. Set by that view.
+  void Function({required bool fromBelow})? onEnterView;
+
+  /// Moves the caret to the block above or, when [down], below, as the
+  /// arrows of a field do; for views with fields of their own.
+  late final void Function(bool down) leave;
+
   /// The block this one is a transclusion of (FR-5.11), when its whole text
   /// is a single `((block-id))`; such a block is drawn as a card, not a field.
   String? get referenceId => BlockParser.wholeBlockRef(text);
@@ -232,6 +241,7 @@ class EditorBlock {
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
     this.onBackSpaceOrDelete = onBackSpaceOrDelete;
+    leave = (down) => onArrowChange(this, down ? 1 : -1, 0);
     _onMerge = onMerge;
     _onStyleChanged = onStyleChanged;
 

@@ -62,6 +62,7 @@ Then comes the note, one block per paragraph:
 | To-do | `- [ ] task`, `- [x] done` (the list block that holds them, FR-3.32, is not written) |
 | Quote | `> text` |
 | Code | a fenced block between three backticks |
+| Table (FR-3.24) | a Markdown table (GitHub's): the header row, the separator line (`---`, `:---`, `:---:`, `---:` for the alignment), then the rows; `\|` for a pipe inside a cell; cells are not padded. A run of `|` lines with no separator line under the first stays text |
 | Query (FR-8.6) | a fenced block opening with ```` ```query ````, holding the query as typed; its result is never written |
 | Bookmark | `<https://example.com>` |
 | Image | `![file.jpg](attachments/<id>/file.jpg)` |
@@ -160,7 +161,7 @@ The complete block tree, with nothing left out (FR-11.5). Cephal can rebuild a w
 ```json
 block = {
   "id": "<uuid>",
-  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | todoList | quote | code | query | image | webbookmark | document | file | audio",
+  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | todoList | table | quote | code | query | image | webbookmark | document | file | audio",
   "order": 1.5,
   "createdAt": "<ISO 8601 UTC>",
   "updatedAt": "<ISO 8601 UTC>",
@@ -177,6 +178,7 @@ block = {
 - `content` holds a different thing for each type:
   - the title of a note or folder;
   - the text of a text block;
+  - the Markdown table of a `table` block (as in the notes, above);
   - the URL of a bookmark;
   - `attachments/<id>/<name>` for an image, a PDF or a file;
   - nothing for a `todoList`: the block that holds a run of to-dos (FR-3.32), its items as `children`.

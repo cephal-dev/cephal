@@ -102,6 +102,13 @@ class SlashCommand {
       keywords: ['query', 'search', 'filter', 'requête', 'recherche'],
     ),
     SlashCommand(
+      (l) => l.slashTable,
+      (l) => l.slashTableHint,
+      Icons.table_chart_outlined,
+      BlockType.table,
+      keywords: ['table', 'grid', 'tableau', 'grille', 'colonnes'],
+    ),
+    SlashCommand(
       (l) => l.slashImage,
       (l) => l.slashImageHint,
       Icons.image_outlined,

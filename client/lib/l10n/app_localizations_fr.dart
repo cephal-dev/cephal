@@ -2169,6 +2169,60 @@ class AppLocalizationsFr extends AppLocalizations {
       'Une liste vivante de notes, de tâches ou de blocs';
 
   @override
+  String get slashTable => 'Tableau';
+
+  @override
+  String get slashTableHint => 'Une grille de lignes et de colonnes';
+
+  @override
+  String get tableRowAbove => 'Insérer une ligne au-dessus';
+
+  @override
+  String get tableRowBelow => 'Insérer une ligne en dessous';
+
+  @override
+  String get tableRowUp => 'Monter la ligne';
+
+  @override
+  String get tableRowDown => 'Descendre la ligne';
+
+  @override
+  String get tableRowDelete => 'Supprimer la ligne';
+
+  @override
+  String get tableColumnLeft => 'Insérer une colonne à gauche';
+
+  @override
+  String get tableColumnRight => 'Insérer une colonne à droite';
+
+  @override
+  String get tableColumnMoveLeft => 'Déplacer la colonne à gauche';
+
+  @override
+  String get tableColumnMoveRight => 'Déplacer la colonne à droite';
+
+  @override
+  String get tableColumnDelete => 'Supprimer la colonne';
+
+  @override
+  String get tableAlignLeft => 'Aligner à gauche';
+
+  @override
+  String get tableAlignCenter => 'Centrer';
+
+  @override
+  String get tableAlignRight => 'Aligner à droite';
+
+  @override
+  String get tableDelete => 'Supprimer le tableau';
+
+  @override
+  String get tableAddRow => 'Ajouter une ligne';
+
+  @override
+  String get tableAddColumn => 'Ajouter une colonne';
+
+  @override
   String get queryHint => 'Tapez une requête : #tag is:open due:week sort:due';
 
   @override
