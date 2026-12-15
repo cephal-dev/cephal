@@ -648,7 +648,7 @@ Why at the bottom: on a phone held in one hand, the top of the screen is out of 
 
 [x]
 
-**FR-14.6** **Settings page** (specified on 2026-12-14): the settings are a page of their own, a full screen, not a menu. Each setting that is a dialog or a menu today becomes a section of it, or a page of its own opened from it. It reads as a list of sections, each with an icon, a name and a short line saying its state ("French", "On, 1 device", "Off"):
+**FR-14.6** **Settings page** (specified on 2026-12-14): the settings are a page of their own, a full screen, not a menu. Each setting that is a dialog or a menu today becomes a section of it, or a page of its own opened from it. It reads as a list of sections, each with an icon, a name and a short line saying its state ("French", "On, 1 device", "Off"): **Help** (2026-12-15): the help section holds the guide of the query syntax (FR-8.6), the same as the query block's help: every term and option with what it does, and examples. Each entry is found by the settings' search, by its own words (`due`, `view:board`) or by what it does, in either language ("échéance", "board"); the notes' search does not list them.
 
 - **General:** language (system, English, French) and theme (system, light, dark).
 - **Journal and calendar:** title format and template of the daily note (FR-4.11), the calendar on or off, its date property and its week view (FR-8.7).

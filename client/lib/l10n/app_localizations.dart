@@ -3747,59 +3747,221 @@ abstract class AppLocalizations {
   /// **'Query help'**
   String get queryHelpTitle;
 
+  /// No description provided for @queryGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Query syntax'**
+  String get queryGuideTitle;
+
+  /// No description provided for @queryGuideIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A query lists the notes, tasks or blocks that match it, and stays up to date. Write one in a query block: type / in a note, then Query. The search bar of the home screen reads the same words, tags, properties, -, OR, parentheses, created: and modified:.'**
+  String get queryGuideIntro;
+
+  /// No description provided for @queryGuideExamplesCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Examples (tap one to copy it)'**
+  String get queryGuideExamplesCopy;
+
+  /// No description provided for @queryGuideCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Query copied'**
+  String get queryGuideCopied;
+
+  /// No description provided for @queryGuideBasics.
+  ///
+  /// In en, this message translates to:
+  /// **'Combining terms'**
+  String get queryGuideBasics;
+
+  /// No description provided for @queryGuideContent.
+  ///
+  /// In en, this message translates to:
+  /// **'What the notes hold'**
+  String get queryGuideContent;
+
+  /// No description provided for @queryGuideTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks and blocks'**
+  String get queryGuideTasks;
+
+  /// No description provided for @queryGuidePlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Where'**
+  String get queryGuidePlace;
+
+  /// No description provided for @queryGuideDates.
+  ///
+  /// In en, this message translates to:
+  /// **'When'**
+  String get queryGuideDates;
+
+  /// No description provided for @queryGuideDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'How the results are shown'**
+  String get queryGuideDisplay;
+
+  /// No description provided for @queryGuideDisplayIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'These options go at the top level of the query: not inside parentheses, not after a -.'**
+  String get queryGuideDisplayIntro;
+
+  /// No description provided for @queryGuideAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes that hold both words: terms separated by spaces must all match.'**
+  String get queryGuideAnd;
+
+  /// No description provided for @queryGuidePhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'These words together, in this order.'**
+  String get queryGuidePhrase;
+
+  /// No description provided for @queryGuideOr.
+  ///
+  /// In en, this message translates to:
+  /// **'Either one. OR, in capitals, binds tighter than a space: tea OR coffee cake reads (tea OR coffee) and cake.'**
+  String get queryGuideOr;
+
+  /// No description provided for @queryGuideNot.
+  ///
+  /// In en, this message translates to:
+  /// **'A - before a term leaves out what matches it.'**
+  String get queryGuideNot;
+
+  /// No description provided for @queryGuideGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Parentheses group terms.'**
+  String get queryGuideGroup;
+
+  /// No description provided for @queryGuideTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes with this tag or a tag nested in it (#idea/later). A tag in the title covers the whole note; a tag in a block covers the blocks nested under it.'**
+  String get queryGuideTag;
+
+  /// No description provided for @queryGuideProperty.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes whose property status contains done, capitals or not.'**
+  String get queryGuideProperty;
+
+  /// No description provided for @queryGuideCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers, dates and text compare with >, >=, <, <=, or a range a..b; * leaves an end open (10..*).'**
+  String get queryGuideCompare;
+
+  /// No description provided for @queryGuideIsTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks instead of notes, ticked or not.'**
+  String get queryGuideIsTask;
+
+  /// No description provided for @queryGuideIsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks still to do, or done.'**
+  String get queryGuideIsOpen;
+
+  /// No description provided for @queryGuideDueWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks by due date: due today; from today to six days on; past their date and not done; with no date.'**
+  String get queryGuideDueWords;
+
+  /// No description provided for @queryGuideDueDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks due on that day (year-month-day), before or after it, or between two days (2026-12-01..2026-12-31). A due: term lists tasks even without is:task.'**
+  String get queryGuideDueDays;
+
+  /// No description provided for @queryGuideIsBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'The matching blocks themselves rather than their notes. It needs a word, a phrase or a tag.'**
+  String get queryGuideIsBlock;
+
+  /// No description provided for @queryGuideIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes in this folder and in its subfolders. Quotes are needed when the name has spaces.'**
+  String get queryGuideIn;
+
+  /// No description provided for @queryGuideInRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes outside any folder.'**
+  String get queryGuideInRoot;
+
+  /// No description provided for @queryGuideLastDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Created, or last changed, today or in the days before: 30d is the last 30 days.'**
+  String get queryGuideLastDays;
+
+  /// No description provided for @queryGuideOnDay.
+  ///
+  /// In en, this message translates to:
+  /// **'On that day (year-month-day).'**
+  String get queryGuideOnDay;
+
+  /// No description provided for @queryGuideDayRange.
+  ///
+  /// In en, this message translates to:
+  /// **'After or before a day (>, >=, <, <=), or between two days; * leaves an end open.'**
+  String get queryGuideDayRange;
+
+  /// No description provided for @queryGuideSort.
+  ///
+  /// In en, this message translates to:
+  /// **'The order of the list: dates newest first, titles from A to Z. Add -asc or -desc to turn it (sort:due-desc). sort:due needs tasks.'**
+  String get queryGuideSort;
+
+  /// No description provided for @queryGuideLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'At most this many results.'**
+  String get queryGuideLimit;
+
+  /// No description provided for @queryGuideView.
+  ///
+  /// In en, this message translates to:
+  /// **'A board: columns of cards. Dragging a card to another column changes its note (the property, the tag, the state or the date). view:list is the default.'**
+  String get queryGuideView;
+
+  /// No description provided for @queryGuideGroupBy.
+  ///
+  /// In en, this message translates to:
+  /// **'The columns of a board: one per value of a property, or one per tag nested in a tag (#project/…).'**
+  String get queryGuideGroupBy;
+
+  /// No description provided for @queryGuideGroupTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'For tasks: to do and done (the default of a board of tasks), or overdue, today, this week, later and no date.'**
+  String get queryGuideGroupTasks;
+
+  /// No description provided for @queryGuideShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to three values written on each card of a board: properties, created, modified, due.'**
+  String get queryGuideShow;
+
   /// No description provided for @queryHelpExamples.
   ///
   /// In en, this message translates to:
   /// **'Examples (tap to use)'**
   String get queryHelpExamples;
-
-  /// No description provided for @queryHelpSyntax.
-  ///
-  /// In en, this message translates to:
-  /// **'Everything a query can hold'**
-  String get queryHelpSyntax;
-
-  /// No description provided for @queryHelpWord.
-  ///
-  /// In en, this message translates to:
-  /// **'a word'**
-  String get queryHelpWord;
-
-  /// No description provided for @queryHelpPhrase.
-  ///
-  /// In en, this message translates to:
-  /// **'an exact phrase'**
-  String get queryHelpPhrase;
-
-  /// No description provided for @queryHelpTag.
-  ///
-  /// In en, this message translates to:
-  /// **'a tag'**
-  String get queryHelpTag;
-
-  /// No description provided for @queryHelpProperty.
-  ///
-  /// In en, this message translates to:
-  /// **'a property and its value'**
-  String get queryHelpProperty;
-
-  /// No description provided for @queryHelpExclude.
-  ///
-  /// In en, this message translates to:
-  /// **'a - leaves out what matches'**
-  String get queryHelpExclude;
-
-  /// No description provided for @queryHelpOr.
-  ///
-  /// In en, this message translates to:
-  /// **'one or the other'**
-  String get queryHelpOr;
-
-  /// No description provided for @queryHelpGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'terms grouped together'**
-  String get queryHelpGroup;
 
   /// No description provided for @queryExampleWeek.
   ///
@@ -4332,7 +4494,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsAbout.
   ///
   /// In en, this message translates to:
-  /// **'help, keyboard shortcuts, licence, privacy, source, about'**
+  /// **'help, query syntax, query, keyboard shortcuts, licence, privacy, source, about'**
   String get settingsKeywordsAbout;
 
   /// No description provided for @tabNotes.

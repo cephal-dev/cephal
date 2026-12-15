@@ -1,6 +1,6 @@
 import 'package:Cephal/editor/editor.dart';
-import 'package:Cephal/editor/widgets/query_help.dart';
 import 'package:Cephal/query/query_completion.dart';
+import 'package:Cephal/query/query_guide.dart';
 import 'package:Cephal/query/query_syntax.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
@@ -419,7 +419,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('query-help-button')));
     await _settle(tester, rounds: 3);
-    await tester.tap(find.byKey(const ValueKey('query-example-modified:7d')));
+    // The help now opens with a paragraph: the example may be below.
+    final example = find.byKey(const ValueKey('query-example-modified:7d'));
+    await tester.ensureVisible(example);
+    await tester.pump();
+    await tester.tap(example);
     await _settle(tester);
 
     expect(find.byKey(const ValueKey('query-help')), findsNothing);
@@ -429,8 +433,25 @@ void main() {
 
   test('every example of the help is a valid query', () {
     final l10n = lookupAppLocalizations(const Locale('en'));
-    for (final (query, _) in queryExamples(l10n)) {
-      expect(ParsedQuery.tryParse(query).$2, isNull, reason: query);
+    for (final example in queryExamples(l10n)) {
+      expect(
+        ParsedQuery.tryParse(example.code).$2,
+        isNull,
+        reason: example.code,
+      );
+    }
+  });
+
+  test('every term of the syntax guide is a valid query', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    // The options of the last group need others (a board needs a group).
+    final groups = queryGuide(l10n);
+    for (final group in groups.take(groups.length - 1)) {
+      for (final entry in group.entries) {
+        for (final term in entry.code.split('  ')) {
+          expect(ParsedQuery.tryParse(term).$2, isNull, reason: term);
+        }
+      }
     }
   });
 

@@ -36,7 +36,7 @@ void main() {
     options: OpenDatabaseOptions(singleInstance: false),
   );
 
-  Future<void> addNote(Database db, String id) => db.insert('block', {
+  Future<void> addNote(DatabaseExecutor db, String id) => db.insert('block', {
     'id': id,
     'type': 'note',
     'order': 0.0,
@@ -214,10 +214,14 @@ void main() {
     await resolve([old]);
 
     // An older version of the app, with a larger file than before.
+    // One transaction: 200 of them took the Windows runner past the 30 s
+    // timeout, one flush to the disk each (#200).
     final db = await open(old);
-    for (var i = 0; i < 200; i++) {
-      await addNote(db, 'later-$i');
-    }
+    await db.transaction((txn) async {
+      for (var i = 0; i < 200; i++) {
+        await addNote(txn, 'later-$i');
+      }
+    });
     await db.close();
 
     await resolve([old], pick: (c) => c.isCurrent);

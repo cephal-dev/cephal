@@ -1,3 +1,4 @@
+import 'package:Cephal/components/query_guide_view.dart';
 import 'package:Cephal/components/settings_page.dart';
 import 'package:Cephal/components/shortcuts_help.dart';
 import 'package:Cephal/components/settings_search.dart';
@@ -6,6 +7,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/theme/theme_provider.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -82,6 +84,35 @@ void main() {
 
     test('nothing for words no setting has', () {
       expect(searchSettings('zzzz', fr, sections: sections), isEmpty);
+    });
+
+    test('the query guide is found by its terms and what they do', () {
+      const dueWords = 'due:today  due:week  due:overdue  due:none';
+      for (final query in ['due', 'échéance', 'retard', 'overdue']) {
+        final hits = searchSettings(query, fr, sections: sections);
+        expect(
+          hits.where((h) => h.guide != null).map((h) => h.name),
+          contains(dueWords),
+          reason: query,
+        );
+      }
+      final board = searchSettings('tableau', fr, sections: sections);
+      expect(board.map((h) => h.name), contains('view:board'));
+      // The guide's own page is a setting of the help section.
+      expect(
+        searchSettings('syntaxe', fr, sections: sections).first,
+        const SettingsHit(SettingsSection.about, 'Syntaxe des requêtes'),
+      );
+    });
+
+    test('the search of the notes lists no entry of the guide', () {
+      final hits = searchSettings(
+        'due',
+        fr,
+        sections: sections,
+        namesOnly: true,
+      );
+      expect(hits.where((h) => h.guide != null), isEmpty);
     });
   });
 
@@ -239,5 +270,59 @@ void main() {
       );
       debugDefaultTargetPlatformOverride = null;
     });
+  });
+
+  testWidgets('a term of the guide found by the search opens the guide on it', (
+    tester,
+  ) async {
+    await _size(tester, 400);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('settings-search')),
+      'limit',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('limit:20'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(QueryGuidePage), findsOneWidget);
+    expect(find.text('Syntaxe des requêtes'), findsOneWidget);
+    // The entry is on screen and marked.
+    final entry = find.ancestor(
+      of: find.text('limit:20'),
+      matching: find.byType(Material),
+    );
+    final material = tester.widget<Material>(entry.first);
+    expect(material.color, isNot(Colors.transparent));
+    expect(tester.getRect(find.text('limit:20')).bottom, lessThan(900));
+  });
+
+  testWidgets('an example of the guide is copied', (tester) async {
+    await _size(tester, 400);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const QueryGuidePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('#idea -#archive'));
+    await tester.pump();
+    expect(copied, '#idea -#archive');
+    expect(find.text('Requête copiée'), findsOneWidget);
   });
 }
