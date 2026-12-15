@@ -159,7 +159,8 @@ jobs:
           fi
 
   macos:
-    runs-on: macos-26
+    # macos-26 runners were often unavailable ("not acquired by Runner of type hosted").
+    runs-on: macos-15
     timeout-minutes: 60
     defaults:
       run:
