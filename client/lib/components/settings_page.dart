@@ -111,7 +111,7 @@ enum SettingsSection {
     security => [l10n.lockMenu],
     capture => [l10n.captureMenu],
     about => [
-      l10n.shortcutsMenu,
+      if (ShortcutsHelp.offered) l10n.shortcutsMenu,
       l10n.queryGuideTitle,
       l10n.settingsNotices,
       l10n.settingsPrivacy,
@@ -769,12 +769,13 @@ class _About extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
-        ListTile(
-          key: const ValueKey('shortcuts-help'),
-          leading: const Icon(Icons.keyboard_outlined),
-          title: Text(l10n.shortcutsMenu),
-          onTap: () => ShortcutsHelp.show(context),
-        ),
+        if (ShortcutsHelp.offered)
+          ListTile(
+            key: const ValueKey('shortcuts-help'),
+            leading: const Icon(Icons.keyboard_outlined),
+            title: Text(l10n.shortcutsMenu),
+            onTap: () => ShortcutsHelp.show(context),
+          ),
         ListTile(
           key: const ValueKey('query-guide'),
           leading: const Icon(Icons.manage_search),

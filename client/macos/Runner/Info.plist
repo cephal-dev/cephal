@@ -4,6 +4,14 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Cephal records your voice notes and writes them out on this device.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Cephal finds your other devices on the local network to keep your notes in sync.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_cephal._tcp</string>
+	</array>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>
