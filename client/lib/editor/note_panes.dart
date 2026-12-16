@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,7 +112,8 @@ class NotePanes extends StatefulWidget {
   /// A note and its blocks as the database has them; null when it is gone.
   static Future<BlockNode?> load(String noteId) async {
     final block = await BlockDatabase.instance.getBlockById(noteId);
-    if (block == null) return null;
+    // A daily note not written yet (#219).
+    if (block == null) return DailyNoteService.instance.draftNode(noteId);
     final content = await BlockContentDatabase.instance.selectBlockContent(
       noteId,
     );

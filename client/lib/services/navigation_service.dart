@@ -42,11 +42,19 @@ class NavigationService {
     // its file reference with an empty content.
     if (node != null && node.type != BlockType.note) return;
 
+    final draft =
+        node == null
+            ? null
+            : await DailyNoteService.instance.draftNode(node.id);
+    if (!context.mounted) return;
     if (node == null) {
       editorNode = BlockNode.NoteFromScratch(
         order + 1,
         parentId: parentId ?? stateManager.currentFolderId,
       );
+    } else if (draft != null) {
+      // A daily note not written yet (#219): its blocks are in memory.
+      editorNode = draft;
     } else {
       // Load children from the DB before opening the editor.
       final childBlocks = await BlockDatabase.instance.getBlocksByNoteId(
@@ -136,7 +144,7 @@ class NavigationService {
   /// opened.
   Future<void> openDailyNote(BuildContext context) => _daily.run(() async {
     final locale = Localizations.localeOf(context).languageCode;
-    final id = await DailyNoteService.instance.today(locale: locale);
+    final id = await DailyNoteService.instance.open(locale: locale);
     if (!context.mounted) return;
     await openNoteById(context, id, focusBody: true);
   });
@@ -150,7 +158,13 @@ class NavigationService {
     bool focusBody = false,
   }) async {
     final block = await BlockDatabase.instance.getBlockById(noteId);
-    if (block == null || !context.mounted) return;
+    if (!context.mounted) return;
+    if (block == null) {
+      // A daily note not written yet (#219).
+      final draft = await DailyNoteService.instance.draftNode(noteId);
+      if (draft == null || !context.mounted) return;
+      return navigateToEditor(context, 0, node: draft, focusBody: focusBody);
+    }
     final content = await BlockContentDatabase.instance.selectBlockContent(
       noteId,
     );

@@ -150,7 +150,7 @@ class TodayTabState extends State<TodayTab> implements PaneHost {
     final locale = Localizations.localeOf(context).languageCode;
     final load = widget.load;
     if (load != null) return load(locale);
-    final id = await DailyNoteService.instance.today(locale: locale);
+    final id = await DailyNoteService.instance.open(locale: locale);
     return NotePanes.load(id);
   }
 
