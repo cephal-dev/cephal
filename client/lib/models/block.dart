@@ -29,9 +29,31 @@ enum BlockType {
   // has no text, and carries how they show (`todo_view`). The editor makes
   // and removes it; Markdown does not see it.
   todoList,
-  // A table (FR-3.24): its text is the Markdown table, read and changed
-  // through `TableModel`; drawn as a grid of cells.
+  // A table (FR-3.24, `docs/TABLE_DESIGN.md`): no text; its children are
+  // its columns and rows, read through `TableGrid`.
   table,
+  // A column of a table: its content is its settings (`ColumnSettings`).
+  tableColumn,
+  // A row of a table, no text; the first one is the header.
+  tableRow,
+  // A cell, under its row: one line of text. Its id comes from its row and
+  // its column (`TableTree.cellId`).
+  tableCell,
+}
+
+/// The blocks that make up a table under its `table` block (FR-3.24).
+const tablePartTypes = {
+  BlockType.tableColumn,
+  BlockType.tableRow,
+  BlockType.tableCell,
+};
+
+/// [tablePartTypes] as an SQL list.
+const tablePartTypesSql = "('tableColumn', 'tableRow', 'tableCell')";
+
+extension BlockTypeTable on BlockType {
+  /// Whether a block of this type is a column, a row or a cell of a table.
+  bool get isTablePart => tablePartTypes.contains(this);
 }
 
 /// The block types whose content is an attachment reference

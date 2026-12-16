@@ -161,7 +161,7 @@ The complete block tree, with nothing left out (FR-11.5). Cephal can rebuild a w
 ```json
 block = {
   "id": "<uuid>",
-  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | todoList | table | quote | code | query | image | webbookmark | document | file | audio",
+  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | todoList | table | tableColumn | tableRow | tableCell | quote | code | query | image | webbookmark | document | file | audio",
   "order": 1.5,
   "createdAt": "<ISO 8601 UTC>",
   "updatedAt": "<ISO 8601 UTC>",
@@ -178,7 +178,9 @@ block = {
 - `content` holds a different thing for each type:
   - the title of a note or folder;
   - the text of a text block;
-  - the Markdown table of a `table` block (as in the notes, above);
+  - nothing for a `table` (FR-3.24): its `children` are its columns, then its rows, each row's `children` its cells (`docs/TABLE_DESIGN.md`); the first row is the header;
+  - the settings of a `tableColumn` as JSON, such as `{"align":"center"}`, or nothing when it has none;
+  - nothing for a `tableRow`, the text of a `tableCell`; a cell's id is made from its row's and its column's (UUID v5 of `table-cell:<row id>:<column id>`), so a copy gives new ids to all three;
   - the URL of a bookmark;
   - `attachments/<id>/<name>` for an image, a PDF or a file;
   - nothing for a `todoList`: the block that holds a run of to-dos (FR-3.32), its items as `children`.

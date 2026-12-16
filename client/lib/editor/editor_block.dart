@@ -108,6 +108,15 @@ class EditorBlock {
   /// [fromBelow]. Set by that view.
   void Function({required bool fromBelow})? onEnterView;
 
+  /// A cell of a table (FR-3.24) gets every key first, from its table's
+  /// view: a result ends the key there, null hands it on to the block's own
+  /// handling (undo, inline styles, moving the table).
+  KeyEventResult? Function(KeyEvent event)? onTableKey;
+
+  /// A column, a row or a cell of a table (FR-3.24): drawn by its table,
+  /// never as a row of the note.
+  bool get isTablePart => node.type.isTablePart;
+
   /// Moves the caret to the block above or, when [down], below, as the
   /// arrows of a field do; for views with fields of their own.
   late final void Function(bool down) leave;
@@ -280,7 +289,7 @@ class EditorBlock {
         onContentChanged?.call();
       }
 
-      if (!isCode && isUrl(trimmed)) {
+      if (!isCode && !isTablePart && isUrl(trimmed)) {
         if (node.type != BlockType.webbookmark) {
           node.type = BlockType.webbookmark;
           node.updatedAt = DateTime.now();
@@ -363,6 +372,7 @@ class EditorBlock {
       // never in the title, in code, or while another search is open.
       ParsedToken? slash;
       if (!isCode &&
+          !isTablePart &&
           !foundLink &&
           !foundRef &&
           openTag == null &&
@@ -397,6 +407,8 @@ class EditorBlock {
         // A key from a hardware keyboard: the block is handled without its
         // sentinel (#164); it comes back after the key if needed.
         _disarm();
+
+        if (onTableKey?.call(event) case final result?) return result;
 
         final keyboard = HardwareKeyboard.instance;
         final command = keyboard.isControlPressed || keyboard.isMetaPressed;

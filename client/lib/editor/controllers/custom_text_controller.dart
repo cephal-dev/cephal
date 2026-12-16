@@ -78,9 +78,6 @@ class CustomTextController extends TextEditingController {
   List<(int, int)> _highlights = const [];
   int _currentHighlight = -1;
 
-  List<(int, int)> get highlights => _highlights;
-  int get currentHighlight => _currentHighlight;
-
   /// Shows [ranges] (start, end) as found text, [current] (an index in
   /// [ranges], or -1) as the occurrence the find bar is on.
   void setHighlights(List<(int, int)> ranges, int current) {

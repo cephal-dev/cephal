@@ -1,4 +1,5 @@
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/table_tree.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/models/note_tree.dart';
 import 'package:Cephal/services/database/block_database.dart';
@@ -254,13 +255,41 @@ class TemplateService {
     if (body.isEmpty) {
       body.add({'type': BlockType.paragraph.name, 'content': ''});
     }
+    // A table's columns and rows get their ids first: its cells' ids come
+    // from them (FR-3.24, `docs/TABLE_DESIGN.md` §2.2).
+    final partIds = <String, String>{};
+    var at = order;
+    for (final row in body) {
+      final type = BlockType.values.asNameMap()[row['type']];
+      if (type == null || type == BlockType.note || type == BlockType.folder) {
+        continue;
+      }
+      final oldId = row['id'] as String?;
+      if (oldId != null &&
+          (type == BlockType.tableColumn || type == BlockType.tableRow)) {
+        partIds[oldId] = idOf?.call(at.toInt()) ?? IdFactory.generate();
+      }
+      at++;
+    }
+    final cellIds = TableTree.remapIds([
+      for (final row in body)
+        if (row['id'] case final String id)
+          (
+            id,
+            row['parent_id'] as String?,
+            BlockType.values.asNameMap()[row['type']] ?? BlockType.paragraph,
+          ),
+    ], (id) => partIds[id]);
     for (final row in body) {
       final type = BlockType.values.asNameMap()[row['type']];
       if (type == null || type == BlockType.note || type == BlockType.folder) {
         continue;
       }
       final block = BlockFactory.create(
-        id: idOf?.call(order.toInt()),
+        id:
+            partIds[row['id']] ??
+            cellIds[row['id']] ??
+            idOf?.call(order.toInt()),
         type: type,
         parent: copied[row['parent_id']] ?? noteId,
         order: order++,

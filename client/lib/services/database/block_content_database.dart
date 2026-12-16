@@ -78,6 +78,13 @@ class BlockContentDatabase {
     Block block,
     String? content,
   ) async {
+    // A table, its columns (their settings) and rows hold no text; cells
+    // do (FR-3.24).
+    if (block.type == BlockType.table ||
+        block.type == BlockType.tableColumn ||
+        block.type == BlockType.tableRow) {
+      return '';
+    }
     if (!block.type.isAttachment) {
       return content ?? '';
     }

@@ -5,10 +5,9 @@ enum TableAlign { none, left, center, right }
 /// A table block (FR-3.24): a header row, then rows of cells of one line of
 /// text, and how each column is aligned.
 ///
-/// The block stores the table as Markdown (`| a | b |`). The editor reads
-/// and changes a table through this model only, never through its text, so
-/// that the storage can later move to one block per cell (FR-3.24, kept in
-/// mind) without changing the table's view.
+/// The Markdown side of a table: Markdown export, import and paste read and
+/// write tables through it. In a note a table is a tree of blocks, read as a
+/// `TableGrid` (`docs/TABLE_DESIGN.md`).
 class TableModel {
   TableModel(this.cells, this.aligns)
     : assert(cells.isNotEmpty),
@@ -157,47 +156,6 @@ class TableModel {
       '| ${aligns.map(_separatorOf).join(' | ')} |',
       for (final r in cells.skip(1)) row(r),
     ].join('\n');
-  }
-
-  /// Where each cell's text stands in [toMarkdown]: its row, column, and
-  /// the start and end of its escaped text.
-  List<(int, int, int, int)> cellSpans() {
-    final spans = <(int, int, int, int)>[];
-    var offset = 0;
-    void row(int r) {
-      offset += 1; // the opening pipe
-      for (var c = 0; c < columns; c++) {
-        final text = cells[r][c];
-        if (text.isEmpty) {
-          spans.add((r, c, offset + 1, offset + 1));
-          offset += 2; // ' |'
-        } else {
-          final escaped = escape(text);
-          spans.add((r, c, offset + 1, offset + 1 + escaped.length));
-          offset += escaped.length + 3; // ' text |'
-        }
-      }
-      offset += 1; // the line break
-    }
-
-    row(0);
-    offset += '| ${aligns.map(_separatorOf).join(' | ')} |'.length + 1;
-    for (var r = 1; r < cells.length; r++) {
-      row(r);
-    }
-    return spans;
-  }
-
-  /// The offset in a cell's [text] of the [escaped] offset in its Markdown:
-  /// each `\|` before it stands for one character.
-  static int rawOffset(String text, int escaped) {
-    var raw = 0;
-    var e = 0;
-    while (e < escaped && raw < text.length) {
-      e += text[raw] == '|' ? 2 : 1;
-      raw++;
-    }
-    return raw;
   }
 
   // ---------------------------------------------------------------------------

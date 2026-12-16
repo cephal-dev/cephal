@@ -28,6 +28,7 @@ import 'package:Cephal/spell/spell_checker.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/table_model.dart';
+import 'package:Cephal/models/table_tree.dart';
 import 'package:Cephal/utils/block_orders.dart';
 import 'package:Cephal/services/block_text_events.dart';
 import 'package:Cephal/components/file_attachment.dart';
@@ -210,7 +211,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     editorBlocks = widget.node.children!.map(_makeEditorBlock).toList();
     // A note written before lists of to-dos, or imported, gets them now:
     // saved with the next save, not a step to undo (FR-3.32).
-    final grouped = _groupTodoLists();
+    final grouped = _groupTodoLists() | _ensureTableCells();
     if (grouped) _structureChanged();
     _ownsHistory = widget.history == null;
     _history = widget.history ?? NoteHistory();
@@ -470,11 +471,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// The text of every block that holds words, the title left out (FR-3.27).
   List<String> get bodyTexts => [
     for (final b in editorBlocks.skip(1))
-      if (b.node.type == BlockType.table)
-        // The words of its cells, not the pipes (FR-3.24).
-        TableModel.parse(b.text).cells.expand((row) => row).join(' ')
-      else if (_holdsWords(b.node.type))
-        b.text,
+      if (_holdsWords(b.node.type)) b.text,
   ];
 
   static bool _holdsWords(BlockType type) => switch (type) {
@@ -484,7 +481,11 @@ class RichTextEditorState extends State<RichTextEditor> {
     BlockType.audio ||
     BlockType.webbookmark ||
     BlockType.note ||
-    BlockType.folder => false,
+    BlockType.folder ||
+    // A table's words are its cells' (FR-3.24).
+    BlockType.table ||
+    BlockType.tableColumn ||
+    BlockType.tableRow => false,
     _ => true,
   };
 
@@ -716,6 +717,8 @@ class RichTextEditorState extends State<RichTextEditor> {
           ..clear()
           ..addAll(blocks);
         widget.node.children = nodes;
+        // A row and a column added on two devices leave a cell to make.
+        if (_ensureTableCells()) _structureChanged();
         final index = editorBlocks.indexWhere((b) => b.node.id == focusId);
         if (index != -1) {
           focusedBlockIndex = index;
@@ -811,6 +814,21 @@ class RichTextEditorState extends State<RichTextEditor> {
         );
     final onRefactor = widget.onRefactor;
     final link = _linkAtCaret(block);
+    // A cell's own menu is its table's (FR-3.24); these come first.
+    if (block.isTablePart) {
+      return [
+        ..._spellingItems(block, item),
+        if (link != null && link.isNotEmpty)
+          item(
+            l10n.linkPreviewAction,
+            () => showLinkPreviewSheet(
+              context,
+              LinkPreviewTarget.link(link),
+              onOpen: () => _onLinkTapped(link, beside: false),
+            ),
+          ),
+      ];
+    }
     return [
       ..._spellingItems(block, item),
       if (link != null && link.isNotEmpty)
@@ -1040,7 +1058,13 @@ class RichTextEditorState extends State<RichTextEditor> {
         keyboard.isShiftPressed &&
         (key == LogicalKeyboardKey.arrowUp ||
             key == LogicalKeyboardKey.arrowDown)) {
-      moveBlock(block, key == LogicalKeyboardKey.arrowUp ? -1 : 1);
+      final table = tableOf(block);
+      moveBlock(table ?? block, key == LogicalKeyboardKey.arrowUp ? -1 : 1);
+      if (table != null && block.focusNode.hasFocus) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) block.focusNode.requestFocus();
+        });
+      }
       return true;
     }
 
@@ -1079,7 +1103,10 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
 
     // Tab and Shift+Tab nest a block and take it out (FR-3.28).
-    if (key == LogicalKeyboardKey.tab && !command && !_allSelected) {
+    if (key == LogicalKeyboardKey.tab &&
+        !command &&
+        !_allSelected &&
+        !block.isTablePart) {
       if (keyboard.isShiftPressed) {
         outdent(block);
       } else {
@@ -1311,6 +1338,15 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (editorBlocks.isEmpty) return;
     final at =
         editorBlocks[focusedBlockIndex.clamp(0, editorBlocks.length - 1)];
+    if (tableOf(at) case final table?) {
+      // Nothing nests under a cell: a recording after the table (FR-3.24).
+      await VoiceNoteSheet.recordInto(
+        context,
+        (wav, paragraphs) =>
+            insertVoiceRecording(wav, paragraphs, after: table),
+      );
+      return;
+    }
     final caret = at.selection;
     await VoiceNoteSheet.recordInto(
       context,
@@ -1566,7 +1602,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   EditorBlock? _lastFocusedOrLast() {
     for (final b in editorBlocks) {
-      if (b.focusNode.hasFocus) return b;
+      if (b.focusNode.hasFocus) return tableOf(b) ?? b;
     }
     return editorBlocks.isEmpty ? null : editorBlocks.last;
   }
@@ -1585,7 +1621,20 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
     if (!mounted) return null;
 
-    final mediaBlock = _insertBlock(after, type, reference);
+    final id = IdFactory.generate();
+    final mediaBlock = _insertBlock(
+      after,
+      BlockNode(
+        id: id,
+        parentId: widget.node.id,
+        type: type,
+        order: 0,
+        blockContent: BlockContentFactory.create(blockId: id, content: reference),
+        children: [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+    );
     if (mediaBlock == null) return null;
     _pendingIndex.add((mediaBlock.node.id, type, reference));
     _filesToCheck.add(reference);
@@ -1595,11 +1644,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// Inserts a table (FR-3.24) after [after], or in its place when it is an
   /// empty paragraph, and puts the caret in its first cell.
   EditorBlock? insertTable(EditorBlock after) {
-    final table = _insertBlock(
-      after,
-      BlockType.table,
-      TableModel.empty().toMarkdown(),
-    );
+    final nodes = TableTree.nodesFor(TableModel.empty(), parentId: '');
+    final table = _insertBlock(after, nodes.first, subtree: nodes.sublist(1));
     if (table == null) return null;
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => table.onEnterView?.call(fromBelow: false),
@@ -1607,11 +1653,18 @@ class RichTextEditorState extends State<RichTextEditor> {
     return table;
   }
 
-  /// Inserts a block of [type] holding [content] after [after], or in its
-  /// place when it is an empty paragraph; a paragraph follows it when it
-  /// ends the note, to carry on writing. For blocks without a field of
-  /// their own: media, tables.
-  EditorBlock? _insertBlock(EditorBlock after, BlockType type, String content) {
+  /// Inserts [node] (with the blocks of its [subtree], in document order)
+  /// after [after], or in its place when it is an empty paragraph; a
+  /// paragraph follows it when it ends the note, to carry on writing. For
+  /// blocks without a field of their own: media, tables. [node] gets its
+  /// parent and order here.
+  EditorBlock? _insertBlock(
+    EditorBlock after,
+    BlockNode node, {
+    List<BlockNode> subtree = const [],
+  }) {
+    // Never inside a table: after it (FR-3.24).
+    after = tableOf(after) ?? after;
     final index = editorBlocks.indexOf(after);
     if (index == -1) return null;
 
@@ -1620,33 +1673,35 @@ class RichTextEditorState extends State<RichTextEditor> {
         index > 0 &&
         after.node.type == BlockType.paragraph &&
         after.text.trim().isEmpty;
-    final at = replace ? index : index + 1;
+    final at =
+        replace
+            ? index
+            : after.node.type == BlockType.table
+            ? _partsEnd(index)
+            : index + 1;
 
-    final id = IdFactory.generate();
-    final node = BlockNode(
-      id: id,
-      // Where the block after which it goes would put a new block (FR-3.28).
-      parentId: replace ? _parentOf(after) : _newBlockParent(index),
-      type: type,
-      order: after.node.order + 1,
-      blockContent: BlockContentFactory.create(blockId: id, content: content),
-      children: [],
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-    );
+    // Where the block after which it goes would put a new block (FR-3.28).
+    node.parentId = replace ? _parentOf(after) : _newBlockParent(index);
+    node.order = after.node.order + 1;
     final mediaBlock = _makeEditorBlock(node);
 
     setState(() {
+      var to = at;
       if (replace) {
         // A media block holds no children: the replaced block's go up.
         _handChildrenTo(after, _parentOf(after));
         widget.node.children!.removeAt(index);
         editorBlocks.removeAt(index);
       }
-      widget.node.children!.insert(at, node);
-      editorBlocks.insert(at, mediaBlock);
+      widget.node.children!.insert(to, node);
+      editorBlocks.insert(to, mediaBlock);
+      for (final part in subtree) {
+        to++;
+        widget.node.children!.insert(to, part);
+        editorBlocks.insert(to, _makeEditorBlock(part));
+      }
       // Keep a text block after the media to carry on writing.
-      if (at == editorBlocks.length - 1) {
+      if (to == editorBlocks.length - 1) {
         final nextId = IdFactory.generate();
         final next = BlockNode(
           id: nextId,
@@ -1664,12 +1719,234 @@ class RichTextEditorState extends State<RichTextEditor> {
         widget.node.children!.add(next);
         editorBlocks.add(_makeEditorBlock(next));
       }
+      if (subtree.isNotEmpty) _structureChanged();
     });
 
     _observeSoon();
     widget.onContentChanged?.call();
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
     return mediaBlock;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tables (FR-3.24, docs/TABLE_DESIGN.md)
+  // ---------------------------------------------------------------------------
+  //
+  // A table's columns, rows and cells are blocks of the list, right after
+  // their table, hidden from the list's rows: the table's view draws them.
+
+  /// The table [block] is or belongs to; null for any other block.
+  EditorBlock? tableOf(EditorBlock block) {
+    if (block.node.type == BlockType.table) return block;
+    if (!block.isTablePart) return null;
+    var id = block.node.parentId;
+    for (var hops = 0; hops < 2 && id != null; hops++) {
+      final up = editorBlocks.where((b) => b.node.id == id).firstOrNull;
+      if (up == null) return null;
+      if (up.node.type == BlockType.table) return up;
+      id = up.node.parentId;
+    }
+    return null;
+  }
+
+  /// [table] as a grid of its blocks.
+  TableGrid<EditorBlock> tableGrid(EditorBlock table) =>
+      TableGrid.of(table, editorBlocks, (b) => b.node);
+
+  /// The index after the parts of the table at [index]: they follow it.
+  int _partsEnd(int index) {
+    var end = index + 1;
+    while (end < editorBlocks.length && editorBlocks[end].isTablePart) {
+      end++;
+    }
+    return end;
+  }
+
+  /// The index after the cells of the row at [index].
+  int _cellsEnd(int index) {
+    var end = index + 1;
+    while (end < editorBlocks.length &&
+        editorBlocks[end].node.type == BlockType.tableCell) {
+      end++;
+    }
+    return end;
+  }
+
+  void _insertNode(int index, BlockNode node) {
+    widget.node.children!.insert(index, node);
+    editorBlocks.insert(index, _makeEditorBlock(node));
+  }
+
+  void _removeAt(int index) {
+    widget.node.children!.removeAt(index);
+    editorBlocks.removeAt(index);
+  }
+
+  /// Runs a change of [table]'s blocks as one step.
+  void _tableChange(void Function() change) {
+    _closeOverlays();
+    setState(() {
+      change();
+      _structureChanged();
+    });
+    _observeSoon();
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
+  }
+
+  /// Adds a row at [at] (1 = first under the header), a cell per column.
+  void insertTableRow(EditorBlock table, int at) => _tableChange(() {
+    final grid = tableGrid(table);
+    final row = TableTree.row(table.node.id);
+    final index =
+        at < grid.rowCount
+            ? editorBlocks.indexOf(grid.rows[at.clamp(1, grid.rowCount)])
+            : _partsEnd(editorBlocks.indexOf(table));
+    _insertNode(index, row);
+    for (var c = 0; c < grid.columnCount; c++) {
+      _insertNode(
+        index + 1 + c,
+        TableTree.cell(row.id, grid.columns[c].node.id),
+      );
+    }
+  });
+
+  /// Removes the row at [row] and its cells; never the header nor the last
+  /// row under it.
+  void deleteTableRow(EditorBlock table, int row) {
+    final grid = tableGrid(table);
+    if (row < 1 || row >= grid.rowCount || grid.rowCount <= 2) return;
+    _tableChange(() {
+      final index = editorBlocks.indexOf(grid.rows[row]);
+      final end = _cellsEnd(index);
+      for (var i = end - 1; i >= index; i--) {
+        _removeAt(i);
+      }
+    });
+  }
+
+  /// Moves the row at [from] to [to], both under the header.
+  void moveTableRow(EditorBlock table, int from, int to) {
+    final grid = tableGrid(table);
+    if (from < 1 || to < 1 || from >= grid.rowCount || to >= grid.rowCount) {
+      return;
+    }
+    if (from == to) return;
+    _tableChange(() {
+      final start = editorBlocks.indexOf(grid.rows[from]);
+      final end = _cellsEnd(start);
+      final target = editorBlocks.indexOf(grid.rows[to]);
+      final targetEnd = _cellsEnd(target);
+      // Where the row goes in the list without it.
+      final dest = to > from ? targetEnd - (end - start) : target;
+      _moveRange(start, end, dest);
+    });
+  }
+
+  /// Adds a column at [at], a cell in each row.
+  void insertTableColumn(EditorBlock table, int at) => _tableChange(() {
+    final grid = tableGrid(table);
+    final column = TableTree.column(table.node.id);
+    final index =
+        at < grid.columnCount
+            ? editorBlocks.indexOf(grid.columns[at.clamp(0, grid.columnCount)])
+            : grid.columns.isEmpty
+            ? editorBlocks.indexOf(table) + 1
+            : editorBlocks.indexOf(grid.columns.last) + 1;
+    _insertNode(index, column);
+    for (final row in grid.rows) {
+      final rowIndex = editorBlocks.indexOf(row);
+      _insertNode(
+        _cellsEnd(rowIndex),
+        TableTree.cell(row.node.id, column.id),
+      );
+    }
+  });
+
+  /// Removes the column at [column] and its cells; never the last column.
+  void deleteTableColumn(EditorBlock table, int column) {
+    final grid = tableGrid(table);
+    if (column < 0 || column >= grid.columnCount || grid.columnCount <= 1) {
+      return;
+    }
+    _tableChange(() {
+      final gone = {
+        grid.columns[column],
+        for (var r = 0; r < grid.rowCount; r++)
+          if (grid.cell(r, column) case final cell?) cell,
+      };
+      for (var i = editorBlocks.length - 1; i >= 0; i--) {
+        if (gone.contains(editorBlocks[i])) _removeAt(i);
+      }
+    });
+  }
+
+  /// Moves the column at [from] to [to].
+  void moveTableColumn(EditorBlock table, int from, int to) {
+    final grid = tableGrid(table);
+    if (from < 0 ||
+        to < 0 ||
+        from >= grid.columnCount ||
+        to >= grid.columnCount ||
+        from == to) {
+      return;
+    }
+    _tableChange(() {
+      final start = editorBlocks.indexOf(grid.columns[from]);
+      final target = editorBlocks.indexOf(grid.columns[to]);
+      _moveRange(start, start + 1, to > from ? target : target);
+    });
+  }
+
+  /// Sets how the column at [column] is aligned.
+  void setTableAlign(EditorBlock table, int column, TableAlign align) {
+    final grid = tableGrid(table);
+    if (column < 0 || column >= grid.columnCount) return;
+    final block = grid.columns[column];
+    final settings = ColumnSettings.decode(block.text).withAlign(align);
+    _tableChange(() {
+      block.controller.value = TextEditingValue(
+        text: settings.encode(),
+        selection: const TextSelection.collapsed(offset: -1),
+      );
+    });
+  }
+
+  /// Removes [table] and all its blocks.
+  void removeTable(EditorBlock table) {
+    final index = editorBlocks.indexOf(table);
+    if (index < 0) return;
+    _tableChange(() {
+      final end = _partsEnd(index);
+      for (var i = end - 1; i >= index; i--) {
+        _removeAt(i);
+      }
+    });
+  }
+
+  /// Makes the cells missing from tables' rows, with the ids they would
+  /// have on any device (`docs/TABLE_DESIGN.md` §4.3): a row added on one
+  /// device and a column on another leave one. True when it made any.
+  bool _ensureTableCells() {
+    var made = false;
+    for (final table in [
+      for (final b in editorBlocks)
+        if (b.node.type == BlockType.table) b,
+    ]) {
+      final grid = tableGrid(table);
+      for (var r = 0; r < grid.rowCount; r++) {
+        for (var c = 0; c < grid.columnCount; c++) {
+          if (grid.cell(r, c) != null) continue;
+          final row = grid.rows[r];
+          _insertNode(
+            _cellsEnd(editorBlocks.indexOf(row)),
+            TableTree.cell(row.node.id, grid.columns[c].node.id),
+          );
+          made = true;
+        }
+      }
+    }
+    return made;
   }
 
   /// Extracts the text of the media inserted since the last save. Call it once
@@ -1690,7 +1967,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// Removes a block that has no text field to delete it from (image, PDF).
   Future<void> _removeBlock(EditorBlock block) async {
-    if (editorBlocks.length <= 1) return;
+    if (editorBlocks.length <= 1 || block.isTablePart) return;
+    if (block.node.type == BlockType.table) return removeTable(block);
     if (!await _confirmDeleteReferenced(block)) return;
     final index = editorBlocks.indexOf(block);
     if (!mounted || index == -1) return;
@@ -2224,6 +2502,10 @@ class RichTextEditorState extends State<RichTextEditor> {
     final type = block.node.type;
     return !type.isAttachment &&
         type != BlockType.webbookmark &&
+        // Cells are searched; a table, a column or a row has no text.
+        type != BlockType.table &&
+        type != BlockType.tableColumn &&
+        type != BlockType.tableRow &&
         block.referenceId == null;
   }
 
@@ -2495,16 +2777,29 @@ class RichTextEditorState extends State<RichTextEditor> {
         final p = k < parents.length ? parents[k] : null;
         fresh[k].parentId = p == null || p >= k ? base : fresh[p].id;
       }
-      for (var k = 0; k < fresh.length; k++) {
-        children.insert(at + k, fresh[k]);
-        editorBlocks.insert(at + k, _makeEditorBlock(fresh[k]));
+      // A table pasted is a block per column, row and cell (FR-3.24).
+      final placed = [
+        for (final node in fresh)
+          if (node.type == BlockType.table)
+            ...TableTree.nodesFor(
+              TableModel.parse(node.blockContent.content ?? ''),
+              parentId: node.parentId!,
+              tableId: node.id,
+            )
+          else
+            node,
+      ];
+      for (var k = 0; k < placed.length; k++) {
+        children.insert(at + k, placed[k]);
+        editorBlocks.insert(at + k, _makeEditorBlock(placed[k]));
       }
 
       // A note must not end on a bookmark or a table: keep a line to carry
       // on writing.
       if (editorBlocks.isNotEmpty &&
           (editorBlocks.last.node.type == BlockType.webbookmark ||
-              editorBlocks.last.node.type == BlockType.table)) {
+              editorBlocks.last.node.type == BlockType.table ||
+              editorBlocks.last.isTablePart)) {
         final next = nodeFor(ParsedBlock(BlockType.paragraph, ''));
         children.add(next);
         editorBlocks.add(_makeEditorBlock(next));
@@ -2512,7 +2807,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       _structureChanged();
 
       if (tail != null) {
-        caretBlock = editorBlocks[at + fresh.length - 1];
+        caretBlock = editorBlocks[at + placed.length - 1];
         caretAtStart = true;
       } else if (fresh.isNotEmpty) {
         caretBlock = editorBlocks.lastWhere(
@@ -2550,6 +2845,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   void _addBlockAfter(EditorBlock editorBlock, String textAfterCursor) {
+    // A cell's Enter is its table's (FR-3.24).
+    if (editorBlock.isTablePart) return;
     _closeOverlays();
     final index = editorBlocks.indexOf(editorBlock);
     if (index == -1) return;
@@ -2633,6 +2930,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     return prevType == BlockType.webbookmark ||
         prevType == BlockType.image ||
         prevType == BlockType.table ||
+        prevType.isTablePart ||
         prev.referenceId != null;
   }
 
@@ -2699,6 +2997,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   Future<void> _mergeWithPreviousBlock(EditorBlock editorBlock) async {
+    if (editorBlock.isTablePart) return;
     _closeOverlays();
     var index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) return;
@@ -2742,6 +3041,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   Future<void> _deleteBlock(EditorBlock editorBlock) async {
+    if (editorBlock.isTablePart) return;
     _closeOverlays();
     var index = editorBlocks.indexOf(editorBlock);
     if (index == -1 || editorBlocks.length == 1) {
@@ -2901,7 +3201,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       !isTitleBlock(block.node) &&
       !block.node.type.isAttachment &&
       block.node.type != BlockType.webbookmark &&
-      block.node.type != BlockType.table;
+      block.node.type != BlockType.table &&
+      !block.isTablePart;
 
   /// Gives the direct children of [block] to [parentId], in place.
   void _handChildrenTo(EditorBlock block, String parentId) {
@@ -2962,13 +3263,16 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// Whether Tab would nest [block] (its previous sibling can hold it).
   bool canIndent(EditorBlock block) {
     final index = editorBlocks.indexOf(block);
-    if (index < 1 || isTitleBlock(block.node)) return false;
+    if (index < 1 || isTitleBlock(block.node) || block.isTablePart) {
+      return false;
+    }
     final sibling = _previousSibling(index);
     return sibling >= 0 && _canHoldChildren(editorBlocks[sibling]);
   }
 
   /// A list of to-dos is not a level of its own (FR-3.32).
-  bool canOutdent(EditorBlock block) => block.drawDepth > 0;
+  bool canOutdent(EditorBlock block) =>
+      block.drawDepth > 0 && !block.isTablePart;
 
   /// Tab: [block] becomes the last child of its previous sibling, with its
   /// own children (FR-3.28).
@@ -3274,7 +3578,8 @@ class RichTextEditorState extends State<RichTextEditor> {
         b.folded = false;
         continue;
       }
-      if (dictations.contains(b.node.id)) {
+      if (dictations.contains(b.node.id) || b.isTablePart) {
+        // A table's parts are drawn by the table (FR-3.24).
         hidden.add(b.node.id);
         b.foldable = false;
         b.folded = false;
@@ -3285,7 +3590,11 @@ class RichTextEditorState extends State<RichTextEditor> {
           .sublist(i + 1, end)
           .any((c) => !dictations.contains(c.node.id));
       // A list of to-dos does not fold: its items do (FR-3.32).
-      b.foldable = folds && !isTitleBlock(b.node) && !_isTodoList(b);
+      b.foldable =
+          folds &&
+          !isTitleBlock(b.node) &&
+          !_isTodoList(b) &&
+          b.node.type != BlockType.table;
       b.folded = b.foldable && _folded.contains(b.node.id);
       b.hiddenCount =
           b.folded
@@ -3603,7 +3912,12 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// The caret does not stay in a block that has just been hidden.
   void _leaveHiddenBlock() {
     final index = editorBlocks.indexWhere(
-      (b) => b.focusNode.hasFocus && _hidden.contains(b.node.id),
+      (b) =>
+          b.focusNode.hasFocus &&
+          _hidden.contains(b.node.id) &&
+          // A cell of a table shown is where the caret may be (FR-3.24).
+          !(b.isTablePart &&
+              !_hidden.contains(tableOf(b)?.node.id ?? b.node.id)),
     );
     if (index < 0) return;
     editorBlocks[index].focusNode.unfocus();
