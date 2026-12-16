@@ -21,6 +21,7 @@ import 'package:Cephal/services/global_capture.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:Cephal/theme/theme_provider.dart';
+import 'package:flutter/services.dart' show appBuildName, appBuildNumber;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -111,6 +112,7 @@ enum SettingsSection {
     security => [l10n.lockMenu],
     capture => [l10n.captureMenu],
     about => [
+      l10n.settingsVersion,
       if (ShortcutsHelp.offered) l10n.shortcutsMenu,
       l10n.queryGuideTitle,
       l10n.settingsNotices,
@@ -754,6 +756,16 @@ class _Data extends StatelessWidget {
   }
 }
 
+/// The version of the app installed: the release's (its tag, given to the
+/// build as `--build-name`) and its build number, as `0.6.1 (412)`. Null
+/// for a build made with no version.
+String? installedVersion() {
+  final name = appBuildName;
+  if (name == null || name.isEmpty) return null;
+  final number = appBuildNumber;
+  return number == null || number.isEmpty ? name : '$name ($number)';
+}
+
 class _About extends StatelessWidget {
   const _About();
 
@@ -766,9 +778,17 @@ class _About extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     void open(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
+    final version = installedVersion();
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
+        ListTile(
+          key: const ValueKey('app-version'),
+          leading: const Icon(Icons.new_releases_outlined),
+          title: Text(l10n.settingsVersion),
+          // Selectable, to paste it in a bug report.
+          subtitle: SelectableText(version ?? l10n.settingsVersionUnknown),
+        ),
         if (ShortcutsHelp.offered)
           ListTile(
             key: const ValueKey('shortcuts-help'),
@@ -791,6 +811,7 @@ class _About extends StatelessWidget {
               () => showLicensePage(
                 context: context,
                 applicationName: l10n.appTitle,
+                applicationVersion: version,
               ),
         ),
         ListTile(

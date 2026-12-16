@@ -1056,6 +1056,8 @@
   "settingsNotices": "Open source licences",
   "settingsPrivacy": "Privacy policy",
   "settingsSource": "Source code",
+  "settingsVersion": "Version",
+  "settingsVersionUnknown": "Unknown",
   "settingsKeywordsGeneral": "language, theme, dark, light, appearance, colours, night mode",
   "settingsKeywordsJournal": "daily note, journal, date, title format, template, calendar, week",
   "settingsKeywordsWriting": "spell check, spelling, dictionary, mistakes",
@@ -1065,7 +1067,7 @@
   "settingsKeywordsData": "backup, restore, export, import, Markdown, archive",
   "settingsKeywordsSecurity": "lock, code, password, biometrics, fingerprint, privacy",
   "settingsKeywordsCapture": "global shortcut, hotkey, tray, capture",
-  "settingsKeywordsAbout": "help, query syntax, query, keyboard shortcuts, licence, privacy, source, about",
+  "settingsKeywordsAbout": "help, query syntax, query, keyboard shortcuts, licence, privacy, source, about, version, release, build",
   "tabNotes": "Notes",
   "tabToday": "Today",
   "settingsWaiting": "Something in the settings waits for you"

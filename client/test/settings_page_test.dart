@@ -191,6 +191,31 @@ void main() {
     expect(find.byType(BackButton), findsNothing);
   });
 
+  testWidgets('About shows the version installed, also found by search', (
+    tester,
+  ) async {
+    // The build's `--build-name` and `--build-number`, else the pubspec's.
+    expect(appBuildName, isNotNull);
+    final version = installedVersion()!;
+    expect(version, startsWith(appBuildName!));
+    await _size(tester, 1200);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-section-about')));
+    await tester.pumpAndSettle();
+    final tile = find.byKey(const ValueKey('app-version'));
+    expect(tile, findsOneWidget);
+    expect(
+      find.descendant(of: tile, matching: find.text(version)),
+      findsOneWidget,
+    );
+    final fr = lookupAppLocalizations(const Locale('fr'));
+    expect(
+      searchSettings('version', fr).map((h) => h.name),
+      contains(fr.settingsVersion),
+    );
+  });
+
   testWidgets('the language applies at once', (tester) async {
     await _size(tester, 1200);
     final locales = LocaleProvider();

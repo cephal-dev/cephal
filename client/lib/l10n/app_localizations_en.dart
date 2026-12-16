@@ -2752,6 +2752,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSource => 'Source code';
 
   @override
+  String get settingsVersion => 'Version';
+
+  @override
+  String get settingsVersionUnknown => 'Unknown';
+
+  @override
   String get settingsKeywordsGeneral =>
       'language, theme, dark, light, appearance, colours, night mode';
 
@@ -2788,7 +2794,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAbout =>
-      'help, query syntax, query, keyboard shortcuts, licence, privacy, source, about';
+      'help, query syntax, query, keyboard shortcuts, licence, privacy, source, about, version, release, build';
 
   @override
   String get tabNotes => 'Notes';

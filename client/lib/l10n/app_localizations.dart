@@ -4545,6 +4545,18 @@ abstract class AppLocalizations {
   /// **'Source code'**
   String get settingsSource;
 
+  /// No description provided for @settingsVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get settingsVersion;
+
+  /// No description provided for @settingsVersionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get settingsVersionUnknown;
+
   /// No description provided for @settingsKeywordsGeneral.
   ///
   /// In en, this message translates to:
@@ -4602,7 +4614,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsAbout.
   ///
   /// In en, this message translates to:
-  /// **'help, query syntax, query, keyboard shortcuts, licence, privacy, source, about'**
+  /// **'help, query syntax, query, keyboard shortcuts, licence, privacy, source, about, version, release, build'**
   String get settingsKeywordsAbout;
 
   /// No description provided for @tabNotes.
