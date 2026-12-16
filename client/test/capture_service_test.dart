@@ -286,6 +286,36 @@ void main() {
       expect(types, ['webbookmark', 'note']);
     });
 
+    test('a page shared with its title, as Firefox and Chrome do, is a '
+        'bookmark', () async {
+      for (final shared in [
+        'https://example.com/a\nExample page',
+        'Example page\nhttps://example.com/a',
+        'https://example.com/a\r\nExample page\n',
+      ]) {
+        expect(CaptureService.sharedPage(shared), 'https://example.com/a');
+      }
+      final result = await capture.handleShared(
+        SharedMedia(content: 'https://example.com/a\nExample page'),
+      );
+      expect((result.bookmarks, result.notes), (1, 0));
+      final inbox = await capture.ensureInbox();
+      final bookmark = (await _children(inbox)).last;
+      expect(bookmark['type'], 'webbookmark');
+      expect(await _content(bookmark['id'] as String), 'https://example.com/a');
+    });
+
+    test('text that only holds links stays a note', () {
+      for (final shared in [
+        'Look at this: https://example.com/a',
+        'https://example.com/a\nhttps://example.com/b',
+        'Title\nhttps://example.com/a\nSecond line\nThird line',
+        'Hello\nworld',
+      ]) {
+        expect(CaptureService.sharedPage(shared), isNull, reason: shared);
+      }
+    });
+
     test(
       'images and PDFs become media blocks, other files file blocks',
       () async {
