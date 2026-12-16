@@ -143,7 +143,8 @@ class _EditorState extends State<Editor> implements OpenEditor {
   bool _versionedThisSession = false;
 
   /// The backlinks and related notes under the note, and their height, that
-  /// the microphone button keeps above while the keyboard is up (#184).
+  /// the microphone button keeps above, open or closed, with the keyboard up
+  /// or down (#184, #224).
   final _panelsKey = GlobalKey();
   double _panelsHeight = 0;
 
@@ -1403,10 +1404,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
 
   @override
   Widget build(BuildContext context) {
-    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
-    if (keyboardUp) {
-      WidgetsBinding.instance.addPostFrameCallback(_measurePanels);
-    }
+    WidgetsBinding.instance.addPostFrameCallback(_measurePanels);
     final wide =
         MediaQuery.sizeOf(context).width >= NoteOutlinePanel.sideMinWidth;
     Widget editorArea = Padding(
@@ -1506,11 +1504,10 @@ class _EditorState extends State<Editor> implements OpenEditor {
       },
       child: Scaffold(
         // Dictation into this note, at the caret (FR-9.7); hidden in focus
-        // mode, like the bar. While the keyboard is up, it stands above the
-        // backlinks and related notes, whose chevrons sit just above the
-        // keyboard (#152, #184).
-        floatingActionButtonLocation:
-            keyboardUp ? _LiftedFabLocation(_panelsHeight) : null,
+        // mode, like the bar. It stands above the backlinks and related
+        // notes, whose chevrons and buttons it would hide, with the keyboard
+        // up or down (#152, #184, #224).
+        floatingActionButtonLocation: _LiftedFabLocation(_panelsHeight),
         floatingActionButton:
             _focusMode
                 ? null
@@ -1554,32 +1551,43 @@ class _EditorState extends State<Editor> implements OpenEditor {
                 if (_focusMode)
                   _FocusBar(stats: _stats, onExit: () => _setFocusMode(false))
                 else
-                  Column(
-                    key: _panelsKey,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      BacklinksPanel(
-                        key: ValueKey(
-                          'backlinks-${widget.node.id}-$_backlinksVersion',
-                        ),
-                        noteId: widget.node.id,
-                        noteTitle: _savedTitle,
-                        onOpenNote: _onNavigateToNote,
-                        onOpenBeside:
-                            (id, {blockId}) => _onNavigateToNote(
-                              id,
-                              blockId: blockId,
-                              beside: true,
+                  // Measured again when a panel opens or closes.
+                  NotificationListener<SizeChangedLayoutNotification>(
+                    onNotification: (_) {
+                      WidgetsBinding.instance.addPostFrameCallback(
+                        _measurePanels,
+                      );
+                      return true;
+                    },
+                    child: SizeChangedLayoutNotifier(
+                      child: Column(
+                        key: _panelsKey,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          BacklinksPanel(
+                            key: ValueKey(
+                              'backlinks-${widget.node.id}-$_backlinksVersion',
                             ),
+                            noteId: widget.node.id,
+                            noteTitle: _savedTitle,
+                            onOpenNote: _onNavigateToNote,
+                            onOpenBeside:
+                                (id, {blockId}) => _onNavigateToNote(
+                                  id,
+                                  blockId: blockId,
+                                  beside: true,
+                                ),
+                          ),
+                          RelatedNotesPanel(
+                            key: ValueKey(
+                              'related-${widget.node.id}-$_backlinksVersion',
+                            ),
+                            noteId: widget.node.id,
+                            onOpenNote: _onNavigateToNote,
+                          ),
+                        ],
                       ),
-                      RelatedNotesPanel(
-                        key: ValueKey(
-                          'related-${widget.node.id}-$_backlinksVersion',
-                        ),
-                        noteId: widget.node.id,
-                        onOpenNote: _onNavigateToNote,
-                      ),
-                    ],
+                    ),
                   ),
               ],
             ),
@@ -1878,8 +1886,8 @@ class _FocusBar extends StatelessWidget {
   }
 }
 
-/// Where the microphone button goes while the keyboard is up: where it
-/// usually floats, [lift] higher (#184).
+/// Where the microphone button goes: where a button usually floats, [lift]
+/// higher, above the panels under the note (#184, #224).
 class _LiftedFabLocation extends FloatingActionButtonLocation {
   const _LiftedFabLocation(this.lift);
 

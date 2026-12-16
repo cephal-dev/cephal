@@ -4,9 +4,8 @@ import 'package:Cephal/voice/transcriber.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-/// The speech model of the voice notes (FR-9.7): the choice between the
-/// fast and the accurate one (one on the device at a time), whether it is
-/// there, its download (asked first, with its size) and its removal.
+/// The speech model of the voice notes (FR-9.7): whether it is on the
+/// device, its download (asked first, with its size) and its removal.
 class VoiceSettings extends StatefulWidget {
   const VoiceSettings({super.key, this.showTitle = true});
 
@@ -25,24 +24,16 @@ class VoiceSettings extends StatefulWidget {
 }
 
 class _VoiceSettingsState extends State<VoiceSettings> {
-  SpeechModel get _chosen => SpeechModelChoice.chosen;
+  /// Whether the model is on the device; null until read.
+  bool? _installed;
 
-  /// The models on the device; null until read.
-  Set<SpeechModel>? _installed;
-
-  /// The model downloading, and the share received; null when none is.
-  SpeechModel? _downloading;
+  /// The share received while the model downloads; null when it does not.
   double? _download;
   bool _busy = false;
   bool _failed = false;
 
-  static String _megabytes(SpeechModel model) =>
-      (Transcriber.of(model).downloadBytes / 1000000).toStringAsFixed(0);
-
-  String _name(AppLocalizations l10n, SpeechModel model) => switch (model) {
-    SpeechModel.fast => l10n.voiceModelFast,
-    SpeechModel.accurate => l10n.voiceModelAccurate,
-  };
+  static String get _megabytes =>
+      (Transcriber.current.downloadBytes / 1000000).toStringAsFixed(0);
 
   @override
   void initState() {
@@ -51,54 +42,19 @@ class _VoiceSettingsState extends State<VoiceSettings> {
   }
 
   Future<void> _refresh() async {
-    final installed = {
-      for (final m in SpeechModel.values)
-        if (await Transcriber.of(m).isReady()) m,
-    };
+    final installed = await Transcriber.current.isReady();
     if (mounted) setState(() => _installed = installed);
   }
 
-  /// A model chosen in the list. While the chosen one is on the device,
-  /// another one is downloaded first, and taken once it is there: voice
-  /// notes are never left without a model.
-  Future<void> _choose(SpeechModel model) async {
-    if (model == _chosen || _busy) return;
-    final installed = _installed ?? const {};
-    if (installed.contains(_chosen) && !installed.contains(model)) {
-      await _downloadModel(model);
-      return;
-    }
-    await SpeechModelChoice.choose(model);
-    await _deleteOthers();
-    await _refresh();
-  }
-
-  /// Removes the models other than the one chosen: one at a time.
-  Future<void> _deleteOthers() async {
-    for (final m in SpeechModel.values) {
-      if (m != _chosen) await Transcriber.of(m).delete();
-    }
-  }
-
-  /// Downloads [model] (the one chosen when null), asked first, then makes
-  /// it the one chosen.
-  Future<void> _downloadModel([SpeechModel? model]) async {
-    final target = model ?? _chosen;
+  /// Downloads the model, asked first.
+  Future<void> _downloadModel() async {
     final l10n = AppLocalizations.of(context);
-    final size = _megabytes(target);
     final ok = await showDialog<bool>(
       context: context,
       builder:
           (ctx) => AlertDialog(
             title: Text(l10n.voiceModelDownloadTitle),
-            content: Text(
-              target == _chosen
-                  ? l10n.voiceDownloadAsk(size)
-                  : l10n.voiceModelSwitchAsk(
-                    _name(l10n, target).toLowerCase(),
-                    size,
-                  ),
-            ),
+            content: Text(l10n.voiceDownloadAsk(_megabytes)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -116,18 +72,15 @@ class _VoiceSettingsState extends State<VoiceSettings> {
     setState(() {
       _busy = true;
       _failed = false;
-      _downloading = target;
       _download = 0;
     });
-    var done = false;
     try {
-      await Transcriber.of(target).download(
+      await Transcriber.current.download(
         onProgress: (received, total) {
           if (mounted && total > 0)
             setState(() => _download = received / total);
         },
       );
-      done = true;
     } on ModelDownloadException catch (e) {
       debugPrint('Speech model download failed: $e');
       if (mounted) setState(() => _failed = true);
@@ -135,14 +88,9 @@ class _VoiceSettingsState extends State<VoiceSettings> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _downloading = null;
           _download = null;
         });
       }
-    }
-    if (done) {
-      await SpeechModelChoice.choose(target);
-      await _deleteOthers();
     }
     await _refresh();
   }
@@ -160,8 +108,17 @@ class _VoiceSettingsState extends State<VoiceSettings> {
     final theme = Theme.of(context);
     final installed = _installed;
     final download = _download;
-    final downloading = _downloading;
-    final chosenHere = installed?.contains(_chosen) ?? false;
+    final failed = [
+      if (_failed) ...[
+        const SizedBox(height: 6),
+        Text(
+          l10n.voiceDownloadFailed,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.error,
+          ),
+        ),
+      ],
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Column(
@@ -173,34 +130,6 @@ class _VoiceSettingsState extends State<VoiceSettings> {
           const SizedBox(height: 8),
           Text(l10n.voiceModelExplain, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 16),
-          Text(l10n.voiceModelChoice, style: theme.textTheme.titleSmall),
-          RadioGroup<SpeechModel>(
-            groupValue: downloading ?? _chosen,
-            onChanged: (m) {
-              if (m != null) _choose(m);
-            },
-            child: Column(
-              children: [
-                for (final m in SpeechModel.values)
-                  RadioListTile<SpeechModel>(
-                    key: ValueKey('voice-model-${m.name}'),
-                    value: m,
-                    enabled: !_busy,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(_name(l10n, m)),
-                    subtitle: Text(switch (m) {
-                      SpeechModel.fast => l10n.voiceModelFastDetail(
-                        _megabytes(m),
-                      ),
-                      SpeechModel.accurate => l10n.voiceModelAccurateDetail(
-                        _megabytes(m),
-                      ),
-                    }),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
           if (installed == null)
             const LinearProgressIndicator()
           else if (download != null) ...[
@@ -210,21 +139,13 @@ class _VoiceSettingsState extends State<VoiceSettings> {
             ),
             const SizedBox(height: 6),
             LinearProgressIndicator(value: download),
-          ] else if (chosenHere) ...[
+          ] else if (installed) ...[
             Text(
-              l10n.voiceModelInstalled(_megabytes(_chosen)),
+              l10n.voiceModelInstalled(_megabytes),
               key: const ValueKey('voice-model-state'),
               style: theme.textTheme.bodySmall,
             ),
-            if (_failed) ...[
-              const SizedBox(height: 6),
-              Text(
-                l10n.voiceDownloadFailed,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ],
+            ...failed,
             const SizedBox(height: 8),
             OutlinedButton.icon(
               key: const ValueKey('voice-model-delete'),
@@ -238,21 +159,13 @@ class _VoiceSettingsState extends State<VoiceSettings> {
               key: const ValueKey('voice-model-state'),
               style: theme.textTheme.bodySmall,
             ),
-            if (_failed) ...[
-              const SizedBox(height: 6),
-              Text(
-                l10n.voiceDownloadFailed,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ],
+            ...failed,
             const SizedBox(height: 8),
             FilledButton.icon(
               key: const ValueKey('voice-model-download'),
               onPressed: _busy ? null : _downloadModel,
               icon: const Icon(Icons.download),
-              label: Text(l10n.voiceModelDownloadAction(_megabytes(_chosen))),
+              label: Text(l10n.voiceModelDownloadAction(_megabytes)),
             ),
           ],
         ],

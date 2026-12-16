@@ -43,6 +43,10 @@ class BlockDatabase {
   @visibleForTesting
   static void useDatabaseForTesting(Database? database) => _database = database;
 
+  /// Whether this launch created the database: the app's first launch on
+  /// this device (or after its data was deleted).
+  bool createdNow = false;
+
   Future<Database> get database async {
     if (_database != null) return _database!;
     _database = await _initDatabase();
@@ -66,6 +70,7 @@ class BlockDatabase {
       },
     );
 
+    createdNow = isNew;
     // First launch only: an existing user never gets it back after deleting it.
     if (isNew) {
       try {

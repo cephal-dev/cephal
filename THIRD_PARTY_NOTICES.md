@@ -12,7 +12,6 @@ is shipped with the app and shown in its "Licenses" page (Flutter's
 |---|---|---|---|
 | PDFium, brought by `pdfrx` through `pdfium_dart` | BSD-3-Clause and Apache-2.0 | Compatible. Its build hook downloads prebuilt binaries ([bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)): an F-Droid build, which builds from source, needs PDFium built from source instead | To handle in the F-Droid recipe |
 | Google ML Kit text recognition, brought by `google_mlkit_text_recognition` on Android and iOS | The Dart plugin is MIT; the native ML Kit libraries it downloads are proprietary (Google APIs Terms of Service) | Not open source: blocks an F-Droid build, where it must be left out or replaced (for example by Tesseract, as on desktop). Google Play and the App Store accept it | Not changed yet |
-| FFmpeg, brought by `whisper_ggml` through `ffmpeg_kit_flutter_new_min` on Android, iOS, Linux and Windows (prebuilt libraries, about 17 MB in the Linux bundle) | LGPL-3.0 | Compatible with the AGPL. The LGPL asks that users can relink the app with another FFmpeg: on iOS, where libraries are linked into the app, that needs care for the App Store build | To check before the iOS release |
 
 Every other package below is under a permissive license (MIT, BSD, Apache-2.0)
 or a weak copyleft one (MPL-2.0, LGPL-3.0), all compatible with the AGPL.
@@ -66,8 +65,6 @@ file of each package is the reference; this table only summarizes it.
 | [equatable](https://pub.dev/packages/equatable) | 3.0.0 | transitive | MIT | yes |
 | [fake_async](https://pub.dev/packages/fake_async) | 1.3.3 | transitive | Apache-2.0 | yes |
 | [ffi](https://pub.dev/packages/ffi) | 2.2.0 | transitive | BSD-3-Clause | yes |
-| [ffmpeg_kit_flutter_new_min](https://pub.dev/packages/ffmpeg_kit_flutter_new_min) | 3.7.2 | transitive | LGPL-3.0 | yes |
-| [ffmpeg_kit_flutter_platform_interface](https://pub.dev/packages/ffmpeg_kit_flutter_platform_interface) | 0.2.1 | transitive | MIT | yes |
 | [file](https://pub.dev/packages/file) | 7.0.1 | transitive | BSD-3-Clause | yes |
 | [file_picker](https://pub.dev/packages/file_picker) | 11.0.3 | direct | MIT | yes |
 | [fixnum](https://pub.dev/packages/fixnum) | 1.1.1 | transitive | BSD-3-Clause | yes |
@@ -92,7 +89,6 @@ file of each package is the reference; this table only summarizes it.
 | [flutter_test](https://pub.dev/packages/flutter_test) | 0.0.0 | dev (not shipped) | BSD-3-Clause | yes |
 | [flutter_timezone](https://pub.dev/packages/flutter_timezone) | 5.1.1 | direct | Apache-2.0 | yes |
 | [flutter_web_plugins](https://pub.dev/packages/flutter_web_plugins) | 0.0.0 | transitive | BSD-3-Clause | yes |
-| [freezed_annotation](https://pub.dev/packages/freezed_annotation) | 3.1.0 | transitive | MIT | yes |
 | [glob](https://pub.dev/packages/glob) | 2.2.0 | transitive | BSD-3-Clause | yes |
 | [google_mlkit_commons](https://pub.dev/packages/google_mlkit_commons) | 1.0.3 | transitive | MIT | yes |
 | [google_mlkit_text_recognition](https://pub.dev/packages/google_mlkit_text_recognition) | 1.0.3 | direct | MIT | yes |
@@ -217,7 +213,6 @@ file of each package is the reference; this table only summarizes it.
 | [vector_math](https://pub.dev/packages/vector_math) | 2.4.4 | transitive | BSD-3-Clause | yes |
 | [vm_service](https://pub.dev/packages/vm_service) | 15.4.0 | transitive | BSD-3-Clause | yes |
 | [web](https://pub.dev/packages/web) | 1.1.2 | transitive | BSD-3-Clause | yes |
-| [whisper_ggml](https://github.com/cephal-dev/whisper_ggml) (our fork) | 2.14.0 | direct | MIT | yes |
 | [win32](https://pub.dev/packages/win32) | 5.15.0 | transitive | BSD-3-Clause | yes |
 | [window_manager](https://pub.dev/packages/window_manager) | 0.5.2 | direct | MIT | yes |
 | [workmanager](https://pub.dev/packages/workmanager) | 0.10.10 | direct | MIT | yes |
@@ -238,7 +233,6 @@ file of each package is the reference; this table only summarizes it.
 |---|---|---|
 | Flutter engine and framework | every platform | BSD-3-Clause (and the licenses of its own dependencies, shown in the app's license page) |
 | SQLite | bundled by `sqlite3` / `sqflite` | Public domain |
-| whisper.cpp and ggml | built from source by `whisper_ggml` | MIT |
 | qvac-fabric-speech.cpp (Parakeet engine) and the ggml of qvac-fabric-llm.cpp | built from source at pinned commits by the native-assets hook of `parakeet_ggml` | MIT |
 | PDFium | bundled by `pdfrx` / `pdfium_dart` | BSD-3-Clause and Apache-2.0 |
 | nativeapi | built by the native-assets hook of `hotkey_manager` / `tray_manager` | MIT |
@@ -256,8 +250,7 @@ the feature on.
 | Model | Used for | Source | License |
 |---|---|---|---|
 | granite-embedding-107m-multilingual, vocabulary cut to French and English (`model.safetensors`, `tokenizer.json`) | Semantic search (FR-7.8) | [ibm-granite/granite-embedding-107m-multilingual](https://huggingface.co/ibm-granite/granite-embedding-107m-multilingual), cut by `ia/embeddings/granite_fr_en.py`, downloaded from [simpet/granite-embedding-107m-fr-en](https://huggingface.co/simpet/granite-embedding-107m-fr-en) | Apache-2.0 |
-| Whisper base, `ggml-base-q5_1.bin` | Voice note transcription (FR-9.7), the Light model | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp), converted from [OpenAI Whisper](https://github.com/openai/whisper) | MIT |
-| TranscribePsy2-250M-EU-sub, `transcribepsy2-250m-eu-sub-q5_0-imat.gguf` | Voice note transcription (FR-9.7), the Accurate model | [qvac/TranscribePsy2-250M-EU-sub-ggufs](https://huggingface.co/qvac/TranscribePsy2-250M-EU-sub-ggufs) (Tether Data), from NVIDIA Parakeet; its training data and their licenses are listed in its `ATTRIBUTIONS.md` | Apache-2.0 |
+| TranscribePsy2-250M-EU-sub, `transcribepsy2-250m-eu-sub-q5_0-imat.gguf` | Voice note transcription (FR-9.7) | [qvac/TranscribePsy2-250M-EU-sub-ggufs](https://huggingface.co/qvac/TranscribePsy2-250M-EU-sub-ggufs) (Tether Data), from NVIDIA Parakeet; its training data and their licenses are listed in its `ATTRIBUTIONS.md` | Apache-2.0 |
 
 The Python prototypes of `ia/embeddings/` hold copies of two ONNX models for experiments,
 not used by the app:

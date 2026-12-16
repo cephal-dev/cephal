@@ -562,12 +562,6 @@
   "voiceModelDownloadAction": "Télécharger le modèle ({size} Mo)",
   "voiceModelDownloading": "Téléchargement du modèle de parole… {percent} %",
   "voiceModelDelete": "Supprimer le modèle",
-  "voiceModelChoice": "Modèle de parole",
-  "voiceModelFast": "Léger",
-  "voiceModelFastDetail": "{size} Mo · le plus petit, des erreurs sur les mots rares et les noms",
-  "voiceModelAccurate": "Précis",
-  "voiceModelAccurateDetail": "{size} Mo · bien moins d'erreurs, avec la ponctuation",
-  "voiceModelSwitchAsk": "Le modèle {name} ({size} Mo) est téléchargé une fois depuis huggingface.co. Le modèle présent reste jusqu'à son arrivée, puis il est supprimé.",
   "voiceTranscriptionFailed": "Le texte n'a pas pu être écrit. L'enregistrement est gardé. Cause :",
   "voiceRetry": "Réessayer",
   "dictationShow": "Afficher l'enregistrement",
@@ -750,7 +744,7 @@
   "settingsKeywordsJournal": "note du jour, journal, date, format du titre, modèle, calendrier, semaine",
   "settingsKeywordsWriting": "orthographe, correction, dictionnaire, fautes",
   "settingsKeywordsSemantic": "recherche sémantique, sens, IA, modèle, notes proches",
-  "settingsKeywordsVoice": "voix, dictée, transcription, micro, modèle vocal, whisper, transcribepsy, léger, précis",
+  "settingsKeywordsVoice": "voix, dictée, transcription, micro, modèle vocal, transcribepsy",
   "settingsKeywordsSync": "synchronisation, appareils, appairage, téléphone, ordinateur",
   "settingsKeywordsData": "sauvegarde, restaurer, exporter, importer, Markdown, archive",
   "settingsKeywordsSecurity": "verrouillage, verrou, code, mot de passe, empreinte, biométrie, confidentialité",
@@ -758,5 +752,10 @@
   "settingsKeywordsAbout": "aide, syntaxe des requêtes, requête, raccourcis clavier, licence, confidentialité, code source, à propos, version, mise à jour, build",
   "tabNotes": "Notes",
   "tabToday": "Aujourd'hui",
-  "settingsWaiting": "Un réglage t'attend"
+  "settingsWaiting": "Un réglage t'attend",
+  "whatsNewTitle": "Nouveautés de Cephal {version}",
+  "whatsNewClose": "Compris",
+  "whatsNewMenu": "Nouveautés de chaque version",
+  "whatsNewHistory": "Toutes les versions",
+  "whatsNewInstalled": "installée"
 }

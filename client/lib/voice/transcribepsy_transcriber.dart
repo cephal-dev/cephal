@@ -11,7 +11,7 @@ import 'package:Cephal/voice/wav.dart';
 import 'package:parakeet_ggml/parakeet_ggml.dart';
 import 'package:path/path.dart' as p;
 
-/// TranscribePsy2-250M ([SpeechModel.accurate]) on the engine of
+/// TranscribePsy2-250M ([SpeechModel]) on the engine of
 /// `parakeet_ggml`. The engine gives text without timing: the
 /// recording is cut at its pauses ([SpeechChunks]) and each piece keeps
 /// its time, which also gives a piece in one language more often when the
@@ -20,10 +20,8 @@ class TranscribePsyTranscriber implements Transcriber {
   TranscribePsyTranscriber(this._store);
 
   factory TranscribePsyTranscriber.forApp() => TranscribePsyTranscriber(
-    SpeechModel.accurate.store(AttachmentStore.instance.baseDir),
+    SpeechModel.store(AttachmentStore.instance.baseDir),
   );
-
-  static const model = SpeechModel.accurate;
 
   final ModelStore _store;
 
@@ -45,7 +43,7 @@ class TranscribePsyTranscriber implements Transcriber {
     String wavPath, {
     void Function(int percent)? onProgress,
   }) async {
-    final modelPath = p.join(_store.directory, model.file);
+    final modelPath = p.join(_store.directory, SpeechModel.file);
     final threads = math.min(4, Platform.numberOfProcessors);
     final progress = ReceivePort();
     progress.listen((percent) => onProgress?.call(percent as int));

@@ -1,4 +1,4 @@
-# whisper_ggml needs iOS 15.6 (IPHONEOS_DEPLOYMENT_TARGET of the Runner target).
+# The app needs iOS 15.6, also the IPHONEOS_DEPLOYMENT_TARGET of the Runner target.
 platform :ios, '15.6'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.

@@ -11,6 +11,7 @@ import 'package:Cephal/components/spell_settings.dart';
 import 'package:Cephal/components/sync_devices_page.dart';
 import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/components/voice_settings.dart';
+import 'package:Cephal/components/whats_new.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/query/query_guide.dart';
@@ -100,7 +101,7 @@ enum SettingsSection {
     ],
     writing => [l10n.spellCheckTitle],
     semantic => [l10n.semanticTitle],
-    voice => [l10n.voiceModelTitle, l10n.voiceModelChoice],
+    voice => [l10n.voiceModelTitle],
     sync => [l10n.syncTitle],
     data => [
       l10n.backupCreate,
@@ -113,6 +114,7 @@ enum SettingsSection {
     capture => [l10n.captureMenu],
     about => [
       l10n.settingsVersion,
+      l10n.whatsNewMenu,
       if (ShortcutsHelp.offered) l10n.shortcutsMenu,
       l10n.queryGuideTitle,
       l10n.settingsNotices,
@@ -766,6 +768,32 @@ String? installedVersion() {
   return number == null || number.isEmpty ? name : '$name ($number)';
 }
 
+/// Every version's news (FR-14.8), when the app has some.
+class _WhatsNewTile extends StatefulWidget {
+  const _WhatsNewTile();
+
+  @override
+  State<_WhatsNewTile> createState() => _WhatsNewTileState();
+}
+
+class _WhatsNewTileState extends State<_WhatsNewTile> {
+  final _versions = WhatsNew.versions().catchError((_) => <String>[]);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<String>>(
+    future: _versions,
+    builder: (context, snapshot) {
+      if (snapshot.data?.isNotEmpty != true) return const SizedBox.shrink();
+      return ListTile(
+        key: const ValueKey('whats-new-menu'),
+        leading: const Icon(Icons.auto_awesome_outlined),
+        title: Text(AppLocalizations.of(context).whatsNewMenu),
+        onTap: () => WhatsNewHistoryPage.open(context),
+      );
+    },
+  );
+}
+
 class _About extends StatelessWidget {
   const _About();
 
@@ -789,6 +817,7 @@ class _About extends StatelessWidget {
           // Selectable, to paste it in a bug report.
           subtitle: SelectableText(version ?? l10n.settingsVersionUnknown),
         ),
+        const _WhatsNewTile(),
         if (ShortcutsHelp.offered)
           ListTile(
             key: const ValueKey('shortcuts-help'),

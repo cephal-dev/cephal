@@ -2111,30 +2111,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceModelDelete => 'Delete the model';
 
   @override
-  String get voiceModelChoice => 'Speech model';
-
-  @override
-  String get voiceModelFast => 'Light';
-
-  @override
-  String voiceModelFastDetail(String size) {
-    return '$size MB · the smallest, mistakes on rare words and names';
-  }
-
-  @override
-  String get voiceModelAccurate => 'Accurate';
-
-  @override
-  String voiceModelAccurateDetail(String size) {
-    return '$size MB · far fewer mistakes, with punctuation';
-  }
-
-  @override
-  String voiceModelSwitchAsk(String name, String size) {
-    return 'The $name model ($size MB) is downloaded once from huggingface.co. The model on the device stays until it is here, then it is deleted.';
-  }
-
-  @override
   String get voiceTranscriptionFailed =>
       'The text could not be written out. The recording is kept. Cause:';
 
@@ -2784,7 +2760,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsVoice =>
-      'voice, dictation, transcription, microphone, speech model, whisper, transcribepsy, light, accurate';
+      'voice, dictation, transcription, microphone, speech model, transcribepsy';
 
   @override
   String get settingsKeywordsSync => 'sync, devices, pairing, phone, computer';
@@ -2813,4 +2789,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsWaiting => 'Something in the settings waits for you';
+
+  @override
+  String whatsNewTitle(String version) {
+    return 'What\'s new in Cephal $version';
+  }
+
+  @override
+  String get whatsNewClose => 'Got it';
+
+  @override
+  String get whatsNewMenu => 'What\'s new, version by version';
+
+  @override
+  String get whatsNewHistory => 'Every version';
+
+  @override
+  String get whatsNewInstalled => 'installed';
 }

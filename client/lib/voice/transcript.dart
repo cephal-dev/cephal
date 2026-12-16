@@ -15,8 +15,8 @@ class Transcript {
   /// A paragraph that reaches this length ends at the next sentence end.
   static const paragraphLength = 600;
 
-  // What Whisper writes for what is not speech: "[Music]", "(silence)",
-  // "[BLANK_AUDIO]".
+  // What a speech model may write for what is not speech: "[Music]",
+  // "(silence)", "[BLANK_AUDIO]".
   static final _noise = RegExp(r'\[[^\]]*\]|\([^)]*\)|\*[^*]*\*');
 
   /// The paragraphs of [segments], in order; empty when nothing was said.
