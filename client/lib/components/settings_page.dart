@@ -3,6 +3,7 @@ import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/calendar_page.dart';
 import 'package:Cephal/components/global_capture_settings.dart';
 import 'package:Cephal/components/home_app_bar.dart';
+import 'package:Cephal/components/query_guide_view.dart';
 import 'package:Cephal/components/semantic_settings.dart';
 import 'package:Cephal/components/settings_search.dart';
 import 'package:Cephal/components/shortcuts_help.dart';
@@ -12,6 +13,7 @@ import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/components/voice_settings.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
+import 'package:Cephal/query/query_guide.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/app_lock_service.dart';
 import 'package:Cephal/services/calendar_settings.dart';
@@ -109,7 +111,8 @@ enum SettingsSection {
     security => [l10n.lockMenu],
     capture => [l10n.captureMenu],
     about => [
-      l10n.shortcutsMenu,
+      if (ShortcutsHelp.offered) l10n.shortcutsMenu,
+      l10n.queryGuideTitle,
       l10n.settingsNotices,
       l10n.settingsPrivacy,
       l10n.settingsSource,
@@ -117,27 +120,39 @@ enum SettingsSection {
   };
 }
 
-/// A setting found by the search: its name and its section.
+/// A setting found by the search: its name and its section, or an entry
+/// of the query syntax guide ([guide]).
 class SettingsHit {
-  const SettingsHit(this.section, this.name);
+  const SettingsHit(this.section, this.name, {this.guide});
 
   final SettingsSection section;
   final String name;
 
-  @override
-  bool operator ==(Object other) =>
-      other is SettingsHit && other.section == section && other.name == name;
+  /// What the entry of the query guide does, when the hit is one: [name]
+  /// is then its query text.
+  final String? guide;
 
   @override
-  int get hashCode => Object.hash(section, name);
+  bool operator ==(Object other) =>
+      other is SettingsHit &&
+      other.section == section &&
+      other.name == name &&
+      other.guide == guide;
+
+  @override
+  int get hashCode => Object.hash(section, name, guide);
 }
 
 /// The settings whose name, section or section's words match [query], in
 /// the language of the interface and in the other one ("dark" finds the
 /// theme in French too). Settings matched by their own name come first.
 ///
-/// With [namesOnly], only the settings matched by their own name: what the
-/// notes' search lists after the notes.
+/// The entries of the query syntax guide (in the help section) are found by
+/// their query text or what they do: "due" finds `due:today …`. They come
+/// after the settings matched by name.
+///
+/// With [namesOnly], only the settings matched by their own name, without
+/// the guide: what the notes' search lists after the notes.
 List<SettingsHit> searchSettings(
   String query,
   AppLocalizations l10n, {
@@ -149,8 +164,24 @@ List<SettingsHit> searchSettings(
     for (final code in const ['en', 'fr']) lookupAppLocalizations(Locale(code)),
   };
   final byName = <SettingsHit>[];
+  final guide = <SettingsHit>[];
   final bySection = <SettingsHit>[];
   for (final section in sections ?? SettingsSection.available()) {
+    if (section == SettingsSection.about && !namesOnly) {
+      final entries = queryGuideEntries(l10n);
+      final everyLanguage = [for (final l in languages) queryGuideEntries(l)];
+      for (var i = 0; i < entries.length; i++) {
+        final text = [
+          entries[i].code,
+          for (final list in everyLanguage) list[i].text,
+        ].join(' ');
+        if (SettingsSearch.matches(query, text)) {
+          guide.add(
+            SettingsHit(section, entries[i].code, guide: entries[i].text),
+          );
+        }
+      }
+    }
     final names = section.settings(l10n);
     for (var i = 0; i < names.length; i++) {
       final hit = SettingsHit(section, _plain(names[i]));
@@ -165,7 +196,7 @@ List<SettingsHit> searchSettings(
       }
     }
   }
-  return namesOnly ? byName : [...byName, ...bySection];
+  return namesOnly ? byName : [...byName, ...guide, ...bySection];
 }
 
 /// A menu label without its "…".
@@ -381,11 +412,27 @@ class _SettingsPageState extends State<SettingsPage> {
               selectedTileColor: theme.colorScheme.primaryContainer.withValues(
                 alpha: 0.5,
               ),
-              leading: Icon(hit.section.icon),
-              title: Text(hit.name),
-              subtitle: Text(hit.section.title(l10n)),
-              selected: wide && hit.section == _selected,
-              onTap: () => _open(hit.section, wide: wide),
+              leading: Icon(
+                hit.guide == null ? hit.section.icon : Icons.manage_search,
+              ),
+              title: Text(
+                hit.name,
+                style:
+                    hit.guide == null
+                        ? null
+                        : const TextStyle(fontFamily: 'monospace'),
+              ),
+              subtitle: Text(
+                hit.guide ?? hit.section.title(l10n),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              selected: wide && hit.guide == null && hit.section == _selected,
+              onTap:
+                  () =>
+                      hit.guide == null
+                          ? _open(hit.section, wide: wide)
+                          : QueryGuidePage.open(context, highlight: hit.name),
             ),
         ],
       );
@@ -722,11 +769,19 @@ class _About extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
+        if (ShortcutsHelp.offered)
+          ListTile(
+            key: const ValueKey('shortcuts-help'),
+            leading: const Icon(Icons.keyboard_outlined),
+            title: Text(l10n.shortcutsMenu),
+            onTap: () => ShortcutsHelp.show(context),
+          ),
         ListTile(
-          key: const ValueKey('shortcuts-help'),
-          leading: const Icon(Icons.keyboard_outlined),
-          title: Text(l10n.shortcutsMenu),
-          onTap: () => ShortcutsHelp.show(context),
+          key: const ValueKey('query-guide'),
+          leading: const Icon(Icons.manage_search),
+          title: Text(l10n.queryGuideTitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => QueryGuidePage.open(context),
         ),
         ListTile(
           leading: const Icon(Icons.gavel_outlined),

@@ -30,7 +30,13 @@ class Replica {
       options: OpenDatabaseOptions(
         version: BlockDatabase.schemaVersion,
         onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onConfigure: (db) async {
+          await db.execute('PRAGMA foreign_keys = ON');
+          // No wait for the disk after each write: a test never outlives a
+          // power cut, and the Windows runner takes tens of milliseconds per
+          // flush, which put the convergence test past its timeout (#180).
+          await db.execute('PRAGMA synchronous = OFF');
+        },
       ),
     );
     return Replica(name, db);
