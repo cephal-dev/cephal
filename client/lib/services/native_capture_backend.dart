@@ -20,6 +20,7 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
   bool _windowReady = false;
   bool _keepRunning = false;
   TrayIcon? _tray;
+  MenuItem? _voiceItem;
   // The menu and its items, kept so that their native handles and listeners
   // live as long as the icon.
   final List<Object> _alive = [];
@@ -49,6 +50,16 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
 
   @override
   Future<void> showWindow() async {
+    // On Linux the runner does it: on Wayland a window already shown is
+    // only raised and focused once it is shown anew (`present_window`).
+    if (Platform.isLinux) {
+      try {
+        await _commands.invokeMethod<bool>('present');
+        return;
+      } on MissingPluginException {
+        // An older runner: below.
+      }
+    }
     await _ensureWindow();
     if (await windowManager.isMinimized()) await windowManager.restore();
     await windowManager.show();
@@ -61,6 +72,8 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
     required TrayLabels labels,
     required VoidCallback onOpen,
     required VoidCallback onNewNote,
+    VoidCallback? onVoiceNote,
+    String? voiceLabel,
     required VoidCallback onQuit,
   }) async {
     await _ensureWindow();
@@ -77,6 +90,7 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
     for (final (label, action) in [
       (labels.open, onOpen),
       (labels.newNote, onNewNote),
+      if (onVoiceNote != null) (voiceLabel ?? labels.voiceNote, onVoiceNote),
       (null, null),
       (labels.quit, onQuit),
     ]) {
@@ -88,6 +102,7 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
       item.addListener((event) {
         if (event is MenuItemClickedEvent) action!();
       });
+      if (action == onVoiceNote) _voiceItem = item;
       _alive.add(item);
       menu.addItem(item);
     }
@@ -104,9 +119,13 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
     _alive.add(menu);
   }
 
+  @override
+  void setVoiceLabel(String label) => _voiceItem?.label = label;
+
   void _disposeTray() {
     _tray?.dispose();
     _tray = null;
+    _voiceItem = null;
     _alive.clear();
   }
 

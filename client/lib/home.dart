@@ -95,6 +95,10 @@ class _HomePageState extends State<HomePage> {
     GlobalCapture.current?.onCapture = () {
       if (mounted) _quickNote();
     };
+    // A voice note recorded from the tray appears in the list shown.
+    GlobalCapture.current?.voice?.onSaved = (_) {
+      if (mounted) stateManager.refreshCurrentView();
+    };
 
     // Ctrl/Cmd+N works from anywhere on desktop, whatever has the focus.
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
@@ -891,6 +895,7 @@ class _HomePageState extends State<HomePage> {
     TaskReminders.current?.onOpenNote = null;
     AppLockService.current?.onDataReplaced = null;
     GlobalCapture.current?.onCapture = null;
+    GlobalCapture.current?.voice?.onSaved = null;
     _quickNoteShortcut?.detach();
     _dailyNoteShortcut?.detach();
     _switcherShortcut?.detach();

@@ -31,9 +31,11 @@ import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:Cephal/theme/theme_config.dart';
 import 'package:Cephal/theme/theme_provider.dart';
+import 'package:Cephal/voice/background_voice_note.dart';
 import 'package:Cephal/voice/transcriber.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -136,9 +138,27 @@ Future<void> main() async {
       return (
         open: l10n.captureTrayOpen,
         newNote: l10n.newNote,
+        voiceNote: l10n.captureTrayVoiceNote,
+        stopVoiceNote: l10n.captureTrayStopVoiceNote,
+        savingVoiceNote: l10n.captureTraySavingVoiceNote,
         quit: l10n.captureTrayQuit,
       );
     },
+    // A voice note from the tray, the window left closed (Linux).
+    voice:
+        Platform.isLinux
+            ? BackgroundVoiceNote(
+              title: (now) {
+                final locale = currentLocale(localeProvider);
+                final l10n = lookupAppLocalizations(locale);
+                final tag = locale.toString();
+                return l10n.voiceNoteTitle(
+                  '${DateFormat.yMMMd(tag).format(now)} '
+                  '${DateFormat.Hm(tag).format(now)}',
+                );
+              },
+            )
+            : null,
   );
   if (capture.desktop) {
     await capture.load();

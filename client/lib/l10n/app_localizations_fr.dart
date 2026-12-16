@@ -1896,6 +1896,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get captureTrayQuit => 'Quitter Cephal';
 
   @override
+  String get captureTrayVoiceNote => 'Note vocale';
+
+  @override
+  String get captureTrayStopVoiceNote => 'Arrêter la note vocale';
+
+  @override
+  String get captureTraySavingVoiceNote => 'Enregistrement de la note vocale…';
+
+  @override
   String get shortcutGlobalCapture =>
       'Nouvelle note depuis n\'importe quelle app';
 
