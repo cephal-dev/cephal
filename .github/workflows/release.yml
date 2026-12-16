@@ -3,7 +3,7 @@ name: Release
 # Pushing a tag vX.Y.Z builds the Linux, Windows and macOS apps, packs them as cephal_X.Y.Z_amd64.deb,
 # cephal-X.Y.Z-windows-x64-setup.exe, cephal-X.Y.Z-windows-x64-portable.zip and cephal-X.Y.Z-macos.dmg and
 # attaches them to the
-# GitHub release of that tag (created with generated notes if it does not exist yet).
+# GitHub release of that tag (created if it does not exist yet, with the notes of `docs/releases/<tag>.md` or else generated ones).
 #   git tag v0.2.0 && git push origin v0.2.0
 # Run by hand (Actions → Release → Run workflow), or by a pull request that changes the Windows or macOS
 # packaging, it is a dry run: the Windows and macOS packages are built and kept as artifacts of the run,
@@ -68,10 +68,13 @@ jobs:
         # Both jobs may create the release: the loser of the race uploads instead.
         run: |
           deb="build/deb/cephal_${VERSION}_amd64.deb"
+          # The notes written for this version, else GitHub's list of pull requests.
+          notes=(--generate-notes)
+          [ -f "../docs/releases/$GITHUB_REF_NAME.md" ] && notes=(--notes-file "../docs/releases/$GITHUB_REF_NAME.md")
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$deb" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$deb" --title "Cephal $VERSION" --generate-notes \
+            gh release create "$GITHUB_REF_NAME" "$deb" --title "Cephal $VERSION" "${notes[@]}" \
               || gh release upload "$GITHUB_REF_NAME" "$deb" --clobber
           fi
 
@@ -151,10 +154,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           files=(build/windows/installer/cephal-${VERSION}-windows-x64-setup.exe build/windows/installer/cephal-${VERSION}-windows-x64-portable.zip)
+          # The notes written for this version, else GitHub's list of pull requests.
+          notes=(--generate-notes)
+          [ -f "../docs/releases/$GITHUB_REF_NAME.md" ] && notes=(--notes-file "../docs/releases/$GITHUB_REF_NAME.md")
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "${files[@]}" --title "Cephal $VERSION" --generate-notes \
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --title "Cephal $VERSION" "${notes[@]}" \
               || gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           fi
 
@@ -244,9 +250,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           dmg="build/macos/dmg/cephal-${VERSION}-macos.dmg"
+          # The notes written for this version, else GitHub's list of pull requests.
+          notes=(--generate-notes)
+          [ -f "../docs/releases/$GITHUB_REF_NAME.md" ] && notes=(--notes-file "../docs/releases/$GITHUB_REF_NAME.md")
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$dmg" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$dmg" --title "Cephal $VERSION" --generate-notes \
+            gh release create "$GITHUB_REF_NAME" "$dmg" --title "Cephal $VERSION" "${notes[@]}" \
               || gh release upload "$GITHUB_REF_NAME" "$dmg" --clobber
           fi
