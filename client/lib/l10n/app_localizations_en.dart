@@ -2799,8 +2799,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewClose => 'Got it';
 
   @override
-  String get whatsNewAllNotes => 'All the release notes';
+  String get whatsNewMenu => 'What\'s new, version by version';
 
   @override
-  String get whatsNewMenu => 'What\'s new in this version';
+  String get whatsNewHistory => 'Every version';
+
+  @override
+  String get whatsNewInstalled => 'installed';
 }

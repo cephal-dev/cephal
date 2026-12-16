@@ -768,7 +768,7 @@ String? installedVersion() {
   return number == null || number.isEmpty ? name : '$name ($number)';
 }
 
-/// The news of the version installed (FR-14.8), when it has some.
+/// Every version's news (FR-14.8), when the app has some.
 class _WhatsNewTile extends StatefulWidget {
   const _WhatsNewTile();
 
@@ -777,31 +777,18 @@ class _WhatsNewTile extends StatefulWidget {
 }
 
 class _WhatsNewTileState extends State<_WhatsNewTile> {
-  final _version = WhatsNew.version();
-  Future<String?>? _text;
+  final _versions = WhatsNew.versions().catchError((_) => <String>[]);
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final version = _version;
-    if (version == null || version.isEmpty) return;
-    _text ??= WhatsNew.textOf(
-      version,
-      Localizations.localeOf(context).languageCode,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<String?>(
-    future: _text,
+  Widget build(BuildContext context) => FutureBuilder<List<String>>(
+    future: _versions,
     builder: (context, snapshot) {
-      final text = snapshot.data;
-      if (text == null) return const SizedBox.shrink();
+      if (snapshot.data?.isNotEmpty != true) return const SizedBox.shrink();
       return ListTile(
         key: const ValueKey('whats-new-menu'),
         leading: const Icon(Icons.auto_awesome_outlined),
         title: Text(AppLocalizations.of(context).whatsNewMenu),
-        onTap: () => WhatsNew.show(context, _version!, text),
+        onTap: () => WhatsNewHistoryPage.open(context),
       );
     },
   );

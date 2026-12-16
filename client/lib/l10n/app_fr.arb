@@ -755,6 +755,7 @@
   "settingsWaiting": "Un réglage t'attend",
   "whatsNewTitle": "Nouveautés de Cephal {version}",
   "whatsNewClose": "Compris",
-  "whatsNewAllNotes": "Toutes les notes de version",
-  "whatsNewMenu": "Nouveautés de cette version"
+  "whatsNewMenu": "Nouveautés de chaque version",
+  "whatsNewHistory": "Toutes les versions",
+  "whatsNewInstalled": "installée"
 }

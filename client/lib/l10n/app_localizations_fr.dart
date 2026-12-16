@@ -2817,8 +2817,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get whatsNewClose => 'Compris';
 
   @override
-  String get whatsNewAllNotes => 'Toutes les notes de version';
+  String get whatsNewMenu => 'Nouveautés de chaque version';
 
   @override
-  String get whatsNewMenu => 'Nouveautés de cette version';
+  String get whatsNewHistory => 'Toutes les versions';
+
+  @override
+  String get whatsNewInstalled => 'installée';
 }

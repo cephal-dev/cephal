@@ -4629,17 +4629,23 @@ abstract class AppLocalizations {
   /// **'Got it'**
   String get whatsNewClose;
 
-  /// No description provided for @whatsNewAllNotes.
-  ///
-  /// In en, this message translates to:
-  /// **'All the release notes'**
-  String get whatsNewAllNotes;
-
   /// No description provided for @whatsNewMenu.
   ///
   /// In en, this message translates to:
-  /// **'What\'s new in this version'**
+  /// **'What\'s new, version by version'**
   String get whatsNewMenu;
+
+  /// No description provided for @whatsNewHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Every version'**
+  String get whatsNewHistory;
+
+  /// No description provided for @whatsNewInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'installed'**
+  String get whatsNewInstalled;
 }
 
 class _AppLocalizationsDelegate
