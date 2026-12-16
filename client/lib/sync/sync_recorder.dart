@@ -16,6 +16,11 @@ const valueTypes = {
   'webbookmark',
   // A list of to-dos has no text (FR-3.32).
   'todoList',
+  // A table and its rows have no text, a column's settings are one value;
+  // cells are text (FR-3.24).
+  'table',
+  'tableColumn',
+  'tableRow',
 };
 
 /// How a block's content syncs (sync design §2).

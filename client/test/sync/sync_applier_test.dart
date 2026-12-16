@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:Cephal/models/table_tree.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/daily_note_service.dart';
@@ -253,6 +254,141 @@ void main() {
     final pg = await a.parentOf('g');
     expect(pf == 'g' && pg == 'f', isFalse);
     expect(pf == null || pg == null, isTrue);
+  });
+
+  group('tables (FR-3.24, table design §8)', () {
+    /// A table `tb` in a note `n`: columns `c0`.., rows `r0`.., cells by
+    /// `TableTree.cellId`.
+    Future<void> table(Replica r, List<List<String>> rows) async {
+      await r.note('n', 'Note', []);
+      await r.block('tb', 'table', '', parentId: 'n', order: 1);
+      final width = rows.first.length;
+      for (var c = 0; c < width; c++) {
+        await r.block('c$c', 'tableColumn', '', parentId: 'tb', order: c + 1);
+      }
+      for (var i = 0; i < rows.length; i++) {
+        await r.block(
+          'r$i',
+          'tableRow',
+          '',
+          parentId: 'tb',
+          order: width + i + 1.0,
+        );
+        for (var c = 0; c < width; c++) {
+          await r.block(
+            TableTree.cellId('r$i', 'c$c'),
+            'tableCell',
+            rows[i][c],
+            parentId: 'r$i',
+            order: c.toDouble(),
+          );
+        }
+      }
+    }
+
+    String cell(int row, int column) => TableTree.cellId('r$row', 'c$column');
+
+    Future<void> delete(Replica r, List<String> ids) => r.run(() async {
+      final db = await BlockDatabase.instance.database;
+      await db.transaction((txn) async {
+        for (final id in ids) {
+          await BlockDatabase.instance.deleteBlock(id, txn: txn);
+        }
+      });
+    });
+
+    test('a moved row keeps the edit made in it elsewhere', () async {
+      await table(a, [
+        ['A', 'B'],
+        ['1', '2'],
+        ['3', '4'],
+      ]);
+      await _start();
+      await a.move('r2', 'tb', 3.5);
+      await b.setText(cell(2, 1), '4 coffee');
+      await sync(a, b);
+      await expectConverged([a, b]);
+      expect(await a.text(cell(2, 1)), '4 coffee');
+      expect(await a.parentOf(cell(2, 1)), 'r2');
+    });
+
+    for (final deleter in ['a', 'b']) {
+      test('a column deleted on $deleter while a cell of it is edited '
+          'comes back whole', () async {
+        await table(a, [
+          ['A', 'B'],
+          ['1', '2'],
+        ]);
+        await _start();
+        final (del, edit) = deleter == 'a' ? (a, b) : (b, a);
+        await delete(del, ['c1', cell(0, 1), cell(1, 1)]);
+        await edit.setText(cell(1, 1), '2 green');
+        await sync(a, b, repair: true);
+        await expectConverged([a, b]);
+        for (final r in [a, b]) {
+          expect(await r.exists('c1'), isTrue);
+          expect(await r.text(cell(0, 1)), 'B');
+          expect(await r.text(cell(1, 1)), '2 green');
+        }
+      });
+
+      test('a row deleted on $deleter while a cell of it is edited '
+          'comes back whole', () async {
+        await table(a, [
+          ['A', 'B'],
+          ['1', '2'],
+          ['3', '4'],
+        ]);
+        await _start();
+        final (del, edit) = deleter == 'a' ? (a, b) : (b, a);
+        await delete(del, ['r2', cell(2, 0), cell(2, 1)]);
+        await edit.setText(cell(2, 0), '3 coffee');
+        await sync(a, b, repair: true);
+        await expectConverged([a, b]);
+        for (final r in [a, b]) {
+          expect(await r.parentOf(cell(2, 0)), 'r2');
+          expect(await r.parentOf('r2'), 'tb');
+          expect(await r.text(cell(2, 0)), '3 coffee');
+          expect(await r.text(cell(2, 1)), '4');
+        }
+      });
+
+      test('a row added while a column is deleted on $deleter keeps the '
+          'column', () async {
+        await table(a, [
+          ['A', 'B'],
+          ['1', '2'],
+        ]);
+        await _start();
+        final (del, add) = deleter == 'a' ? (a, b) : (b, a);
+        await delete(del, ['c1', cell(0, 1), cell(1, 1)]);
+        await add.block('r2', 'tableRow', '', parentId: 'tb', order: 9);
+        await add.block(cell(2, 0), 'tableCell', 'x', parentId: 'r2');
+        await add.block(cell(2, 1), 'tableCell', 'y', parentId: 'r2', order: 2);
+        await sync(a, b, repair: true);
+        await expectConverged([a, b]);
+        // The new row's cell in that column is an edit the delete did not
+        // see: the column stays, nothing typed is lost.
+        for (final r in [a, b]) {
+          expect(await r.exists('c1'), isTrue);
+          expect(await r.text(cell(0, 1)), 'B');
+          expect(await r.text(cell(2, 1)), 'y');
+        }
+      });
+    }
+
+    test('a block nested in a table moves out after it', () async {
+      await table(a, [
+        ['A'],
+        ['1'],
+      ]);
+      await _start();
+      await b.block('p', 'paragraph', 'lost?', parentId: 'r1', order: 5);
+      await sync(a, b, repair: true);
+      await expectConverged([a, b]);
+      expect(await a.parentOf('p'), 'n');
+      expect(await a.text('p'), 'lost?');
+    });
   });
 
   group('nested blocks (FR-3.28, nesting design §8)', () {

@@ -16,6 +16,7 @@ import 'package:Cephal/editor/widgets/find_replace_bar.dart';
 import 'package:Cephal/editor/widgets/refactoring_dialogs.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/models/note_tree.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
@@ -633,7 +634,12 @@ class _EditorState extends State<Editor> implements OpenEditor {
   /// The text of [child] that links, tags and references are read from. Code
   /// is not: `#include` or `[[1, 2]]` in it are not a tag or a link.
   String _indexedText(BlockNode child) =>
-      child.type.isVerbatim ? '' : child.blockContent.content ?? '';
+      child.type.isVerbatim ||
+              child.type == BlockType.table ||
+              child.type == BlockType.tableColumn ||
+              child.type == BlockType.tableRow
+          ? ''
+          : child.blockContent.content ?? '';
 
   Future<void> _save() {
     _autosaveTimer?.cancel();
@@ -945,6 +951,16 @@ class _EditorState extends State<Editor> implements OpenEditor {
       final c = a.order.compareTo(b.order);
       return c != 0 ? c : a.id.compareTo(b.id);
     });
+    // Each block after its parent (FR-3.28): `order` is among siblings.
+    final ordered = NoteTree.documentOrder(
+      widget.node.id,
+      merged,
+      id: (n) => n.id,
+      parent: (n) => n.parentId,
+    );
+    merged
+      ..clear()
+      ..addAll(ordered);
 
     _baseline = baseline;
     _savedNoteContent = fresh.blockContent.content;

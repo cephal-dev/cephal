@@ -168,7 +168,12 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-3.23b** **Regular expressions and whole words in find and replace**: a switch makes the query a regular expression (an invalid one is shown as such, `$1`-style groups can be used in the replacement), another one matches whole words only. Off by default, the query is plain text. [ ]
 
-**FR-3.24** **Richer blocks.** Tables and callouts are **not in v1**. [ ] **Later** *(collapsible blocks moved to FR-3.29 on 2026-12-02)*
+**FR-3.24** **Tables** (specified on 2026-12-16; callouts stay **Later**, collapsible blocks moved to FR-3.29 on 2026-12-02): a **table block** in a note, a header row then any number of rows and columns. [x] *(the row and column actions are one menu, the cell's right-click or long-press menu, with "+" buttons to add a row or a column)*
+- **Cells:** one line of text each, as in a Markdown table. A cell takes the inline styles (FR-3.13), `[[links]]`, `#tags` and `((references))`; these are indexed like a paragraph's (backlinks, tags, graph, search, queries). Each column is aligned left, centre or right.
+- **Making one:** "Table" in the `/` menu (three columns, a header and two rows); pasting a Markdown table (`| a | b |` then `|---|---|`); importing or restoring Markdown that holds one (FR-11.3, FR-11.4).
+- **Editing:** each cell is edited in place. Tab and Shift+Tab go to the next and previous cell, Tab in the last cell adds a row; Enter goes to the cell below, adding a row at the end; the up and down arrows change rows. A row's and a column's menu inserts before or after, deletes, moves, and for a column sets the alignment. On phones the table scrolls sideways and a long press opens the same menu. Undo and redo (FR-3.6), find and replace (FR-3.23) and copying the note as Markdown work in tables.
+- **Storage** (design in `docs/TABLE_DESIGN.md`, decided on 2026-12-16): a table is a tree of blocks: the table, its columns (each with its settings, such as the alignment), its rows (the first is the header), and one block per cell under its row. A cell's id is derived from its row and its column. So sync merges each change where it belongs: two devices editing different cells, moving a row while a cell of it is edited, or deleting a column while a cell of it is edited never put an edit in another cell (a row, column or table deleted while one of its cells was edited comes back whole, with the edit). Export, copy and backup write a table as a Markdown table; import and paste read one. New block types: the sync protocol goes from 4 to 5, so a device on an older version refuses to sync instead of failing.
+- **Not in this step, to keep in mind (decided on 2026-12-16):** **tables as databases**, as in Notion: sorting, filters, column types (date, number, choice, checkbox), formulas. Query blocks (FR-8.6, FR-8.8) already cover part of this need. Column types and formulas go in the column blocks' settings, sorting and filters in a view setting of the table block, never in the rows' order (`docs/TABLE_DESIGN.md` §9).
 
 ### 3.7 Writing comfort (added on 2026-11-25)
 
@@ -713,7 +718,7 @@ Status: functional, not yet measured or hardened. [ ]
 | Comfort | Daily note, find and replace in a note, pinned items, aliases in v1 (FR-3.23, FR-4.10, FR-4.11, FR-6.8) |
 | Not planned | Recent-notes list, command palette, HTML or PDF export, printing: not in v1 and not in the vision for now |
 | Protection | App lock (code or biometrics) in v1; no encryption of the database (relies on device disk encryption); optional encrypted backup |
-| Richer blocks | Collapsible blocks, tables, callouts: Later (FR-3.24) |
+| Richer blocks | Collapsible blocks (FR-3.29), tables (FR-3.24, a block per column, row and cell, `docs/TABLE_DESIGN.md`; databases kept in mind for later); callouts: Later |
 | Web capture | v1 keeps the bookmark with a preview; readable text and page archive are Later (FR-9.8) |
 | CRDT scope | Text of each block only; moves, renames and deletes: last change wins, an edit beats a concurrent delete (FR-12.6) |
 | Embedding model | granite-embedding-107m-multilingual cut to French and English, downloaded on first use of the (optional) feature, never bundled (FR-7.8) |

@@ -3549,6 +3549,114 @@ abstract class AppLocalizations {
   /// **'A live list of notes, tasks or blocks'**
   String get slashQueryHint;
 
+  /// No description provided for @slashTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get slashTable;
+
+  /// No description provided for @slashTableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A grid of rows and columns'**
+  String get slashTableHint;
+
+  /// No description provided for @tableRowAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert row above'**
+  String get tableRowAbove;
+
+  /// No description provided for @tableRowBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert row below'**
+  String get tableRowBelow;
+
+  /// No description provided for @tableRowUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move row up'**
+  String get tableRowUp;
+
+  /// No description provided for @tableRowDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move row down'**
+  String get tableRowDown;
+
+  /// No description provided for @tableRowDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete row'**
+  String get tableRowDelete;
+
+  /// No description provided for @tableColumnLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert column left'**
+  String get tableColumnLeft;
+
+  /// No description provided for @tableColumnRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert column right'**
+  String get tableColumnRight;
+
+  /// No description provided for @tableColumnMoveLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Move column left'**
+  String get tableColumnMoveLeft;
+
+  /// No description provided for @tableColumnMoveRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Move column right'**
+  String get tableColumnMoveRight;
+
+  /// No description provided for @tableColumnDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete column'**
+  String get tableColumnDelete;
+
+  /// No description provided for @tableAlignLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Align left'**
+  String get tableAlignLeft;
+
+  /// No description provided for @tableAlignCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Center'**
+  String get tableAlignCenter;
+
+  /// No description provided for @tableAlignRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Align right'**
+  String get tableAlignRight;
+
+  /// No description provided for @tableDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete table'**
+  String get tableDelete;
+
+  /// No description provided for @tableAddRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a row'**
+  String get tableAddRow;
+
+  /// No description provided for @tableAddColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a column'**
+  String get tableAddColumn;
+
   /// No description provided for @queryHint.
   ///
   /// In en, this message translates to:

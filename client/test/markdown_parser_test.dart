@@ -118,8 +118,15 @@ void main() {
       expect(p[4].type, BlockType.paragraph);
     });
 
-    test('table separator rows are dropped, the rows stay as text', () {
-      expect(blocks('| a | b |\n|---|:-:|\n| 1 | 2 |'), [
+    test('a table is one table block (FR-3.24)', () {
+      expect(blocks('| a | b |\n|---|:-:|\n| 1 | 2 |\nafter'), [
+        b(BlockType.table, '| a | b |\n| --- | :---: |\n| 1 | 2 |'),
+        b(BlockType.paragraph, 'after'),
+      ]);
+    });
+
+    test('pipes without a separator line stay text', () {
+      expect(blocks('| a | b |\n| 1 | 2 |'), [
         b(BlockType.paragraph, '| a | b |'),
         b(BlockType.paragraph, '| 1 | 2 |'),
       ]);

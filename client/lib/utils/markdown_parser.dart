@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/table_model.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/utils/file_kinds.dart';
 
@@ -311,6 +312,24 @@ class MarkdownParser {
             ParsedBlock(isQuery ? BlockType.query : BlockType.code, text),
           );
         }
+        continue;
+      }
+
+      // A table (FR-3.24): a header row, its separator line, then the rows
+      // up to a blank line or a line that is not a row.
+      if (i < lines.length && TableModel.startsTable([line, lines[i]])) {
+        final rows = [line, lines[i++]];
+        while (i < lines.length &&
+            lines[i].trim().isNotEmpty &&
+            TableModel.isRow(lines[i])) {
+          rows.add(lines[i++]);
+        }
+        blocks.add(
+          ParsedBlock(
+            BlockType.table,
+            TableModel.parse(rows.join('\n')).toMarkdown(),
+          ),
+        );
         continue;
       }
 

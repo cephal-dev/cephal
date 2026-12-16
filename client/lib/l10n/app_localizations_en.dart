@@ -2157,6 +2157,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slashQueryHint => 'A live list of notes, tasks or blocks';
 
   @override
+  String get slashTable => 'Table';
+
+  @override
+  String get slashTableHint => 'A grid of rows and columns';
+
+  @override
+  String get tableRowAbove => 'Insert row above';
+
+  @override
+  String get tableRowBelow => 'Insert row below';
+
+  @override
+  String get tableRowUp => 'Move row up';
+
+  @override
+  String get tableRowDown => 'Move row down';
+
+  @override
+  String get tableRowDelete => 'Delete row';
+
+  @override
+  String get tableColumnLeft => 'Insert column left';
+
+  @override
+  String get tableColumnRight => 'Insert column right';
+
+  @override
+  String get tableColumnMoveLeft => 'Move column left';
+
+  @override
+  String get tableColumnMoveRight => 'Move column right';
+
+  @override
+  String get tableColumnDelete => 'Delete column';
+
+  @override
+  String get tableAlignLeft => 'Align left';
+
+  @override
+  String get tableAlignCenter => 'Center';
+
+  @override
+  String get tableAlignRight => 'Align right';
+
+  @override
+  String get tableDelete => 'Delete table';
+
+  @override
+  String get tableAddRow => 'Add a row';
+
+  @override
+  String get tableAddColumn => 'Add a column';
+
+  @override
   String get queryHint => 'Type a query: #tag is:open due:week sort:due';
 
   @override

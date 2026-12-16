@@ -5,6 +5,7 @@ import 'package:Cephal/editor/blocks/document.dart';
 import 'package:Cephal/editor/blocks/file.dart';
 import 'package:Cephal/editor/blocks/image.dart';
 import 'package:Cephal/editor/blocks/query.dart';
+import 'package:Cephal/editor/blocks/table.dart';
 import 'package:Cephal/editor/blocks/text.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/todo_view.dart';
@@ -213,6 +214,21 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
             key: ValueKey('query-${editorBlock.node.id}'),
             editorBlock: editorBlock,
             field: buildTextField(editorBlock, context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  if (editorBlock.node.type == BlockType.table) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(width: _gutter),
+        Expanded(
+          child: TableBlockView(
+            key: ValueKey('table-${editorBlock.node.id}'),
+            editorBlock: editorBlock,
           ),
         ),
       ],

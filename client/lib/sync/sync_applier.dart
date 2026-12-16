@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:Cephal/models/table_tree.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
@@ -449,6 +450,7 @@ class _Merge {
     await _phase('systemFolders', () => _foldSystemFolders());
     await _phase('cycles', () => _breakCycles());
     await _phase('nesting', () => _repairNesting());
+    await _phase('tables', () => _repairTables());
     if (titles.isNotEmpty) {
       await _phase('dedupe', () => _dedupeTitles(titles));
     }
@@ -1010,7 +1012,58 @@ class _Merge {
     }
     String typeOf(String id) => clocks[id]!['type'] as String;
 
-    // A block kept keeps its parent; a note kept is kept whole (§5.2).
+    // A table's cells and columns (FR-3.24, table design §8.4): a cell's
+    // row, the row's table, the columns of each table.
+    final rowOfCell = <String, String>{
+      for (final id in candidates.keys)
+        if (typeOf(id) == 'tableCell' && clocks[id]!['parent_id'] != null)
+          id: clocks[id]!['parent_id'] as String,
+    };
+    final tableOfRow = <String, String?>{};
+    for (final row in rowOfCell.values.toSet()) {
+      tableOfRow[row] =
+          clocks[row]?['parent_id'] as String? ??
+          (await txn.query(
+                'block',
+                columns: ['parent_id'],
+                where: 'id = ?',
+                whereArgs: [row],
+              )).firstOrNull?['parent_id']
+              as String?;
+    }
+    final columnsOf = <String, List<String>>{};
+    for (final id in candidates.keys) {
+      final table = clocks[id]!['parent_id'] as String?;
+      if (typeOf(id) == 'tableColumn' && table != null) {
+        (columnsOf[table] ??= []).add(id);
+      }
+    }
+    // A column's cells are not its children, but count as such: one that
+    // stays keeps it.
+    for (final MapEntry(key: table, value: columns) in columnsOf.entries) {
+      final rows = await txn.query(
+        'block',
+        columns: ['id'],
+        where: "parent_id = ? AND type = 'tableRow'",
+        whereArgs: [table],
+      );
+      final cellColumn = {
+        for (final column in columns)
+          for (final r in rows)
+            TableTree.cellId(r['id'] as String, column): column,
+      };
+      for (final r in await _byIdMany(
+        'SELECT id FROM block WHERE id IN (?)',
+        cellColumn.keys,
+      )) {
+        final cell = r['id'] as String;
+        (children[cellColumn[cell]!] ??= []).add(cell);
+      }
+    }
+
+    // A block kept keeps its parent; a note kept is kept whole (§5.2), and
+    // so are a table and a row; a cell kept keeps its column, a column kept
+    // its cells (table design §8.4).
     var changed = true;
     while (changed) {
       changed = false;
@@ -1025,7 +1078,28 @@ class _Merge {
         }
       }
       for (final id in [...refused]) {
-        if (typeOf(id) != 'note') continue;
+        final type = typeOf(id);
+        if (type == 'tableCell') {
+          final row = rowOfCell[id];
+          for (final column in columnsOf[tableOfRow[row]] ?? const []) {
+            if (row != null &&
+                TableTree.cellId(row, column) == id &&
+                refused.add(column)) {
+              changed = true;
+            }
+          }
+        }
+        if (type == 'tableColumn') {
+          final table = clocks[id]!['parent_id'] as String?;
+          for (final MapEntry(key: cell, value: row) in rowOfCell.entries) {
+            if (tableOfRow[row] == table &&
+                TableTree.cellId(row, id) == cell &&
+                refused.add(cell)) {
+              changed = true;
+            }
+          }
+        }
+        if (type != 'note' && type != 'table' && type != 'tableRow') continue;
         final stack = [...?children[id]];
         while (stack.isNotEmpty) {
           final k = stack.removeLast();
@@ -1409,6 +1483,106 @@ class _Merge {
         );
       }
       if (level != null) result.changed.add(level);
+    }
+  }
+
+  /// Tables after a merge (FR-3.24, table design §8.3): parts under the wrong
+  /// parent, blocks nested in a table, and cells whose column is gone.
+  Future<void> _repairTables() async {
+    for (final note in _notes) {
+      final rows = await txn.rawQuery(
+        '''
+        WITH RECURSIVE ${NoteTreeSql.noteBlocks()}
+        SELECT b.id AS id, b.parent_id AS parent_id, b.type AS type,
+               b."order" AS ord, p.type AS parent_type,
+               p.parent_id AS grandparent_id
+        FROM note_blocks nb CROSS JOIN block b ON b.id = nb.id
+        LEFT JOIN block p ON p.id = b.parent_id
+        ''',
+        [note],
+      );
+      if (!rows.any((r) => r['type'] == 'table')) continue;
+      final byId = {for (final r in rows) r['id'] as String: r};
+      var touched = false;
+
+      // 1. A part under the wrong parent is a paragraph; a block that is
+      // not a part goes out of the table, right after it.
+      const parts = {'tableColumn', 'tableRow', 'tableCell'};
+      for (final r in rows) {
+        final type = r['type'] as String;
+        final parentType = r['parent_type'] as String?;
+        final wrongPart =
+            (type == 'tableColumn' || type == 'tableRow')
+                ? parentType != 'table'
+                : type == 'tableCell' && parentType != 'tableRow';
+        if (wrongPart) {
+          await txn.update(
+            'block',
+            {'type': 'paragraph'},
+            where: 'id = ?',
+            whereArgs: [r['id']],
+          );
+          touched = true;
+          continue;
+        }
+        if (parts.contains(type)) continue;
+        if (parentType != 'table' && !parts.contains(parentType)) continue;
+        // Up to the table.
+        var table = byId[r['parent_id']];
+        while (table != null && table['type'] != 'table') {
+          table = byId[table['parent_id']];
+        }
+        if (table == null) continue;
+        final from = (table['ord'] as num).toDouble();
+        final next = await txn.rawQuery(
+          'SELECT MIN("order") AS m FROM block '
+          'WHERE parent_id IS ? AND "order" > ?',
+          [table['parent_id'], from],
+        );
+        final to = (next.first['m'] as num?)?.toDouble() ?? from + 1;
+        await txn.update(
+          'block',
+          {'parent_id': table['parent_id'], 'order': (from + to) / 2},
+          where: 'id = ?',
+          whereArgs: [r['id']],
+        );
+        touched = true;
+      }
+
+      // 2. A cell whose id is not that of its row and a live column of the
+      // row's table.
+      final columnsOf = <String, List<String>>{};
+      for (final r in rows) {
+        if (r['type'] == 'tableColumn' && r['parent_type'] == 'table') {
+          (columnsOf[r['parent_id'] as String] ??= []).add(r['id'] as String);
+        }
+      }
+      final deadColumnsOf = <String?, List<String>>{};
+      for (final r in rows) {
+        if (r['type'] != 'tableCell' || r['parent_type'] != 'tableRow') {
+          continue;
+        }
+        final row = r['parent_id'] as String;
+        final columns = columnsOf[r['grandparent_id']] ?? const <String>[];
+        if (columns.any((c) => TableTree.cellId(row, c) == r['id'])) continue;
+        // Its column deleted here: the delete and this cell meet on the
+        // device that made or edited the cell, which keeps the column
+        // (§8.4); it comes back with that device's next batch.
+        final table = r['grandparent_id'] as String?;
+        final dead = deadColumnsOf[table] ??= [
+          for (final c in await txn.query(
+            'block_clock',
+            columns: ['block_id'],
+            where: "parent_id = ? AND type = 'tableColumn' AND dead = 1",
+            whereArgs: [table],
+          ))
+            c['block_id'] as String,
+        ];
+        if (dead.any((c) => TableTree.cellId(row, c) == r['id'])) continue;
+        await _deleteRows(r['id'] as String);
+        touched = true;
+      }
+      if (touched) result.changed.add(note);
     }
   }
 

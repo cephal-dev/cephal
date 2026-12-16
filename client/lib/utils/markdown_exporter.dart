@@ -1,4 +1,5 @@
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/table_tree.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
@@ -24,6 +25,24 @@ class MarkdownExporter {
   /// [mediaPath] rewrites the reference of an image or PDF into the link
   /// written in the Markdown (for a file that is not at the root of the
   /// attachments, e.g. `../attachments/...`); by default it is kept as is.
+  /// [table] as a Markdown table, from its blocks among [blocks], the
+  /// references in its cells resolved (FR-3.24).
+  static String _table(
+    BlockNode table,
+    List<BlockNode> blocks,
+    String Function(String) resolve,
+  ) {
+    final grid = TableGrid.ofNodes(table, blocks);
+    if (grid.rowCount == 0) return '';
+    final model = grid.toModel((n) => n);
+    for (var r = 0; r < model.cells.length; r++) {
+      for (var c = 0; c < model.columns; c++) {
+        model.setCell(r, c, resolve(model.cells[r][c]));
+      }
+    }
+    return model.toMarkdown();
+  }
+
   static String note(
     List<BlockNode> blocks, {
     Map<String, String?> refs = const {},
@@ -57,12 +76,19 @@ class MarkdownExporter {
 
     for (var i = 0; i < blocks.length; i++) {
       final block = blocks[i];
-      if (block.type == BlockType.todoList) continue;
-      final raw = (block.blockContent.content ?? '').trim();
+      // A table's columns, rows and cells are written by their table.
+      if (block.type == BlockType.todoList || block.type.isTablePart) continue;
+      final isTable = block.type == BlockType.table;
+      final raw =
+          isTable
+              ? _table(block, blocks, resolve)
+              : (block.blockContent.content ?? '').trim();
       if (raw.isEmpty) continue;
       final depth = depthOf[block.id]!;
       final hasChildren =
-          i + 1 < blocks.length && depthOf[blocks[i + 1].id]! > depth;
+          !isTable &&
+          i + 1 < blocks.length &&
+          depthOf[blocks[i + 1].id]! > depth;
 
       final isTitle = !wroteTitle;
       wroteTitle = true;
@@ -109,6 +135,9 @@ class MarkdownExporter {
           // A query is kept as its text, never its result (FR-8.6).
           case BlockType.query:
             line = '```query\n$raw\n```';
+          // A table is written as a Markdown table (FR-3.24).
+          case BlockType.table:
+            line = raw;
           case BlockType.webbookmark:
             line = '$item<$raw>';
           case BlockType.image:

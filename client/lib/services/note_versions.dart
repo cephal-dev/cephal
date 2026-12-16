@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Cephal/models/table_tree.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
@@ -464,10 +465,32 @@ class NoteVersions {
       final types = <String, BlockType>{};
       // The id each block of the version has now, for its children's parent.
       final ids = <String, String>{};
+      // A table's columns, by table: a cell's id comes from its row and its
+      // column (FR-3.24), so it follows theirs.
+      final parentOfVersion = {for (final v in wanted) v.id: v.parent};
+      final columnsOf = <String, List<String>>{};
+      for (final v in wanted) {
+        if (v.type == BlockType.tableColumn && v.parent != null) {
+          (columnsOf[v.parent!] ??= []).add(v.id);
+        }
+      }
+      String? cellIdOf(VersionBlock v) {
+        final row = v.parent;
+        final table = row == null ? null : parentOfVersion[row];
+        for (final column in columnsOf[table] ?? const <String>[]) {
+          if (TableTree.cellId(row!, column) != v.id) continue;
+          return TableTree.cellId(ids[row] ?? row, ids[column] ?? column);
+        }
+        return null;
+      }
+
       for (var i = 0; i < wanted.length; i++) {
         final v = wanted[i];
         var id = v.id;
-        if (!currentIds.contains(id)) {
+        final cellId = v.type == BlockType.tableCell ? cellIdOf(v) : null;
+        if (cellId != null) {
+          id = cellId;
+        } else if (!currentIds.contains(id)) {
           // Back in the note; another id if this one lives elsewhere now.
           final used = await txn.query(
             'block',
