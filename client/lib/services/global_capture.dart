@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Cephal/voice/background_voice_note.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
@@ -23,8 +24,18 @@ enum CaptureStatus {
   failed,
 }
 
-/// The tray menu's labels, in the language in use.
-typedef TrayLabels = ({String open, String newNote, String quit});
+/// The tray menu's labels, in the language in use. The voice note item reads
+/// [voiceNote], then [stopVoiceNote] while it records, then [savingVoiceNote]
+/// while the recording is transcribed and saved.
+typedef TrayLabels =
+    ({
+      String open,
+      String newNote,
+      String voiceNote,
+      String stopVoiceNote,
+      String savingVoiceNote,
+      String quit,
+    });
 
 /// What the capture needs from the system; a fake one in tests.
 abstract class CaptureBackend {
@@ -36,15 +47,21 @@ abstract class CaptureBackend {
   /// Brings the window forward: shown, restored if minimised, focused.
   Future<void> showWindow();
 
-  /// With [on], closing the window hides it and an icon stays in the tray;
-  /// [onClose] then runs instead of closing.
+  /// With [on], closing the window hides it and an icon stays in the tray.
+  /// Its menu has a voice note item, [voiceLabel], when [onVoiceNote] is
+  /// given.
   Future<void> setKeepRunning(
     bool on, {
     required TrayLabels labels,
     required VoidCallback onOpen,
     required VoidCallback onNewNote,
+    VoidCallback? onVoiceNote,
+    String? voiceLabel,
     required VoidCallback onQuit,
   });
+
+  /// The voice note item of the tray's menu now reads [label].
+  void setVoiceLabel(String label);
 
   /// Closes the app for good.
   Future<void> quit();
@@ -66,13 +83,16 @@ class GlobalCapture extends ChangeNotifier {
     TargetPlatform? platform,
     Map<String, String>? environment,
     String? executable,
+    this.voice,
   }) : _environment = environment ?? (kIsWeb ? const {} : Platform.environment),
        _executable = executable,
        desktop =
            desktop ??
            (!kIsWeb &&
                (Platform.isLinux || Platform.isMacOS || Platform.isWindows)),
-       _platform = platform ?? defaultTargetPlatform;
+       _platform = platform ?? defaultTargetPlatform {
+    voice?.addListener(_onVoice);
+  }
 
   /// The one the app uses, set in `main.dart`; null on phones.
   static GlobalCapture? current;
@@ -82,6 +102,10 @@ class GlobalCapture extends ChangeNotifier {
 
   final CaptureBackend backend;
   final TrayLabels Function() labels;
+
+  /// The voice note recorded from the tray, the window left closed; none
+  /// where recording is not offered.
+  final BackgroundVoiceNote? voice;
   final bool desktop;
   final TargetPlatform _platform;
   final Map<String, String> _environment;
@@ -195,6 +219,10 @@ class GlobalCapture extends ChangeNotifier {
 
   Future<void> setKeepRunning(bool on) async {
     if (!desktop || on == _keepRunning) return;
+    // The tray's Stop goes with the tray: a recording going on is saved.
+    if (!on && voice?.state == BackgroundVoiceState.recording) {
+      unawaited(voice!.toggle());
+    }
     _keepRunning = on;
     notifyListeners();
     try {
@@ -265,10 +293,33 @@ class GlobalCapture extends ChangeNotifier {
         labels: labels(),
         onOpen: () => backend.showWindow(),
         onNewNote: () => capture(),
-        onQuit: () => backend.quit(),
+        onVoiceNote: voice == null ? null : () => voice!.toggle(),
+        voiceLabel: voice == null ? null : _voiceLabel(),
+        onQuit: () async {
+          await voice?.cancel();
+          await backend.quit();
+        },
       );
     } catch (e) {
       debugPrint('Tray failed: $e');
+    }
+  }
+
+  String _voiceLabel() {
+    final names = labels();
+    return switch (voice!.state) {
+      BackgroundVoiceState.idle => names.voiceNote,
+      BackgroundVoiceState.recording => names.stopVoiceNote,
+      BackgroundVoiceState.saving => names.savingVoiceNote,
+    };
+  }
+
+  void _onVoice() {
+    if (!_keepRunning) return;
+    try {
+      backend.setVoiceLabel(_voiceLabel());
+    } catch (e) {
+      debugPrint('Tray voice item not updated: $e');
     }
   }
 

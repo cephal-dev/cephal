@@ -70,8 +70,19 @@ static void present_activated(GSimpleAction* action, GVariant* parameter,
                  g_variant_get_string(parameter, nullptr));
 }
 
+// Once the window is on screen again after being hidden (the tray), the
+// Flutter view must be laid out again. On Wayland GTK destroys the window's
+// surface when it is hidden and makes a new one when it is shown, after its
+// children were mapped: the view looks for the new surface only when it is
+// mapped or resized, finds none at map time, and stays black. A new layout
+// makes it find the surface and draw a frame.
+static void window_mapped(GtkWidget* window, gpointer view) {
+  gtk_widget_queue_resize(GTK_WIDGET(view));
+}
+
 // "listen" from Dart: captures are sent from now on; answers whether one is
 // already waiting (`--capture` started the app, or came while it was starting).
+// "present": brings the window forward and gives it the focus (the tray).
 static void capture_method_call(FlMethodChannel* channel, FlMethodCall* call,
                                 gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
@@ -81,6 +92,10 @@ static void capture_method_call(FlMethodChannel* channel, FlMethodCall* call,
     self->capture_listening = TRUE;
     self->capture_pending = FALSE;
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(pending));
+  } else if (g_strcmp0(fl_method_call_get_name(call), "present") == 0) {
+    present_window(self, nullptr);
+    g_autoptr(FlValue) done = fl_value_new_bool(TRUE);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(done));
   } else {
     response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
   }
@@ -138,6 +153,7 @@ static void my_application_activate(GApplication* application) {
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  g_signal_connect_after(window, "map", G_CALLBACK(window_mapped), view);
 
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   self->capture_channel = fl_method_channel_new(

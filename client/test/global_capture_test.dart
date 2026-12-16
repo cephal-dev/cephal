@@ -43,13 +43,23 @@ class _FakeBackend implements CaptureBackend {
     required TrayLabels labels,
     required VoidCallback onOpen,
     required VoidCallback onNewNote,
+    VoidCallback? onVoiceNote,
+    String? voiceLabel,
     required VoidCallback onQuit,
   }) async {
     keepRunning = on;
     this.labels = labels;
     trayNewNote = onNewNote;
+    trayVoiceNote = onVoiceNote;
+    this.voiceLabel = voiceLabel;
     trayQuit = onQuit;
   }
+
+  VoidCallback? trayVoiceNote;
+  String? voiceLabel;
+
+  @override
+  void setVoiceLabel(String label) => voiceLabel = label;
 
   @override
   Future<void> quit() async => events.add('quit');
@@ -64,6 +74,15 @@ class _FakeBackend implements CaptureBackend {
   }
 }
 
+const TrayLabels _labels = (
+  open: 'Open',
+  newNote: 'New note',
+  voiceNote: 'Voice note',
+  stopVoiceNote: 'Stop the voice note',
+  savingVoiceNote: 'Saving…',
+  quit: 'Quit',
+);
+
 GlobalCapture _capture(
   _FakeBackend backend, {
   TargetPlatform? platform,
@@ -72,7 +91,7 @@ GlobalCapture _capture(
   environment: environment,
   executable: '/opt/cephal/cephal',
   backend: backend,
-  labels: () => (open: 'Open', newNote: 'New note', quit: 'Quit'),
+  labels: () => _labels,
   desktop: true,
   platform: platform ?? TargetPlatform.linux,
 );
@@ -273,7 +292,7 @@ void main() {
     final backend = _FakeBackend();
     final capture = GlobalCapture(
       backend: backend,
-      labels: () => (open: '', newNote: '', quit: ''),
+      labels: () => _labels,
       desktop: false,
     );
     await capture.load();

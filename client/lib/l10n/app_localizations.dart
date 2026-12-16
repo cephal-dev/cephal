@@ -3087,6 +3087,24 @@ abstract class AppLocalizations {
   /// **'Quit Cephal'**
   String get captureTrayQuit;
 
+  /// No description provided for @captureTrayVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note'**
+  String get captureTrayVoiceNote;
+
+  /// No description provided for @captureTrayStopVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the voice note'**
+  String get captureTrayStopVoiceNote;
+
+  /// No description provided for @captureTraySavingVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving the voice note…'**
+  String get captureTraySavingVoiceNote;
+
   /// No description provided for @shortcutGlobalCapture.
   ///
   /// In en, this message translates to:
