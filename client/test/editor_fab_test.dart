@@ -131,4 +131,66 @@ void main() {
     await _settle(tester);
     expect(voice, findsOneWidget);
   });
+
+  testWidgets('the voice button stays clear of the mentions\' Link button '
+      '(#224)', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final node = _node('n', BlockType.note, 'Plan', 0);
+    node.children!
+      ..add(_node('n-t', BlockType.heading1, 'Plan', 0))
+      ..add(_node('n-1', BlockType.paragraph, 'a line', 1));
+    // Another note mentions this one without a link.
+    await tester.runAsync(() async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final (id, parent, type, text, order) in [
+        ('n', null, 'note', 'Plan', 0),
+        ('n-t', 'n', 'heading1', 'Plan', 0),
+        ('n-1', 'n', 'paragraph', 'a line', 1),
+        ('m', null, 'note', 'Other', 1),
+        ('m-t', 'm', 'heading1', 'Other', 0),
+        ('m-1', 'm', 'listItem', 'Plan', 1),
+      ]) {
+        await db.insert('block', {
+          'id': id,
+          'parent_id': parent,
+          'type': type,
+          'order': order,
+          'created_at': now,
+          'updated_at': now,
+        });
+        await db.insert('block_content', {
+          'id': 'c-$id',
+          'block_id': id,
+          'content': text,
+          'created_at': now,
+          'updated_at': now,
+        });
+      }
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Editor(node: node),
+      ),
+    );
+    await _settle(tester);
+    final voice = find.byKey(const ValueKey('editor-voice'));
+    final mentions = find.byType(ExpansionTile).first;
+    await tester.tap(mentions);
+    await _settle(tester, rounds: 20);
+    final link = find.widgetWithText(TextButton, 'Link');
+    expect(link, findsOneWidget);
+    // Keyboard down: the button floats above the open panel, not over it.
+    expect(
+      tester.getRect(voice).overlaps(tester.getRect(link)),
+      isFalse,
+    );
+    expect(
+      tester.getRect(voice).bottom,
+      lessThanOrEqualTo(tester.getTopLeft(mentions).dy),
+    );
+  });
 }
