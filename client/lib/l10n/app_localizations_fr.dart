@@ -2769,6 +2769,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsSource => 'Code source';
 
   @override
+  String get settingsVersion => 'Version';
+
+  @override
+  String get settingsVersionUnknown => 'Inconnue';
+
+  @override
   String get settingsKeywordsGeneral =>
       'langue, thème, sombre, clair, apparence, couleurs, mode nuit';
 
@@ -2806,7 +2812,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsKeywordsAbout =>
-      'aide, syntaxe des requêtes, requête, raccourcis clavier, licence, confidentialité, code source, à propos';
+      'aide, syntaxe des requêtes, requête, raccourcis clavier, licence, confidentialité, code source, à propos, version, mise à jour, build';
 
   @override
   String get tabNotes => 'Notes';

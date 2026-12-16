@@ -741,6 +741,8 @@
   "settingsNotices": "Licences open source",
   "settingsPrivacy": "Politique de confidentialité",
   "settingsSource": "Code source",
+  "settingsVersion": "Version",
+  "settingsVersionUnknown": "Inconnue",
   "settingsKeywordsGeneral": "langue, thème, sombre, clair, apparence, couleurs, mode nuit",
   "settingsKeywordsJournal": "note du jour, journal, date, format du titre, modèle, calendrier, semaine",
   "settingsKeywordsWriting": "orthographe, correction, dictionnaire, fautes",
@@ -750,7 +752,7 @@
   "settingsKeywordsData": "sauvegarde, restaurer, exporter, importer, Markdown, archive",
   "settingsKeywordsSecurity": "verrouillage, verrou, code, mot de passe, empreinte, biométrie, confidentialité",
   "settingsKeywordsCapture": "raccourci global, capture, barre système",
-  "settingsKeywordsAbout": "aide, syntaxe des requêtes, requête, raccourcis clavier, licence, confidentialité, code source, à propos",
+  "settingsKeywordsAbout": "aide, syntaxe des requêtes, requête, raccourcis clavier, licence, confidentialité, code source, à propos, version, mise à jour, build",
   "tabNotes": "Notes",
   "tabToday": "Aujourd'hui",
   "settingsWaiting": "Un réglage t'attend"
