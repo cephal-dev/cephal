@@ -416,8 +416,10 @@ class _EditorState extends State<Editor> implements OpenEditor {
     // title it was given (#219). A saved note that is emptied is still
     // saved: the user did that on purpose.
     final draft = DailyNoteService.instance.draftOf(widget.node.id);
-    if (await BlockDatabase.instance.getBlockById(widget.node.id) == null &&
-        !(draft?.worthKeeping(widget.node) ?? !widget.node.hasNoText)) {
+    final worthKeeping =
+        draft?.worthKeeping(widget.node) ?? !widget.node.hasNoText;
+    if (!worthKeeping &&
+        await BlockDatabase.instance.getBlockById(widget.node.id) == null) {
       return;
     }
 

@@ -7,6 +7,7 @@ import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/calendar_service.dart';
 import 'package:Cephal/services/calendar_settings.dart';
+import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +103,7 @@ Future<void> _openDb() async {
     ),
   );
   BlockDatabase.useDatabaseForTesting(db);
+  DailyNoteService.instance.clearDrafts();
 }
 
 Future<void> _closeDb() async {
@@ -306,7 +308,9 @@ void main() {
       expect(find.text('December 2026'), findsOneWidget);
     });
 
-    testWidgets("a day's daily note is written on demand", (tester) async {
+    testWidgets("a day's daily note opens, saved once written in (#219)", (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1000, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -316,6 +320,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('calendar-daily-note')));
       await settle(tester);
       expect(opened, hasLength(1));
+      // A draft: nothing is written until the editor's first save finds text.
+      expect(DailyNoteService.instance.draftOf(opened.single)?.key, '2026-12-07');
       late String? day;
       await tester.runAsync(
         () async =>
@@ -325,12 +331,12 @@ void main() {
               'daily',
             ),
       );
-      expect(day, '2026-12-07');
+      expect(day, isNull);
       expect(
         find.byKey(const ValueKey('calendar-daily-2026-12-07')),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.text('Daily note'), findsOneWidget);
+      expect(find.text('Write the note of this day'), findsOneWidget);
     });
 
     testWidgets('a week on a narrow screen', (tester) async {
