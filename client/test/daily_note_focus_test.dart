@@ -3,6 +3,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/template_service.dart';
@@ -129,6 +130,7 @@ void main() {
       ),
     );
     BlockDatabase.useDatabaseForTesting(db);
+    DailyNoteService.instance.clearDrafts();
   });
 
   tearDown(() async {
@@ -206,4 +208,83 @@ void main() {
     expect(_caret(tester), 'after|');
     await _close(tester);
   }, variant: desktop);
+
+  group('a daily note is saved once something is written in it (#219)', () {
+    /// Back from the note, as the back button does: the page saves first.
+    Future<void> back(WidgetTester tester) async {
+      tester.state<NavigatorState>(find.byType(Navigator)).maybePop();
+      await _settle(tester);
+    }
+
+    Future<List<Map<String, Object?>>> rows(String sql) => db.rawQuery(sql);
+
+    testWidgets('left empty, nothing is saved, not even the Journal', (
+      tester,
+    ) async {
+      await _openToday(tester);
+      expect(_fields(tester), hasLength(2));
+      // Past the save after a pause (FR-3.18), then back.
+      await tester.pump(const Duration(seconds: 3));
+      await _settle(tester);
+      await back(tester);
+      expect(find.text('today'), findsOneWidget);
+      await tester.runAsync(() async {
+        expect(await rows('SELECT id FROM block'), isEmpty);
+        expect(await rows('SELECT id FROM block_property'), isEmpty);
+      });
+      await _close(tester);
+    }, variant: desktop);
+
+    testWidgets('written in, it is saved in the Journal with its day', (
+      tester,
+    ) async {
+      await _openToday(tester);
+      tester.testTextInput.enterText('hello');
+      await tester.pump();
+      await back(tester);
+      await tester.runAsync(() async {
+        final key = DailyNoteService.dayKey(DateTime.now());
+        final daily = await rows(
+          "SELECT block_id FROM block_property WHERE key = 'daily'",
+        );
+        expect(daily, hasLength(1));
+        final id = daily.single['block_id'] as String;
+        expect(id, IdFactory.named('daily:$key'));
+        final note = (await BlockDatabase.instance.getBlockById(id))!;
+        final journal = await rows(
+          "SELECT block_id FROM block_property WHERE key = 'system' "
+          "AND value = 'journal'",
+        );
+        expect(note.parentId, journal.single['block_id']);
+        final blocks = await BlockDatabase.instance.getBlocksByNoteId(id);
+        expect(blocks.map((b) => b.type.name), ['heading1', 'paragraph']);
+        final texts = await rows(
+          'SELECT content FROM block_content WHERE block_id IN '
+          "('${blocks[0].id}', '${blocks[1].id}') ORDER BY content",
+        );
+        expect(texts.map((r) => r['content']), [key, 'hello']);
+      });
+      // Opened again, the same note.
+      await _openToday(tester);
+      expect(_fields(tester), [
+        DailyNoteService.dayKey(DateTime.now()),
+        'hello',
+      ]);
+      await _close(tester);
+    }, variant: desktop);
+
+    test('a title of its own is worth keeping, spaces are not', () async {
+      final id = await DailyNoteService.instance.open(
+        now: DateTime(2026, 12, 16),
+      );
+      final draft = DailyNoteService.instance.draftOf(id)!;
+      final note = draft.node();
+      expect(draft.worthKeeping(note), isFalse);
+      note.children![1].blockContent.content = '  ';
+      expect(draft.worthKeeping(note), isFalse);
+      note.children![0].blockContent.content = 'Holidays';
+      expect(draft.worthKeeping(note), isTrue);
+      expect(await rows('SELECT id FROM block'), isEmpty);
+    });
+  });
 }

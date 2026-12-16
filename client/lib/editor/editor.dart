@@ -19,6 +19,7 @@ import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/note_tree.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
@@ -213,11 +214,13 @@ class _EditorState extends State<Editor> implements OpenEditor {
   Future<void> _loadDailyDay() async {
     try {
       final db = await BlockDatabase.instance.database;
-      final value = await BlockPropertyDatabase.getValue(
-        db,
-        widget.node.id,
-        BlockPropertyDatabase.keyDaily,
-      );
+      final value =
+          DailyNoteService.instance.draftOf(widget.node.id)?.key ??
+          await BlockPropertyDatabase.getValue(
+            db,
+            widget.node.id,
+            BlockPropertyDatabase.keyDaily,
+          );
       final day = value == null ? null : QueryDay.tryParse(value)?.start;
       if (mounted && day != null) setState(() => _dailyDay = day);
     } catch (e) {
@@ -409,10 +412,12 @@ class _EditorState extends State<Editor> implements OpenEditor {
     if (_deleted) return;
 
     // A note nobody typed in is not worth keeping (an abandoned quick note
-    // would only clutter the Inbox). A saved note that is emptied is still
+    // would only clutter the Inbox), nor a daily note that holds only the
+    // title it was given (#219). A saved note that is emptied is still
     // saved: the user did that on purpose.
-    if (widget.node.hasNoText &&
-        await BlockDatabase.instance.getBlockById(widget.node.id) == null) {
+    final draft = DailyNoteService.instance.draftOf(widget.node.id);
+    if (await BlockDatabase.instance.getBlockById(widget.node.id) == null &&
+        !(draft?.worthKeeping(widget.node) ?? !widget.node.hasNoText)) {
       return;
     }
 
@@ -459,9 +464,14 @@ class _EditorState extends State<Editor> implements OpenEditor {
       // 1. The note block: made by the first save, then only its content
       // (the title) when it changed. Its place is the home screen's: it is
       // not written from here, so a move made elsewhere stays.
+      // A daily note's first save also makes its Journal and its day (#219).
+      if (stored == null && draft != null) {
+        await DailyNoteService.instance.place(txn, widget.node);
+      }
       final noteBlock = widget.node.toBlock(parentId: widget.node.parentId);
       if (stored == null) {
         await BlockDatabase.instance.upsertBlock(noteBlock, txn: txn);
+        if (draft != null) await DailyNoteService.instance.markDay(txn, draft);
         // Deleted elsewhere while open with edits here: it comes back
         // (sync design §5.2), and leaves this device's trash.
         await TrashService.instance.forgetBlockIn(txn, widget.node.id);
@@ -583,6 +593,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
     });
 
     if (tookVersion) _versionedThisSession = true;
+    if (draft != null) DailyNoteService.instance.saved(widget.node.id);
     _editorKey.currentState?.foldsSaved();
     _editorKey.currentState?.todoViewsSaved(todoViews);
 
@@ -755,7 +766,8 @@ class _EditorState extends State<Editor> implements OpenEditor {
   /// Reads a note and its blocks from the database; null if it is gone.
   Future<BlockNode?> _loadNote(String noteId) async {
     final block = await BlockDatabase.instance.getBlockById(noteId);
-    if (block == null) return null;
+    // A daily note not written yet (#219).
+    if (block == null) return DailyNoteService.instance.draftNode(noteId);
 
     final noteContent = await BlockContentDatabase.instance.selectBlockContent(
       noteId,
