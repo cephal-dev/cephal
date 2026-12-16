@@ -41,8 +41,7 @@ Two features use small AI models: **search by meaning** and **turning speech int
 | Feature | Model | Download |
 |---|---|---|
 | Search by meaning | granite-embedding (IBM), reduced to French and English | 65 MB |
-| Speech to text, light | Whisper base (OpenAI) | 60 MB |
-| Speech to text, accurate (punctuation included) | TranscribePsy2 (Tether, on NVIDIA's Parakeet) | 221 MB |
+| Speech to text (punctuation included) | TranscribePsy2 (Tether, on NVIDIA's Parakeet) | 221 MB |
 
 - **Each model is downloaded once, only after you agree**, from Hugging Face, and checked so that it is exactly the expected file. Then it works offline.
 - **They are small on purpose**, so that they run on a phone or an old laptop. They make more mistakes than the large online models: names and rare words can come out wrong in a transcript. You can always correct the text.
@@ -100,7 +99,7 @@ flutter test
 flutter analyze
 ```
 
-On Linux, building needs: `sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev libjson-glib-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`. Voice recording needs `pulseaudio-utils` (`parecord`) at run time, and spell check `libhunspell` with its dictionaries (`dart run tool/fetch_dictionaries.dart`, or the system's `hunspell-fr`).
+On Linux, building needs: `sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`. Voice recording needs `pulseaudio-utils` (`parecord`) at run time, and spell check `libhunspell` with its dictionaries (`dart run tool/fetch_dictionaries.dart`, or the system's `hunspell-fr`).
 
 Desktop OCR needs Tesseract: `sudo apt install tesseract-ocr tesseract-ocr-fra` (Windows: the UB Mannheim installer, found on the `PATH` or in its default folder). Mobile uses on-device ML Kit.
 

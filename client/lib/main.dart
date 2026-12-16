@@ -55,7 +55,6 @@ Future<void> main() async {
   final localeProvider = LocaleProvider();
   await localeProvider.load();
   await CalendarSettings.instance.load();
-  await SpeechModelChoice.load();
   // On desktop the database lives in one fixed folder, whatever directory the
   // app is started from (FR-11.12); nothing may open it before this.
   if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {

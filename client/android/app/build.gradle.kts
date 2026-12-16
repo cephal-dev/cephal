@@ -17,8 +17,8 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "fr.cephal.cephal"
     compileSdk = 37
-    // whisper_ggml (voice notes) asks for NDK 29, newer than Flutter default. The stable r29: the one it
-    // names is a beta (see ../build.gradle.kts).
+    // The stable NDK r29, newer than Flutter's default: it builds the speech engine of the voice notes
+    // (parakeet_ggml's native-assets hook), its libraries aligned on 16 KB pages.
     ndkVersion = "29.0.14206865"
 
     compileOptions {

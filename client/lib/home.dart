@@ -25,6 +25,7 @@ import 'package:Cephal/components/shortcuts_help.dart';
 import 'package:Cephal/components/swipe_back.dart';
 import 'package:Cephal/components/search_results.dart';
 import 'package:Cephal/components/tag_suggestions.dart';
+import 'package:Cephal/components/whats_new.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/search_result.dart';
@@ -95,6 +96,11 @@ class _HomePageState extends State<HomePage> {
     GlobalCapture.current?.onCapture = () {
       if (mounted) _quickNote();
     };
+    // What changed in this version, once after an update (FR-14.8).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) WhatsNew.showIfDue(context);
+    });
+
     // A voice note recorded from the tray appears in the list shown.
     GlobalCapture.current?.voice?.onSaved = (_) {
       if (mounted) stateManager.refreshCurrentView();

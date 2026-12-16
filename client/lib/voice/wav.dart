@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// The format of Cephal's recordings (FR-9.7): mono, 16 kHz, 16-bit PCM,
-/// which Whisper reads as it is. About 1.9 MB a minute.
+/// which the speech model reads as it is. About 1.9 MB a minute.
 class WavFormat {
   static const sampleRate = 16000;
   static const channels = 1;

@@ -3471,42 +3471,6 @@ abstract class AppLocalizations {
   /// **'Delete the model'**
   String get voiceModelDelete;
 
-  /// No description provided for @voiceModelChoice.
-  ///
-  /// In en, this message translates to:
-  /// **'Speech model'**
-  String get voiceModelChoice;
-
-  /// No description provided for @voiceModelFast.
-  ///
-  /// In en, this message translates to:
-  /// **'Light'**
-  String get voiceModelFast;
-
-  /// No description provided for @voiceModelFastDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'{size} MB · the smallest, mistakes on rare words and names'**
-  String voiceModelFastDetail(String size);
-
-  /// No description provided for @voiceModelAccurate.
-  ///
-  /// In en, this message translates to:
-  /// **'Accurate'**
-  String get voiceModelAccurate;
-
-  /// No description provided for @voiceModelAccurateDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'{size} MB · far fewer mistakes, with punctuation'**
-  String voiceModelAccurateDetail(String size);
-
-  /// No description provided for @voiceModelSwitchAsk.
-  ///
-  /// In en, this message translates to:
-  /// **'The {name} model ({size} MB) is downloaded once from huggingface.co. The model on the device stays until it is here, then it is deleted.'**
-  String voiceModelSwitchAsk(String name, String size);
-
   /// No description provided for @voiceTranscriptionFailed.
   ///
   /// In en, this message translates to:
@@ -4602,7 +4566,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsVoice.
   ///
   /// In en, this message translates to:
-  /// **'voice, dictation, transcription, microphone, speech model, whisper, transcribepsy, light, accurate'**
+  /// **'voice, dictation, transcription, microphone, speech model, transcribepsy'**
   String get settingsKeywordsVoice;
 
   /// No description provided for @settingsKeywordsSync.
@@ -4652,6 +4616,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something in the settings waits for you'**
   String get settingsWaiting;
+
+  /// No description provided for @whatsNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new in Cephal {version}'**
+  String whatsNewTitle(String version);
+
+  /// No description provided for @whatsNewClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get whatsNewClose;
+
+  /// No description provided for @whatsNewAllNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'All the release notes'**
+  String get whatsNewAllNotes;
+
+  /// No description provided for @whatsNewMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new in this version'**
+  String get whatsNewMenu;
 }
 
 class _AppLocalizationsDelegate

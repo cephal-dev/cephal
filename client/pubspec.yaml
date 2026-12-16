@@ -75,12 +75,6 @@ dependencies:
   workmanager: ^0.10.10
   record: ^7.2.0
   audioplayers: ^6.8.1
-  # Our fork of 2.14.0 with one fix: its iOS and macOS code refused language
-  # "auto" (sk3llo/whisper_ggml#35). Back to pub.dev once it is released there.
-  whisper_ggml:
-    git:
-      url: https://github.com/cephal-dev/whisper_ggml.git
-      ref: e04dab22afa774efe71aad6f81a0d6a3c1621a33
   # Our package for the TranscribePsy speech model (FR-9.7): the engine of
   # qvac-fabric-speech.cpp, built from source by its native-assets hook.
   parakeet_ggml:
@@ -123,6 +117,8 @@ flutter:
     - assets/dictionaries/
     # The tray icon of the global capture (FR-9.9).
     - assets/tray/
+    # What is new in each version, shown once after an update (FR-14.8).
+    - assets/whats_new/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
