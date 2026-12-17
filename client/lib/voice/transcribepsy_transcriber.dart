@@ -49,15 +49,7 @@ class TranscribePsyTranscriber implements Transcriber {
     progress.listen((percent) => onProgress?.call(percent as int));
     final send = progress.sendPort;
     try {
-      // The engine's calls block: the whole job runs in a worker isolate.
-      final found = await Isolate.run(
-        () => transcribeFile(
-          modelPath,
-          wavPath,
-          threads: threads,
-          progress: send,
-        ),
-      );
+      final found = await _inIsolate(modelPath, wavPath, threads, send);
       return [
         for (final (start, end, text) in found)
           TranscriptSegment(
@@ -70,6 +62,25 @@ class TranscribePsyTranscriber implements Transcriber {
       progress.close();
     }
   }
+
+  /// The engine's calls block: the whole job runs in a worker isolate.
+  /// Static, so that the closure sent there captures these values only:
+  /// the VM keeps the variables of every closure of a function in one
+  /// context, and a closure made in [transcribe] would carry `onProgress`,
+  /// and with it the caller's widget state, which cannot be sent (#227).
+  static Future<List<(int, int, String)>> _inIsolate(
+    String modelPath,
+    String wavPath,
+    int threads,
+    SendPort progress,
+  ) => Isolate.run(
+    () => transcribeFile(
+      modelPath,
+      wavPath,
+      threads: threads,
+      progress: progress,
+    ),
+  );
 
   /// The pieces of speech of the 16 kHz mono WAV at [wavPath], as (start,
   /// end, text) with times in microseconds; reports its progress to
