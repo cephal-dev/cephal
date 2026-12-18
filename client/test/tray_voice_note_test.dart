@@ -199,7 +199,7 @@ void main() {
     expect(backend.voiceLabel, 'Voice note');
 
     backend.voiceNote!();
-    await pumpEventQueue();
+    await _until(() => voice.state != BackgroundVoiceState.idle);
     expect(voice.state, BackgroundVoiceState.recording);
     expect(backend.voiceLabel, 'Stop the voice note');
     expect(backend.events, isEmpty, reason: 'the window stays closed');
@@ -238,17 +238,23 @@ void main() {
     Transcriber.current = _Transcriber(ready: false);
     await voice.toggle();
     backend.quitItem!();
-    await pumpEventQueue();
+    await _until(() => backend.events.isNotEmpty);
     expect(recorder.cancelled, isTrue);
     expect(backend.events, ['quit']);
     expect(saved, isEmpty);
 
     await voice.toggle();
     await capture.setKeepRunning(false);
-    await pumpEventQueue();
-    for (var i = 0; i < 50 && saved.isEmpty; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
+    await _until(() => saved.isNotEmpty);
     expect(saved, hasLength(1));
   });
+}
+
+/// Waits, up to 5 s, until [done] holds. The tray's voice note does real
+/// file work (a temporary folder made and deleted), which
+/// `pumpEventQueue` does not wait for on a slow disk (#230).
+Future<void> _until(bool Function() done) async {
+  for (var i = 0; i < 250 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
 }
