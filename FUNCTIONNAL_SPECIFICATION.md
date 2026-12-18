@@ -2,7 +2,7 @@
 
 A local-first, block-based personal knowledge management (PKM) app.
 
-- **Document status:** v2.1. Supersedes the previous free-form specification; completed on 2026-11-23 with the safety, tasks, comfort and protection requirements (FR-2.13, FR-2.14, FR-3.20 to FR-3.24, FR-4.10, FR-4.11, FR-6.8, FR-9.8, FR-11.8 to FR-11.11) and the decisions of §17; extended on 2026-11-25 with writing comfort, navigation, rediscovery and capture (FR-3.25 to FR-3.27, FR-4.12 to FR-4.14, FR-5.15, FR-5.16, FR-7.15 to FR-7.17, FR-9.9 to FR-9.12); extended on 2026-12-02 with nested blocks and folding, query blocks, the calendar, boards, canvases and flashcards (FR-3.28, FR-3.29, FR-8.6 to FR-8.11); query syntax aligned on GitHub's search syntax on 2026-12-04 (FR-8.6).
+- **Document status:** v2.1. Supersedes the previous free-form specification; completed on 2026-11-23 with the safety, tasks, comfort and protection requirements (FR-2.13, FR-2.14, FR-3.20 to FR-3.24, FR-4.10, FR-4.11, FR-6.8, FR-9.8, FR-11.8 to FR-11.11) and the decisions of §17; extended on 2026-11-25 with writing comfort, navigation, rediscovery and capture (FR-3.25 to FR-3.27, FR-4.12 to FR-4.14, FR-5.15, FR-5.16, FR-7.15 to FR-7.17, FR-9.9 to FR-9.12); extended on 2026-12-02 with nested blocks and folding, query blocks, the calendar, boards, canvases and flashcards (FR-3.28, FR-3.29, FR-8.6 to FR-8.11); query syntax aligned on GitHub's search syntax on 2026-12-04 (FR-8.6); extended on 2026-12-18 with the import from other note apps (FR-11.14 to FR-11.16).
 - **Companion documents:** `TODO.md` (implementation status and remaining work), `CLAUDE.md` (code architecture).
 - **Status legend:** [x] implemented · [~] partial · [ ] not started. Status reflects `main` at the time of writing.
 
@@ -561,7 +561,7 @@ All operations keep block IDs and links valid.
 - *Paste.* Pasting Markdown into a note (Ctrl/Cmd+V on desktop, the paste action of the text menu on mobile) is parsed into blocks. A paste that is only a word, a sentence or a URL is inserted as text as before; a single line is read as a block only when it is a block of its own (`## Title`, `- item`, `> quote`) pasted into an empty block. Text before the cursor stays in its block, the new blocks follow it, and text that came after the cursor goes into a last paragraph. Pasted into an empty block, the new blocks take its place. In the title, the first line becomes the title. An image or PDF link is kept as text, since a pasted path cannot be resolved to a file. A front matter is not shown; the tags it declares are added at the end if the text does not hold them.
 - *Drag and drop (desktop).* Dropping Markdown files, or folders of them, on the home screen creates a note per file. Dropped on a folder, or on a folder of the breadcrumb (including the root), the notes go in that folder; anywhere else, in the folder being shown. A dropped folder becomes a folder holding its notes and sub-folders; folders with no Markdown in them, and hidden ones (`.git`, `.obsidian`), are left out. Other files are skipped and counted in the confirmation message. An image or PDF that a note links to by a relative path is copied into the app when the file is found next to it.
 - *Import action.* "Import Markdown files" in the backup menu picks one or more Markdown files on the device and imports them into the folder being shown, as a drop would. It is the way in on a phone, where nothing can be dropped. A relative image is found only when the picker gives the file's real path (desktop); on a phone the picker hands over a copy of the file alone.
-- *How Markdown is read.* One line is one block: `#` to `###` headings (deeper levels become level 3), `-` `*` `+` items, `1.` items, `>` quotes, fenced code, a URL alone on a line (a bookmark), an image or PDF alone on a line. Nesting is flattened. Bold, italic and inline code are kept as typed, and the editor draws them (FR-3.13). `[[links]]`, `#tags` and `((references))` are kept as typed and indexed like text typed in the editor, and links are resolved once the whole drop is imported, so a note may link to one imported after it. Tables stay as lines of text.
+- *How Markdown is read.* One line is one block: `#` to `###` headings (deeper levels become level 3), `-` `*` `+` items, `1.` items, `>` quotes, fenced code, a URL alone on a line (a bookmark), an image or PDF alone on a line. An indented list item is nested under the item above it (FR-3.28); other nesting is flattened. `- [ ]` and `- [x]` are to-dos (FR-3.20). Bold, italic and inline code are kept as typed, and the editor draws them (FR-3.13). `[[links]]`, `#tags` and `((references))` are kept as typed and indexed like text typed in the editor, and links are resolved once the whole drop is imported, so a note may link to one imported after it. A Markdown table becomes a table block (FR-3.24).
 - *Titles and front matter.* The title of an imported file is its front matter `title`, else its first `# heading`, else the file name; a title already used gets a `(2)` (FR-2.6). The front matter `created` and `updated` dates, when present, are kept; the `id` is not (identifiers are never reused). The `notes/` folder of a backup archive (FR-11.4) imports back as it was written.
 
 **FR-11.4** **Full backup and restore:** database and attachments as a single archive. [x] *(hybrid zip: the SQLite database for an exact restore, `cephal.json`, Markdown copies of the notes, the attachments and a `README.txt`; if the database is damaged the workspace is rebuilt from `cephal.json`)*
@@ -585,6 +585,78 @@ All operations keep block IDs and links valid.
 **FR-11.13** **Install and update on Linux and Windows:** the desktop app installs as a `.deb` package on Linux (applications menu entry with its icon and a "Quick note" action, `cephal` on the command line) and with an installer on Windows (per-user by default, no administrator rights, Start menu entry, uninstaller in "Installed apps"; also a portable zip), both attached to each GitHub release by the release workflow, and updates by installing the next one (on Linux `cephal-update` does it when a newer release exists). Installing, updating or removing the app never touches the user's data (FR-11.12). [x] *(Linux: Ubuntu 24.04 and later, amd64; the repository being public, `cephal-update` reads the latest release from GitHub's API and downloads it with curl; no APT repository yet, no update notice inside the app. Windows: x64, Windows 10 and later, Inno Setup; built and packed in CI only, **not yet run on a Windows machine**; not signed until a signing certificate is set up (SmartScreen warns); no winget / Microsoft Store package, no updater)*
 
 ---
+
+**FR-11.14** **Import from other note apps** (specified on 2026-12-18; Notion and Evernote first, FR-11.15 and FR-11.16; Apple Notes and Joplin later). Rules shared by every source:
+
+- *Ways in.* The Data section of the settings (FR-14.6) has "Import from another app": it lists Notion, Evernote and Markdown files (FR-11.3), each with a few lines saying how to make the export in that app (where the menu is, which format to choose). The user then picks the exported file. On desktop, dropping an export (a Notion `.zip`, an `.enex` file) on the home screen does the same, like a Markdown drop.
+- *Only the file.* The import reads the export file only. There is no account, no API and no network: nothing about the notes leaves the device (§1.1).
+- *Where it goes.* Everything goes into **one new folder** named after the source and the day ("Notion 2026-12-18"; FR-2.6 adds "(2)" to a name already used). The folder is made in the folder being shown, or in the folder the export is dropped on. The user's existing notes are never changed, merged or deleted, so throwing the folder in the trash undoes the import.
+- *All or nothing.* The import is one transaction. Attachments are copied first, and removed again if the import fails or is cancelled, so the workspace never holds half an import. The import shows its progress (notes read out of the total) and can be cancelled. Large exports are read as streams, never whole in memory: tens of thousands of notes, gigabytes of attachments. The app stays usable while the import runs.
+- *What Cephal has, it keeps.* The source's content becomes the blocks Cephal has:
+  - headings, nested lists, to-dos, quotes, code, tables (FR-3.24), images, PDFs, other files (FR-9.12) and links;
+  - the inline styles (FR-3.13);
+  - the creation and change dates of each note, when the source gives them.
+
+  Content Cephal has no block for is **kept as text**, never silently dropped. A **report note**, "Import report", at the top of the new folder lists the counts (notes, folders, attachments) and each thing that was approximated or left out, with a link to the note it was in. It is made only when there is something to report.
+- *Links and titles.* Links between imported notes become `[[Title]]` links. They are resolved across the whole import, through the source's own identifiers when it has them, so a renamed title (FR-2.6) does not break a link.
+- *Afterwards.* Imported notes are ordinary notes. They sync (FR-12.x), are found by search, and their media are indexed in the background (OCR and PDF text, FR-9.3, FR-9.4). They start with no version history (FR-2.14).
+- *Tests.* Only with exports made for the tests, from invented content: never with an export of real notes.
+
+**FR-11.15** **Import from Notion** (specified on 2026-12-18): the input is the `.zip` that Notion's "Export" makes for a page or the whole workspace, in the **HTML** format, with "Include subpages" on. The HTML export keeps more than the "Markdown & CSV" one: each page's identifier, its properties with their types, toggles, callouts and mentions. It is also the format Obsidian's Notion importer asks for. A "Markdown & CSV" export is recognized: the app says to export again as HTML. The zip may hold further zips (a large export comes in parts): all are read.
+
+- *Pages.* A page becomes a note with the page's title.
+  - A page that holds sub-pages becomes a **folder** of the same name. The folder holds the page's own note, then its sub-pages. In the page's note, a `[[link]]` to each sub-page stands where the sub-page stood.
+  - The page's icon is written before its title when it is an emoji; the cover image is left out.
+  - The page's creation and last change times become the note's dates.
+- *Databases.* A database (full page or inline) becomes a **folder** with one note per row. Each row's properties become note properties (FR-2.9), written as text:
+  - dates `yyyy-mm-dd`, a range `start..end`;
+  - checkboxes `true` / `false`;
+  - several values (multi-select, people, files) separated by commas;
+  - relations as `[[Title]]`.
+
+  Where the database stood, a **query block** (FR-8.6) lists its rows (`in:` its folder) with their properties (`show:`). A database is a set of notes and a query in Cephal: tables as databases are not built (FR-3.24).
+- *Blocks.*
+  - Paragraphs, headings 1 to 3, bulleted and numbered lists with their nesting (FR-3.28), to-dos, quotes, code, simple tables (FR-3.24) and dividers map directly. A divider is left out.
+  - A **toggle** becomes its first line with its content nested under it and **folded** (FR-3.29). A toggle heading does the same with a heading.
+  - A **callout** becomes a quote that starts with its emoji (callouts are Later in Cephal).
+  - **Columns** are read one after the other, left to right.
+  - A **bookmark** or an **embed** becomes a bookmark block.
+  - **Images**, **PDFs** and other files in the export become image, document and file blocks (FR-9.12). A file that only links to the web becomes a bookmark.
+  - A **link to a page** becomes `[[Title]]`.
+  - **Equations** are kept as TeX: a block equation as a code block, an inline one as inline code. They wait for math (FR-3.14).
+  - A **synced block** is copied as the export writes it.
+  - A **table of contents** or **breadcrumb** block is left out: the outline (FR-4.13) does its work.
+- *Inline.*
+  - Bold, italic, code, strikethrough and links map directly (FR-3.13, FR-3.26).
+  - A background color becomes `==highlight==`. Text colors and underline are dropped.
+  - A **mention** of a page becomes `[[Title]]`, of a person their name, of a date `yyyy-mm-dd`. A date mention in a to-do becomes its due date (FR-3.22).
+  - Comments are left out.
+- *Names.* Notion writes a 32-character identifier after each file name. It is used to resolve links and never shown in a title.
+
+**FR-11.16** **Import from Evernote** (specified on 2026-12-18): the input is one or more **`.enex`** files: Evernote's export of a notebook, or of notes chosen in it, from the desktop app or the web. The ENEX format versions 3 (older Evernote) and 4 (Evernote 10 and later) are read.
+
+- *Notebooks.* Each file becomes a folder named after the file, since Evernote names the export after the notebook and the notebook's name is not inside it. One file alone goes straight into the import folder. Stacks are not in the export.
+- *Notes.*
+  - A note keeps its title and its creation and change dates.
+  - Its **tags** become `#tags` on the note's last line, as for a Markdown front matter (FR-11.3); a space in a tag becomes `-`.
+  - Its **source URL** (a web clip) becomes the `source` property, as for a web page capture (FR-9.8).
+  - Its **tasks** (Evernote 10), and its **reminder** when it has one, become to-dos at the top of the note, with their due date (FR-3.22) and done state.
+  - Other attributes (place, author, application) are left out.
+- *Content.* The note's content (ENML, a kind of XHTML) is read as HTML, with the same conversion as the web page capture (FR-9.8) but no article extraction:
+  - headings, lists and their nesting, quotes and simple tables map directly;
+  - `<en-todo>` checkboxes become to-dos;
+  - code blocks (`<pre>`, and the code blocks of Evernote 10) become code blocks;
+  - each line of text (`<div>`, `<p>`, `<br>`) becomes a paragraph, and empty lines are left out;
+  - a table with merged cells is kept as one paragraph per row, which the report notes;
+  - styles and fonts are dropped, except bold, italic, strikethrough, a highlight and links.
+- *Attachments.* An `<en-media>` element is replaced by the attachment it names (the MD5 hash of its data), at its place in the text:
+  - an image becomes an image block, a PDF a document block, audio an audio block, any other file a file block (FR-9.12), with the attachment's file name;
+  - an attachment no `<en-media>` names is added at the end of the note.
+
+  Attachment data is decoded as a stream.
+- *Links.* A link to another note (`evernote:///view/…`) becomes `[[Title]]` when its text is the title of an imported note, since ENEX does not carry note identifiers. Otherwise its text is kept and the report lists it.
+- *Encrypted text* (`<en-crypt>`) cannot be read without Evernote. It is kept as the placeholder "encrypted text" and listed in the report.
+
 
 ## 12. Synchronisation
 
@@ -721,6 +793,7 @@ Status: functional, not yet measured or hardened. [ ]
 | Not planned | Recent-notes list, command palette, HTML or PDF export, printing: not in v1 and not in the vision for now |
 | Protection | App lock (code or biometrics) in v1; no encryption of the database (relies on device disk encryption); optional encrypted backup |
 | Richer blocks | Collapsible blocks (FR-3.29), tables (FR-3.24, a block per column, row and cell, `docs/TABLE_DESIGN.md`; databases kept in mind for later); callouts: Later |
+| Import from other apps | Notion (HTML export) and Evernote (`.enex`) first, from the export file only, into one new folder, all or nothing, with a report of what was approximated (FR-11.14 to FR-11.16); Apple Notes and Joplin later |
 | Web capture | A shared or chosen link keeps its page's readable text in a note (FR-9.8); the whole page archive is Later |
 | CRDT scope | Text of each block only; moves, renames and deletes: last change wins, an edit beats a concurrent delete (FR-12.6) |
 | Embedding model | granite-embedding-107m-multilingual cut to French and English, downloaded on first use of the (optional) feature, never bundled (FR-7.8) |
