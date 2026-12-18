@@ -7,7 +7,7 @@ import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/components/open_beside_menu.dart';
-import 'package:Cephal/editor/open_editors.dart';
+import 'package:Cephal/components/move_dialog.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
@@ -217,6 +217,14 @@ class BlockNodeTile extends StatelessWidget {
             onPressed: () => onExport!(node),
             visible: hovered,
           ),
+        if (_movable)
+          button(
+            key: ValueKey('move-${node.id}'),
+            icon: Icons.drive_file_move_outline,
+            tooltip: l10n.moveTo,
+            onPressed: () => onMove!(node),
+            visible: hovered,
+          ),
         button(
           icon: Icons.delete_outline,
           tooltip: l10n.delete,
@@ -225,6 +233,30 @@ class BlockNodeTile extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// A link or an attachment has a button for "Move to…", which also puts it
+  /// into a note: a phone has no right click to reach the menu.
+  bool get _movable =>
+      onMove != null && RefactoringService.canGoIntoNote(node.type);
+
+  Widget _moveButton(BuildContext context, {bool tonal = false}) {
+    final l10n = AppLocalizations.of(context);
+    return tonal
+        ? IconButton.filledTonal(
+          key: ValueKey('move-${node.id}'),
+          icon: const Icon(Icons.drive_file_move_outline, size: 18),
+          tooltip: l10n.moveTo,
+          visualDensity: VisualDensity.compact,
+          onPressed: () => onMove!(node),
+        )
+        : IconButton(
+          key: ValueKey('move-${node.id}'),
+          icon: const Icon(Icons.drive_file_move_outline, size: 19),
+          tooltip: l10n.moveTo,
+          visualDensity: VisualDensity.compact,
+          onPressed: () => onMove!(node),
+        );
   }
 
   // ---------------------------------------------------------------------------
@@ -289,17 +321,23 @@ class BlockNodeTile extends StatelessWidget {
                             icon: icon,
                             open: highlight == 2,
                           ),
-                          const Spacer(),
-                          Text(
-                            title.isEmpty
-                                ? AppLocalizations.of(context).untitled
-                                : title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: scheme.onSurface,
-                              height: 1.25,
+                          // The title takes the room left under the badge:
+                          // on a phone's narrow card two lines may not fit.
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.bottomLeft,
+                              child: Text(
+                                title.isEmpty
+                                    ? AppLocalizations.of(context).untitled
+                                    : title,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: scheme.onSurface,
+                                  height: 1.25,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -500,7 +538,8 @@ class BlockNodeTile extends StatelessWidget {
     final tile = DragTarget<BlockNode>(
       onWillAcceptWithDetails:
           (details) => RefactoringService.canGoIntoNote(details.data.type),
-      onAcceptWithDetails: (details) => _dropIntoNote(context, details.data),
+      onAcceptWithDetails:
+          (details) => MoveDialog.intoNote(context, details.data, node.id),
       builder:
           (context, candidateData, _) =>
               tileOf(candidateData.isNotEmpty ? 2 : 0),
@@ -519,42 +558,6 @@ class BlockNodeTile extends StatelessWidget {
       icon: Icons.article_outlined,
       longPress: isGridView,
       delay: const Duration(milliseconds: 100),
-    );
-  }
-
-  /// Puts [dropped], a link or an attachment of the home screen, at the end
-  /// of this note, with an Undo (FR-10.6).
-  Future<void> _dropIntoNote(BuildContext context, BlockNode dropped) async {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final manager = context.read<HomeStateManager>();
-    manager.setDragging(false);
-    // The refactoring works on the database: an open editor saves first.
-    await OpenEditors.saveAll();
-    final RefactoringResult result;
-    try {
-      result = await RefactoringService.instance.moveIntoNote(
-        dropped.id,
-        node.id,
-      );
-    } catch (e) {
-      debugPrint('Could not move ${dropped.id} into ${node.id}: $e');
-      messenger.showSnackBar(SnackBar(content: Text(l10n.refactorFailed)));
-      return;
-    }
-    await manager.refreshCurrentView();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(l10n.refactorMoved(1, _title)),
-        duration: const Duration(seconds: 10),
-        action: SnackBarAction(
-          label: l10n.refactorUndo,
-          onPressed: () async {
-            await result.undo();
-            await manager.refreshCurrentView();
-          },
-        ),
-      ),
     );
   }
 
@@ -707,6 +710,7 @@ class BlockNodeTile extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (_movable) _moveButton(context, tonal: true),
                         IconButton.filledTonal(
                           icon: const Icon(Icons.delete_outline, size: 18),
                           tooltip: l10n.delete,
@@ -858,6 +862,7 @@ class BlockNodeTile extends StatelessWidget {
           context,
           () => WebCaptureActions.captureBookmark(context, node),
         ),
+        if (_movable) _moveButton(context),
         IconButton(
           icon: const Icon(Icons.delete_outline, size: 19),
           tooltip: l10n.delete,

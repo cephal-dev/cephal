@@ -534,6 +534,10 @@ class _HomePageState extends State<HomePage> {
   Future<void> _moveNode(BlockNode node) async {
     final target = await MoveDialog.pick(context, node);
     if (target == null || !mounted) return;
+    if (identical(target, MoveTarget.intoNote)) {
+      await MoveDialog.pickNote(context, node);
+      return;
+    }
     await stateManager.moveNodeToParent(node, target.folderId);
   }
 

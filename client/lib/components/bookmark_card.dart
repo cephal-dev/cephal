@@ -105,24 +105,24 @@ class _Fallback extends StatelessWidget {
             children: [
               // The preview package gives this card a fixed height: the
               // icon sits beside the host, and the link takes two lines.
-              Padding(
-                padding: EdgeInsets.only(right: buttons * 40.0),
-                child: Row(
-                  children: [
-                    Icon(Icons.link, color: scheme.primary, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        BookmarkCard.hostOf(url),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: scheme.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+              Row(
+                children: [
+                  Icon(Icons.link, color: scheme.primary, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      BookmarkCard.hostOf(url),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: scheme.onSurface,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
+                  ),
+                  // Clear of the buttons when the card is wide enough; on a
+                  // phone's narrow card it gives up its room.
+                  Flexible(child: SizedBox(width: buttons * 40.0)),
+                ],
               ),
               const SizedBox(height: 6),
               Text(

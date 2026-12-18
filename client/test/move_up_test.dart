@@ -291,6 +291,42 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('on a phone, a PDF goes into a note of another folder through '
+      'its move button', (tester) async {
+    late String pdf;
+    late String other;
+    await tester.runAsync(() async {
+      other = await _add(BlockType.note, 'Elsewhere', null);
+    });
+    final manager = await _open(tester, notes: 0);
+    await tester.runAsync(() async {
+      pdf = await _add(
+        BlockType.document,
+        'attachments/report.pdf',
+        manager.currentPathIds.last,
+      );
+      await manager.refreshCurrentView();
+    });
+    await _settle(tester);
+
+    await tester.tap(find.byKey(ValueKey('move-$pdf')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('move-into-note')));
+    await _settle(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('switcher-field')),
+      'Elsew',
+    );
+    await _settle(tester);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await _settle(tester);
+
+    expect(await _parentOf(tester, 'attachments/report.pdf'), other);
+    expect(find.byKey(ValueKey('move-$pdf')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await _close(tester);
+  });
+
   testWidgets('the dragged card sits under the pointer, its icon under it', (
     tester,
   ) async {

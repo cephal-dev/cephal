@@ -89,6 +89,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moveToTitle => 'Move to a folder';
 
   @override
+  String get moveToFolderOrNote => 'Move to a folder or a note';
+
+  @override
+  String get moveIntoNote => 'Into a note…';
+
+  @override
+  String get moveIntoNoteHint => 'Put it in which note?';
+
+  @override
   String get newNote => 'New note';
 
   @override
