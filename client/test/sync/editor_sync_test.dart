@@ -50,11 +50,47 @@ Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
   }
 }
 
+/// Runs [action] in the test's own zone, where the editor's database work
+/// runs too, and gives both real time until [action] is done.
+///
+/// Both use one database lock. Run in `runAsync` instead, a sync's event
+/// set the open editor reading: its read could take the lock, then wait
+/// for a pump that never came while `runAsync` waited for the sync, and
+/// the sync for the lock. Nothing times out inside `runAsync`: the Windows
+/// runner hung for 6 hours (#232).
+Future<T> _drive<T>(WidgetTester tester, Future<T> Function() action) async {
+  late T value;
+  Object? error;
+  StackTrace? stack;
+  var done = false;
+  action().then(
+    (v) {
+      value = v;
+      done = true;
+    },
+    onError: (Object e, StackTrace s) {
+      error = e;
+      stack = s;
+      done = true;
+    },
+  );
+  final clock = Stopwatch()..start();
+  while (!done) {
+    if (clock.elapsed > const Duration(minutes: 2)) {
+      fail('database work still running after 2 minutes');
+    }
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+  if (error != null) Error.throwWithStackTrace(error!, stack!);
+  return value;
+}
+
 /// Opens note [id] of device a in an editor, pushed over a page so that it
 /// can close.
 Future<void> _open(WidgetTester tester, String id) async {
   late BlockNode node;
-  await tester.runAsync(() async => node = await _load(id));
+  await _drive(tester, () async => node = await _load(id));
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
@@ -96,7 +132,7 @@ Future<void> _autosave(WidgetTester tester) async {
 }
 
 Future<void> _sync(WidgetTester tester) async {
-  await tester.runAsync(() => sync(a, b));
+  await _drive(tester, () => sync(a, b));
   await _settle(tester);
 }
 
@@ -120,7 +156,7 @@ void main() {
   });
 
   Future<void> start(WidgetTester tester, List<String> paragraphs) async {
-    await tester.runAsync(() async {
+    await _drive(tester, () async {
       await a.note('n', 'Plan', paragraphs);
       await a.recorder.enable();
       await b.recorder.enable();
@@ -131,13 +167,13 @@ void main() {
   testWidgets('a save writes only the blocks the session changed', (
     tester,
   ) async {
-    await tester.runAsync(() => a.note('n', 'Plan', ['one', 'two']));
+    await _drive(tester, () => a.note('n', 'Plan', ['one', 'two']));
     await _open(tester, 'n');
     // Changed behind the editor's back (another note's transclusion, say).
-    await tester.runAsync(() => a.setText('n-2', 'two, elsewhere'));
+    await _drive(tester, () => a.setText('n-2', 'two, elsewhere'));
     await _type(tester, 1, 'one edited');
     await _autosave(tester);
-    await tester.runAsync(() async {
+    await _drive(tester, () async {
       expect(await a.text('n-1'), 'one edited');
       expect(await a.text('n-2'), 'two, elsewhere');
     });
@@ -149,7 +185,7 @@ void main() {
     await _open(tester, 'n');
     await _type(tester, 1, 'first, typed here');
 
-    await tester.runAsync(() async {
+    await _drive(tester, () async {
       await b.setText('n-2', 'second, from b');
       await b.db.transaction(
         (txn) => BlockDatabase.instance.deleteBlock('n-3', txn: txn),
@@ -172,7 +208,7 @@ void main() {
 
     await _autosave(tester);
     await _sync(tester);
-    await tester.runAsync(() async {
+    await _drive(tester, () async {
       expect(await b.text('n-1'), 'first, typed here');
       await settle([a, b]);
       await expectConverged([a, b]);
@@ -185,7 +221,7 @@ void main() {
     await _open(tester, 'n');
     await _type(tester, 1, 'The black cat sat');
 
-    await tester.runAsync(() => b.setText('n-1', 'The cat sat down'));
+    await _drive(tester, () => b.setText('n-1', 'The cat sat down'));
     await _sync(tester);
     expect(_texts(tester)[1], 'The black cat sat down');
     final field = tester.widget<TextField>(find.byType(TextField).at(1));
@@ -194,7 +230,7 @@ void main() {
 
     await _autosave(tester);
     await _sync(tester);
-    await tester.runAsync(() async {
+    await _drive(tester, () async {
       expect(await b.text('n-1'), 'The black cat sat down');
       await settle([a, b]);
       await expectConverged([a, b]);
@@ -206,9 +242,10 @@ void main() {
   ) async {
     await start(tester, ['keep', 'gone']);
     await _open(tester, 'n');
-    await tester.runAsync(() => b.setText('n-2', 'gone? no, edited on b'));
+    await _drive(tester, () => b.setText('n-2', 'gone? no, edited on b'));
     // Deleted here, saved, then the edit arrives.
-    await tester.runAsync(
+    await _drive(
+      tester,
       () => a.db.transaction(
         (txn) => BlockDatabase.instance.deleteBlock('n-2', txn: txn),
       ),
@@ -222,7 +259,8 @@ void main() {
     await start(tester, ['x']);
     await _open(tester, 'n');
     expect(find.byType(Editor), findsOneWidget);
-    await tester.runAsync(
+    await _drive(
+      tester,
       () => b.run(() => TrashService.instance.moveToTrash('n')),
     );
     BlockDatabase.useDatabaseForTesting(a.db);
@@ -236,7 +274,8 @@ void main() {
     await start(tester, ['x']);
     await _open(tester, 'n');
     await _type(tester, 1, 'x, typed here');
-    await tester.runAsync(
+    await _drive(
+      tester,
       () => b.run(() => TrashService.instance.moveToTrash('n')),
     );
     BlockDatabase.useDatabaseForTesting(a.db);
@@ -244,7 +283,7 @@ void main() {
     expect(find.byType(Editor), findsOneWidget);
     await _autosave(tester);
     await _sync(tester);
-    await tester.runAsync(() async {
+    await _drive(tester, () async {
       expect(await b.text('n-1'), 'x, typed here');
       expect(await b.exists('n'), isTrue);
       expect(await a.count('trash_item'), 0);
