@@ -362,6 +362,34 @@ void main() {
       );
     });
 
+    test('a breath in a pause, written as a hesitation, does not hide the '
+        'pause (#131)', () {
+      // The times of a real note: a pause of 4 s with three short sounds
+      // the model wrote "Uh.", "Uh-huh." and "Uh".
+      expect(
+        Transcript.paragraphs([
+          s(100, 32400, 'First part.'),
+          s(32700, 42600, 'End of the first part.'),
+          s(43400, 43500, 'Uh.'),
+          s(44200, 44500, 'Uh-huh.'),
+          s(45400, 45500, 'Uh'),
+          s(46600, 73700, 'Second part.'),
+          s(74700, 78500, 'Afterthought.'),
+        ]),
+        ['First part. End of the first part.', 'Second part. Afterthought.'],
+      );
+    });
+
+    test('a hesitation is speech when it is long or among words', () {
+      expect(Transcript.isHesitation(s(0, 400, 'Euh…'), 'Euh…'), isTrue);
+      expect(Transcript.isHesitation(s(0, 1500, 'Euh'), 'Euh'), isFalse);
+      expect(Transcript.isHesitation(s(0, 400, 'Oui.'), 'Oui.'), isFalse);
+      expect(
+        Transcript.isHesitation(s(0, 600, 'Euh, oui.'), 'Euh, oui.'),
+        isFalse,
+      );
+    });
+
     test('nothing said gives no paragraph', () {
       expect(Transcript.paragraphs([s(0, 1000, '[BLANK_AUDIO]')]), isEmpty);
       expect(Transcript.paragraphs(const []), isEmpty);
