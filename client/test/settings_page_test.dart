@@ -73,7 +73,7 @@ void main() {
       );
       final backup = searchSettings('sauvegarde', fr, sections: sections);
       expect(backup.map((h) => h.section).toSet(), {SettingsSection.data});
-      expect(backup, hasLength(5));
+      expect(backup, hasLength(6));
     });
 
     test('a setting found by its own name comes before its neighbours', () {
