@@ -240,6 +240,43 @@ class SyncService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Starts the search for devices and this device's announcement again
+  /// (#236). A phone suspends both while the app is in the background, and
+  /// a device that restarted meanwhile is then kept at its old address and
+  /// port, and does not see this one either, until the app is quit. Called
+  /// when the app comes back to the front, and when a device found does
+  /// not answer.
+  Future<void> refreshDiscovery() =>
+      _refreshing ??= _refreshDiscovery().whenComplete(
+        () => _refreshing = null,
+      );
+
+  Future<void>? _refreshing;
+
+  Future<void> _refreshDiscovery() async {
+    final identity = _identity;
+    final server = _server;
+    if (identity == null || server == null) return;
+    _lastRefresh = DateTime.now();
+    try {
+      await discovery.stop();
+      found.clear();
+      notifyListeners();
+      await discovery.start(
+        id: identity.id,
+        platform: DeviceIdentity.platform,
+        port: server.port,
+      );
+    } catch (e) {
+      debugPrint('sync: discovery restart failed: $e');
+    }
+  }
+
+  /// When discovery was last started again; after a device that does not
+  /// answer, it is started again at most once in [refreshAfterFailure].
+  DateTime? _lastRefresh;
+  static const refreshAfterFailure = Duration(minutes: 1);
+
   Future<void> stop() async {
     _timer?.cancel();
     _timer = null;
@@ -499,6 +536,13 @@ class SyncService extends ChangeNotifier {
     if (SyncErrorKind.of('$e') == SyncErrorKind.unreachable &&
         found.remove(id) != null) {
       notifyListeners();
+      // The announcement may be stale because this side's search stopped
+      // seeing the network (#236): ask again.
+      final last = _lastRefresh;
+      if (last == null ||
+          DateTime.now().difference(last) >= refreshAfterFailure) {
+        unawaited(refreshDiscovery());
+      }
     }
   }
 
