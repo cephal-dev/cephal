@@ -213,6 +213,57 @@ void main() {
     });
   });
 
+  group('moveIntoNote (FR-4.3)', () {
+    test('a link of the home screen becomes the last block of a note, '
+        'and Undo puts it back in its folder', () async {
+      await _block(
+        'link',
+        'webbookmark',
+        'https://example.org',
+        parentId: 'folder',
+        order: 5,
+      );
+
+      final result = await service.moveIntoNote('link', 'b');
+
+      expect(await _childIds('b'), ['b-t', 'b-1', 'link']);
+      expect(await _childIds('folder'), ['a']);
+
+      await result.undo();
+
+      expect(await _childIds('b'), ['b-t', 'b-1']);
+      expect((await _row('link'))['parent_id'], 'folder');
+      expect((await _row('link'))['order'], 5);
+    });
+
+    test('an image at the root goes into a note too', () async {
+      await _block('img', 'image', 'attachments/x.png');
+
+      await service.moveIntoNote('img', 'a');
+
+      expect((await _childIds('a')).last, 'img');
+    });
+
+    test('refuses a block already in a note, a note, or a target that is '
+        'not a note', () async {
+      await _block('link', 'webbookmark', 'https://example.org');
+
+      expect(
+        await _problem(() => service.moveIntoNote('a-1', 'b')),
+        RefactoringProblem.notANote,
+      );
+      expect(
+        await _problem(() => service.moveIntoNote('a', 'b')),
+        RefactoringProblem.notANote,
+      );
+      expect(
+        await _problem(() => service.moveIntoNote('link', 'folder')),
+        RefactoringProblem.notANote,
+      );
+      expect((await _row('link'))['parent_id'], isNull);
+    });
+  });
+
   group('promoteBlocks (FR-10.1)', () {
     test('makes a note in the same folder and leaves a link', () async {
       final result = await service.promoteBlocks(['a-2'], 'Two');
