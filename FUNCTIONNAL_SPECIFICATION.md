@@ -820,7 +820,7 @@ Status: functional, not yet measured or hardened. [ ]
 
 The earlier questions (CRDT scope, embedding model, block-reference export, graph rendering) were decided and moved to §17. Still open:
 
-- **Encrypted backup library (FR-11.9):** whether the Dart ZIP library in use can write standard AES-256 ZIP files; if not, a different library or dropping FR-11.9.
+- **Encrypted backup (FR-11.9, Later since 2026-12-18):** the library question is answered (`archive` 4.7.1 writes standard WinZip AES-256 ZIPs). Still open: a ZIP does not encrypt file names, so the note titles of `notes/` would show without the password, unless the backup goes in as one inner zip.
 - **Trash and sync (FR-2.13, FR-12):** whether the trash and the version history of one device are shared with the others (v1 answer: no, only the live blocks sync, so a deletion on one device reaches the trash of the others as a deletion).
 - **Reminders on mobile (FR-3.22):** exact-time notifications need a permission on recent Android versions and may be delayed by battery saving; to check on devices and decide what the app says when they are not exact.
 - **Automatic backup on mobile (FR-11.8):** which folders an Android or iOS app can write to without the user picking one each time.
