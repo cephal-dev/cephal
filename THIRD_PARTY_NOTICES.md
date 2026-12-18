@@ -95,8 +95,8 @@ file of each package is the reference; this table only summarizes it.
 | [hooks](https://pub.dev/packages/hooks) | 2.2.0 | transitive | BSD-3-Clause | yes |
 | [hotkey_manager](https://pub.dev/packages/hotkey_manager) | 0.4.1 | direct | MIT | yes |
 | [hotkey_manager_platform_interface](https://pub.dev/packages/hotkey_manager_platform_interface) | 0.2.0 | transitive | MIT | yes |
-| [html](https://pub.dev/packages/html) | 0.15.7 | transitive | MIT | yes |
-| [http](https://pub.dev/packages/http) | 1.6.0 | transitive | BSD-3-Clause | yes |
+| [html](https://pub.dev/packages/html) | 0.15.7 | direct | MIT | yes |
+| [http](https://pub.dev/packages/http) | 1.6.0 | direct | BSD-3-Clause | yes |
 | [http_parser](https://pub.dev/packages/http_parser) | 4.1.2 | transitive | BSD-3-Clause | yes |
 | [image](https://pub.dev/packages/image) | 4.13.1 | transitive | MIT | yes |
 | [intl](https://pub.dev/packages/intl) | 0.20.3 | direct | BSD-3-Clause | yes |
@@ -127,7 +127,7 @@ file of each package is the reference; this table only summarizes it.
 | [objective_c](https://pub.dev/packages/objective_c) | 9.6.4 | transitive | BSD-3-Clause | yes |
 | [open_filex](https://pub.dev/packages/open_filex) | 5.0.0 | direct | BSD-3-Clause | yes |
 | [package_config](https://pub.dev/packages/package_config) | 3.0.0 | transitive | BSD-3-Clause | yes |
-| [parakeet_ggml](https://github.com/cephal-dev/parakeet_ggml) (our package) | 0.1.0 | direct | MIT | yes |
+| [parakeet_ggml](https://pub.dev/packages/parakeet_ggml) | 0.1.0 | direct | unknown | **NO** |
 | [path](https://pub.dev/packages/path) | 1.9.1 | direct | BSD-3-Clause | yes |
 | [path_parsing](https://pub.dev/packages/path_parsing) | 1.1.0 | transitive | MIT | yes |
 | [path_provider](https://pub.dev/packages/path_provider) | 2.1.6 | direct | BSD-3-Clause | yes |

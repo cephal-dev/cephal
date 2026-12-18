@@ -303,7 +303,8 @@ class SampleContent {
         t(
           'Quick note (also Ctrl/Cmd+N on desktop, or the app-icon shortcut on '
               'a phone) opens an empty note in the Inbox. Text, links, images '
-              'and PDFs shared from other apps land in the Inbox too. On a '
+              'and PDFs shared from other apps land in the Inbox too; a shared '
+              'web page becomes a note holding its text, readable offline. On a '
               'computer, Ctrl+Alt+N (Cmd+Option+N on a Mac) does the same from '
               'any other app; change it in Settings › Global capture. A note '
               'you leave empty is not kept. Voice note, in the + button, '
@@ -312,7 +313,9 @@ class SampleContent {
           'Note rapide (aussi Ctrl/Cmd+N sur ordinateur, ou le raccourci de '
               'l\'icône sur téléphone) ouvre une note vide dans l\'Inbox. Les '
               'textes, liens, images et PDF partagés depuis d\'autres '
-              'applications arrivent aussi dans l\'Inbox. Sur ordinateur, '
+              'applications arrivent aussi dans l\'Inbox ; une page web '
+              'partagée devient une note avec son texte, lisible hors ligne. '
+              'Sur ordinateur, '
               'Ctrl+Alt+N (Cmd+Option+N sur Mac) fait de même depuis '
               'n\'importe quelle autre app ; à changer dans Réglages › Capture '
               'globale. Une note laissée vide n\'est pas conservée. Note '
@@ -331,13 +334,14 @@ class SampleContent {
         BlockType.paragraph,
         t(
           'Paste a web address alone in a block and it becomes a bookmark with '
-              'a preview. Images and PDFs are copied into the app, and the text '
+              'a preview; its page button keeps the page\'s text in a note. Images and PDFs are copied into the app, and the text '
               'they contain is read in the background so that search can find '
               'it. Any other file can be attached too, with "File" in the slash '
               'menu or by dropping it on the note on a computer: a tap opens it '
               'with its usual app, and the download button saves a copy.',
           'Colle une adresse web seule dans un bloc et elle devient un '
-              'favori avec un aperçu. Les images et les PDF sont copiés dans '
+              'favori avec un aperçu ; son bouton page garde le texte de la '
+              'page dans une note. Les images et les PDF sont copiés dans '
               'l\'application, et le texte qu\'ils contiennent est lu en '
               'arrière-plan pour que la recherche le trouve. Tu peux aussi '
               'joindre n\'importe quel autre fichier, avec « Fichier » dans le '

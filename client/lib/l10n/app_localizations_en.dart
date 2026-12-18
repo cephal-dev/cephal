@@ -124,9 +124,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewUnavailable => 'Preview unavailable';
 
   @override
-  String get previewError => 'Oops!';
-
-  @override
   String get backlinks => 'Backlinks';
 
   @override
@@ -2767,7 +2764,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsData =>
-      'backup, restore, export, import, Markdown, archive';
+      'backup, restore, export, import, Markdown, archive, web page, link, capture, clipper';
 
   @override
   String get settingsKeywordsSecurity =>
@@ -2806,4 +2803,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get whatsNewInstalled => 'installed';
+
+  @override
+  String get webCaptureAction => 'Keep the page\'s text';
+
+  @override
+  String get webCaptureReading => 'Reading the page…';
+
+  @override
+  String webCaptureSaved(String title) {
+    return 'Page saved: $title';
+  }
+
+  @override
+  String webCaptureSummaryOnly(String title) {
+    return '$title saved, but only its summary could be read';
+  }
+
+  @override
+  String get webCaptureOpen => 'Open';
+
+  @override
+  String webCaptureFailed(String reason) {
+    return 'The page could not be read: $reason';
+  }
+
+  @override
+  String webCaptureKeptAsLink(String reason) {
+    return 'The page could not be read ($reason): kept as a link';
+  }
+
+  @override
+  String get webCaptureNoAnswer => 'the site did not answer';
+
+  @override
+  String webCaptureRefused(String code) {
+    return 'the site refused (error $code)';
+  }
+
+  @override
+  String get webCaptureNotPage => 'it is not a web page';
+
+  @override
+  String get webCaptureTooBig => 'it is too big';
+
+  @override
+  String get webCaptureSetting => 'Keep the text of shared pages';
+
+  @override
+  String get webCaptureSettingHint =>
+      'A link shared from another app becomes a note with the page\'s text, readable offline. Off, it stays a link.';
 }

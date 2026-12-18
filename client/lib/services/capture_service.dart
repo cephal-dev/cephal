@@ -14,6 +14,7 @@ import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/media_indexer.dart';
 import 'package:Cephal/utils/block_parser.dart';
+import 'package:Cephal/web/web_capture.dart';
 
 import 'package:share_handler/share_handler.dart';
 import 'package:sqflite/sqflite.dart';
@@ -25,12 +26,25 @@ class CaptureResult {
   int files = 0;
   int skipped = 0;
 
+  /// Shared pages kept as notes with their text (FR-9.8), counted in
+  /// [notes] too.
+  int pages = 0;
+
+  /// Shared pages that could not be read, kept as bookmarks; why the last
+  /// one failed is in [pageError].
+  int unreadPages = 0;
+  Object? pageError;
+
   int get saved => notes + bookmarks + files;
 }
 
 /// Capture workflow (FR-4.8, FR-9.2): content that comes from outside the app
 /// (system share sheet) lands in an **Inbox** folder, ready to be sorted later.
 class CaptureService {
+  CaptureService({WebCapture? webCapture}) : _webCapture = webCapture;
+
+  final WebCapture? _webCapture;
+
   static const inboxName = 'Inbox';
   static const _maxTitleLength = 80;
 
@@ -219,8 +233,10 @@ class CaptureService {
 
   /// Saves what another app shared into the Inbox: a URL becomes a bookmark,
   /// other text a note, images, PDFs and any other file attachment blocks
-  /// (FR-9.12). A page shared by a browser is a bookmark too, even with its
-  /// title beside the URL ([sharedPage]).
+  /// (FR-9.12). A page shared by a browser, even with its title beside the
+  /// URL ([sharedPage]), becomes a note holding its text (FR-9.8), or a
+  /// bookmark when the page cannot be read or [WebCapture.capturesShared]
+  /// is off.
   Future<CaptureResult> handleShared(SharedMedia media) async {
     final result = CaptureResult();
     final inbox = await ensureInbox();
@@ -228,8 +244,20 @@ class CaptureService {
     final text = media.content?.trim() ?? '';
     if (text.isNotEmpty) {
       if (sharedPage(text) case final url?) {
-        await createBookmark(url, parentId: inbox);
-        result.bookmarks++;
+        if (await WebCapture.capturesShared()) {
+          try {
+            await (_webCapture ?? WebCapture()).capture(url, parentId: inbox);
+            result.notes++;
+            result.pages++;
+          } catch (e) {
+            result.unreadPages++;
+            result.pageError = e;
+          }
+        }
+        if (result.pages == 0) {
+          await createBookmark(url, parentId: inbox);
+          result.bookmarks++;
+        }
       } else {
         await createNote(text, parentId: inbox);
         result.notes++;

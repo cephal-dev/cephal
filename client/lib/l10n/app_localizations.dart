@@ -309,12 +309,6 @@ abstract class AppLocalizations {
   /// **'Preview unavailable'**
   String get previewUnavailable;
 
-  /// No description provided for @previewError.
-  ///
-  /// In en, this message translates to:
-  /// **'Oops!'**
-  String get previewError;
-
   /// No description provided for @backlinks.
   ///
   /// In en, this message translates to:
@@ -4578,7 +4572,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsData.
   ///
   /// In en, this message translates to:
-  /// **'backup, restore, export, import, Markdown, archive'**
+  /// **'backup, restore, export, import, Markdown, archive, web page, link, capture, clipper'**
   String get settingsKeywordsData;
 
   /// No description provided for @settingsKeywordsSecurity.
@@ -4646,6 +4640,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'installed'**
   String get whatsNewInstalled;
+
+  /// No description provided for @webCaptureAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the page\'s text'**
+  String get webCaptureAction;
+
+  /// No description provided for @webCaptureReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the page…'**
+  String get webCaptureReading;
+
+  /// No description provided for @webCaptureSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Page saved: {title}'**
+  String webCaptureSaved(String title);
+
+  /// No description provided for @webCaptureSummaryOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} saved, but only its summary could be read'**
+  String webCaptureSummaryOnly(String title);
+
+  /// No description provided for @webCaptureOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get webCaptureOpen;
+
+  /// No description provided for @webCaptureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The page could not be read: {reason}'**
+  String webCaptureFailed(String reason);
+
+  /// No description provided for @webCaptureKeptAsLink.
+  ///
+  /// In en, this message translates to:
+  /// **'The page could not be read ({reason}): kept as a link'**
+  String webCaptureKeptAsLink(String reason);
+
+  /// No description provided for @webCaptureNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'the site did not answer'**
+  String get webCaptureNoAnswer;
+
+  /// No description provided for @webCaptureRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'the site refused (error {code})'**
+  String webCaptureRefused(String code);
+
+  /// No description provided for @webCaptureNotPage.
+  ///
+  /// In en, this message translates to:
+  /// **'it is not a web page'**
+  String get webCaptureNotPage;
+
+  /// No description provided for @webCaptureTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'it is too big'**
+  String get webCaptureTooBig;
+
+  /// No description provided for @webCaptureSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the text of shared pages'**
+  String get webCaptureSetting;
+
+  /// No description provided for @webCaptureSettingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A link shared from another app becomes a note with the page\'s text, readable offline. Off, it stays a link.'**
+  String get webCaptureSettingHint;
 }
 
 class _AppLocalizationsDelegate

@@ -1,3 +1,4 @@
+import 'package:Cephal/web/web_capture.dart';
 import 'package:Cephal/components/app_lock_settings.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/calendar_page.dart';
@@ -107,6 +108,7 @@ enum SettingsSection {
       l10n.backupCreate,
       l10n.autoBackupMenu,
       l10n.backupRestore,
+      l10n.webCaptureSetting,
       l10n.importMarkdown,
       l10n.exportEverything,
     ],
@@ -741,6 +743,8 @@ class _Data extends StatelessWidget {
           'restore',
         ),
         const Divider(),
+        const _WebCaptureTile(),
+        const Divider(),
         action(
           'import-markdown',
           Icons.file_download_outlined,
@@ -754,6 +758,45 @@ class _Data extends StatelessWidget {
           'export',
         ),
       ],
+    );
+  }
+}
+
+/// Whether a link shared from another app keeps its page's text (FR-9.8).
+class _WebCaptureTile extends StatefulWidget {
+  const _WebCaptureTile();
+
+  @override
+  State<_WebCaptureTile> createState() => _WebCaptureTileState();
+}
+
+class _WebCaptureTileState extends State<_WebCaptureTile> {
+  bool? _on;
+
+  @override
+  void initState() {
+    super.initState();
+    WebCapture.capturesShared().then((on) {
+      if (mounted) setState(() => _on = on);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return SwitchListTile(
+      key: const ValueKey('settings-web-capture'),
+      secondary: const Icon(Icons.article_outlined),
+      title: Text(l10n.webCaptureSetting),
+      subtitle: Text(l10n.webCaptureSettingHint),
+      value: _on ?? true,
+      onChanged:
+          _on == null
+              ? null
+              : (on) async {
+                setState(() => _on = on);
+                await WebCapture.setCapturesShared(on);
+              },
     );
   }
 }

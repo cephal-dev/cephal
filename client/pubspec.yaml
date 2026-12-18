@@ -45,6 +45,9 @@ dependencies:
   # Grapheme clusters, for the tokenizer of the semantic model (FR-7.8)
   characters: ^1.4.0
   any_link_preview: ^3.0.3
+  # Web page capture (FR-9.8): the page's download and its HTML
+  http: ^1.6.0
+  html: ^0.15.7
   url_launcher: ^6.3.2
   pdfrx: ^3.2.0  # PDF viewer and text extraction (MIT, on PDFium)
   share_handler: ^0.0.25

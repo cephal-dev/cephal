@@ -124,9 +124,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get previewUnavailable => 'Aperçu indisponible';
 
   @override
-  String get previewError => 'Oups !';
-
-  @override
   String get backlinks => 'Rétroliens';
 
   @override
@@ -2785,7 +2782,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsKeywordsData =>
-      'sauvegarde, restaurer, exporter, importer, Markdown, archive';
+      'sauvegarde, restaurer, exporter, importer, Markdown, archive, page web, lien, capture';
 
   @override
   String get settingsKeywordsSecurity =>
@@ -2824,4 +2821,54 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get whatsNewInstalled => 'installée';
+
+  @override
+  String get webCaptureAction => 'Garder le texte de la page';
+
+  @override
+  String get webCaptureReading => 'Lecture de la page…';
+
+  @override
+  String webCaptureSaved(String title) {
+    return 'Page enregistrée : $title';
+  }
+
+  @override
+  String webCaptureSummaryOnly(String title) {
+    return '$title enregistrée, mais seul son résumé a pu être lu';
+  }
+
+  @override
+  String get webCaptureOpen => 'Ouvrir';
+
+  @override
+  String webCaptureFailed(String reason) {
+    return 'La page n\'a pas pu être lue : $reason';
+  }
+
+  @override
+  String webCaptureKeptAsLink(String reason) {
+    return 'La page n\'a pas pu être lue ($reason) : gardée comme lien';
+  }
+
+  @override
+  String get webCaptureNoAnswer => 'le site n\'a pas répondu';
+
+  @override
+  String webCaptureRefused(String code) {
+    return 'le site a refusé (erreur $code)';
+  }
+
+  @override
+  String get webCaptureNotPage => 'ce n\'est pas une page web';
+
+  @override
+  String get webCaptureTooBig => 'elle est trop lourde';
+
+  @override
+  String get webCaptureSetting => 'Garder le texte des pages partagées';
+
+  @override
+  String get webCaptureSettingHint =>
+      'Un lien partagé depuis une autre app devient une note avec le texte de la page, lisible hors ligne. Désactivé, il reste un lien.';
 }
