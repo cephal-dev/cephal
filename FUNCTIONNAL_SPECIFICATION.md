@@ -508,7 +508,7 @@ Storage, sync and export:
 
 **FR-9.1** Images and PDFs can be added from the file picker. [x]
 
-**FR-9.2** The app registers as a **share target** on Android and iOS. Shared text becomes a note (or a bookmark if it is a URL); shared images and PDFs become media blocks in the Inbox. [~] *(done on Android; iOS needs a Share Extension)*
+**FR-9.2** The app registers as a **share target** on Android and iOS. Shared text becomes a note (or a bookmark if it is a URL); shared images and PDFs become media blocks in the Inbox. [x] *(Android; iOS through a Share Extension, tried with a link shared from Safari on an iPhone on 2026-12-18; images and PDFs shared on an iPhone not yet tried)*
 
 **FR-9.3** **OCR runs on-device**: ML Kit on mobile, Tesseract on desktop. The recognised text is stored with the image block and searchable. [~] *(wired and indexed; not yet tested on a device)*
 
