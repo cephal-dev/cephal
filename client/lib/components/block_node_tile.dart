@@ -1,3 +1,4 @@
+import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/components/attachment_presence.dart';
 import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
@@ -9,7 +10,6 @@ import 'package:Cephal/components/open_beside_menu.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 
-import 'package:any_link_preview/any_link_preview.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
@@ -800,35 +800,22 @@ class BlockNodeTile extends StatelessWidget {
   // ---------------------------------------------------------------------------
 
   Widget _buildBookmark(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    return AnyLinkPreview(
-      link: node.blockContent.content!,
-      displayDirection: UIDirection.uiDirectionHorizontal,
-      showMultimedia: true,
-      bodyMaxLines: 10,
-      bodyTextOverflow: TextOverflow.ellipsis,
-      titleStyle: theme.textTheme.titleSmall?.copyWith(color: scheme.onSurface),
-      bodyStyle: theme.textTheme.bodySmall?.copyWith(
-        color: scheme.onSurfaceVariant,
-      ),
-      errorBody: l10n.previewUnavailable,
-      errorTitle: l10n.previewUnavailable,
-      errorWidget: Container(
-        color: scheme.surfaceContainerHigh,
-        padding: const EdgeInsets.all(12),
-        child: Text(
-          l10n.previewError,
-          style: TextStyle(color: scheme.onSurfaceVariant),
+    final url = node.blockContent.content ?? '';
+    return BookmarkCard(
+      url: url,
+      actions: [
+        WebCaptureActions.button(
+          context,
+          () => WebCaptureActions.captureBookmark(context, node),
         ),
-      ),
-      errorImage: "https://google.com/",
-      cache: const Duration(days: 7),
-      backgroundColor: scheme.surfaceContainerLow,
-      borderRadius: 14,
-      removeElevation: true,
-      onTap: () {},
+        IconButton(
+          icon: const Icon(Icons.delete_outline, size: 19),
+          tooltip: l10n.delete,
+          visualDensity: VisualDensity.compact,
+          onPressed: () => onDelete(node),
+        ),
+      ],
     );
   }
 }

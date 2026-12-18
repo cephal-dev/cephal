@@ -10,6 +10,7 @@ Cephal is a note-taking app that works on your devices only. It has no account, 
 
 - **Model downloads.** Turning on semantic search or voice notes downloads a model from Hugging Face (huggingface.co). As with any download, Hugging Face sees your IP address; nothing about your notes is sent.
 - **Bookmark previews.** A web link saved in a note is previewed by fetching that page from its website.
+- **Web page capture.** A link you share to Cephal, or whose text you choose to keep, is fetched from its website, and its text is saved in a note on your device. The request goes to that website only; it can be turned off for shared links in Settings › Data.
 - **Sync.** Sync goes only between your own devices, paired with a code, directly over your local network, encrypted. No third party receives your notes.
 - **Links you open** open in your browser.
 
@@ -35,6 +36,7 @@ Cephal est une application de prise de notes qui fonctionne uniquement sur vos a
 
 - **Téléchargement de modèles.** Activer la recherche sémantique ou les notes vocales télécharge un modèle depuis Hugging Face (huggingface.co). Comme pour tout téléchargement, Hugging Face voit votre adresse IP ; rien de vos notes n'est envoyé.
 - **Aperçu des marque-pages.** Un lien web enregistré dans une note est prévisualisé en chargeant la page depuis son site.
+- **Capture de pages web.** Un lien que vous partagez vers Cephal, ou dont vous choisissez de garder le texte, est chargé depuis son site, et son texte est enregistré dans une note sur votre appareil. La requête ne va qu'à ce site ; pour les liens partagés, cela se désactive dans Réglages › Données.
 - **Synchronisation.** Elle se fait uniquement entre vos propres appareils, appairés par un code, directement sur votre réseau local, chiffrée. Aucun tiers ne reçoit vos notes.
 - **Les liens que vous ouvrez** s'ouvrent dans votre navigateur.
 

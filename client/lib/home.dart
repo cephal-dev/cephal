@@ -7,6 +7,8 @@ import 'package:Cephal/services/template_service.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/block_list_view.dart';
+import 'package:Cephal/components/bookmark_card.dart';
+import 'package:Cephal/web/web_capture.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/fab.dart';
 import 'package:Cephal/components/voice_note_sheet.dart';
@@ -426,12 +428,23 @@ class _HomePageState extends State<HomePage> {
 
   /// Saves content shared from another app into the Inbox (FR-9.2).
   Future<void> _onShared(SharedMedia media) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    // Reading a shared page takes a few seconds (FR-9.8).
+    final page = CaptureService.sharedPage(media.content?.trim() ?? '');
+    if (page != null && await WebCapture.capturesShared()) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.webCaptureReading),
+          duration: const Duration(minutes: 1),
+        ),
+      );
+    }
     final result = await CaptureService().handleShared(media);
     await stateManager.refreshCurrentView();
     if (!mounted) return;
 
-    final l10n = AppLocalizations.of(context);
-    final message =
+    var message =
         result.saved == 0
             ? l10n.nothingToSave
             : l10n.savedToInbox(
@@ -439,9 +452,12 @@ class _HomePageState extends State<HomePage> {
               CaptureService.inboxName,
               result.skipped,
             );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    if (result.unreadPages > 0) {
+      final why = WebCaptureActions.reason(l10n, result.pageError!);
+      message = '$message\n${l10n.webCaptureKeptAsLink(why)}';
+    }
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ---------------------------------------------------------------------------

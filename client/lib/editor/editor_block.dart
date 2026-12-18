@@ -216,6 +216,9 @@ class EditorBlock {
   final List<ContextMenuButtonItem> Function(EditorBlock self)?
   onContextMenuItems;
 
+  /// Keeps the page of this web bookmark as a note (FR-9.8).
+  final Future<void> Function(EditorBlock self)? onCapturePage;
+
   late final void Function(EditorBlock) onBackSpaceOrDelete;
   late final void Function(EditorBlock) _onMerge;
 
@@ -233,6 +236,7 @@ class EditorBlock {
     this.onPointerExit,
     this.onContentChanged,
     this.onContextMenuItems,
+    this.onCapturePage,
     this.onTagSearchStarted,
     this.onTagSearchEnded,
     this.onRefSearchStarted,

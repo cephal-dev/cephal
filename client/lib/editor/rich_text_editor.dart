@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/components/voice_note_sheet.dart';
+import 'package:Cephal/web/web_capture.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/slash_commands.dart';
 import 'package:Cephal/editor/widgets/block_drop_targets.dart';
@@ -918,6 +920,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       onBecameBookmark: _onBecameBookmark,
       onContentChanged: _onContentChanged,
       onContextMenuItems: _contextMenuItems,
+      onCapturePage: capturePage,
       onTagSearchStarted: _onTagSearchStarted,
       onTagSearchEnded: _onTagSearchEnded,
       isTitle:
@@ -1559,6 +1562,51 @@ class RichTextEditorState extends State<RichTextEditor> {
       if (go != true || !mounted) return;
     }
     _insertParagraphsAfter(media, paragraphs);
+  }
+
+  /// Keeps the page of the web bookmark [bookmark] as a note (FR-9.8), in
+  /// the folder of this note, and puts a link to it after the bookmark.
+  Future<void> capturePage(EditorBlock bookmark, {WebCapture? capture}) async {
+    final url = bookmark.node.blockContent.content?.trim() ?? '';
+    if (url.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(l10n.webCaptureReading),
+        duration: const Duration(minutes: 1),
+      ),
+    );
+    final saved = await BlockDatabase.instance.getBlockById(widget.node.id);
+    final CapturedPage page;
+    try {
+      page = await (capture ?? WebCapture()).capture(
+        url,
+        parentId: saved?.parentId ?? widget.node.parentId,
+      );
+    } catch (e) {
+      messenger?.hideCurrentSnackBar();
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.webCaptureFailed(WebCaptureActions.reason(l10n, e)),
+          ),
+        ),
+      );
+      return;
+    }
+    messenger?.hideCurrentSnackBar();
+    if (!mounted) return;
+    _insertParagraphsAfter(bookmark, ['[[${page.title}]]']);
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          page.hasArticle
+              ? l10n.webCaptureSaved(page.title)
+              : l10n.webCaptureSummaryOnly(page.title),
+        ),
+      ),
+    );
   }
 
   /// Beyond this many paragraphs, [insertTextOf] asks first.
