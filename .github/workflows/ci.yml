@@ -56,4 +56,7 @@ jobs:
             ForEach-Object { & $dumpbin /nologo /dependents $_.FullName } |
             Select-String '^\s+\S+\.dll$' | ForEach-Object { $_.Line.Trim().ToLower() } |
             Where-Object { $bundled -notcontains $_ } | Sort-Object -Unique
+      # A run takes about 20 minutes; a test process that does not exit
+      # would otherwise hold the runner for 6 hours (#232).
       - run: flutter test
+        timeout-minutes: 45
