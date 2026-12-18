@@ -264,6 +264,55 @@ void main() {
     });
   });
 
+  group('noteFromItem (FR-4.3)', () {
+    test('a PDF of a folder goes into a new note that takes its place, and '
+        'Undo puts it back', () async {
+      await _block(
+        'pdf',
+        'document',
+        'attachments/report.pdf',
+        parentId: 'folder',
+        order: 7,
+      );
+
+      final result = await service.noteFromItem('pdf', 'Alpha');
+      final note = result.newNoteId!;
+
+      // The title was taken: it gets a number (FR-2.6).
+      expect(await _text(note), 'Alpha (2)');
+      expect((await _row(note))['parent_id'], 'folder');
+      expect((await _row(note))['order'], 7);
+      final children = await _childIds(note);
+      expect(children, hasLength(2));
+      expect(await _text(children.first), 'Alpha (2)');
+      expect(children.last, 'pdf');
+
+      await result.undo();
+
+      expect(await _exists(note), isFalse);
+      expect((await _row('pdf'))['parent_id'], 'folder');
+      expect((await _row('pdf'))['order'], 7);
+    });
+
+    test('refuses an image, a block of a note, or an empty title', () async {
+      await _block('img', 'image', 'attachments/x.png');
+      await _block('link', 'webbookmark', 'https://example.org');
+
+      expect(
+        await _problem(() => service.noteFromItem('img', 'Picture')),
+        RefactoringProblem.notANote,
+      );
+      expect(
+        await _problem(() => service.noteFromItem('a-1', 'One')),
+        RefactoringProblem.notANote,
+      );
+      expect(
+        await _problem(() => service.noteFromItem('link', '  ')),
+        RefactoringProblem.emptyTitle,
+      );
+    });
+  });
+
   group('promoteBlocks (FR-10.1)', () {
     test('makes a note in the same folder and leaves a link', () async {
       final result = await service.promoteBlocks(['a-2'], 'Two');

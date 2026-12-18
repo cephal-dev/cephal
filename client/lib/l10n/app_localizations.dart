@@ -261,6 +261,18 @@ abstract class AppLocalizations {
   /// **'Put it in which note?'**
   String get moveIntoNoteHint;
 
+  /// No description provided for @createNoteDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a note'**
+  String get createNoteDrop;
+
+  /// No description provided for @createNoteDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Note created'**
+  String get createNoteDone;
+
   /// No description provided for @newNote.
   ///
   /// In en, this message translates to:

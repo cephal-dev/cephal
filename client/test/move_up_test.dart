@@ -1,7 +1,9 @@
 import 'package:Cephal/components/block_list_view.dart';
 import 'package:Cephal/components/bookmark_card.dart';
+import 'package:Cephal/components/create_note_drop_zone.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/move_dialog.dart';
+import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
@@ -52,6 +54,7 @@ Future<HomeStateManager> _open(
   WidgetTester tester, {
   int notes = 3,
   String? link,
+  Key? boundary,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -88,6 +91,13 @@ Future<HomeStateManager> _open(
   );
   await _settle(tester);
   expect(manager.currentPath, ['Outer', 'Inner']);
+  if (boundary != null) {
+    // The whole screen, for a picture of it.
+    await tester.pumpWidget(
+      RepaintBoundary(key: boundary, child: tester.widget(find.byType(MultiProvider))),
+    );
+    await _settle(tester);
+  }
   return manager;
 }
 
@@ -325,6 +335,66 @@ void main() {
     expect(find.byKey(ValueKey('move-$pdf')), findsNothing);
     expect(tester.takeException(), isNull);
     await _close(tester);
+  });
+
+  testWidgets('a PDF dragged to "Create a note" becomes a note named after '
+      'it, which opens', (tester) async {
+    final manager = await _open(tester, notes: 1);
+    final inner = manager.currentPathIds.last;
+    late String pdf;
+    await tester.runAsync(() async {
+      pdf = await _add(
+        BlockType.document,
+        'attachments/annual-report.pdf',
+        inner,
+      );
+      await manager.refreshCurrentView();
+    });
+    await _settle(tester);
+    expect(find.byKey(CreateNoteDropZone.zoneKey), findsNothing);
+
+    final tile = find.descendant(
+      of: find.byType(BlockListView),
+      matching: find.text('annual-report.pdf'),
+    );
+    final gesture = await tester.startGesture(tester.getCenter(tile));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump(const Duration(milliseconds: 200));
+    final zone = find.byKey(CreateNoteDropZone.zoneKey);
+    expect(zone, findsOneWidget, reason: 'shown while a PDF is dragged');
+    await gesture.moveTo(tester.getCenter(zone));
+    await tester.pump(const Duration(milliseconds: 200));
+    await gesture.up();
+    await _settle(tester, rounds: 20);
+
+    late Map<String, Object?> note;
+    await tester.runAsync(() async {
+      final parent =
+          (await db.query('block', where: 'id = ?', whereArgs: [pdf]))
+              .single['parent_id'];
+      note =
+          (await db.rawQuery(
+            'SELECT b.parent_id AS folder, c.content AS title FROM block b '
+            'JOIN block_content c ON c.block_id = b.id WHERE b.id = ?',
+            [parent],
+          )).single;
+    });
+    expect(note['title'], 'annual-report');
+    expect(find.byType(Editor), findsOneWidget, reason: 'the note opens');
+    expect(note['folder'], inner);
+    expect(manager.isDragging, isFalse);
+    expect(tester.takeException(), isNull);
+    await _close(tester);
+  });
+
+  test('a PDF is named after its first line that reads as a title', () {
+    expect(
+      CreateNoteDropZone.pdfTitleFrom('\n 12 \nAnnual report 2026\nPage 1'),
+      'Annual report 2026',
+    );
+    expect(CreateNoteDropZone.pdfTitleFrom(null), isNull);
+    expect(CreateNoteDropZone.pdfTitleFrom('${'word ' * 40}\n'), isNull);
   });
 
   testWidgets('the dragged card sits under the pointer, its icon under it', (

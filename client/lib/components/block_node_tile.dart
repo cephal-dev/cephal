@@ -164,7 +164,7 @@ class BlockNodeTile extends StatelessWidget {
   }
 
   void _setDragging(BuildContext context, bool value) =>
-      context.read<HomeStateManager>().setDragging(value);
+      context.read<HomeStateManager>().setDragging(value, node: node);
 
   // ---------------------------------------------------------------------------
   // Actions: pin (notes and folders) and delete. They show when the pointer

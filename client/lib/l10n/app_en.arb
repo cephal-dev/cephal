@@ -48,6 +48,8 @@
   "moveToFolderOrNote": "Move to a folder or a note",
   "moveIntoNote": "Into a note…",
   "moveIntoNoteHint": "Put it in which note?",
+  "createNoteDrop": "Create a note",
+  "createNoteDone": "Note created",
   "newNote": "New note",
   "quickNoteInbox": "Quick note (Inbox)",
   "addImage": "Add image",

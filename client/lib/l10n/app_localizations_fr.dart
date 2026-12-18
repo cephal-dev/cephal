@@ -98,6 +98,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get moveIntoNoteHint => 'Mettre dans quelle note ?';
 
   @override
+  String get createNoteDrop => 'Créer une note';
+
+  @override
+  String get createNoteDone => 'Note créée';
+
+  @override
   String get newNote => 'Nouvelle note';
 
   @override
