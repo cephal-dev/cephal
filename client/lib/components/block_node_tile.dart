@@ -7,6 +7,8 @@ import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/components/open_beside_menu.dart';
+import 'package:Cephal/editor/open_editors.dart';
+import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 
@@ -476,7 +478,7 @@ class BlockNodeTile extends StatelessWidget {
 
   Widget _buildNote(BuildContext context) {
     void open() => onTap(context, order, node: node);
-    final tile =
+    Widget tileOf(int highlight) =>
         isGridView
             ? _gridCard(
               context,
@@ -484,6 +486,7 @@ class BlockNodeTile extends StatelessWidget {
               title: _title,
               subtitle: _date(context),
               onTap: open,
+              highlight: highlight,
             )
             : _listRow(
               context,
@@ -491,7 +494,17 @@ class BlockNodeTile extends StatelessWidget {
               title: _title,
               subtitle: AppLocalizations.of(context).updatedOn(_date(context)),
               onTap: open,
+              highlight: highlight,
             );
+    // A link or an attachment dropped on a note becomes its last block.
+    final tile = DragTarget<BlockNode>(
+      onWillAcceptWithDetails:
+          (details) => RefactoringService.canGoIntoNote(details.data.type),
+      onAcceptWithDetails: (details) => _dropIntoNote(context, details.data),
+      builder:
+          (context, candidateData, _) =>
+              tileOf(candidateData.isNotEmpty ? 2 : 0),
+    );
     final menu = OpenBesideMenu(
       onOpen: open,
       onOpenBeside: onOpenBeside == null ? null : () => onOpenBeside!(node),
@@ -506,6 +519,42 @@ class BlockNodeTile extends StatelessWidget {
       icon: Icons.article_outlined,
       longPress: isGridView,
       delay: const Duration(milliseconds: 100),
+    );
+  }
+
+  /// Puts [dropped], a link or an attachment of the home screen, at the end
+  /// of this note, with an Undo (FR-10.6).
+  Future<void> _dropIntoNote(BuildContext context, BlockNode dropped) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final manager = context.read<HomeStateManager>();
+    manager.setDragging(false);
+    // The refactoring works on the database: an open editor saves first.
+    await OpenEditors.saveAll();
+    final RefactoringResult result;
+    try {
+      result = await RefactoringService.instance.moveIntoNote(
+        dropped.id,
+        node.id,
+      );
+    } catch (e) {
+      debugPrint('Could not move ${dropped.id} into ${node.id}: $e');
+      messenger.showSnackBar(SnackBar(content: Text(l10n.refactorFailed)));
+      return;
+    }
+    await manager.refreshCurrentView();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.refactorMoved(1, _title)),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: l10n.refactorUndo,
+          onPressed: () async {
+            await result.undo();
+            await manager.refreshCurrentView();
+          },
+        ),
+      ),
     );
   }
 
@@ -802,7 +851,7 @@ class BlockNodeTile extends StatelessWidget {
   Widget _buildBookmark(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final url = node.blockContent.content ?? '';
-    return BookmarkCard(
+    final card = BookmarkCard(
       url: url,
       actions: [
         WebCaptureActions.button(
@@ -816,6 +865,16 @@ class BlockNodeTile extends StatelessWidget {
           onPressed: () => onDelete(node),
         ),
       ],
+    );
+    // Moved like a note: to a folder, or into a note where it becomes a
+    // block (FR-4.3).
+    return _draggable(
+      context,
+      child: card,
+      dragging: card,
+      title: BookmarkCard.hostOf(url),
+      icon: Icons.link,
+      longPress: isGridView,
     );
   }
 }

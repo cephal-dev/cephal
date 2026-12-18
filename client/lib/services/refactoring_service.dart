@@ -102,6 +102,85 @@ class RefactoringService {
     );
   }
 
+  /// The kinds of home screen item that can go into a note: a link and the
+  /// attachments (an image, a PDF, any file, audio).
+  static bool canGoIntoNote(BlockType type) =>
+      type == BlockType.webbookmark || type.isAttachment;
+
+  /// Puts [blockId], an item of the home screen (a link or an attachment, in
+  /// a folder or at the root), at the end of [targetNoteId], where it becomes
+  /// one of the note's blocks (FR-4.3).
+  Future<RefactoringResult> moveIntoNote(
+    String blockId,
+    String targetNoteId,
+  ) async {
+    final db = await _db;
+    late final String? parentId;
+    late final double order;
+    await db.transaction((txn) async {
+      await _requireNote(txn, targetNoteId);
+      final rows = await txn.query(
+        'block',
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+      if (rows.isEmpty) {
+        throw const RefactoringException(RefactoringProblem.noBlocks);
+      }
+      final type = BlockType.values.byName(rows.first['type'] as String);
+      parentId = rows.first['parent_id'] as String?;
+      order = (rows.first['order'] as num).toDouble();
+      final parentType =
+          parentId == null
+              ? null
+              : (await txn.query(
+                    'block',
+                    columns: ['type'],
+                    where: 'id = ?',
+                    whereArgs: [parentId],
+                  )).firstOrNull?['type'];
+      // Only an item of the home screen: one already in a note moves with
+      // [moveBlocks].
+      if (!canGoIntoNote(type) ||
+          (parentId != null && parentType != BlockType.folder.name)) {
+        throw const RefactoringException(RefactoringProblem.notANote);
+      }
+      await txn.update(
+        'block',
+        {
+          'parent_id': targetNoteId,
+          'order': await _nextOrder(txn, targetNoteId),
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+        },
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+      await _touch(txn, {targetNoteId});
+    });
+    _announce({targetNoteId});
+    return RefactoringResult(
+      newNoteId: null,
+      blockCount: 1,
+      undo: () async {
+        final db = await _db;
+        await db.transaction((txn) async {
+          await txn.update(
+            'block',
+            {
+              'parent_id': parentId,
+              'order': order,
+              'updated_at': DateTime.now().millisecondsSinceEpoch,
+            },
+            where: 'id = ?',
+            whereArgs: [blockId],
+          );
+          await _touch(txn, {targetNoteId});
+        });
+        _announce({targetNoteId});
+      },
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // FR-10.1 and FR-10.2: a new note from some blocks
   // ---------------------------------------------------------------------------

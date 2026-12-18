@@ -52,7 +52,7 @@ class BookmarkCard extends StatelessWidget {
       // The package's own user agent (a 2017 browser) is refused by many
       // sites; an honest one is let in more often.
       userAgent: PageFetcher.userAgent,
-      errorWidget: _Fallback(url: url),
+      errorWidget: _Fallback(url: url, buttons: actions.length),
       cache: const Duration(days: 7),
       backgroundColor: scheme.surfaceContainerLow,
       borderRadius: 14,
@@ -79,9 +79,13 @@ class BookmarkCard extends StatelessWidget {
 
 /// What a bookmark shows when its preview cannot be read.
 class _Fallback extends StatelessWidget {
-  const _Fallback({required this.url});
+  const _Fallback({required this.url, this.buttons = 0});
 
   final String url;
+
+  /// How many action buttons stand over the card's top right corner: the
+  /// host's line stops before them.
+  final int buttons;
 
   @override
   Widget build(BuildContext context) {
@@ -99,23 +103,34 @@ class _Fallback extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.link, color: scheme.primary),
-              const SizedBox(height: 8),
-              Text(
-                BookmarkCard.hostOf(url),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: scheme.onSurface,
+              // The preview package gives this card a fixed height: the
+              // icon sits beside the host, and the link takes two lines.
+              Padding(
+                padding: EdgeInsets.only(right: buttons * 40.0),
+                child: Row(
+                  children: [
+                    Icon(Icons.link, color: scheme.primary, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        BookmarkCard.hostOf(url),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 url,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
-                maxLines: 3,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ],

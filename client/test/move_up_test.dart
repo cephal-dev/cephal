@@ -1,4 +1,5 @@
 import 'package:Cephal/components/block_list_view.dart';
+import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/move_dialog.dart';
 import 'package:Cephal/home.dart';
@@ -47,7 +48,11 @@ Future<String> _add(BlockType type, String title, String? parent) async {
 }
 
 /// The home screen showing Outer / Inner, which holds [notes] notes.
-Future<HomeStateManager> _open(WidgetTester tester, {int notes = 3}) async {
+Future<HomeStateManager> _open(
+  WidgetTester tester, {
+  int notes = 3,
+  String? link,
+}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -58,6 +63,7 @@ Future<HomeStateManager> _open(WidgetTester tester, {int notes = 3}) async {
     for (var i = 0; i < notes; i++) {
       await _add(BlockType.note, 'Note $i', inner);
     }
+    if (link != null) await _add(BlockType.webbookmark, link, inner);
     manager = HomeStateManager();
     await Future<void>.delayed(const Duration(milliseconds: 100));
     await manager.openFolderById(inner);
@@ -211,6 +217,79 @@ void main() {
       await _close(tester);
     });
   }
+
+  testWidgets('a link is dragged into a note, where it becomes a block, and '
+      'Undo brings it back', (tester) async {
+    const url = 'https://example.org/a';
+    final manager = await _open(tester, notes: 1, link: url);
+    final inner = manager.currentPathIds.last;
+    final card = find.descendant(
+      of: find.byType(BlockListView),
+      matching: find.byType(BookmarkCard),
+    );
+    expect(card, findsOneWidget);
+
+    final gesture = await tester.startGesture(tester.getCenter(card));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, -20));
+    await tester.pump(const Duration(milliseconds: 200));
+    final note = find.descendant(
+      of: find.byType(BlockListView),
+      matching: find.text('Note 0'),
+    );
+    await gesture.moveTo(tester.getCenter(note));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    await _settle(tester);
+
+    late String noteId;
+    await tester.runAsync(() async {
+      noteId =
+          (await db.rawQuery(
+                'SELECT b.id AS id FROM block b JOIN block_content c '
+                "ON c.block_id = b.id WHERE c.content = 'Note 0'",
+              )).single['id']
+              as String;
+    });
+    expect(await _parentOf(tester, url), noteId);
+    expect(card, findsNothing, reason: 'it left the folder');
+    expect(manager.isDragging, isFalse);
+
+    await tester.tap(find.text('Undo'));
+    await _settle(tester);
+    expect(await _parentOf(tester, url), inner);
+    expect(card, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _close(tester);
+  });
+
+  testWidgets('a link is dragged to the parent folder like a note', (
+    tester,
+  ) async {
+    const url = 'https://example.org/b';
+    final manager = await _open(tester, notes: 0, link: url);
+    final outer = manager.currentPathIds.first;
+    final card = find.descendant(
+      of: find.byType(BlockListView),
+      matching: find.byType(BookmarkCard),
+    );
+    final gesture = await tester.startGesture(tester.getCenter(card));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump(const Duration(milliseconds: 200));
+    final target = find.descendant(
+      of: find.byType(Breadcrumb),
+      matching: find.text('Outer'),
+    );
+    await gesture.moveTo(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    await _settle(tester);
+
+    expect(await _parentOf(tester, url), outer);
+    expect(tester.takeException(), isNull);
+    await _close(tester);
+  });
 
   testWidgets('the dragged card sits under the pointer, its icon under it', (
     tester,
