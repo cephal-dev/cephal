@@ -177,6 +177,7 @@ void main() {
     await _pairBoth();
     await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
     final id = sb.identity!.id;
+    final live = sa.found[id]!.port;
     // Its announcement outlived it: the port it gave no longer answers.
     final dead = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final port = dead.port;
@@ -190,9 +191,29 @@ void main() {
     await sa.syncWith(id);
     final error = (await SyncPeers(a.db).all()).single.lastError!;
     expect(SyncErrorKind.of(error), SyncErrorKind.unreachable);
-    expect(sa.found.containsKey(id), isFalse);
     // Not a failure for the home screen.
     expect(sa.status.state, isNot(SyncState.error));
+
+    // The search starts again and finds it where it is now (#236).
+    await _until(() => sa.found[id]?.port == live);
+    await a.note('n', 'Written after the stale address', ['one']);
+    await _until(() async => await b.exists('n'));
+  });
+
+  test('a refresh of the search finds the other device again, and is '
+      'found again (#236)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    // A phone back from the background: what it found before is dropped
+    // and asked again.
+    await sa.refreshDiscovery();
+    await _until(
+      () =>
+          sa.found.containsKey(sb.identity!.id) &&
+          sb.found.containsKey(sa.identity!.id),
+    );
+    await a.note('n', 'Written after the refresh', ['one']);
+    await _until(() async => await b.exists('n'));
   });
 
   test('after a restart, the paired devices sync again', () async {

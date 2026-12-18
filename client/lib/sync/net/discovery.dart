@@ -131,6 +131,10 @@ class BonsoirNetworkDiscovery implements Discovery {
     }
     _discovery = null;
     _broadcast = null;
+    // What the next start resolves is all there is: an address of before
+    // may be gone (a temporary IPv6 address, #236).
+    _addresses.clear();
+    _ports.clear();
   }
 }
 

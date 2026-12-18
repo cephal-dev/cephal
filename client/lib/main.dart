@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:Cephal/services/calendar_settings.dart';
@@ -129,6 +130,11 @@ Future<void> main() async {
   sync.startIfPaired().catchError((Object e) {
     debugPrint('Sync start failed: $e');
   });
+  // A phone stops the search and the announcement while the app is in the
+  // background: they start again when it comes back (#236).
+  if (Platform.isAndroid || Platform.isIOS) {
+    AppLifecycleListener(onResume: () => unawaited(sync.refreshDiscovery()));
+  }
   // The global capture shortcut and the tray (FR-9.9), on desktop.
   final capture = GlobalCapture(
     backend: NativeCaptureBackend(),
