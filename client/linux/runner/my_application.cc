@@ -20,6 +20,9 @@ struct _MyApplication {
   // Dart has asked for the captures; until then one waits in capture_pending.
   gboolean capture_listening;
   gboolean capture_pending;
+  // The same for `cephal --voice-note`.
+  gboolean voice_listening;
+  gboolean voice_pending;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -28,6 +31,10 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // second launch reaches the running instance.
 static const char* const kCaptureArgument = "--capture";
 static const char* const kCaptureAction = "capture";
+// The argument and the action that start or stop a voice note: Dart shows its
+// recorder, in a small window when the app's window is off screen.
+static const char* const kVoiceArgument = "--voice-note";
+static const char* const kVoiceAction = "voice-note";
 static const char* const kPresentAction = "present";
 
 // Brings the window forward for a second launch. [token] is the activation
@@ -64,6 +71,17 @@ static void capture_activated(GSimpleAction* action, GVariant* parameter,
   }
 }
 
+static void voice_activated(GSimpleAction* action, GVariant* parameter,
+                            gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->voice_listening) {
+    fl_method_channel_invoke_method(self->capture_channel, "voiceNote",
+                                    nullptr, nullptr, nullptr, nullptr);
+  } else {
+    self->voice_pending = TRUE;
+  }
+}
+
 static void present_activated(GSimpleAction* action, GVariant* parameter,
                               gpointer user_data) {
   present_window(MY_APPLICATION(user_data),
@@ -93,6 +111,7 @@ static void window_mapped(GtkWidget* window, gpointer view) {
 
 // "listen" from Dart: captures are sent from now on; answers whether one is
 // already waiting (`--capture` started the app, or came while it was starting).
+// "listenVoice": the same for the voice notes.
 // "present": brings the window forward and gives it the focus (the tray).
 static void capture_method_call(FlMethodChannel* channel, FlMethodCall* call,
                                 gpointer user_data) {
@@ -102,6 +121,11 @@ static void capture_method_call(FlMethodChannel* channel, FlMethodCall* call,
     g_autoptr(FlValue) pending = fl_value_new_bool(self->capture_pending);
     self->capture_listening = TRUE;
     self->capture_pending = FALSE;
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(pending));
+  } else if (g_strcmp0(fl_method_call_get_name(call), "listenVoice") == 0) {
+    g_autoptr(FlValue) pending = fl_value_new_bool(self->voice_pending);
+    self->voice_listening = TRUE;
+    self->voice_pending = FALSE;
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(pending));
   } else if (g_strcmp0(fl_method_call_get_name(call), "present") == 0) {
     present_window(self, nullptr);
@@ -191,18 +215,22 @@ static gboolean my_application_local_command_line(GApplication* application, gch
 
   const gboolean capture =
       g_strv_contains(self->dart_entrypoint_arguments, kCaptureArgument);
+  const gboolean voice =
+      g_strv_contains(self->dart_entrypoint_arguments, kVoiceArgument);
   if (g_application_get_is_remote(application)) {
     // Cephal already runs (a single instance): hand the request over to it,
     // with the activation token this launch was given, and leave.
     const gchar* token = g_getenv("XDG_ACTIVATION_TOKEN");
     if (token == nullptr) token = g_getenv("DESKTOP_STARTUP_ID");
     g_action_group_activate_action(
-        G_ACTION_GROUP(application), capture ? kCaptureAction : kPresentAction,
+        G_ACTION_GROUP(application),
+        voice ? kVoiceAction : (capture ? kCaptureAction : kPresentAction),
         g_variant_new_string(token == nullptr ? "" : token));
     GDBusConnection* bus = g_application_get_dbus_connection(application);
     if (bus != nullptr) g_dbus_connection_flush_sync(bus, nullptr, nullptr);
   } else {
     self->capture_pending = capture;
+    self->voice_pending = voice;
     g_application_activate(application);
   }
   *exit_status = 0;
@@ -218,6 +246,7 @@ static void my_application_startup(GApplication* application) {
   const GActionEntry actions[] = {
       {kCaptureAction, capture_activated, "s", nullptr, nullptr, {0}},
       {kPresentAction, present_activated, "s", nullptr, nullptr, {0}},
+      {kVoiceAction, voice_activated, "s", nullptr, nullptr, {0}},
   };
   g_action_map_add_action_entries(G_ACTION_MAP(application), actions,
                                   G_N_ELEMENTS(actions), application);

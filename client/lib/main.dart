@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:Cephal/services/calendar_settings.dart';
 import 'package:Cephal/components/app_lock_gate.dart';
+import 'package:Cephal/components/recorder_panel.dart';
 import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
@@ -167,21 +168,18 @@ Future<void> main() async {
         quit: l10n.captureTrayQuit,
       );
     },
-    // A voice note from the tray, the window left closed (Linux).
-    voice:
-        Platform.isLinux
-            ? BackgroundVoiceNote(
-              title: (now) {
-                final locale = currentLocale(localeProvider);
-                final l10n = lookupAppLocalizations(locale);
-                final tag = locale.toString();
-                return l10n.voiceNoteTitle(
-                  '${DateFormat.yMMMd(tag).format(now)} '
-                  '${DateFormat.Hm(tag).format(now)}',
-                );
-              },
-            )
-            : null,
+    // A voice note from the tray or its shortcut, the window left closed.
+    voice: BackgroundVoiceNote(
+      title: (now) {
+        final locale = currentLocale(localeProvider);
+        final l10n = lookupAppLocalizations(locale);
+        final tag = locale.toString();
+        return l10n.voiceNoteTitle(
+          '${DateFormat.yMMMd(tag).format(now)} '
+          '${DateFormat.Hm(tag).format(now)}',
+        );
+      },
+    ),
   );
   if (capture.desktop) {
     await capture.load();
@@ -243,7 +241,13 @@ class Cephal extends StatelessWidget {
       darkTheme: AppTheme.darkTheme,
       themeMode: themeProvider.themeMode,
       // The lock screen covers every page and dialog (FR-11.11).
-      builder: (context, child) => AppLockGate(child: child!),
+      // The recorder of a voice note from the tray or its shortcut (FR-9.9)
+      // over everything: it shows no note, the lock screen may stay below.
+      builder:
+          (context, child) => RecorderPanelLayer(
+            capture: GlobalCapture.current,
+            child: AppLockGate(child: child!),
+          ),
       //home: HomePage(),
       home: MultiProvider(
         providers: [

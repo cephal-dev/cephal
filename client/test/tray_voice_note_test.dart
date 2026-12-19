@@ -55,8 +55,35 @@ class _Backend implements CaptureBackend {
   @override
   Future<void> quit() async => events.add('quit');
 
+  VoidCallback? voiceCommand;
+
   @override
-  Future<bool> listenForCommands(VoidCallback onCapture) async => false;
+  Future<bool> listenForCommands(
+    VoidCallback onCapture, {
+    VoidCallback? onVoiceNote,
+  }) async {
+    voiceCommand = onVoiceNote;
+    return false;
+  }
+
+  /// Whether the app's window is off screen: the recorder then gets one.
+  bool windowHidden = true;
+  VoidCallback? closeRecorder;
+  final recorderWindow = <String>[];
+
+  @override
+  Future<bool> showRecorderWindow({required VoidCallback onClose}) async {
+    if (!windowHidden) return false;
+    closeRecorder = onClose;
+    recorderWindow.add('show');
+    return true;
+  }
+
+  @override
+  Future<void> leaveRecorderWindow({required bool show}) async {
+    closeRecorder = null;
+    recorderWindow.add(show ? 'leave, shown' : 'leave, hidden');
+  }
 }
 
 class _Recorder implements VoiceRecorder {
@@ -234,6 +261,69 @@ void main() {
     expect(backend.voiceLabel, 'Voice note');
   });
 
+  test('the recorder gets a small window, says the note is saved, then goes '
+      'away', () async {
+    Transcriber.current = _Transcriber(ready: true);
+    await capture.toggleVoiceNote();
+    await _until(() => capture.panel != RecorderPanel.hidden);
+    expect(capture.panel, RecorderPanel.window);
+    expect(backend.recorderWindow, ['show']);
+
+    await capture.stopVoiceNote();
+    await _until(() => capture.done);
+    expect(voice.savedNote, saved.single);
+    expect(capture.panel, RecorderPanel.window, reason: 'it says it is saved');
+
+    final opened = <String>[];
+    capture.onOpenNote = opened.add;
+    await capture.openSavedNote();
+    expect(capture.panel, RecorderPanel.hidden);
+    expect(backend.recorderWindow, ['show', 'leave, shown']);
+    expect(opened, [saved.single]);
+  });
+
+  test('the saved recorder goes away by itself; Cancel at once', () async {
+    Transcriber.current = _Transcriber(ready: false);
+    await capture.toggleVoiceNote();
+    await _until(() => capture.panel != RecorderPanel.hidden);
+    await capture.toggleVoiceNote();
+    await _until(() => capture.done);
+    await _until(
+      () => capture.panel == RecorderPanel.hidden,
+      within: GlobalCapture.doneFor * 2,
+    );
+    expect(capture.panel, RecorderPanel.hidden);
+    expect(backend.recorderWindow, ['show', 'leave, hidden']);
+
+    await capture.toggleVoiceNote();
+    await _until(() => capture.panel != RecorderPanel.hidden);
+    await capture.cancelVoiceNote();
+    await _until(() => capture.panel == RecorderPanel.hidden);
+    expect(capture.panel, RecorderPanel.hidden);
+    expect(recorder.cancelled, isTrue);
+    expect(saved, hasLength(1), reason: 'the cancelled one is not saved');
+  });
+
+  test('closing the recorder window saves the recording', () async {
+    Transcriber.current = _Transcriber(ready: false);
+    backend.voiceCommand!();
+    await _until(() => backend.closeRecorder != null);
+    backend.closeRecorder!();
+    await _until(() => saved.isNotEmpty);
+    expect(saved, hasLength(1));
+  });
+
+  test('with the window on screen, the recorder is shown inside it', () async {
+    Transcriber.current = _Transcriber(ready: false);
+    backend.windowHidden = false;
+    await capture.toggleVoiceNote();
+    await _until(() => capture.panel != RecorderPanel.hidden);
+    expect(capture.panel, RecorderPanel.inApp);
+    await capture.closeRecorderPanel();
+    expect(backend.recorderWindow, isEmpty);
+    await capture.cancelVoiceNote();
+  });
+
   test('quitting drops a recording; turning the tray off saves it', () async {
     Transcriber.current = _Transcriber(ready: false);
     await voice.toggle();
@@ -253,8 +343,12 @@ void main() {
 /// Waits, up to 5 s, until [done] holds. The tray's voice note does real
 /// file work (a temporary folder made and deleted), which
 /// `pumpEventQueue` does not wait for on a slow disk (#230).
-Future<void> _until(bool Function() done) async {
-  for (var i = 0; i < 250 && !done(); i++) {
+Future<void> _until(
+  bool Function() done, {
+  Duration within = const Duration(seconds: 5),
+}) async {
+  final end = DateTime.now().add(within);
+  while (!done() && DateTime.now().isBefore(end)) {
     await Future<void>.delayed(const Duration(milliseconds: 20));
   }
 }

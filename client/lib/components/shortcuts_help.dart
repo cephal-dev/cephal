@@ -49,6 +49,13 @@ class ShortcutsHelp extends StatelessWidget {
           GlobalCapture.label(capture.hotKey).replaceAll('+', ' + '),
           l10n.shortcutGlobalCapture,
         ),
+      if (capture != null && capture.desktop && capture.voiceShortcut != null)
+        (
+          GlobalCapture.label(
+            capture.voiceShortcut!.hotKey,
+          ).replaceAll('+', ' + '),
+          l10n.shortcutGlobalVoiceNote,
+        ),
       (keys([cmd, 'D']), l10n.shortcutToday),
       (keys([cmd, 'K']), l10n.shortcutGoTo),
       (keys([cmd, 'F']), l10n.shortcutSearch),

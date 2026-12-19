@@ -1856,10 +1856,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get captureIntro =>
-      'Un raccourci qui ouvre une nouvelle note dans l\'Inbox depuis n\'importe quelle app, même quand Cephal est derrière d\'autres fenêtres ou réduit.';
+      'Des raccourcis qui marchent depuis n\'importe quelle app, même quand Cephal est derrière d\'autres fenêtres ou réduit.';
 
   @override
-  String get captureShortcut => 'Raccourci';
+  String get captureShortcut => 'Nouvelle note';
 
   @override
   String get captureChange => 'Modifier';
@@ -1879,7 +1879,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get captureCommandHint =>
-      'Vous pouvez créer le raccourci dans les réglages du système. Sous GNOME : Paramètres › Clavier › Voir et personnaliser les raccourcis › Raccourcis personnalisés, ajoutez-en un avec cette commande. Elle ouvre une nouvelle note dans la boîte de réception, en démarrant Cephal au besoin.';
+      'Tu peux créer le raccourci dans les réglages du système. Sous GNOME : Paramètres › Clavier › Voir et personnaliser les raccourcis › Raccourcis personnalisés, ajoute-en un avec cette commande. Elle ouvre une nouvelle note dans l\'Inbox, en démarrant Cephal au besoin.';
 
   @override
   String get captureCommandCopy => 'Copier la commande';
@@ -1917,8 +1917,39 @@ class AppLocalizationsFr extends AppLocalizations {
   String get captureTraySavingVoiceNote => 'Enregistrement de la note vocale…';
 
   @override
+  String get captureVoiceShortcut => 'Note vocale';
+
+  @override
+  String get captureVoiceHint =>
+      'Lance une note vocale depuis n\'importe quelle app, dans une petite fenêtre qui montre la durée et ta voix. Appuie de nouveau, ou sur Entrée, pour arrêter et enregistrer ; Échap annule.';
+
+  @override
+  String get captureVoiceCommandHint =>
+      'Tu peux créer ce raccourci dans les réglages du système. Sous GNOME : Paramètres › Clavier › Voir et personnaliser les raccourcis › Raccourcis personnalisés, ajoute-en un avec cette commande. Elle lance une note vocale, ou arrête celle en cours et l\'enregistre.';
+
+  @override
+  String get recorderRecording => 'Enregistrement';
+
+  @override
+  String get recorderStop => 'Arrêter et enregistrer';
+
+  @override
+  String get recorderKeys =>
+      'Entrée : arrêter et enregistrer · Échap : annuler';
+
+  @override
+  String get recorderSaved => 'Enregistrée dans l\'Inbox';
+
+  @override
+  String get recorderOpen => 'Ouvrir la note';
+
+  @override
   String get shortcutGlobalCapture =>
       'Nouvelle note depuis n\'importe quelle app';
+
+  @override
+  String get shortcutGlobalVoiceNote =>
+      'Note vocale depuis n\'importe quelle app';
 
   @override
   String get addFile => 'Ajouter un fichier';
