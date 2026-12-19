@@ -1847,10 +1847,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get captureIntro =>
-      'A shortcut that opens a new note in the Inbox from any app, even when Cephal is behind other windows or minimised.';
+      'Shortcuts that work from any app, even when Cephal is behind other windows or minimised.';
 
   @override
-  String get captureShortcut => 'Shortcut';
+  String get captureShortcut => 'New note';
 
   @override
   String get captureChange => 'Change';
@@ -1908,7 +1908,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureTraySavingVoiceNote => 'Saving the voice note…';
 
   @override
+  String get captureVoiceShortcut => 'Voice note';
+
+  @override
+  String get captureVoiceHint =>
+      'Starts a voice note from any app, in a small window that shows the time and your voice. Press it again, or Enter, to stop and save; Esc cancels.';
+
+  @override
+  String get captureVoiceCommandHint =>
+      'You can make this shortcut in the system settings instead. On GNOME: Settings › Keyboard › View and Customize Shortcuts › Custom Shortcuts, add one with this command. It starts a voice note, or stops the one going on and saves it.';
+
+  @override
+  String get recorderRecording => 'Recording';
+
+  @override
+  String get recorderStop => 'Stop and save';
+
+  @override
+  String get recorderKeys => 'Enter: stop and save · Esc: cancel';
+
+  @override
+  String get recorderSaved => 'Saved in the Inbox';
+
+  @override
+  String get recorderOpen => 'Open the note';
+
+  @override
   String get shortcutGlobalCapture => 'New note from any app';
+
+  @override
+  String get shortcutGlobalVoiceNote => 'Voice note from any app';
 
   @override
   String get addFile => 'Add file';

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:Cephal/components/live_wave.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/services/app_lock_service.dart';
@@ -335,13 +336,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              SizedBox(
-                height: 48,
-                child: CustomPaint(
-                  size: const Size(double.infinity, 48),
-                  painter: _LivePainter(List.of(_wave), scheme.primary),
-                ),
-              ),
+              LiveWave(levels: _wave),
             ],
           );
           actions = [
@@ -460,37 +455,4 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       ),
     );
   }
-}
-
-/// The level of the voice in the last seconds, newest at the right.
-class _LivePainter extends CustomPainter {
-  _LivePainter(this.levels, this.color);
-
-  final List<double> levels;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const bars = 60;
-    final step = size.width / bars;
-    final paint =
-        Paint()
-          ..color = color
-          ..strokeWidth = (step * 0.6).clamp(1.5, 4.0)
-          ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < bars; i++) {
-      final at = levels.length - bars + i;
-      final level = at < 0 ? 0.0 : levels[at];
-      final h = (level * size.height).clamp(paint.strokeWidth, size.height);
-      final x = step * (i + 0.5);
-      canvas.drawLine(
-        Offset(x, (size.height - h) / 2),
-        Offset(x, (size.height + h) / 2),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LivePainter old) => true;
 }
