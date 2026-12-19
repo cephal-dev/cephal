@@ -173,9 +173,6 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
           for (final d in _service.found.values)
             if (!_service.isPaired(d.id)) d,
         ];
-        final anyReachable = _service.peers.any(
-          (p) => _service.found.containsKey(p.id),
-        );
         return ListView(
           padding: const EdgeInsets.symmetric(vertical: 8),
           children: [
@@ -296,9 +293,11 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonalIcon(
                     key: const ValueKey('sync-now'),
+                    // Also when a device is not on the network: it is
+                    // looked for again first (#236).
                     onPressed:
-                        anyReachable && _service.syncing.isEmpty
-                            ? _service.syncNow
+                        _service.syncing.isEmpty
+                            ? () => _service.syncNow(lookAgain: true)
                             : null,
                     icon: const Icon(Icons.sync),
                     label: Text(l10n.syncNow),

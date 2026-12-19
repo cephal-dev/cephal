@@ -31,6 +31,7 @@ SyncService _service(Replica r, LocalNetwork network, String name) =>
       recoveredTitle: () => 'Recovered',
       deviceName: () => name,
       interval: const Duration(milliseconds: 200),
+      firstRetry: const Duration(milliseconds: 200),
     );
 
 Future<void> _until(
@@ -214,6 +215,53 @@ void main() {
     );
     await a.note('n', 'Written after the refresh', ['one']);
     await _until(() async => await b.exists('n'));
+  });
+
+  test('a phone back from the background listens on a new port, and the '
+      'other device syncs with it there (#236)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    final before = sb.port;
+    await sb.refreshDiscovery(rebind: true);
+    expect(sb.port, isNot(before));
+    await _until(() => sa.found[sb.identity!.id]?.port == sb.port);
+    await a.note('n', 'Written after the phone came back', ['one']);
+    await b.note('m', 'Written on the phone', ['two']);
+    await _until(() async => await b.exists('n') && await a.exists('m'));
+  });
+
+  test('the socket closed under sync is opened again and announced '
+      '(iOS, #236)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    final before = sb.port;
+    await sb.loseServerForTesting();
+    await _until(() => sb.port != null && sb.port != before);
+    expect(sb.running, isTrue);
+    await _until(() => sa.found[sb.identity!.id]?.port == sb.port);
+    await a.note('n', 'Written after the socket was lost', ['one']);
+    await _until(() async => await b.exists('n'));
+  });
+
+  test('"Sync now" looks again for a paired device not on the network '
+      '(#236)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    final id = sb.identity!.id;
+    // Taken off the network, and no announcement comes by itself.
+    sa.found.remove(id);
+    await a.note('n', 'Written while the other was not found', ['one']);
+    await sa.syncNow(lookAgain: true);
+    expect(sa.found.containsKey(id), isTrue);
+    await _until(() async => await b.exists('n'));
+  });
+
+  test('stopping does not open the socket again', () async {
+    await _pairBoth();
+    await sb.stop();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(sb.running, isFalse);
+    expect(sb.port, isNull);
   });
 
   test('after a restart, the paired devices sync again', () async {
