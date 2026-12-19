@@ -21,10 +21,12 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// timed on the flat workspace, then again after about 40 % of the blocks
 /// are nested under an earlier block of their note (up to 4 levels), so the
 /// table shows what nesting costs. It prints the table, and writes it to
-/// CEPHAL_NESTING_REPORT when set. Run with
-/// `flutter test test/benchmark/nesting_benchmark_test.dart --tags benchmark`.
-final _notes =
-    int.tryParse(Platform.environment['CEPHAL_NESTING_NOTES'] ?? '') ?? 50000;
+/// CEPHAL_NESTING_REPORT when set. It takes about 10 minutes, so it runs only
+/// when CEPHAL_NESTING_NOTES is set, like the other load tests run only with
+/// their data: `CEPHAL_NESTING_NOTES=50000 flutter test
+/// test/benchmark/nesting_benchmark_test.dart --tags benchmark`.
+final _wanted = Platform.environment['CEPHAL_NESTING_NOTES'];
+final _notes = int.tryParse(_wanted ?? '') ?? 50000;
 const _blocksPerNote = 20;
 
 void main() {
@@ -226,5 +228,5 @@ void main() {
     final keep = Platform.environment['CEPHAL_NESTING_KEEP'];
     if (keep != null) await File('${dir.path}/bench.db').copy(keep);
     await dir.delete(recursive: true);
-  });
+  }, skip: _wanted == null ? 'CEPHAL_NESTING_NOTES not set' : null);
 }
