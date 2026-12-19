@@ -84,13 +84,19 @@ class _Fallback extends StatelessWidget {
   final String url;
 
   /// How many action buttons stand over the card's top right corner: the
-  /// host's line stops before them.
+  /// host's line goes under them.
   final int buttons;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final host = Text(
+      BookmarkCard.hostOf(url),
+      style: theme.textTheme.titleSmall?.copyWith(color: scheme.onSurface),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
     return Material(
       color: scheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(14),
@@ -103,34 +109,24 @@ class _Fallback extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // The preview package gives this card a fixed height: the
-              // icon sits beside the host, and the link takes two lines.
-              Padding(
-                padding: EdgeInsets.only(right: buttons * 40.0),
-                child: Row(
-                  children: [
-                    Icon(Icons.link, color: scheme.primary, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        BookmarkCard.hostOf(url),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: scheme.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
+              // The preview package gives this card a fixed height. Its
+              // buttons stand over the top right corner: on a card with
+              // buttons the host gets the line under them.
+              Row(
+                children: [
+                  Icon(Icons.link, color: scheme.primary, size: 20),
+                  const SizedBox(width: 8),
+                  if (buttons == 0) Expanded(child: host),
+                ],
               ),
-              const SizedBox(height: 6),
+              if (buttons > 0) ...[const SizedBox(height: 8), host],
+              const SizedBox(height: 4),
               Text(
                 url,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
-                maxLines: 2,
+                maxLines: buttons > 0 ? 1 : 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ],

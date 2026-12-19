@@ -181,6 +181,111 @@ class RefactoringService {
     );
   }
 
+  /// Whether a note can be made around an item of the home screen: a PDF or
+  /// a link to a web page (FR-4.3).
+  static bool canBecomeNote(BlockType type) =>
+      type == BlockType.document || type == BlockType.webbookmark;
+
+  /// Makes a note called [title] (`title (2)` when taken, FR-2.6) holding
+  /// [blockId], a PDF or a link of the home screen. The note takes the
+  /// item's place in its folder.
+  Future<RefactoringResult> noteFromItem(String blockId, String title) async {
+    final db = await _db;
+    late final String noteId;
+    late final String? parentId;
+    late final double order;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'block',
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+      if (rows.isEmpty) {
+        throw const RefactoringException(RefactoringProblem.noBlocks);
+      }
+      final type = BlockType.values.byName(rows.first['type'] as String);
+      parentId = rows.first['parent_id'] as String?;
+      order = (rows.first['order'] as num).toDouble();
+      final parentType =
+          parentId == null
+              ? null
+              : (await txn.query(
+                    'block',
+                    columns: ['type'],
+                    where: 'id = ?',
+                    whereArgs: [parentId],
+                  )).firstOrNull?['type'];
+      if (!canBecomeNote(type) ||
+          (parentId != null && parentType != BlockType.folder.name)) {
+        throw const RefactoringException(RefactoringProblem.notANote);
+      }
+      var wanted = title.trim();
+      if (wanted.isEmpty) {
+        throw const RefactoringException(RefactoringProblem.emptyTitle);
+      }
+      wanted = await NoteTitles.uniqueTitle(txn, wanted);
+      final note = BlockFactory.create(
+        type: BlockType.note,
+        parent: parentId,
+        order: order,
+      );
+      noteId = note.id;
+      await _insert(txn, note, wanted);
+      await _insert(
+        txn,
+        BlockFactory.create(
+          type: BlockType.heading1,
+          parent: note.id,
+          order: 0,
+        ),
+        wanted,
+      );
+      await txn.update(
+        'block',
+        {
+          'parent_id': note.id,
+          'order': 1.0,
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+        },
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+    });
+    return RefactoringResult(
+      newNoteId: noteId,
+      blockCount: 1,
+      undo: () async {
+        final db = await _db;
+        await db.transaction((txn) async {
+          await txn.update(
+            'block',
+            {
+              'parent_id': parentId,
+              'order': order,
+              'updated_at': DateTime.now().millisecondsSinceEpoch,
+            },
+            where: 'id = ?',
+            whereArgs: [blockId],
+          );
+          final rest = await txn.query(
+            'block',
+            columns: ['id'],
+            where: 'parent_id = ?',
+            whereArgs: [noteId],
+          );
+          for (final r in rest) {
+            await BlockDatabase.instance.deleteBlock(
+              r['id'] as String,
+              txn: txn,
+            );
+          }
+          await BlockDatabase.instance.deleteBlock(noteId, txn: txn);
+        });
+        _announce(const {}, deleted: {noteId});
+      },
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // FR-10.1 and FR-10.2: a new note from some blocks
   // ---------------------------------------------------------------------------

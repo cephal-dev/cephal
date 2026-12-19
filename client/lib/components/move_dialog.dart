@@ -3,6 +3,11 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/components/note_switcher.dart';
+import 'package:Cephal/editor/open_editors.dart';
+import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/refactoring_service.dart';
+import 'package:provider/provider.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +15,9 @@ import 'package:material_ui/material_ui.dart';
 /// [title] is empty.
 class MoveTarget {
   const MoveTarget(this.folderId, this.title, this.depth);
+
+  /// "Into a note…": the note is picked next ([MoveDialog.pickNote]).
+  static const intoNote = MoveTarget(null, '', -1);
 
   final String? folderId;
   final String title;
@@ -43,12 +51,28 @@ class MoveDialog {
     final found = await targets(node.id);
     if (!context.mounted) return null;
     final l10n = AppLocalizations.of(context);
+    final intoNote = RefactoringService.canGoIntoNote(node.type);
     return showDialog<MoveTarget>(
       context: context,
       builder:
           (context) => SimpleDialog(
-            title: Text(l10n.moveToTitle),
+            title: Text(intoNote ? l10n.moveToFolderOrNote : l10n.moveToTitle),
             children: [
+              // A link or an attachment can also become a block of a note.
+              if (intoNote) ...[
+                SimpleDialogOption(
+                  key: const ValueKey('move-into-note'),
+                  onPressed: () => Navigator.pop(context, MoveTarget.intoNote),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.article_outlined, size: 20),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(l10n.moveIntoNote)),
+                    ],
+                  ),
+                ),
+                const Divider(),
+              ],
               for (final target in found)
                 SimpleDialogOption(
                   key: ValueKey('move-to-${target.folderId ?? 'root'}'),
@@ -89,6 +113,59 @@ class MoveDialog {
                 ),
             ],
           ),
+    );
+  }
+
+  /// Picks a note by its title and puts [node], a link or an attachment of
+  /// the home screen, at its end (FR-4.3).
+  static Future<void> pickNote(BuildContext context, BlockNode node) async {
+    final l10n = AppLocalizations.of(context);
+    final pick = await NoteSwitcher.pick(context, hint: l10n.moveIntoNoteHint);
+    if (pick == null || !context.mounted) return;
+    await intoNote(context, node, pick.id);
+  }
+
+  /// Puts [node], a link or an attachment of the home screen, at the end of
+  /// [noteId], where it becomes a block; the message offers an Undo
+  /// (FR-10.6).
+  static Future<void> intoNote(
+    BuildContext context,
+    BlockNode node,
+    String noteId,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final manager = context.read<HomeStateManager>();
+    manager.setDragging(false);
+    // The refactoring works on the database: an open editor saves first.
+    await OpenEditors.saveAll();
+    final RefactoringResult result;
+    final String title;
+    try {
+      result = await RefactoringService.instance.moveIntoNote(node.id, noteId);
+      title =
+          (await BlockContentDatabase.instance.selectBlockContent(
+            noteId,
+          )).content ??
+          '';
+    } catch (e) {
+      debugPrint('Could not move ${node.id} into $noteId: $e');
+      messenger.showSnackBar(SnackBar(content: Text(l10n.refactorFailed)));
+      return;
+    }
+    await manager.refreshCurrentView();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.refactorMoved(1, title)),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: l10n.refactorUndo,
+          onPressed: () async {
+            await result.undo();
+            await manager.refreshCurrentView();
+          },
+        ),
+      ),
     );
   }
 }

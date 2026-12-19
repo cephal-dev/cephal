@@ -243,6 +243,36 @@ abstract class AppLocalizations {
   /// **'Move to a folder'**
   String get moveToTitle;
 
+  /// No description provided for @moveToFolderOrNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to a folder or a note'**
+  String get moveToFolderOrNote;
+
+  /// No description provided for @moveIntoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Into a note…'**
+  String get moveIntoNote;
+
+  /// No description provided for @moveIntoNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Put it in which note?'**
+  String get moveIntoNoteHint;
+
+  /// No description provided for @createNoteDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a note'**
+  String get createNoteDrop;
+
+  /// No description provided for @createNoteDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Note created'**
+  String get createNoteDone;
+
   /// No description provided for @newNote.
   ///
   /// In en, this message translates to:

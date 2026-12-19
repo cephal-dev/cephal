@@ -127,9 +127,14 @@ class HomeStateManager with ChangeNotifier {
   /// Full-text results are shown (otherwise the home list, tag-filtered or not).
   bool get isTextSearch => searchText.isNotEmpty;
 
-  void setDragging(bool value) {
-    if (_isDragging == value) return;
+  /// What is being dragged on the home screen, while [isDragging].
+  BlockNode? get dragged => _isDragging ? _dragged : null;
+  BlockNode? _dragged;
+
+  void setDragging(bool value, {BlockNode? node}) {
+    if (_isDragging == value && _dragged == node) return;
     _isDragging = value;
+    _dragged = value ? node : null;
     notifyListeners();
   }
 

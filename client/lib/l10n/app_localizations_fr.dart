@@ -89,6 +89,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get moveToTitle => 'Déplacer dans un dossier';
 
   @override
+  String get moveToFolderOrNote => 'Déplacer dans un dossier ou une note';
+
+  @override
+  String get moveIntoNote => 'Dans une note…';
+
+  @override
+  String get moveIntoNoteHint => 'Mettre dans quelle note ?';
+
+  @override
+  String get createNoteDrop => 'Créer une note';
+
+  @override
+  String get createNoteDone => 'Note créée';
+
+  @override
   String get newNote => 'Nouvelle note';
 
   @override

@@ -128,12 +128,16 @@ typedef SwitcherPick = ({String id, bool beside});
 /// arrows and Enter to open, Shift+Enter (or a Shift / Ctrl / Cmd click) to
 /// open beside.
 class NoteSwitcher extends StatefulWidget {
-  const NoteSwitcher({super.key});
+  const NoteSwitcher({super.key, this.hint});
 
-  static Future<SwitcherPick?> pick(BuildContext context) =>
+  /// The field's hint, when the note is picked for something else than
+  /// opening it; null for "Go to a note…".
+  final String? hint;
+
+  static Future<SwitcherPick?> pick(BuildContext context, {String? hint}) =>
       showDialog<SwitcherPick>(
         context: context,
-        builder: (_) => const NoteSwitcher(),
+        builder: (_) => NoteSwitcher(hint: hint),
       );
 
   @override
@@ -214,7 +218,7 @@ class _NoteSwitcherState extends State<NoteSwitcher> {
                   controller: _controller,
                   autofocus: true,
                   decoration: InputDecoration(
-                    hintText: l10n.switcherHint,
+                    hintText: widget.hint ?? l10n.switcherHint,
                     prefixIcon: const Icon(Icons.search),
                     border: InputBorder.none,
                   ),
