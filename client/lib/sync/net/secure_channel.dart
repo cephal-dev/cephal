@@ -127,6 +127,26 @@ class SecureChannel {
   );
 
   final Socket _socket;
+
+  /// The other device's address, null once the socket is gone.
+  String? get remoteAddress {
+    try {
+      return _socket.remoteAddress.address;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The other device's port: the one it listens on when this side
+  /// connected.
+  int? get remotePort {
+    try {
+      return _socket.remotePort;
+    } catch (_) {
+      return null;
+    }
+  }
+
   final _ByteQueue _input;
   final NoiseCipher _send;
   final NoiseCipher _receive;
