@@ -245,7 +245,7 @@ class BlockDatabase {
     await db.insert('block', {
       'id': block.id,
       'parent_id': block.parentId,
-      'type': block.type.name,
+      'type': block.typeName,
       'order': block.order,
       'created_at': block.createdAt.millisecondsSinceEpoch,
       'updated_at': block.updatedAt.millisecondsSinceEpoch,
@@ -257,7 +257,7 @@ class BlockDatabase {
     await db.update(
       'block',
       {
-        'type': block.type.name,
+        'type': block.typeName,
         'order': block.order,
         'parent_id': block.parentId,
         'updated_at': block.updatedAt.millisecondsSinceEpoch,
@@ -343,26 +343,7 @@ class BlockDatabase {
       [noteId],
     );
 
-    return documentOrder(
-      noteId,
-      result.map((row) {
-        return Block(
-          id: row['id'] as String,
-          parentId: row['parent_id'] as String,
-          type: BlockType.values.firstWhere(
-            (e) => e.name == row['type'],
-            orElse: () => BlockType.paragraph,
-          ),
-          order: row['order'] as double,
-          createdAt: DateTime.fromMillisecondsSinceEpoch(
-            row['created_at'] as int,
-          ),
-          updatedAt: DateTime.fromMillisecondsSinceEpoch(
-            row['updated_at'] as int,
-          ),
-        );
-      }).toList(),
-    );
+    return documentOrder(noteId, result.map(Block.fromRow).toList());
   }
 
   /// [blocks] (already in sibling order) as a depth-first walk from
@@ -394,33 +375,20 @@ class BlockDatabase {
   Future<List<Block>> listRootBlocks() async {
     final db = await database;
     final result = await db.query('block', where: "parent_id IS NULL");
-    return result.map((row) {
-      return Block(
-        id: row['id'] as String,
-        parentId: row['parent_id'] as String?,
-        type: BlockType.values.byName(row['type'] as String),
-        order: row['order'] as double,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(
-          row['created_at'] as int,
-        ),
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(
-          row['updated_at'] as int,
-        ),
-      );
-    }).toList();
+    return result.map(Block.fromRow).toList();
   }
 
-  static Block _homeBlock(Map<String, Object?> row) => Block(
-    id: row['id'] as String,
-    parentId: row['parent_id'] as String?,
-    type: BlockType.values.byName(row['type'] as String),
-    order: row['order'] as double,
-    createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
-    updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
-  );
+  static Block _homeBlock(Map<String, Object?> row) => Block.fromRow(row);
 
   static const _homeTypes =
       "'note', 'folder', 'webbookmark', 'image', 'document', 'file'";
+
+  /// The home items: the [_homeTypes], and an item of a newer version at
+  /// the root or in a folder (sync design §7.7), shown as a plain tile.
+  static final _isHomeItem =
+      '(type IN ($_homeTypes) OR (type NOT IN ${BlockType.knownSql} '
+      'AND (parent_id IS NULL OR parent_id IN '
+      "(SELECT f.id FROM block f WHERE f.type = 'folder'))))";
 
   /// The notes, folders, bookmarks, images and PDFs right inside [parentId]
   /// (null: the root), in order. One level only: the home screen shows one
@@ -431,7 +399,7 @@ class BlockDatabase {
     final rows = await db.rawQuery(
       'SELECT * FROM block WHERE '
       '${parentId == null ? 'parent_id IS NULL' : 'parent_id = ?'} '
-      'AND type IN ($_homeTypes) ORDER BY "order" ASC',
+      'AND $_isHomeItem ORDER BY "order" ASC',
       [if (parentId != null) parentId],
     );
     return rows.map(_homeBlock).toList();
@@ -447,7 +415,7 @@ class BlockDatabase {
       final rows = await db.rawQuery(
         'SELECT * FROM block WHERE id IN '
         '(${List.filled(part.length, '?').join(',')}) '
-        'AND type IN ($_homeTypes)',
+        'AND $_isHomeItem',
         part,
       );
       out.addAll(rows.map(_homeBlock));
@@ -460,25 +428,10 @@ class BlockDatabase {
   /// depth so that [BlockNode.buildRootNodes] can assemble the full tree.
   Future<List<Block>> listHomeBlocks() async {
     final db = await database;
-    final result = await db.rawQuery('''
-      SELECT * FROM block
-      WHERE type IN ('note', 'folder', 'webbookmark', 'image', 'document', 'file')
-      ORDER BY "order" ASC
-    ''');
-    return result.map((row) {
-      return Block(
-        id: row['id'] as String,
-        parentId: row['parent_id'] as String?,
-        type: BlockType.values.byName(row['type'] as String),
-        order: row['order'] as double,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(
-          row['created_at'] as int,
-        ),
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(
-          row['updated_at'] as int,
-        ),
-      );
-    }).toList();
+    final result = await db.rawQuery(
+      'SELECT * FROM block WHERE $_isHomeItem ORDER BY "order" ASC',
+    );
+    return result.map(Block.fromRow).toList();
   }
 
   /// Fetches a single block by its ID, or null if not found.
@@ -486,15 +439,7 @@ class BlockDatabase {
     final db = await database;
     final result = await db.query('block', where: 'id = ?', whereArgs: [id]);
     if (result.isEmpty) return null;
-    final row = result.first;
-    return Block(
-      id: row['id'] as String,
-      parentId: row['parent_id'] as String?,
-      type: BlockType.values.byName(row['type'] as String),
-      order: row['order'] as double,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
-      updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
-    );
+    return Block.fromRow(result.first);
   }
 
   /// The last change under each of [ids]: the latest `updated_at` of the

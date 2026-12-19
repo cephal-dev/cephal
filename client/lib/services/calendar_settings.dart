@@ -71,7 +71,7 @@ class CalendarSettings extends ChangeNotifier {
   static String? _validKey(String? key) {
     final k = key?.trim() ?? '';
     if (k.isEmpty || k.contains(RegExp(r'[\s:#"()]'))) return null;
-    if (BlockPropertyDatabase.internalKeys.contains(k.toLowerCase())) {
+    if (BlockPropertyDatabase.isInternal(k)) {
       return null;
     }
     return k;

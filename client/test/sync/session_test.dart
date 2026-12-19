@@ -9,6 +9,7 @@ import 'package:Cephal/sync/net/secure_channel.dart';
 import 'package:Cephal/sync/net/sync_session.dart';
 import 'package:Cephal/sync/net/wire.dart';
 import 'package:Cephal/sync/sync_changes.dart';
+import 'package:Cephal/sync/sync_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -308,6 +309,17 @@ void main() {
     final (again, _) = await _session(idA, idB);
     expect(again.sent, 0);
     expect(again.received, 0);
+  });
+
+  test('a newer version heard of travels through a session, even through '
+      'a device that never met it (sync design §7.7)', () async {
+    await a.recorder.enable();
+    await b.recorder.enable();
+    final newer = ModelSeen(SyncModel.current + 1, 123456);
+    await SyncModel.hear(b.db, newer);
+    expect(await SyncModel.seen(a.db), isNot(newer));
+    await _session(idA, idB);
+    expect(await SyncModel.seen(a.db), newer);
   });
 
   test('a session cut after a batch resumes and ends the same', () async {

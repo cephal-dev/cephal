@@ -214,7 +214,7 @@ class CalendarService {
     }
 
     // Notes dated by their property.
-    if (!BlockPropertyDatabase.internalKeys.contains(dateKey.toLowerCase())) {
+    if (!BlockPropertyDatabase.isInternal(dateKey)) {
       final dated = await db.rawQuery(
         '''
         SELECT p.block_id AS id, p.value AS value, bc.content AS title

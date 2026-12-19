@@ -18,6 +18,7 @@ import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/sync/fugue_text.dart';
 import 'package:Cephal/sync/stamp.dart';
 import 'package:Cephal/sync/sync_changes.dart';
+import 'package:Cephal/sync/sync_model.dart';
 import 'package:Cephal/sync/sync_recorder.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:flutter/foundation.dart';
@@ -221,6 +222,38 @@ class SyncApplier {
     return moved;
   }
 
+  /// After an update that knows block types the version before did not
+  /// (sync design §7.7): the blocks of those types, received while they
+  /// were unknown, get their search entries, tags, references and links.
+  /// Returns how many blocks were indexed.
+  Future<int> catchUpAfterUpdate() async {
+    final types = await SyncModel.typesLearnedByUpdate(db);
+    if (types.isEmpty) return 0;
+    final result = ApplyResult();
+    final ids = await _recorder.exclusive(
+      () => db.transaction((txn) async {
+        final list = types.toList();
+        final ids = [
+          for (final r in await txn.query(
+            'block',
+            columns: ['id'],
+            where: 'type IN (${List.filled(list.length, '?').join(',')})',
+            whereArgs: list,
+          ))
+            r['id'] as String,
+        ];
+        if (ids.isEmpty) return ids;
+        final merge = _Merge(txn, _recorder, result);
+        merge._reindex.addAll(ids);
+        await merge._rebuildDerived(const {});
+        result.changed.addAll(await merge._owningNotes(ids.toSet()));
+        return ids;
+      }),
+    );
+    _announce(result);
+    return ids.length;
+  }
+
   void _announce(ApplyResult result) {
     if (result.changed.isEmpty && result.deleted.isEmpty) return;
     SyncEvents.emit(
@@ -324,6 +357,10 @@ class _Merge {
   /// Blocks whose text changed: their derived rows are rebuilt.
   final _reindex = <String>{};
 
+  /// Whether a newer version of the app was heard of: the repairs that
+  /// depend on what a type means are then left to it (sync design §7.7).
+  var _newerAround = false;
+
   /// Blocks this merge put in the live tables: they have no search entry
   /// to remove (deleting from the full-text index by block id scans it).
   final _inserted = <String>{};
@@ -415,6 +452,18 @@ class _Merge {
     }
 
     await _phase('snapshots', () => _snapshotNotes(changes));
+    // The kinds of the types of a newer version, before their blocks are
+    // merged (sync design §7.7).
+    for (final b in [
+      ...changes.blocks,
+      for (final t in changes.tombstones)
+        if (t.block case final b?) b,
+    ]) {
+      if (BlockType.parse(b.type) == BlockType.unknown) {
+        await SyncModel.learnKind(txn, b.type, b.kind);
+      }
+    }
+    _newerAround = await SyncModel.newerAround(txn);
     await _phase('blocks', () => _mergeBlocks(changes.blocks));
     await _phase('blocks commit', _commit);
     await _phase('properties', () async {
@@ -450,7 +499,8 @@ class _Merge {
     await _phase('systemFolders', () => _foldSystemFolders());
     await _phase('cycles', () => _breakCycles());
     await _phase('nesting', () => _repairNesting());
-    await _phase('tables', () => _repairTables());
+    // What a type may hold is the newest version's to repair (§7.7).
+    if (!_newerAround) await _phase('tables', () => _repairTables());
     if (titles.isNotEmpty) {
       await _phase('dedupe', () => _dedupeTitles(titles));
     }
@@ -1441,6 +1491,7 @@ class _Merge {
     }
     // A recording or a link holds its derived text, but only inside a note
     // (derived text design §2, §5): on the home screen it holds nothing.
+    // What a type may hold is the newest version's to say (§7.7).
     final holders = [
       for (final t in BlockType.values)
         if (t.holdsDerivedText) t.name,
@@ -1449,16 +1500,18 @@ class _Merge {
       for (final t in [..._attachmentTypeNames, 'webbookmark'])
         if (!holders.contains(t)) t,
     ];
-    for (final r in await txn.rawQuery(
-      'SELECT DISTINCT p.id AS id FROM block p '
-      'CROSS JOIN block c ON c.parent_id = p.id '
-      'LEFT JOIN block g ON g.id = p.parent_id '
-      'WHERE p.type IN (${List.filled(mediaTypes.length, '?').join(',')}) '
-      'OR (p.type IN (${List.filled(holders.length, '?').join(',')}) '
-      "AND (p.parent_id IS NULL OR g.type = 'folder'))",
-      [...mediaTypes, ...holders],
-    )) {
-      wrongParents.add(r['id'] as String);
+    if (!_newerAround) {
+      for (final r in await txn.rawQuery(
+        'SELECT DISTINCT p.id AS id FROM block p '
+        'CROSS JOIN block c ON c.parent_id = p.id '
+        'LEFT JOIN block g ON g.id = p.parent_id '
+        'WHERE p.type IN (${List.filled(mediaTypes.length, '?').join(',')}) '
+        'OR (p.type IN (${List.filled(holders.length, '?').join(',')}) '
+        "AND (p.parent_id IS NULL OR g.type = 'folder'))",
+        [...mediaTypes, ...holders],
+      )) {
+        wrongParents.add(r['id'] as String);
+      }
     }
     for (final parent in wrongParents) {
       final kids = await txn.query(
@@ -1762,6 +1815,7 @@ class _Merge {
               );
       for (final r in linking) {
         if (r['type'] == 'note' ||
+            !_indexed(r['type'] as String?) ||
             verbatimTypes.any((t) => t.name == r['type'])) {
           continue;
         }
@@ -1801,7 +1855,9 @@ class _Merge {
         }
         continue;
       }
-      final text = (r['content'] as String?) ?? '';
+      // A block of a newer version is not indexed: its text may not mean
+      // what it seems (§7.7).
+      final text = _indexed(type) ? (r['content'] as String?) ?? '' : '';
       final searchable =
           _attachmentTypeNames.contains(type) ? media[id] ?? '' : text;
       if (!_inserted.contains(id)) {
@@ -1840,6 +1896,11 @@ class _Merge {
     _writeLinks();
     await _commit();
   }
+
+  /// Whether a block of [type] gets search entries, tags, links and
+  /// references: not one of a newer version (§7.7).
+  static bool _indexed(String? type) =>
+      BlockType.parse(type) != BlockType.unknown;
 
   /// The `links` rows of one block from its [text], in the batch, as
   /// `LinkDatabase.resyncLinks` writes them.

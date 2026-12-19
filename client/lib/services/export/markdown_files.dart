@@ -175,7 +175,7 @@ class MarkdownFiles {
     return [
       '---',
       'id: ${block.id}',
-      'type: ${block.type.name}',
+      'type: ${block.typeName}',
       'title: ${q(title)}',
       'created: ${block.createdAt.toUtc().toIso8601String()}',
       'updated: ${block.updatedAt.toUtc().toIso8601String()}',

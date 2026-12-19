@@ -129,7 +129,7 @@ class RefactoringService {
       if (rows.isEmpty) {
         throw const RefactoringException(RefactoringProblem.noBlocks);
       }
-      final type = BlockType.values.byName(rows.first['type'] as String);
+      final type = BlockType.parse(rows.first['type'] as String?);
       parentId = rows.first['parent_id'] as String?;
       order = (rows.first['order'] as num).toDouble();
       final parentType =
@@ -210,7 +210,7 @@ class RefactoringService {
       if (rows.isEmpty) {
         throw const RefactoringException(RefactoringProblem.noBlocks);
       }
-      final type = BlockType.values.byName(rows.first['type'] as String);
+      final type = BlockType.parse(rows.first['type'] as String?);
       final note = await BlockDatabase.noteIdOf(txn, blockId);
       if (!canLeaveNote(type) || note == null || note == blockId) {
         throw const RefactoringException(RefactoringProblem.notANote);
@@ -337,7 +337,7 @@ class RefactoringService {
       if (rows.isEmpty) {
         throw const RefactoringException(RefactoringProblem.noBlocks);
       }
-      final type = BlockType.values.byName(rows.first['type'] as String);
+      final type = BlockType.parse(rows.first['type'] as String?);
       parentId = rows.first['parent_id'] as String?;
       order = (rows.first['order'] as num).toDouble();
       final parentType =
@@ -944,7 +944,7 @@ class RefactoringService {
       where: 'id = ?',
       whereArgs: [blockId],
     );
-    return BlockType.values.byName(rows.first['type'] as String);
+    return BlockType.parse(rows.first['type'] as String?);
   }
 
   /// Sets a block's text and its full-text index entry.

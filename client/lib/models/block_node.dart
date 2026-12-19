@@ -6,6 +6,9 @@ class BlockNode {
   final String id;
   String? parentId;
   BlockType type;
+
+  /// The stored name of an unknown type (`Block.rawType`).
+  String? rawType;
   double order;
 
   final BlockContent blockContent;
@@ -18,6 +21,7 @@ class BlockNode {
     required this.id,
     required this.parentId,
     required this.type,
+    this.rawType,
     required this.order,
     required this.blockContent,
     required this.children,
@@ -99,6 +103,7 @@ class BlockNode {
       id: block.id,
       parentId: block.parentId,
       type: block.type,
+      rawType: block.rawType,
       order: block.order,
       blockContent: blockContent,
       children: null,
@@ -112,11 +117,15 @@ class BlockNode {
       id: id,
       parentId: parentId,
       type: type,
+      rawType: type == BlockType.unknown ? rawType : null,
       order: order,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
   }
+
+  /// The type as stored (`Block.typeName`).
+  String get typeName => typeNameOf(type, rawType);
 
   static List<BlockNode> buildRootNodes(
     List<Block> blocks,

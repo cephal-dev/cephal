@@ -521,9 +521,48 @@ class BlockNodeTile extends StatelessWidget {
         return _buildDocument(context);
       case BlockType.file:
         return _buildFile(context);
+      case BlockType.unknown:
+        return _buildNewer(context);
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  /// An item made by a newer version of the app (sync design §7.7): it can
+  /// be moved and deleted, not opened.
+  Widget _buildNewer(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    void open() {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.newerItemOpen)));
+    }
+
+    final tile =
+        isGridView
+            ? _gridCard(
+              context,
+              kind: TileKind.file,
+              icon: Icons.upgrade,
+              title: l10n.newerItem,
+              subtitle: _date(context),
+              onTap: open,
+            )
+            : _listRow(
+              context,
+              kind: TileKind.file,
+              icon: Icons.upgrade,
+              title: l10n.newerItem,
+              subtitle: l10n.newerItemOpen,
+              onTap: open,
+            );
+    return _draggable(
+      context,
+      child: tile,
+      dragging: tile,
+      title: l10n.newerItem,
+      icon: Icons.upgrade,
+    );
   }
 
   // ---------------------------------------------------------------------------

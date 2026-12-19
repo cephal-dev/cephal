@@ -55,6 +55,18 @@ class BlockPropertyDatabase {
     keyTextChecked,
   };
 
+  /// The start of every internal key added since sync design §7.7: a later
+  /// version's internal key is hidden by an older one, which does not know
+  /// it by name.
+  static const internalPrefix = '_';
+
+  /// Whether [key] is the app's own (any case): one of [internalKeys], or
+  /// one starting with [internalPrefix]. Not shown or edited in the
+  /// property panel, not a filter, a query or a calendar date.
+  static bool isInternal(String key) =>
+      key.startsWith(internalPrefix) ||
+      internalKeys.contains(key.toLowerCase());
+
   /// Sets [key] on [blockId], replacing any previous value.
   static Future<void> setValue(
     DatabaseExecutor db,
@@ -121,7 +133,7 @@ class BlockPropertyDatabase {
     );
     return {
       for (final r in rows)
-        if (!internalKeys.contains(r['key']))
+        if (!isInternal(r['key'] as String))
           r['key'] as String: r['value'] as String,
     };
   }

@@ -10,6 +10,7 @@ import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_session.dart';
 import 'package:Cephal/sync/net/wire.dart';
 import 'package:Cephal/sync/sync_applier.dart';
+import 'package:Cephal/sync/sync_model.dart';
 import 'package:Cephal/sync/sync_recorder.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
@@ -307,9 +308,15 @@ class SyncService extends ChangeNotifier {
   }
 
   Future<void> _reloadPeers() async {
-    peers = await SyncPeers(await database()).all();
+    final db = await database();
+    peers = await SyncPeers(db).all();
+    newerVersion = await SyncModel.newerAround(db);
     notifyListeners();
   }
+
+  /// Whether a device runs a newer version of the app, as heard in a
+  /// session lately (FR-12.9): the devices page says to update this one.
+  bool newerVersion = false;
 
   bool isPaired(String id) => peers.any((p) => p.id == id);
 

@@ -25,6 +25,7 @@ import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
+import 'package:Cephal/sync/sync_applier.dart';
 import 'package:Cephal/sync/background_sync.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/device_name.dart';
@@ -127,6 +128,14 @@ Future<void> main() async {
     deviceName: () => DeviceName.instance.value,
   );
   SyncService.instance = sync;
+  // Blocks received from a newer version before this update: those whose
+  // type this version knows now get their search entries (FR-12.9).
+  BlockDatabase.instance.database
+      .then((db) => SyncApplier.of(db).catchUpAfterUpdate())
+      .catchError((Object e) {
+        debugPrint('Catching up after the update failed: $e');
+        return 0;
+      });
   sync.startIfPaired().catchError((Object e) {
     debugPrint('Sync start failed: $e');
   });

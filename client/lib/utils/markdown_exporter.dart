@@ -76,8 +76,13 @@ class MarkdownExporter {
 
     for (var i = 0; i < blocks.length; i++) {
       final block = blocks[i];
-      // A table's columns, rows and cells are written by their table.
-      if (block.type == BlockType.todoList || block.type.isTablePart) continue;
+      // A table's columns, rows and cells are written by their table; a
+      // block of a newer version is not written (sync design §7.7).
+      if (block.type == BlockType.todoList ||
+          block.type.isTablePart ||
+          block.type == BlockType.unknown) {
+        continue;
+      }
       final isTable = block.type == BlockType.table;
       final raw =
           isTable

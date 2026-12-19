@@ -202,7 +202,7 @@ class _LinkPreviewCardState extends State<LinkPreviewCard> {
                       shrinkWrap: true,
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                       children: [
-                        for (final b in _blocks) _PreviewBlock(block: b),
+                        for (final b in _blocks) PreviewBlock(block: b),
                       ],
                     ),
           ),
@@ -226,9 +226,10 @@ class _LinkPreviewCardState extends State<LinkPreviewCard> {
   }
 }
 
-/// One block of the preview, drawn plainly by type.
-class _PreviewBlock extends StatelessWidget {
-  const _PreviewBlock({required this.block});
+/// One block of a note drawn plainly by type: in the link preview, and in a
+/// note opened read-only because it holds a block of a newer version.
+class PreviewBlock extends StatelessWidget {
+  const PreviewBlock({super.key, required this.block});
 
   final SectionBlock block;
 
@@ -242,6 +243,20 @@ class _PreviewBlock extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Text('$prefix$text', style: style),
     );
+    // A drawn box: not every font has ☐ and ☑.
+    Widget checkLine(IconData icon, TextStyle? style) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1, right: 8),
+            child: Icon(icon, size: 18, color: scheme.outline),
+          ),
+          Expanded(child: Text(text, style: style)),
+        ],
+      ),
+    );
     return switch (block.type) {
       BlockType.heading1 => line('', text, theme.textTheme.titleMedium),
       BlockType.heading2 => line('', text, theme.textTheme.titleSmall),
@@ -251,10 +266,9 @@ class _PreviewBlock extends StatelessWidget {
         body?.copyWith(fontWeight: FontWeight.w600),
       ),
       BlockType.listItem || BlockType.numberedItem => line('•  ', text, body),
-      BlockType.todoItem => line('☐  ', text, body),
-      BlockType.todoDone => line(
-        '☑  ',
-        text,
+      BlockType.todoItem => checkLine(Icons.check_box_outline_blank, body),
+      BlockType.todoDone => checkLine(
+        Icons.check_box,
         body?.copyWith(
           decoration: TextDecoration.lineThrough,
           color: scheme.outline,
@@ -282,6 +296,8 @@ class _PreviewBlock extends StatelessWidget {
       BlockType.file => line('📎  ', block.text.split('/').last, body),
       BlockType.audio => line('🎙  ', block.text.split('/').last, body),
       BlockType.webbookmark => line('🔗  ', block.text, body),
+      // Sync design §7.7: its text may not mean what it seems.
+      BlockType.unknown => NewerBlockCard(key: ValueKey('newer-${block.id}')),
       _ => line('', text, body),
     };
   }
@@ -476,6 +492,40 @@ class _LinkPreviewHoverState extends State<LinkPreviewHover> {
           ),
       onExit: (_) => _popup?.leave(),
       child: widget.child,
+    );
+  }
+}
+
+/// A block made by a newer version of Cephal (sync design §7.7): not shown,
+/// kept as it is.
+class NewerBlockCard extends StatelessWidget {
+  const NewerBlockCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.upgrade, size: 20, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              AppLocalizations.of(context).newerBlock,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

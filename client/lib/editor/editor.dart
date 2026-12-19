@@ -8,6 +8,7 @@ import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/note_properties_sheet.dart';
 import 'package:Cephal/components/related_notes_panel.dart';
 import 'package:Cephal/components/version_history_page.dart';
+import 'package:Cephal/editor/newer_note_view.dart';
 import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
@@ -411,6 +412,8 @@ class _EditorState extends State<Editor> implements OpenEditor {
     // Never rewrite a non-note block: its content is not a title.
     if (widget.node.type != BlockType.note) return;
     if (_deleted) return;
+    // Read-only: it holds a block of a newer version (sync design §7.7).
+    if (_newer) return;
 
     // A note nobody typed in is not worth keeping (an abandoned quick note
     // would only clutter the Inbox), nor a daily note that holds only the
@@ -850,7 +853,13 @@ class _EditorState extends State<Editor> implements OpenEditor {
     await _saveQueue.catchError((_) {});
     final fresh = await _loadNote(id);
     if (fresh == null || !mounted) return;
+    _adopt(fresh);
+  }
 
+  /// Takes [fresh], the note as the database has it, in place of what the
+  /// editor holds, and builds the editor again from it.
+  void _adopt(BlockNode fresh) {
+    if (!mounted) return;
     widget.node.children = fresh.children;
     widget.node.blockContent.content = fresh.blockContent.content;
     _baseline = _baselineOf(fresh.children ?? const []);
@@ -909,6 +918,15 @@ class _EditorState extends State<Editor> implements OpenEditor {
       }
       _deleted = true;
       _closeGone();
+      return;
+    }
+
+    // A block of a newer version came in (sync design §7.7): what was typed
+    // here is saved, then the note is read-only.
+    if (_newer || NewerNoteView.holdsNewer(fresh)) {
+      if (!_newer && _unsaved) await _persistNote();
+      if (!mounted) return;
+      _adopt(await _loadNote(widget.node.id) ?? fresh);
       return;
     }
 
@@ -1420,8 +1438,42 @@ class _EditorState extends State<Editor> implements OpenEditor {
     super.dispose();
   }
 
+  /// Whether the note holds a block made by a newer version of the app: it
+  /// is then shown read-only (FR-12.9, sync design §7.7).
+  bool get _newer => NewerNoteView.holdsNewer(widget.node);
+
+  /// The note read-only, with the bar's way back (and out of a pane).
+  Widget _newerPage() {
+    final pane = widget.pane;
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: pane == null,
+        actions: [
+          if (pane != null && pane.split)
+            IconButton(
+              key: const ValueKey('close-pane'),
+              icon: const Icon(Icons.close),
+              tooltip: AppLocalizations.of(context).closePane,
+              onPressed: () => pane.close(this),
+            ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: NewerNoteView(node: widget.node),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_newer) return _pageAround(_newerPage());
     WidgetsBinding.instance.addPostFrameCallback(_measurePanels);
     final wide =
         MediaQuery.sizeOf(context).width >= NoteOutlinePanel.sideMinWidth;
@@ -1614,6 +1666,13 @@ class _EditorState extends State<Editor> implements OpenEditor {
       ),
     );
 
+    return _pageAround(page);
+  }
+
+  /// [page] as the note in use when tapped (FR-4.12), saved on the way back
+  /// unless it is in a pane.
+  Widget _pageAround(Widget page) {
+    final pane = widget.pane;
     // A tap in the note makes it the one in use (FR-4.12).
     final used = Listener(
       onPointerDown: (_) {

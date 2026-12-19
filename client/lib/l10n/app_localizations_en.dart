@@ -2867,4 +2867,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get takeOutOfNoteDone => 'Taken out of the note, into its folder';
+
+  @override
+  String get newerNoteTitle => 'Made with a newer version of Cephal';
+
+  @override
+  String get newerNoteBody =>
+      'This note holds something this version of Cephal cannot show. Update Cephal on this device to edit it. Meanwhile you can read it, and nothing in it is lost.';
+
+  @override
+  String get newerBlock =>
+      'Made with a newer version of Cephal: update the app to see it';
+
+  @override
+  String get newerItem => 'Item from a newer version of Cephal';
+
+  @override
+  String get newerItemOpen => 'Update Cephal on this device to open it';
+
+  @override
+  String get syncNewerVersion =>
+      'Another device runs a newer version of Cephal. Sync goes on; update this device to see and edit everything.';
+
+  @override
+  String get propertyKeyReserved =>
+      'Names starting with _ are kept for the app';
 }

@@ -39,6 +39,35 @@ enum BlockType {
   // A cell, under its row: one line of text. Its id comes from its row and
   // its column (`TableTree.cellId`).
   tableCell,
+  // A type made by a newer version of Cephal, received by sync (FR-12.9,
+  // sync design §7.7). Its real name stays in the database and is written
+  // back as it was (`Block.rawType`); its note opens read-only. Never
+  // stored under this name.
+  unknown;
+
+  /// The type named [name], or [unknown] for a name this version does not
+  /// know; a missing name is a paragraph.
+  static BlockType parse(String? name) =>
+      name == null || name.isEmpty
+          ? BlockType.paragraph
+          : _byName[name] ?? BlockType.unknown;
+
+  /// [name] when it is a type this version does not know: what
+  /// `Block.rawType` keeps.
+  static String? rawOf(String? name) =>
+      parse(name) == BlockType.unknown ? name : null;
+
+  static final _byName = {
+    for (final t in BlockType.values)
+      if (t != BlockType.unknown) t.name: t,
+  };
+
+  /// The names of the types this version knows (sync design §7.7).
+  static Iterable<String> get knownNames => _byName.keys;
+
+  /// [knownNames] as an SQL list, for `type NOT IN $knownSql`: the blocks
+  /// of a newer version.
+  static final knownSql = "(${knownNames.map((n) => "'$n'").join(', ')})";
 }
 
 /// The blocks that make up a table under its `table` block (FR-3.24).
@@ -96,6 +125,10 @@ class Block {
   final String id;
   final String? parentId;
   BlockType type;
+
+  /// The name of a type this version does not know ([BlockType.unknown]),
+  /// as stored; null for a known type.
+  final String? rawType;
   double order;
   final DateTime createdAt;
   DateTime updatedAt;
@@ -106,9 +139,38 @@ class Block {
     required this.id,
     required this.parentId,
     this.type = BlockType.paragraph,
+    this.rawType,
     required this.order,
     required this.createdAt,
     required this.updatedAt,
     this.metadata,
   });
+
+  /// A row of the `block` table.
+  factory Block.fromRow(Map<String, Object?> row) {
+    final name = row['type'] as String?;
+    final type = BlockType.parse(name);
+    return Block(
+      id: row['id'] as String,
+      parentId: row['parent_id'] as String?,
+      type: type,
+      rawType: BlockType.rawOf(name),
+      order: (row['order'] as num).toDouble(),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
+    );
+  }
+
+  /// The type as stored: [rawType] for an unknown type.
+  String get typeName => typeNameOf(type, rawType);
+}
+
+/// The name [type] is stored under: [rawType] when it is
+/// [BlockType.unknown] (sync design §7.7).
+String typeNameOf(BlockType type, String? rawType) {
+  if (type != BlockType.unknown) return type.name;
+  if (rawType == null || rawType == BlockType.unknown.name) {
+    throw StateError('an unknown block type without its name');
+  }
+  return rawType;
 }

@@ -183,6 +183,24 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Text(l10n.syncIntro, style: theme.textTheme.bodyMedium),
             ),
+            if (_service.newerVersion)
+              Padding(
+                key: const ValueKey('sync-newer-version'),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.upgrade, color: theme.colorScheme.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        l10n.syncNewerVersion,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (_service.error case final error?)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

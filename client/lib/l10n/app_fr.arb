@@ -775,5 +775,12 @@
   "derivedPageText": "Texte de la page",
   "pageTextAdd": "Ajouter le texte de la page",
   "takeOutOfNote": "Sortir de la note",
-  "takeOutOfNoteDone": "Sorti de la note, dans son dossier"
+  "takeOutOfNoteDone": "Sorti de la note, dans son dossier",
+  "newerNoteTitle": "Créée avec une version plus récente de Cephal",
+  "newerNoteBody": "Cette note contient un élément que cette version de Cephal ne sait pas afficher. Mets Cephal à jour sur cet appareil pour la modifier. En attendant, tu peux la lire, et rien n'y est perdu.",
+  "newerBlock": "Créé avec une version plus récente de Cephal : mets l'app à jour pour le voir",
+  "newerItem": "Élément d'une version plus récente de Cephal",
+  "newerItemOpen": "Mets Cephal à jour sur cet appareil pour l'ouvrir",
+  "syncNewerVersion": "Un autre appareil a une version plus récente de Cephal. La synchro continue ; mets cet appareil à jour pour tout voir et tout modifier.",
+  "propertyKeyReserved": "Les noms qui commencent par _ sont réservés à l'app"
 }
