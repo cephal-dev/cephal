@@ -38,6 +38,8 @@ SyncService _service(
     deviceName: () => name,
     attachments: AttachmentStore(p.join(tmp.path, 'files-$name')),
     createKey: createKey,
+    // Ports the system picks: tests run side by side.
+    portPool: const [],
   );
   _services.add(service);
   return service;

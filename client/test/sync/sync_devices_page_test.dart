@@ -38,6 +38,9 @@ void main() {
         discovery: LocalDiscovery(network),
         recoveredTitle: () => 'Recovered',
         deviceName: () => name,
+        // Ports the system picks: nothing to guess, no connection left
+        // pending at the end (a refused one takes seconds on Windows).
+        portPool: const [],
       );
       sa = service(a, 'computer');
       sb = service(b, 'phone');

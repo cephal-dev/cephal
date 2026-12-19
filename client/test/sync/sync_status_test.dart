@@ -221,6 +221,7 @@ void main() {
         discovery: LocalDiscovery(LocalNetwork()),
         recoveredTitle: () => 'Recovered',
         deviceName: () => DeviceName.instance.value,
+        portPool: const [],
       );
     });
     await tester.pumpWidget(
