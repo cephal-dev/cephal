@@ -4754,6 +4754,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Taken out of the note, into its folder'**
   String get takeOutOfNoteDone;
+
+  /// No description provided for @newerNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Made with a newer version of Cephal'**
+  String get newerNoteTitle;
+
+  /// No description provided for @newerNoteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This note holds something this version of Cephal cannot show. Update Cephal on this device to edit it. Meanwhile you can read it, and nothing in it is lost.'**
+  String get newerNoteBody;
+
+  /// No description provided for @newerBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Made with a newer version of Cephal: update the app to see it'**
+  String get newerBlock;
+
+  /// No description provided for @newerItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item from a newer version of Cephal'**
+  String get newerItem;
+
+  /// No description provided for @newerItemOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Cephal on this device to open it'**
+  String get newerItemOpen;
+
+  /// No description provided for @syncNewerVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device runs a newer version of Cephal. Sync goes on; update this device to see and edit everything.'**
+  String get syncNewerVersion;
+
+  /// No description provided for @propertyKeyReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Names starting with _ are kept for the app'**
+  String get propertyKeyReserved;
 }
 
 class _AppLocalizationsDelegate

@@ -273,7 +273,7 @@ These are §5's rule family. They depend only on the merged state, so every devi
 3. **Reaches a folder or the root (I1).** Possible only through a bug or an old peer. The block moves to the top level of a recovered note, as in rule 2.
 4. **Parent missing** (never seen): the existing `repairOrphans`, which already handles "the blocks of a missing note". It is extended to a missing parent block: walk up the dead rows as in rule 1, else a recovered note.
 5. **Title with children** (I3). They move to top level right after the title, in their order.
-6. **Media block as parent** (I4). Its children move to its own level, right after it. A recording or a link inside a note keeps them (since protocol 6); a link of the home screen does not.
+6. **Media block as parent** (I4). Its children move to its own level, right after it. A recording or a link inside a note keeps them (since protocol 6); a link of the home screen does not. Since protocol 7 this repair, like the ones of tables, is skipped while a newer version of the app was heard of: what a type may hold is the newest version's to say (`docs/SYNC_DESIGN.md` §7.7).
 
 The existing folder cycle search (`_breakCycles`, notes and folders only) gets a sibling for content blocks, limited to the blocks moved in the batch.
 

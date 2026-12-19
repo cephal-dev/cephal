@@ -444,7 +444,7 @@ class QueryEngine {
   /// The notes whose property [key] (any case) passes [test]. The keys the
   /// app sets itself are not the user's (FR-2.9).
   Future<Set<String>> _propertyNotes(String key, ValueTest test) async {
-    if (BlockPropertyDatabase.internalKeys.contains(key.toLowerCase())) {
+    if (BlockPropertyDatabase.isInternal(key)) {
       return {};
     }
     final rows = await db.rawQuery(

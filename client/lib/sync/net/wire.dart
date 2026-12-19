@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:Cephal/sync/attachment_files.dart';
 import 'package:Cephal/sync/sync_changes.dart';
+import 'package:Cephal/sync/sync_model.dart';
+import 'package:Cephal/sync/sync_recorder.dart';
 
 /// The messages of a sync session (sync design §7.3, §7.4) in a small
 /// binary format: CRDT states are bytes, so not JSON. Integers are LEB128
@@ -167,16 +169,64 @@ enum WireKind {
 }
 
 /// `hello` (§7.4, step 1).
+///
+/// Every version must be able to read it, to see which format to speak or
+/// why it cannot (§7.7). So it keeps the layout of protocol 6 (kind,
+/// protocol, replica, vector), and the fields added since travel as entries
+/// of the vector whose key starts with `~`, which a replica id never does:
+/// protocol 6 reads them as a vector entry and refuses "protocol 7", and a
+/// later field is ignored by a version that does not know it.
 class Hello {
   const Hello({
     required this.protocol,
     required this.replica,
     required this.vector,
-  });
+    int? oldest,
+    this.level,
+    this.seen,
+  }) : oldest = oldest ?? protocol;
 
+  /// The newest message format this device speaks.
   final int protocol;
+
+  /// The oldest message format it still speaks.
+  final int oldest;
   final String replica;
   final VersionVector vector;
+
+  /// Its data level (`SyncModel.level`), null before protocol 7.
+  final int? level;
+
+  /// The highest data level it heard of, and when.
+  final ModelSeen? seen;
+
+  static const _oldestKey = '~oldest';
+  static const _levelKey = '~level';
+  static const _seenKey = '~seen';
+
+  /// The vector as sent: [vector] and the fields after it.
+  VersionVector get _sentVector => {
+    ...vector,
+    _oldestKey: '$oldest',
+    if (level != null) _levelKey: '$level',
+    if (seen != null) _seenKey: seen!.encode(),
+  };
+
+  static Hello _read(int protocol, String replica, VersionVector sent) {
+    final vector = <String, String>{};
+    final fields = <String, String>{};
+    for (final MapEntry(:key, :value) in sent.entries) {
+      (key.startsWith('~') ? fields : vector)[key] = value;
+    }
+    return Hello(
+      protocol: protocol,
+      replica: replica,
+      vector: vector,
+      oldest: int.tryParse(fields[_oldestKey] ?? ''),
+      level: int.tryParse(fields[_levelKey] ?? ''),
+      seen: ModelSeen.parse(fields[_seenKey]),
+    );
+  }
 }
 
 /// What the device tells the other while pairing, inside the encrypted
@@ -208,7 +258,7 @@ class Wire {
           ..byte(WireKind.hello.index)
           ..uint(h.protocol)
           ..string(h.replica)
-          ..vector(h.vector);
+          ..vector(h._sentVector);
     return w.takeBytes();
   }
 
@@ -278,7 +328,8 @@ class Wire {
       ..string(b.contentStamp)
       ..string(b.maxStamp)
       ..optString(b.value)
-      ..optBytes(b.text);
+      ..optBytes(b.text)
+      ..byte(b.kind.index);
   }
 
   static BlockChange _readBlock(WireReader r) => BlockChange(
@@ -293,7 +344,15 @@ class Wire {
     maxStamp: r.string(),
     value: r.optString(),
     text: r.optBytes(),
+    kind: _kind(r.byte()),
   );
+
+  static ContentKind _kind(int index) {
+    if (index >= ContentKind.values.length) {
+      throw WireException('unknown content kind $index');
+    }
+    return ContentKind.values[index];
+  }
 
   static Uint8List changes(SyncChanges c) {
     final w =
@@ -379,12 +438,12 @@ class Wire {
     if (kind >= WireKind.values.length) {
       throw WireException('unknown message $kind');
     }
+    // A later version may add to `hello` (§7.7): what follows is not read.
+    if (WireKind.values[kind] == WireKind.hello) {
+      return Hello._read(r.uint(), r.string(), r.vector());
+    }
     final Object? out = switch (WireKind.values[kind]) {
-      WireKind.hello => Hello(
-        protocol: r.uint(),
-        replica: r.string(),
-        vector: r.vector(),
-      ),
+      WireKind.hello => throw StateError('read above'),
       WireKind.changes => _readChanges(r),
       WireKind.done => null,
       WireKind.error => WireError(r.string()),

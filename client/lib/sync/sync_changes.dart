@@ -45,7 +45,8 @@ class BlockChange {
     required this.maxStamp,
     this.value,
     this.text,
-  });
+    ContentKind? kind,
+  }) : _kind = kind;
 
   final String id;
   final String? parentId;
@@ -73,6 +74,12 @@ class BlockChange {
 
   /// The text CRDT state of a text block ([ContentKind.text]).
   final Uint8List? text;
+
+  /// How the block's content syncs, as the sender knows its type: sent with
+  /// it, so that a device that does not know the type keeps it right (sync
+  /// design §7.7).
+  ContentKind get kind => _kind ?? ContentKind.of(type);
+  final ContentKind? _kind;
 
   Iterable<String> get stamps => [
     positionStamp,

@@ -48,6 +48,7 @@ class VersionBlock {
   const VersionBlock({
     required this.id,
     required this.type,
+    this.rawType,
     required this.order,
     required this.text,
     this.parent,
@@ -55,6 +56,12 @@ class VersionBlock {
 
   final String id;
   final BlockType type;
+
+  /// The stored name of a type of a newer version (`Block.rawType`).
+  final String? rawType;
+
+  /// The type as stored.
+  String get typeName => typeNameOf(type, rawType);
   final double order;
   final String text;
 
@@ -190,7 +197,7 @@ class NoteVersions {
       for (final b in blocks)
         {
           'id': b.id,
-          'type': b.type.name,
+          'type': b.typeName,
           'order': b.order,
           'text': b.text,
           if (b.parent != null) 'parent': b.parent,
@@ -324,6 +331,7 @@ class NoteVersions {
         VersionBlock(
           id: b['id'] as String,
           type: _typeOf(b['type'] as String?),
+          rawType: BlockType.rawOf(b['type'] as String?),
           order: (b['order'] as num).toDouble(),
           text: (b['text'] as String?) ?? '',
           parent: b['parent'] as String?,
@@ -364,6 +372,7 @@ class NoteVersions {
         VersionBlock(
           id: r['id'] as String,
           type: _typeOf(r['type'] as String?),
+          rawType: BlockType.rawOf(r['type'] as String?),
           order: (r['ord'] as num).toDouble(),
           text: (r['text'] as String?) ?? '',
           parent: r['parent_id'] == noteId ? null : r['parent_id'] as String?,
@@ -371,10 +380,7 @@ class NoteVersions {
     ];
   }
 
-  BlockType _typeOf(String? name) => BlockType.values.firstWhere(
-    (t) => t.name == name,
-    orElse: () => BlockType.paragraph,
-  );
+  BlockType _typeOf(String? name) => BlockType.parse(name);
 
   // ---------------------------------------------------------------------------
   // Comparing
@@ -392,7 +398,7 @@ class NoteVersions {
       for (final v in version)
         if (now[v.id] == null)
           DiffEntry(DiffKind.onlyInVersion, version: v)
-        else if (now[v.id]!.text == v.text && now[v.id]!.type == v.type)
+        else if (now[v.id]!.text == v.text && now[v.id]!.typeName == v.typeName)
           DiffEntry(DiffKind.same, version: v, current: now[v.id])
         else
           DiffEntry(DiffKind.changed, version: v, current: now[v.id]),
@@ -508,6 +514,7 @@ class NoteVersions {
           // (it comes first: the version is in document order, FR-3.28).
           parentId: ids[v.parent] ?? noteId,
           type: v.type,
+          rawType: v.rawType,
           order: v.order,
           createdAt: stamp,
           updatedAt: stamp,

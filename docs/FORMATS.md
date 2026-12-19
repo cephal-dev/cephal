@@ -185,6 +185,7 @@ block = {
   - `attachments/<id>/<name>` for an image, a PDF or a file;
   - nothing for a `todoList`: the block that holds a run of to-dos (FR-3.32), its items as `children`.
 - A note's `children` are its blocks, the first one being the title. A folder's `children` are its notes and folders.
+- A `type` this version does not know comes from a newer version of Cephal (FR-12.9): it is restored as it is, with its content, and not searched or exported as Markdown until an update knows it.
 - `properties`, `tags`, `links`, `references` and `children` are left out when empty.
   - `tags` are lowercase and have no `#`.
   - `links` are the notes reached with `[[Title]]`.
@@ -202,7 +203,7 @@ block = {
 | `collapsed` | `1` on a folded block |
 | `todo_view` | on a `todoList`: `hide` (ticked to-dos hidden), `bottom` (moved to the bottom), or both, comma separated |
 
-  Every other key is a property of the user's own.
+  A key starting with `_` is Cephal's too (the keys added since FR-12.9 start with it). Every other key is a property of the user's own.
 
 ## 5. The SQLite database
 

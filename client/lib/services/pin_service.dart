@@ -51,7 +51,7 @@ class PinService {
       for (final r in rows)
         PinnedItem(
           id: r['id'] as String,
-          type: BlockType.values.byName(r['type'] as String),
+          type: BlockType.parse(r['type'] as String?),
           title: (r['title'] as String?) ?? '',
           parentId: r['parent_id'] as String?,
           order: double.tryParse(r['pin'] as String) ?? 0,

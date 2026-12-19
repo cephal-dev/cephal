@@ -64,7 +64,7 @@ Nothing new travels between devices:
 What changes is a repair. After each batch, `SyncApplier._repairNesting` moves the children of a media block out of it (I4).
 
 - **I4 becomes:** an image, a PDF, a file or a table part is never a parent. **A recording or a link may be, inside a note.** A link of the home screen still holds no blocks (I1).
-- **Why the protocol changes:** a 0.6.3 device would keep "repairing" a transcript out of its recording, and send the repair back, so that no structure would last. The sync protocol goes from 5 to 6. Devices of different protocols refuse each other with the usual "different versions" message. Nothing is lost: they sync again once both are updated.
+- **Why the protocol changes:** a 0.6.3 device would keep "repairing" a transcript out of its recording, and send the repair back, so that no structure would last. The sync protocol goes from 5 to 6. Devices of different protocols refuse each other with the usual "different versions" message. Nothing is lost: they sync again once both are updated. Since protocol 7 such a change no longer stops sync between versions (`docs/SYNC_DESIGN.md` §7.7).
 
 ## 6. Existing data
 

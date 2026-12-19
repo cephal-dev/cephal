@@ -379,7 +379,7 @@ class QueryBoard {
 
   /// The value of [key] (any case) for every note that has it.
   Future<Map<String, String>> _propertyValues(String key) async {
-    if (BlockPropertyDatabase.internalKeys.contains(key.toLowerCase())) {
+    if (BlockPropertyDatabase.isInternal(key)) {
       return {};
     }
     final rows = await db.rawQuery(
@@ -686,7 +686,7 @@ class QueryBoard {
     await db.insert('block', {
       'id': block.id,
       'parent_id': noteId,
-      'type': block.type.name,
+      'type': block.typeName,
       'order': block.order,
       'created_at': now,
       'updated_at': now,

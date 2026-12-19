@@ -127,7 +127,7 @@ class MediaIndexer {
     var indexed = 0;
     var ocrBroken = false;
     for (final r in rows) {
-      final type = BlockType.values.byName(r['type'] as String);
+      final type = BlockType.parse(r['type'] as String?);
       final reference = (r['content'] as String?) ?? '';
       if (reference.isEmpty || !AttachmentStore.instance.has(reference)) {
         continue;

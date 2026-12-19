@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:Cephal/sync/fugue_text.dart';
 import 'package:Cephal/sync/stamp.dart';
+import 'package:Cephal/sync/sync_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -23,7 +24,8 @@ const valueTypes = {
   'tableRow',
 };
 
-/// How a block's content syncs (sync design §2).
+/// How a block's content syncs (sync design §2). Its index travels with
+/// each block (§7.7): never reorder it.
 enum ContentKind {
   /// A note: its title is copied from its first child, not synced (§5.8).
   none,
@@ -40,7 +42,19 @@ enum ContentKind {
           ? none
           : valueTypes.contains(type)
           ? value
-          : text;
+          : _learned[type] ?? text;
+
+  /// The kinds of the types of a newer version, as their senders told them
+  /// (sync design §7.7); kept by `SyncModel.learnKind`.
+  static final _learned = <String, ContentKind>{};
+
+  /// The kind learned for [type], if any.
+  static ContentKind? learned(String type) => _learned[type];
+
+  static void learn(String type, ContentKind kind) => _learned[type] = kind;
+
+  @visibleForTesting
+  static void forgetLearned() => _learned.clear();
 }
 
 /// Records local changes for sync (sync design §6, §8.2).
@@ -70,6 +84,9 @@ class SyncRecorder {
   /// they were synced (#191) are recorded.
   static const _extractedTextKey = 'extracted_text_recorded';
   bool _extractedTextRecorded = false;
+
+  /// Whether the learned kinds were read (`SyncModel.loadKinds`).
+  bool _kindsLoaded = false;
 
   /// Rows handled per transaction.
   static const batchSize = 500;
@@ -302,6 +319,12 @@ class SyncRecorder {
   /// Once: the texts of files a device extracted while they were not synced
   /// (before #191) become changes to send, as if just written.
   Future<void> _recordExtractedText(Transaction txn) async {
+    // The kinds of the types of a newer version, before anything is
+    // recorded (sync design §7.7).
+    if (!_kindsLoaded) {
+      await SyncModel.loadKinds(txn);
+      _kindsLoaded = true;
+    }
     if (_extractedTextRecorded) return;
     final done = await txn.query(
       'sync_meta',

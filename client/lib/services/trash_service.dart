@@ -230,7 +230,7 @@ class TrashService {
       'parent_id': parentId,
       'parent_type': await _typeName(txn, parentId),
       'block_order': (root['order'] as num).toDouble(),
-      'type': type.name,
+      'type': root['type'],
       'title': title,
       'place': place,
       'block_count': rows.length,
@@ -412,6 +412,7 @@ class TrashService {
           id: id,
           parentId: isRoot ? parentId : b['parentId'] as String?,
           type: _typeOf(b['type'] as String?),
+          rawType: BlockType.rawOf(b['type'] as String?),
           order: isRoot ? order : (b['order'] as num).toDouble(),
           createdAt: DateTime.fromMillisecondsSinceEpoch(b['createdAt'] as int),
           updatedAt: DateTime.fromMillisecondsSinceEpoch(b['updatedAt'] as int),
@@ -439,7 +440,8 @@ class TrashService {
       // in the restored blocks, and the ones elsewhere that name a restored
       // note.
       for (final b in blocks) {
-        if (verbatimTypes.any((t) => t.name == b['type'])) continue;
+        final type = BlockType.parse(b['type'] as String?);
+        if (type.isVerbatim || type == BlockType.unknown) continue;
         final text = (b['content'] as String?) ?? '';
         if (text.contains('[[')) {
           await LinkDatabase.resyncLinks(txn, b['id'] as String, text);
@@ -569,10 +571,7 @@ class TrashService {
     }
   }
 
-  BlockType _typeOf(String? name) => BlockType.values.firstWhere(
-    (t) => t.name == name,
-    orElse: () => BlockType.paragraph,
-  );
+  BlockType _typeOf(String? name) => BlockType.parse(name);
 
   String _titleOf(BlockType type, String content) {
     final text = content.trim();
