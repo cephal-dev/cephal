@@ -23,15 +23,61 @@ late Replica b;
 late SyncService sa;
 late SyncService sb;
 
-SyncService _service(Replica r, LocalNetwork network, String name) =>
-    SyncService(
-      database: () async => r.db,
-      keys: MemoryKeyStore(),
-      discovery: LocalDiscovery(network),
-      recoveredTitle: () => 'Recovered',
-      deviceName: () => name,
-      interval: const Duration(milliseconds: 200),
-    );
+SyncService _service(
+  Replica r,
+  LocalNetwork network,
+  String name, {
+  KeyStore? keys,
+  Discovery? discovery,
+  Future<String> Function()? networkState,
+}) => SyncService(
+  database: () async => r.db,
+  keys: keys ?? MemoryKeyStore(),
+  discovery: discovery ?? LocalDiscovery(network),
+  recoveredTitle: () => 'Recovered',
+  deviceName: () => name,
+  interval: const Duration(milliseconds: 200),
+  firstRetry: const Duration(milliseconds: 200),
+  // Ports the system picks: tests run side by side.
+  portPool: const [],
+  answerWait: const Duration(milliseconds: 300),
+  networkCheck: const Duration(milliseconds: 100),
+  networkState: networkState ?? () async => 'test',
+);
+
+/// Finds the other devices, but gives them a port that does not answer.
+class _DeadPortDiscovery implements Discovery {
+  _DeadPortDiscovery(this.inner, this.port);
+
+  final Discovery inner;
+  final int port;
+
+  @override
+  Stream<FoundDevice> get found => inner.found.map(
+    (d) => FoundDevice(
+      id: d.id,
+      platform: d.platform,
+      addresses: d.addresses,
+      port: port,
+    ),
+  );
+
+  @override
+  Stream<String> get lost => inner.lost;
+
+  @override
+  Future<void> start({
+    required String id,
+    required String platform,
+    required int port,
+  }) => inner.start(id: id, platform: platform, port: port);
+
+  @override
+  Future<void> stop() => inner.stop();
+
+  @override
+  Future<void> searchAgain() => inner.searchAgain();
+}
 
 Future<void> _until(
   FutureOr<bool> Function() done, {
@@ -188,6 +234,10 @@ void main() {
       addresses: [InternetAddress.loopbackIPv4.address],
       port: port,
     );
+    // Where it was reached before is forgotten: only the stale
+    // announcement is left.
+    await a.db.delete('sync_meta', where: "key = 'peer_addr:$id'");
+    await sa.renamePeer(id, 'phone');
     await sa.syncWith(id);
     final error = (await SyncPeers(a.db).all()).single.lastError!;
     expect(SyncErrorKind.of(error), SyncErrorKind.unreachable);
@@ -197,6 +247,130 @@ void main() {
     // The search starts again and finds it where it is now (#236).
     await _until(() => sa.found[id]?.port == live);
     await a.note('n', 'Written after the stale address', ['one']);
+    await _until(() async => await b.exists('n'));
+  });
+
+  test('a stale announcement is passed over: the device is reached where '
+      'it was last reached (#236)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    final id = sb.identity!.id;
+    final dead = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = dead.port;
+    await dead.close();
+    sa.found[id] = FoundDevice(
+      id: id,
+      platform: 'ios',
+      addresses: [InternetAddress.loopbackIPv4.address],
+      port: port,
+    );
+    await a.note('n', 'Written with a stale announcement', ['one']);
+    await sa.syncWith(id);
+    expect(await b.exists('n'), isTrue);
+    expect((await SyncPeers(a.db).all()).single.lastError, isNull);
+  });
+
+  test('a paired device whose announcement never comes is reached where '
+      'it was last reached (#236)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    // Neither sees the other's announcement any more.
+    sa.found.clear();
+    sb.found.clear();
+    await a.note('n', 'Written while not found', ['one']);
+    await b.note('m', 'Written on the other', ['two']);
+    await _until(() async => await b.exists('n') && await a.exists('m'));
+    // Reached that way, it is shown on the network.
+    await _until(
+      () =>
+          sa.found.containsKey(sb.identity!.id) ||
+          sb.found.containsKey(sa.identity!.id),
+    );
+  });
+
+  test('when the first device cannot reach the other, the other starts the '
+      'session (#236)', () async {
+    final keysA = MemoryKeyStore();
+    final keysB = MemoryKeyStore();
+    var network = LocalNetwork();
+    await sa.stop();
+    await sb.stop();
+    sa = _service(a, network, 'computer', keys: keysA);
+    sb = _service(b, network, 'phone', keys: keysB);
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    await sa.stop();
+    await sb.stop();
+    // The one with the smaller id, which starts first, can only see the
+    // other at a port that does not answer (a firewall on the other side),
+    // and remembers nothing else.
+    final dead = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = dead.port;
+    await dead.close();
+    final aFirst = sa.identity!.id.compareTo(sb.identity!.id) < 0;
+    final firstRep = aFirst ? a : b;
+    final secondRep = aFirst ? b : a;
+    await firstRep.db.delete('sync_meta', where: "key LIKE 'peer%'");
+    network = LocalNetwork();
+    Discovery discoveryOf(bool first) =>
+        first
+            ? _DeadPortDiscovery(LocalDiscovery(network), port)
+            : LocalDiscovery(network);
+    sa = _service(
+      a,
+      network,
+      'computer',
+      keys: keysA,
+      discovery: discoveryOf(aFirst),
+    );
+    sb = _service(
+      b,
+      network,
+      'phone',
+      keys: keysB,
+      discovery: discoveryOf(!aFirst),
+    );
+    await firstRep.note('n', 'Written on the first', ['one']);
+    await sa.startIfPaired();
+    await sb.startIfPaired();
+    await _until(() async => await secondRep.exists('n'));
+  });
+
+  test(
+    'both starting at once and refusing each other, they sync anyway',
+    () async {
+      await _pairBoth();
+      await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+      await a.note('n', 'Written on one', ['one']);
+      await b.note('m', 'Written on the other', ['two']);
+      await Future.wait([
+        sa.syncWith(sb.identity!.id),
+        sb.syncWith(sa.identity!.id),
+      ]);
+      await _until(() async => await b.exists('n') && await a.exists('m'));
+    },
+  );
+
+  test('on another network, the devices are looked for again (#236)', () async {
+    var networkA = 'wifi-1';
+    final network = LocalNetwork();
+    await sa.stop();
+    await sb.stop();
+    sa = _service(a, network, 'computer', networkState: () async => networkA);
+    sb = _service(b, network, 'phone');
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    // Neither sees the other any more, nor remembers where it was.
+    await a.db.delete('sync_meta', where: "key LIKE 'peer%'");
+    await b.db.delete('sync_meta', where: "key LIKE 'peer%'");
+    await sa.renamePeer(sb.identity!.id, 'phone');
+    await sb.renamePeer(sa.identity!.id, 'computer');
+    sa.found.clear();
+    sb.found.clear();
+    await a.note('n', 'Written before the new network', ['one']);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(await b.exists('n'), isFalse);
+    networkA = 'wifi-2';
     await _until(() async => await b.exists('n'));
   });
 
@@ -214,6 +388,53 @@ void main() {
     );
     await a.note('n', 'Written after the refresh', ['one']);
     await _until(() async => await b.exists('n'));
+  });
+
+  test('a phone back from the background listens on a new port, and the '
+      'other device syncs with it there (#236)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    final before = sb.port;
+    await sb.refreshDiscovery(rebind: true);
+    expect(sb.port, isNot(before));
+    await _until(() => sa.found[sb.identity!.id]?.port == sb.port);
+    await a.note('n', 'Written after the phone came back', ['one']);
+    await b.note('m', 'Written on the phone', ['two']);
+    await _until(() async => await b.exists('n') && await a.exists('m'));
+  });
+
+  test('the socket closed under sync is opened again and announced '
+      '(iOS, #236)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    final before = sb.port;
+    await sb.loseServerForTesting();
+    await _until(() => sb.port != null && sb.port != before);
+    expect(sb.running, isTrue);
+    await _until(() => sa.found[sb.identity!.id]?.port == sb.port);
+    await a.note('n', 'Written after the socket was lost', ['one']);
+    await _until(() async => await b.exists('n'));
+  });
+
+  test('"Sync now" looks again for a paired device not on the network '
+      '(#236)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    final id = sb.identity!.id;
+    // Taken off the network, and no announcement comes by itself.
+    sa.found.remove(id);
+    await a.note('n', 'Written while the other was not found', ['one']);
+    await sa.syncNow(lookAgain: true);
+    expect(sa.found.containsKey(id), isTrue);
+    await _until(() async => await b.exists('n'));
+  });
+
+  test('stopping does not open the socket again', () async {
+    await _pairBoth();
+    await sb.stop();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(sb.running, isFalse);
+    expect(sb.port, isNull);
   });
 
   test('after a restart, the paired devices sync again', () async {

@@ -32,6 +32,10 @@ abstract class Discovery {
   });
 
   Future<void> stop();
+
+  /// Looks for the other devices again, the announcement left as it is:
+  /// those found come again with where they are now.
+  Future<void> searchAgain();
 }
 
 /// The DNS-SD service type.
@@ -79,7 +83,10 @@ class BonsoirNetworkDiscovery implements Discovery {
     await broadcast.initialize();
     await broadcast.start();
     _broadcast = broadcast;
+    await _browse();
+  }
 
+  Future<void> _browse() async {
     final discovery = BonsoirDiscovery(type: cephalServiceType);
     await discovery.initialize();
     _events = discovery.eventStream?.listen((event) {
@@ -121,17 +128,32 @@ class BonsoirNetworkDiscovery implements Discovery {
 
   @override
   Future<void> stop() async {
-    await _events?.cancel();
-    _events = null;
+    await _stopBrowsing();
     try {
-      await _discovery?.stop();
       await _broadcast?.stop();
     } catch (e) {
       debugPrint('mDNS stop failed: $e');
     }
-    _discovery = null;
     _broadcast = null;
-    // What the next start resolves is all there is: an address of before
+  }
+
+  @override
+  Future<void> searchAgain() async {
+    if (_broadcast == null) return;
+    await _stopBrowsing();
+    await _browse();
+  }
+
+  Future<void> _stopBrowsing() async {
+    await _events?.cancel();
+    _events = null;
+    try {
+      await _discovery?.stop();
+    } catch (e) {
+      debugPrint('mDNS stop failed: $e');
+    }
+    _discovery = null;
+    // What the next search resolves is all there is: an address of before
     // may be gone (a temporary IPv6 address, #236).
     _addresses.clear();
     _ports.clear();
@@ -173,6 +195,15 @@ class LocalDiscovery implements Discovery {
       }
     }
     network._devices[id] = (this, me);
+  }
+
+  @override
+  Future<void> searchAgain() async {
+    final me = _me;
+    if (me == null) return;
+    for (final other in network._devices.values) {
+      if (other.$1._me != me) _found.add(other.$2);
+    }
   }
 
   @override

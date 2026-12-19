@@ -140,9 +140,18 @@ Future<void> main() async {
     debugPrint('Sync start failed: $e');
   });
   // A phone stops the search and the announcement while the app is in the
-  // background: they start again when it comes back (#236).
+  // background, and iOS takes back the socket the other devices connect to:
+  // all three start again when it comes back (#236).
   if (Platform.isAndroid || Platform.isIOS) {
-    AppLifecycleListener(onResume: () => unawaited(sync.refreshDiscovery()));
+    var away = false;
+    AppLifecycleListener(
+      onPause: () => away = true,
+      onResume: () {
+        if (!away) return;
+        away = false;
+        unawaited(sync.refreshDiscovery(rebind: true));
+      },
+    );
   }
   // The global capture shortcut and the tray (FR-9.9), on desktop.
   final capture = GlobalCapture(

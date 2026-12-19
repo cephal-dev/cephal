@@ -70,14 +70,25 @@ static void present_activated(GSimpleAction* action, GVariant* parameter,
                  g_variant_get_string(parameter, nullptr));
 }
 
+// Asks [widget] and every widget inside it to be laid out again.
+static void queue_resize_all(GtkWidget* widget, gpointer data) {
+  gtk_widget_queue_resize(widget);
+  if (GTK_IS_CONTAINER(widget)) {
+    gtk_container_forall(GTK_CONTAINER(widget), queue_resize_all, nullptr);
+  }
+}
+
 // Once the window is on screen again after being hidden (the tray), the
 // Flutter view must be laid out again. On Wayland GTK destroys the window's
 // surface when it is hidden and makes a new one when it is shown, after its
-// children were mapped: the view looks for the new surface only when it is
-// mapped or resized, finds none at map time, and stays black. A new layout
-// makes it find the surface and draw a frame.
+// children were mapped: Flutter's renderer, a widget inside the view, looks
+// for the new surface only when it is mapped or allocated, finds none at map
+// time, and stays black (#222). GTK allocates again only the widgets whose
+// layout was asked for (the same size is not a change), so it is asked of
+// every widget of the view, the renderer included: it then finds the surface
+// and draws a frame.
 static void window_mapped(GtkWidget* window, gpointer view) {
-  gtk_widget_queue_resize(GTK_WIDGET(view));
+  queue_resize_all(GTK_WIDGET(view), nullptr);
 }
 
 // "listen" from Dart: captures are sent from now on; answers whether one is
