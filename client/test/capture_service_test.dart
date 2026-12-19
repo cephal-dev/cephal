@@ -351,17 +351,24 @@ void main() {
         final blocks = await _children(note['id'] as String);
         expect(
           [for (final b in blocks) b['type']],
-          ['heading1', 'webbookmark', 'paragraph', 'paragraph'],
+          ['heading1', 'webbookmark'],
         );
         expect(await _content(blocks[0]['id'] as String), 'Tardigrades');
+        final link = blocks[1]['id'] as String;
+        expect(await _content(link), 'https://example.com/t');
+        // The page's text is under the link, folded (derived text §1).
+        final page = await _children(link);
+        expect([for (final b in page) b['type']], ['paragraph', 'paragraph']);
         expect(
-          await _content(blocks[1]['id'] as String),
-          'https://example.com/t',
-        );
-        expect(
-          await _content(blocks[2]['id'] as String),
+          await _content(page[0]['id'] as String),
           startsWith('Les tardigrades résistent'),
         );
+        final folded = await db.query(
+          'block_property',
+          where: 'block_id = ? AND key = ?',
+          whereArgs: [link, BlockPropertyDatabase.keyCollapsed],
+        );
+        expect(folded, hasLength(1));
         final source = await db.query(
           'block_property',
           where: 'block_id = ? AND key = ?',

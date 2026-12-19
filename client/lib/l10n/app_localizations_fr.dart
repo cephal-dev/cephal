@@ -2838,23 +2838,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get whatsNewInstalled => 'installée';
 
   @override
-  String get webCaptureAction => 'Garder le texte de la page';
-
-  @override
   String get webCaptureReading => 'Lecture de la page…';
-
-  @override
-  String webCaptureSaved(String title) {
-    return 'Page enregistrée : $title';
-  }
-
-  @override
-  String webCaptureSummaryOnly(String title) {
-    return '$title enregistrée, mais seul son résumé a pu être lu';
-  }
-
-  @override
-  String get webCaptureOpen => 'Ouvrir';
 
   @override
   String webCaptureFailed(String reason) {
@@ -2886,4 +2870,19 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get webCaptureSettingHint =>
       'Un lien partagé depuis une autre app devient une note avec le texte de la page, lisible hors ligne. Désactivé, il reste un lien.';
+
+  @override
+  String get derivedTranscript => 'Transcription';
+
+  @override
+  String get derivedPageText => 'Texte de la page';
+
+  @override
+  String get pageTextAdd => 'Ajouter le texte de la page';
+
+  @override
+  String get takeOutOfNote => 'Sortir de la note';
+
+  @override
+  String get takeOutOfNoteDone => 'Sorti de la note, dans son dossier';
 }

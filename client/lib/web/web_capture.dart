@@ -1,7 +1,9 @@
+import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/markdown_importer.dart';
 import 'package:Cephal/web/page_fetcher.dart';
+import 'package:Cephal/web/page_text.dart';
 import 'package:Cephal/web/readable_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,9 +21,9 @@ class CapturedPage {
 }
 
 /// Web page capture (FR-9.8): a link becomes a note holding the page's
-/// readable text, searchable and readable offline. The note starts with the
-/// link itself (a bookmark with its preview) and keeps it in a `source`
-/// property.
+/// readable text, searchable and readable offline. The note holds the link
+/// itself (a bookmark with its preview) with the page's text folded under
+/// it (derived text design §1), and keeps the link in a `source` property.
 class WebCapture {
   WebCapture({PageFetcher? fetcher, this.indexMedia = true})
     : fetcher = fetcher ?? PageFetcher();
@@ -47,12 +49,7 @@ class WebCapture {
   /// Fetches [url] and writes its page as a note in [parentId] (null = the
   /// root). Throws a [FetchException] when the page cannot be read.
   Future<CapturedPage> capture(String url, {String? parentId}) async {
-    final uri = Uri.parse(url.trim());
-    final fetched = await fetcher.fetch(uri);
-    final page = ReadablePage.parse(
-      ReadablePage.decode(fetched.bytes, contentType: fetched.contentType),
-      fetched.url,
-    );
+    final page = await PageText(fetcher: fetcher).read(url);
     return save(page, source: url.trim(), parentId: parentId);
   }
 
@@ -67,7 +64,21 @@ class WebCapture {
       indexMedia: indexMedia,
     ).importText(markdownOf(page, source: source), parentId: parentId);
     final db = await BlockDatabase.instance.database;
-    await BlockPropertyDatabase.setValue(db, noteId, sourceKey, source);
+    final link =
+        (await db.query(
+              'block',
+              columns: ['id'],
+              where: 'parent_id = ? AND type = ?',
+              whereArgs: [noteId, BlockType.webbookmark.name],
+            )).firstOrNull?['id']
+            as String?;
+    final text = PageText.markdownOf(page);
+    await db.transaction((txn) async {
+      await BlockPropertyDatabase.setValue(txn, noteId, sourceKey, source);
+      if (link != null && text.trim().isNotEmpty) {
+        await PageText.writeUnder(txn, link, text, folded: true);
+      }
+    });
     final title =
         (await db.rawQuery(
               'SELECT content FROM block_content WHERE block_id = ?',
@@ -78,29 +89,7 @@ class WebCapture {
     return CapturedPage(noteId, title, hasArticle: page.hasArticle);
   }
 
-  /// The note's Markdown: the title, the link, a line naming the site and the
-  /// author, then the article, or the description when no article was found.
-  static String markdownOf(ReadablePage page, {required String source}) {
-    final byline = [
-      if (page.siteName != null) page.siteName!,
-      if (page.author != null && page.author != page.siteName) page.author!,
-      if (_day(page.published) case final day?) day,
-    ].join(' · ');
-    return [
-      '# ${page.title}',
-      '<$source>',
-      if (byline.isNotEmpty) '*${byline.replaceAll('*', '')}*',
-      if (page.hasArticle)
-        page.markdown
-      else if (page.description != null)
-        page.description!,
-    ].join('\n');
-  }
-
-  /// The day of an ISO 8601 date (2026-12-18), or null.
-  static String? _day(String? published) {
-    if (published == null) return null;
-    final m = RegExp(r'^\d{4}-\d{2}-\d{2}').firstMatch(published.trim());
-    return m?.group(0);
-  }
+  /// The note's Markdown before the page's text: the title and the link.
+  static String markdownOf(ReadablePage page, {required String source}) =>
+      '# ${page.title}\n<$source>';
 }

@@ -5,20 +5,18 @@ import 'package:Cephal/l10n/app_localizations.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-/// A web bookmark inside a note (FR-3.12): its preview, a button that keeps
-/// the page's text as a note (FR-9.8) and one that removes it.
+/// A web bookmark inside a note (FR-3.12): its preview and a button that
+/// removes it. The row under it, that adds or shows the page's text
+/// (FR-9.8), is drawn by `block.dart`.
 Widget buildBookmark(EditorBlock editorBlock, BuildContext context) {
   final url = editorBlock.node.blockContent.content;
   if (url == null || url.isEmpty) return buildTextField(editorBlock, context);
-  final capture = editorBlock.onCapturePage;
 
   return Padding(
     padding: const EdgeInsets.only(left: 48, top: 4, bottom: 4),
     child: BookmarkCard(
       url: url,
       actions: [
-        if (capture != null)
-          WebCaptureActions.button(context, () => capture(editorBlock)),
         IconButton(
           icon: const Icon(Icons.delete_outline, size: 19),
           tooltip: AppLocalizations.of(context).delete,

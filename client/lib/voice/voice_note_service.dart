@@ -13,8 +13,10 @@ import 'package:Cephal/utils/block_parser.dart';
 class VoiceNoteService {
   /// Makes a note in [parentId] (the Inbox by default) titled [title] (made
   /// unique), holding an audio block for the WAV at [wavPath], copied into
-  /// the attachments, then [paragraphs] as text blocks: one empty paragraph
-  /// when there is no transcript, to write in. Returns the note id.
+  /// the attachments, then [paragraphs], the transcript, as text blocks
+  /// nested under the audio block (derived text design §1); without a
+  /// transcript, one empty paragraph after it, to write in. Returns the
+  /// note id.
   static Future<String> create({
     required String wavPath,
     required String title,
@@ -31,7 +33,11 @@ class VoiceNoteService {
       parent: parent,
       order: await capture.nextOrder(parent),
     );
-    final texts = paragraphs.isEmpty ? const [''] : paragraphs;
+    final audio = BlockFactory.create(
+      type: BlockType.audio,
+      parent: note.id,
+      order: 1,
+    );
     final children = <(Block, String)>[
       (
         BlockFactory.create(
@@ -41,18 +47,24 @@ class VoiceNoteService {
         ),
         unique,
       ),
-      (
-        BlockFactory.create(type: BlockType.audio, parent: note.id, order: 1),
-        reference,
-      ),
-      for (var i = 0; i < texts.length; i++)
+      (audio, reference),
+      if (paragraphs.isEmpty)
         (
           BlockFactory.create(
             type: BlockType.paragraph,
             parent: note.id,
-            order: i + 2.0,
+            order: 2,
           ),
-          texts[i],
+          '',
+        ),
+      for (var i = 0; i < paragraphs.length; i++)
+        (
+          BlockFactory.create(
+            type: BlockType.paragraph,
+            parent: audio.id,
+            order: i.toDouble(),
+          ),
+          paragraphs[i],
         ),
     ];
 

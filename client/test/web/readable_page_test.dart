@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:Cephal/web/readable_page.dart';
+import 'package:Cephal/web/page_text.dart';
 import 'package:Cephal/web/web_capture.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -83,14 +84,18 @@ void main() {
     }
   });
 
-  test('the note starts with the title, the link and the byline', () {
+  test('the note starts with the title and the link; the page\'s text, '
+      'under the link, with the byline', () {
     final page = ReadablePage.parse(_page, url);
     final md = WebCapture.markdownOf(page, source: url.toString());
-    expect(md.split('\n').take(3), [
+    expect(md.split('\n'), [
       '# Les tardigrades survivent au vide',
       '<https://journal.example/sciences/tardigrades>',
-      '*Le Journal · Marie Curie · 2026-12-01*',
     ]);
+    expect(
+      PageText.markdownOf(page).split('\n').first,
+      '*Le Journal · Marie Curie · 2026-12-01*',
+    );
   });
 
   test('a page without an article keeps its description', () {
@@ -103,7 +108,7 @@ void main() {
     expect(page.hasArticle, isFalse);
     expect(page.title, 'Accueil');
     expect(
-      WebCapture.markdownOf(page, source: 'https://x.example').split('\n').last,
+      PageText.markdownOf(page).split('\n').last,
       'Un site.',
     );
   });

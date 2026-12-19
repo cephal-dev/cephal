@@ -241,6 +241,8 @@ Done in step 5: a frame is a 2-byte length and a Noise message of at most 64 KB;
 
 Done in step 5 (`sync_session.dart`, `sync_service.dart`): both sides send at once. Only the last batch carries the sender's vector, so the receiver advances its own once it has everything; an interrupted session leaves the batches applied whole, and the next one sends again what is still not covered (merging is idempotent, so the result is the same; it is not resumed where it stopped). After a session, orphans are repaired (§5.3). When a paired device appears, the one with the smaller device id starts a session, so that they do not both start; a connection while a session with that device runs gets `busy`. The batches are applied on the main isolate for now; on desktop sqflite already runs the database in its own isolate.
 
+The protocol version goes up when a merge or repair rule changes, since two devices that repair the same data differently would undo each other's repairs: 3 with nested blocks, 4 with the lists of to-dos (FR-3.32), 5 with tables (FR-3.24), 6 when a recording or a link in a note started to hold the text that comes from it (`docs/DERIVED_TEXT_DESIGN.md`, 2026-12-19). Devices of different versions refuse each other with a message that says to update.
+
 When a peer is behind the garbage collection of §4.3 (unseen for over 90 days, or a new device), the session sends a **snapshot** of the whole workspace instead, and the receiver merges it like ordinary batches.
 
 **When sessions run:** at start-up, when a paired device appears on the network, then every 30 seconds after a local change (debounced) while a peer is reachable. They also run from a "Sync now" button.

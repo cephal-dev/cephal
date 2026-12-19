@@ -229,7 +229,8 @@ class MarkdownImporter {
     ];
     final media = <(String, BlockType, String)>[];
     // The id of each block of the body, for the ones nested under it
-    // (FR-3.28); a file holds none, so its children go to its parent.
+    // (FR-3.28); a file holds none, so its children go to its parent, but a
+    // recording keeps its transcript (derived text design §7).
     final made = <String>[];
     for (var j = 0; j < draft.body.length; j++) {
       final item = draft.body[j];
@@ -246,7 +247,9 @@ class MarkdownImporter {
         }
       }
       var parent = draft.parents[j];
-      while (parent != null && draft.body[parent].type.isAttachment) {
+      while (parent != null &&
+          draft.body[parent].type.isAttachment &&
+          !draft.body[parent].type.holdsDerivedText) {
         parent = draft.parents[parent];
       }
       if (type == BlockType.table) {

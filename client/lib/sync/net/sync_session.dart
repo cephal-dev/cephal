@@ -67,7 +67,7 @@ class SyncSession {
   // cannot read.
   // 5: tables (`table` blocks, FR-3.24), another type an older device
   // cannot read.
-  static const protocol = 5;
+  static const protocol = 6;
 
   /// Called after each batch received is applied: tests cut a session
   /// there.

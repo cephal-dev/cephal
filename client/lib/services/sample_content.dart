@@ -309,7 +309,7 @@ class SampleContent {
               'any other app; change it in Settings › Global capture. A note '
               'you leave empty is not kept. Voice note, in the + button, '
               'records you and writes out what you said, on the device: the '
-              'note keeps the recording and its text.',
+              'note keeps the recording, with its text under it.',
           'Note rapide (aussi Ctrl/Cmd+N sur ordinateur, ou le raccourci de '
               'l\'icône sur téléphone) ouvre une note vide dans l\'Inbox. Les '
               'textes, liens, images et PDF partagés depuis d\'autres '
@@ -320,7 +320,8 @@ class SampleContent {
               'n\'importe quelle autre app ; à changer dans Réglages › Capture '
               'globale. Une note laissée vide n\'est pas conservée. Note '
               'vocale, dans le bouton +, t\'enregistre et écrit ce que tu as '
-              'dit, sur l\'appareil : la note garde l\'audio et son texte.',
+              'dit, sur l\'appareil : la note garde l\'audio, avec son texte '
+              'en dessous.',
         ),
       ),
       (
@@ -334,14 +335,20 @@ class SampleContent {
         BlockType.paragraph,
         t(
           'Paste a web address alone in a block and it becomes a bookmark with '
-              'a preview; its page button keeps the page\'s text in a note. Images and PDFs are copied into the app, and the text '
+              'a preview; "Add the page text" under it puts the page\'s text '
+              'under the link, and "Page text" folds it. On the home screen, '
+              'drag a link or a PDF onto "Create a note" to give it a note of '
+              'its own. Images and PDFs are copied into the app, and the text '
               'they contain is read in the background so that search can find '
               'it. Any other file can be attached too, with "File" in the slash '
               'menu or by dropping it on the note on a computer: a tap opens it '
               'with its usual app, and the download button saves a copy.',
           'Colle une adresse web seule dans un bloc et elle devient un '
-              'favori avec un aperçu ; son bouton page garde le texte de la '
-              'page dans une note. Les images et les PDF sont copiés dans '
+              'favori avec un aperçu ; « Ajouter le texte de la page » en '
+              'dessous range le texte de la page sous le lien, et « Texte de '
+              'la page » le replie. Sur l\'écran d\'accueil, glisse un lien ou '
+              'un PDF sur « Créer une note » pour lui donner sa propre note. '
+              'Les images et les PDF sont copiés dans '
               'l\'application, et le texte qu\'ils contiennent est lu en '
               'arrière-plan pour que la recherche le trouve. Tu peux aussi '
               'joindre n\'importe quel autre fichier, avec « Fichier » dans le '

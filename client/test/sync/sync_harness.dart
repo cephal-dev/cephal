@@ -74,7 +74,12 @@ class Replica {
     await db.rawInsert(
       'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
       // A file's reference is not searchable: its extracted text is.
-      [type == 'image' || type == 'document' ? '' : content ?? '', id],
+      [
+        const {'image', 'document', 'file', 'audio'}.contains(type)
+            ? ''
+            : content ?? '',
+        id,
+      ],
     );
   }
 
