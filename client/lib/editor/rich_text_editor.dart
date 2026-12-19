@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/components/voice_note_sheet.dart';
-import 'package:Cephal/web/web_capture.dart';
+import 'package:Cephal/web/page_fetcher.dart';
+import 'package:Cephal/services/refactoring_service.dart';
+import 'package:Cephal/web/page_text.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/slash_commands.dart';
 import 'package:Cephal/editor/widgets/block_drop_targets.dart';
@@ -853,6 +855,11 @@ class RichTextEditorState extends State<RichTextEditor> {
           item(l10n.dueRemove, () => _setDue(block, null)),
       ],
       if (onRefactor != null && !isTitleBlock(block.node)) ...[
+        if (RefactoringService.canLeaveNote(block.node.type))
+          item(
+            l10n.takeOutOfNote,
+            () => onRefactor(block.node, RefactorAction.takeOutOfNote),
+          ),
         item(
           l10n.promoteBlockAction,
           () => onRefactor(block.node, RefactorAction.promoteBlock),
@@ -1509,7 +1516,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// Inserts a voice recording after [after] (the block in use, else the
   /// last one), as a voice note holds it (FR-9.7): an audio block for the
   /// WAV at [wavPath], copied into the app, then [paragraphs], its
-  /// transcript, one text block each.
+  /// transcript, one text block each, nested under the audio block (derived
+  /// text design §1).
   Future<void> insertVoiceRecording(
     String wavPath,
     List<String> paragraphs, {
@@ -1519,7 +1527,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (anchor == null) return;
     final audio = await _insertFile(anchor, wavPath, BlockType.audio);
     if (audio == null || !mounted || paragraphs.isEmpty) return;
-    _insertParagraphsAfter(audio, paragraphs);
+    _insertParagraphsAfter(audio, paragraphs, under: true);
   }
 
   /// Puts the text of the image, PDF or text file [media] in the note, as
@@ -1564,9 +1572,9 @@ class RichTextEditorState extends State<RichTextEditor> {
     _insertParagraphsAfter(media, paragraphs);
   }
 
-  /// Keeps the page of the web bookmark [bookmark] as a note (FR-9.8), in
-  /// the folder of this note, and puts a link to it after the bookmark.
-  Future<void> capturePage(EditorBlock bookmark, {WebCapture? capture}) async {
+  /// Reads the page of the link [bookmark] and puts its text under it
+  /// (FR-9.8, derived text design §3), unfolded: the user asked for it.
+  Future<void> capturePage(EditorBlock bookmark, {PageFetcher? fetcher}) async {
     final url = bookmark.node.blockContent.content?.trim() ?? '';
     if (url.isEmpty) return;
     final l10n = AppLocalizations.of(context);
@@ -1577,13 +1585,9 @@ class RichTextEditorState extends State<RichTextEditor> {
         duration: const Duration(minutes: 1),
       ),
     );
-    final saved = await BlockDatabase.instance.getBlockById(widget.node.id);
-    final CapturedPage page;
+    final String text;
     try {
-      page = await (capture ?? WebCapture()).capture(
-        url,
-        parentId: saved?.parentId ?? widget.node.parentId,
-      );
+      text = PageText.markdownOf(await PageText(fetcher: fetcher).read(url));
     } catch (e) {
       messenger?.hideCurrentSnackBar();
       messenger?.showSnackBar(
@@ -1597,26 +1601,41 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
     messenger?.hideCurrentSnackBar();
     if (!mounted) return;
-    _insertParagraphsAfter(bookmark, ['[[${page.title}]]']);
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(
-          page.hasArticle
-              ? l10n.webCaptureSaved(page.title)
-              : l10n.webCaptureSummaryOnly(page.title),
-        ),
-      ),
-    );
+    final index = editorBlocks.indexOf(bookmark);
+    if (index == -1) return;
+    final nodes = PageText.nodesUnder(bookmark.node.id, text);
+    if (nodes.isEmpty) {
+      messenger?.showSnackBar(SnackBar(content: Text(l10n.mediaTextNone)));
+      return;
+    }
+    final at = _subtreeEnd(index);
+    setState(() {
+      _folded.remove(bookmark.node.id);
+      for (var k = 0; k < nodes.length; k++) {
+        widget.node.children!.insert(at + k, nodes[k]);
+        editorBlocks.insert(at + k, _makeEditorBlock(nodes[k]));
+      }
+      _structureChanged();
+    });
+    _observeSoon();
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
   }
 
   /// Beyond this many paragraphs, [insertTextOf] asks first.
   static const manyParagraphs = 100;
 
-  /// [paragraphs] as new paragraph blocks right after [anchor], at its level.
-  void _insertParagraphsAfter(EditorBlock anchor, List<String> paragraphs) {
-    final index = editorBlocks.indexOf(anchor);
+  /// [paragraphs] as new paragraph blocks right after [anchor], at its
+  /// level, or with [under] as its last children.
+  void _insertParagraphsAfter(
+    EditorBlock anchor,
+    List<String> paragraphs, {
+    bool under = false,
+  }) {
+    var index = editorBlocks.indexOf(anchor);
     if (index == -1) return;
-    final parent = _parentOf(anchor);
+    final parent = under ? anchor.node.id : _parentOf(anchor);
+    if (under) index = _subtreeEnd(index) - 1;
     final fresh = [
       for (final text in paragraphs)
         () {
@@ -2023,8 +2042,11 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     final reference = block.node.blockContent.content;
     setState(() {
+      // A recording's transcript, a link's page stay, where they were.
+      _handChildrenTo(block, _parentOf(block));
       widget.node.children!.removeAt(index);
       editorBlocks.removeAt(index);
+      _structureChanged();
     });
     // A file added and removed before any save has no block in the database:
     // it goes when the editor closes, unless an undo brings the block back.
@@ -3232,7 +3254,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// The parent of a block added right after the one at [index]: that block
   /// when its children follow it (the new one is its first child), else its
-  /// own parent. Never a media block nor the title (nesting design I3, I4).
+  /// own parent. Never the title, nor a media block other than a recording or
+  /// a link (nesting design I3, I4; derived text design §1).
   String _newBlockParent(int index) {
     final block = editorBlocks[index];
     final hasChildren =
@@ -3244,11 +3267,14 @@ class RichTextEditorState extends State<RichTextEditor> {
         : _parentOf(block);
   }
 
-  /// The title and media blocks hold no children (nesting design I3, I4).
+  /// The title and media blocks hold no children (nesting design I3, I4),
+  /// but a recording or a link holds the text that comes from it (derived
+  /// text design §1).
   bool _canHoldChildren(EditorBlock block) =>
       !isTitleBlock(block.node) &&
-      !block.node.type.isAttachment &&
-      block.node.type != BlockType.webbookmark &&
+      (block.node.type.holdsDerivedText ||
+          (!block.node.type.isAttachment &&
+              block.node.type != BlockType.webbookmark)) &&
       block.node.type != BlockType.table &&
       !block.isTablePart;
 

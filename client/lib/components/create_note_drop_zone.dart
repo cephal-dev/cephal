@@ -8,7 +8,7 @@ import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/web/page_fetcher.dart';
-import 'package:Cephal/web/readable_page.dart';
+import 'package:Cephal/web/page_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -89,18 +89,31 @@ class CreateNoteDropZone extends StatelessWidget {
     final manager = context.read<HomeStateManager>();
     manager.setDragging(false);
     await OpenEditors.saveAll();
+    final isLink = item.type == BlockType.webbookmark;
+    if (isLink) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.webCaptureReading),
+          duration: const Duration(minutes: 1),
+        ),
+      );
+    }
     final RefactoringResult result;
     try {
+      final content = await contentFor(item);
       result = await RefactoringService.instance.noteFromItem(
         item.id,
-        await titleFor(item),
+        content.title,
+        pageText: content.pageText,
       );
     } catch (e) {
       debugPrint('Could not make a note of ${item.id}: $e');
+      messenger.hideCurrentSnackBar();
       messenger.showSnackBar(SnackBar(content: Text(l10n.refactorFailed)));
       return;
     }
     await manager.refreshCurrentView();
+    messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
         content: Text(l10n.createNoteDone),
@@ -120,23 +133,31 @@ class CreateNoteDropZone extends StatelessWidget {
   /// The note's title: the page's title for a link (its site's name when
   /// the page cannot be read), the first line of its text for a PDF (its
   /// file name when it has none).
-  static Future<String> titleFor(BlockNode item, {PageFetcher? fetcher}) async {
+  static Future<String> titleFor(BlockNode item, {PageFetcher? fetcher}) async =>
+      (await contentFor(item, fetcher: fetcher)).title;
+
+  /// The note's title, and for a link the page's text, which goes under the
+  /// link, folded (derived text design §1); null when it cannot be read.
+  static Future<({String title, String? pageText})> contentFor(
+    BlockNode item, {
+    PageFetcher? fetcher,
+  }) async {
     final content = item.blockContent.content ?? '';
     if (item.type == BlockType.webbookmark) {
       try {
-        final page = await (fetcher ??
-                PageFetcher(timeout: const Duration(seconds: 8)))
-            .fetch(Uri.parse(content.trim()));
-        final title =
-            ReadablePage.parse(
-              ReadablePage.decode(page.bytes, contentType: page.contentType),
-              page.url,
-            ).title.trim();
-        if (title.isNotEmpty) return title;
+        final page = await PageText(
+          fetcher: fetcher ?? PageFetcher(timeout: const Duration(seconds: 8)),
+        ).read(content);
+        final title = page.title.trim();
+        final text = PageText.markdownOf(page);
+        return (
+          title: title.isEmpty ? BookmarkCard.hostOf(content) : title,
+          pageText: text.trim().isEmpty ? null : text,
+        );
       } catch (e) {
-        debugPrint('No title for $content: $e');
+        debugPrint('No page for $content: $e');
       }
-      return BookmarkCard.hostOf(content);
+      return (title: BookmarkCard.hostOf(content), pageText: null);
     }
     final db = await BlockDatabase.instance.database;
     final text = await BlockPropertyDatabase.getValue(
@@ -145,10 +166,13 @@ class CreateNoteDropZone extends StatelessWidget {
       BlockPropertyDatabase.keyExtractedText,
     );
     final line = pdfTitleFrom(text);
-    if (line != null) return line;
+    if (line != null) return (title: line, pageText: null);
     final name = content.split('/').last;
     final dot = name.lastIndexOf('.');
-    return dot > 0 ? name.substring(0, dot) : name;
+    return (
+      title: dot > 0 ? name.substring(0, dot) : name,
+      pageText: null,
+    );
   }
 
   /// The first line of a PDF's [text] that reads as a title: some letters,

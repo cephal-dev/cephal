@@ -2820,23 +2820,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewInstalled => 'installed';
 
   @override
-  String get webCaptureAction => 'Keep the page\'s text';
-
-  @override
   String get webCaptureReading => 'Reading the page…';
-
-  @override
-  String webCaptureSaved(String title) {
-    return 'Page saved: $title';
-  }
-
-  @override
-  String webCaptureSummaryOnly(String title) {
-    return '$title saved, but only its summary could be read';
-  }
-
-  @override
-  String get webCaptureOpen => 'Open';
 
   @override
   String webCaptureFailed(String reason) {
@@ -2868,4 +2852,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get webCaptureSettingHint =>
       'A link shared from another app becomes a note with the page\'s text, readable offline. Off, it stays a link.';
+
+  @override
+  String get derivedTranscript => 'Transcript';
+
+  @override
+  String get derivedPageText => 'Page text';
+
+  @override
+  String get pageTextAdd => 'Add the page text';
+
+  @override
+  String get takeOutOfNote => 'Take out of the note';
+
+  @override
+  String get takeOutOfNoteDone => 'Taken out of the note, into its folder';
 }

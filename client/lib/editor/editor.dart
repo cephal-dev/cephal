@@ -1150,15 +1150,31 @@ class _EditorState extends State<Editor> implements OpenEditor {
         targets.add(BlockDropTarget(noteId: n.id, title: n.title));
       }
     }
+    // A link or an attachment can also leave the note, first in the list.
+    final dragged = _drag.dragging;
+    if (dragged != null && RefactoringService.canLeaveNote(dragged.type)) {
+      targets.insert(0, const BlockDropTarget.outOfNote());
+    }
     return targets;
   }
 
+  /// A link or an attachment taken out of this note, to its folder
+  /// (derived text design §4), with undo.
+  Future<void> _takeOutOfNote(BlockNode block) => _refactor(
+    () => RefactoringService.instance.takeOutOfNote(block.id),
+    (l10n, r) => l10n.takeOutOfNoteDone,
+  );
+
   /// A block dropped on another note (FR-3.4): moved there, with undo; on
-  /// "Another note…", the picker.
+  /// "Another note…", the picker; on "Take out of the note", to the folder.
   void _onBlockDropped(BlockNode block, BlockDropTarget target) {
     // After the list has ended its drag.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (target.out) {
+        _takeOutOfNote(block);
+        return;
+      }
       if (target.isOther) {
         _moveBlock(block);
         return;
@@ -1247,6 +1263,8 @@ class _EditorState extends State<Editor> implements OpenEditor {
         _promoteBlock(node);
       case RefactorAction.splitNote:
         _splitNote(node);
+      case RefactorAction.takeOutOfNote:
+        _takeOutOfNote(node);
     }
   }
 

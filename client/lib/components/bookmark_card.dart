@@ -1,16 +1,8 @@
-import 'dart:async';
 
 import 'package:Cephal/l10n/app_localizations.dart';
-import 'package:Cephal/models/block_node.dart';
-import 'package:Cephal/services/database/block_database.dart';
-import 'package:Cephal/services/home_state_manager.dart';
-import 'package:Cephal/services/navigation_service.dart';
-import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/web/page_fetcher.dart';
-import 'package:Cephal/web/web_capture.dart';
 import 'package:any_link_preview/any_link_preview.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// A web bookmark (FR-3.12): the page's preview, or, when the preview cannot
@@ -139,16 +131,6 @@ class _Fallback extends StatelessWidget {
 
 /// The capture of a page from the app's screens (FR-9.8).
 class WebCaptureActions {
-  /// The button that keeps the page's text.
-  static Widget button(BuildContext context, VoidCallback onPressed) =>
-      IconButton(
-        key: const ValueKey('capture-page'),
-        icon: const Icon(Icons.article_outlined, size: 19),
-        tooltip: AppLocalizations.of(context).webCaptureAction,
-        visualDensity: VisualDensity.compact,
-        onPressed: onPressed,
-      );
-
   /// Why a page could not be read, for the user.
   static String reason(AppLocalizations l10n, Object error) {
     if (error is! FetchException) return l10n.webCaptureNoAnswer;
@@ -158,68 +140,5 @@ class WebCaptureActions {
       FetchFailure.notHtml => l10n.webCaptureNotPage,
       FetchFailure.tooBig => l10n.webCaptureTooBig,
     };
-  }
-
-  /// Turns the home screen's [bookmark] into a note holding its page: the
-  /// note takes the bookmark's place, and the bookmark goes to the trash
-  /// (the note starts with the same link).
-  static Future<void> captureBookmark(
-    BuildContext context,
-    BlockNode bookmark, {
-    WebCapture? capture,
-  }) async {
-    final url = bookmark.blockContent.content?.trim() ?? '';
-    if (url.isEmpty) return;
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final state = context.read<HomeStateManager?>();
-    final navigation = context.read<NavigationService?>();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(l10n.webCaptureReading),
-        duration: const Duration(minutes: 1),
-      ),
-    );
-    final CapturedPage page;
-    try {
-      page = await (capture ?? WebCapture()).capture(
-        url,
-        parentId: bookmark.parentId,
-      );
-    } catch (e) {
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.webCaptureFailed(reason(l10n, e)))),
-      );
-      return;
-    }
-    final db = await BlockDatabase.instance.database;
-    await db.rawUpdate('UPDATE block SET "order" = ? WHERE id = ?', [
-      bookmark.order,
-      page.noteId,
-    ]);
-    await TrashService.instance.moveToTrash(bookmark.id);
-    await state?.refreshCurrentView();
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          page.hasArticle
-              ? l10n.webCaptureSaved(page.title)
-              : l10n.webCaptureSummaryOnly(page.title),
-        ),
-        action:
-            navigation == null || !context.mounted
-                ? null
-                : SnackBarAction(
-                  label: l10n.webCaptureOpen,
-                  onPressed: () {
-                    if (context.mounted) {
-                      unawaited(navigation.openNoteById(context, page.noteId));
-                    }
-                  },
-                ),
-      ),
-    );
   }
 }

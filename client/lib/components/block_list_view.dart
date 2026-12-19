@@ -28,6 +28,9 @@ class BlockListView extends StatelessWidget {
   /// Moves a tile to another folder (FR-4.3); null hides the button.
   final Future<void> Function(BlockNode node)? onMove;
 
+  /// Makes a note around a PDF or a link (FR-4.3); null hides the button.
+  final Future<void> Function(BlockNode item)? onCreateNote;
+
   const BlockListView({
     super.key,
     required this.nodes,
@@ -41,6 +44,7 @@ class BlockListView extends StatelessWidget {
     this.onTogglePin,
     this.onExport,
     this.onMove,
+    this.onCreateNote,
     this.onOpenBeside,
   });
 
@@ -59,6 +63,7 @@ class BlockListView extends StatelessWidget {
     onTogglePin: onTogglePin,
     onExport: onExport,
     onMove: onMove,
+    onCreateNote: onCreateNote,
     onOpenBeside: onOpenBeside,
   );
 

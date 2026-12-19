@@ -1439,12 +1439,24 @@ class _Merge {
       );
       if (first.isNotEmpty) wrongParents.add(first.first['id'] as String);
     }
-    final mediaTypes = [..._attachmentTypeNames, 'webbookmark'];
+    // A recording or a link holds its derived text, but only inside a note
+    // (derived text design §2, §5): on the home screen it holds nothing.
+    final holders = [
+      for (final t in BlockType.values)
+        if (t.holdsDerivedText) t.name,
+    ];
+    final mediaTypes = [
+      for (final t in [..._attachmentTypeNames, 'webbookmark'])
+        if (!holders.contains(t)) t,
+    ];
     for (final r in await txn.rawQuery(
       'SELECT DISTINCT p.id AS id FROM block p '
       'CROSS JOIN block c ON c.parent_id = p.id '
-      'WHERE p.type IN (${List.filled(mediaTypes.length, '?').join(',')})',
-      mediaTypes,
+      'LEFT JOIN block g ON g.id = p.parent_id '
+      'WHERE p.type IN (${List.filled(mediaTypes.length, '?').join(',')}) '
+      'OR (p.type IN (${List.filled(holders.length, '?').join(',')}) '
+      "AND (p.parent_id IS NULL OR g.type = 'folder'))",
+      [...mediaTypes, ...holders],
     )) {
       wrongParents.add(r['id'] as String);
     }

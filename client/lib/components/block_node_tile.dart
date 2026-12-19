@@ -136,7 +136,12 @@ class BlockNodeTile extends StatelessWidget {
     this.onExport,
     this.onOpenBeside,
     this.onMove,
+    this.onCreateNote,
   });
+
+  /// Makes a note around this PDF or link (FR-4.3), as the "Create a note"
+  /// zone does; null hides the button.
+  final Future<void> Function(BlockNode item)? onCreateNote;
 
   /// Moves this tile to another folder (FR-4.3): "Move to…" in its
   /// right-click menu; null leaves it out.
@@ -217,6 +222,14 @@ class BlockNodeTile extends StatelessWidget {
             onPressed: () => onExport!(node),
             visible: hovered,
           ),
+        if (_canCreateNote)
+          button(
+            key: ValueKey('create-note-${node.id}'),
+            icon: Icons.note_add_outlined,
+            tooltip: l10n.createNoteDrop,
+            onPressed: () => onCreateNote!(node),
+            visible: hovered,
+          ),
         if (_movable)
           button(
             key: ValueKey('move-${node.id}'),
@@ -234,6 +247,9 @@ class BlockNodeTile extends StatelessWidget {
       ],
     );
   }
+
+  bool get _canCreateNote =>
+      onCreateNote != null && RefactoringService.canBecomeNote(node.type);
 
   /// A link or an attachment has a button for "Move to…", which also puts it
   /// into a note: a phone has no right click to reach the menu.
@@ -858,10 +874,14 @@ class BlockNodeTile extends StatelessWidget {
     final card = BookmarkCard(
       url: url,
       actions: [
-        WebCaptureActions.button(
-          context,
-          () => WebCaptureActions.captureBookmark(context, node),
-        ),
+        if (_canCreateNote)
+          IconButton(
+            key: ValueKey('create-note-${node.id}'),
+            icon: const Icon(Icons.note_add_outlined, size: 19),
+            tooltip: l10n.createNoteDrop,
+            visualDensity: VisualDensity.compact,
+            onPressed: () => onCreateNote!(node),
+          ),
         if (_movable) _moveButton(context),
         IconButton(
           icon: const Icon(Icons.delete_outline, size: 19),

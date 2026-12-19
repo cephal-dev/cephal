@@ -4671,35 +4671,11 @@ abstract class AppLocalizations {
   /// **'installed'**
   String get whatsNewInstalled;
 
-  /// No description provided for @webCaptureAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep the page\'s text'**
-  String get webCaptureAction;
-
   /// No description provided for @webCaptureReading.
   ///
   /// In en, this message translates to:
   /// **'Reading the page…'**
   String get webCaptureReading;
-
-  /// No description provided for @webCaptureSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Page saved: {title}'**
-  String webCaptureSaved(String title);
-
-  /// No description provided for @webCaptureSummaryOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'{title} saved, but only its summary could be read'**
-  String webCaptureSummaryOnly(String title);
-
-  /// No description provided for @webCaptureOpen.
-  ///
-  /// In en, this message translates to:
-  /// **'Open'**
-  String get webCaptureOpen;
 
   /// No description provided for @webCaptureFailed.
   ///
@@ -4748,6 +4724,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A link shared from another app becomes a note with the page\'s text, readable offline. Off, it stays a link.'**
   String get webCaptureSettingHint;
+
+  /// No description provided for @derivedTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get derivedTranscript;
+
+  /// No description provided for @derivedPageText.
+  ///
+  /// In en, this message translates to:
+  /// **'Page text'**
+  String get derivedPageText;
+
+  /// No description provided for @pageTextAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the page text'**
+  String get pageTextAdd;
+
+  /// No description provided for @takeOutOfNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Take out of the note'**
+  String get takeOutOfNote;
+
+  /// No description provided for @takeOutOfNoteDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken out of the note, into its folder'**
+  String get takeOutOfNoteDone;
 }
 
 class _AppLocalizationsDelegate

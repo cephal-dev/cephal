@@ -762,11 +762,7 @@
   "whatsNewMenu": "Nouveautés de chaque version",
   "whatsNewHistory": "Toutes les versions",
   "whatsNewInstalled": "installée",
-  "webCaptureAction": "Garder le texte de la page",
   "webCaptureReading": "Lecture de la page…",
-  "webCaptureSaved": "Page enregistrée : {title}",
-  "webCaptureSummaryOnly": "{title} enregistrée, mais seul son résumé a pu être lu",
-  "webCaptureOpen": "Ouvrir",
   "webCaptureFailed": "La page n'a pas pu être lue : {reason}",
   "webCaptureKeptAsLink": "La page n'a pas pu être lue ({reason}) : gardée comme lien",
   "webCaptureNoAnswer": "le site n'a pas répondu",
@@ -774,5 +770,10 @@
   "webCaptureNotPage": "ce n'est pas une page web",
   "webCaptureTooBig": "elle est trop lourde",
   "webCaptureSetting": "Garder le texte des pages partagées",
-  "webCaptureSettingHint": "Un lien partagé depuis une autre app devient une note avec le texte de la page, lisible hors ligne. Désactivé, il reste un lien."
+  "webCaptureSettingHint": "Un lien partagé depuis une autre app devient une note avec le texte de la page, lisible hors ligne. Désactivé, il reste un lien.",
+  "derivedTranscript": "Transcription",
+  "derivedPageText": "Texte de la page",
+  "pageTextAdd": "Ajouter le texte de la page",
+  "takeOutOfNote": "Sortir de la note",
+  "takeOutOfNoteDone": "Sorti de la note, dans son dossier"
 }

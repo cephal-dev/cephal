@@ -34,6 +34,9 @@ Widget buildBlock(EditorBlock editorBlock, BuildContext context) {
 /// after a folded one how many blocks it hides (FR-3.29).
 Widget _withFold(EditorBlock editorBlock, BuildContext context) {
   final block = _withReferenceCount(editorBlock, context);
+  if (editorBlock.node.type.holdsDerivedText) {
+    return _withDerivedText(editorBlock, block, context);
+  }
   if (!editorBlock.foldable) return block;
   final scheme = Theme.of(context).colorScheme;
   final l10n = AppLocalizations.of(context);
@@ -86,6 +89,66 @@ Widget _withFold(EditorBlock editorBlock, BuildContext context) {
     ],
   );
 }
+
+/// Under a recording or a link, the text that comes from it (derived text
+/// design §3): a labeled row, easier to find and to tap than the fold arrow,
+/// that shows or hides its transcript or page text; under a link with no
+/// text yet, a row that adds it.
+Widget _withDerivedText(
+  EditorBlock editorBlock,
+  Widget block,
+  BuildContext context,
+) {
+  final l10n = AppLocalizations.of(context);
+  final scheme = Theme.of(context).colorScheme;
+  final id = editorBlock.node.id;
+  final isLink = editorBlock.node.type == BlockType.webbookmark;
+  final Widget row;
+  if (editorBlock.foldable) {
+    final folded = editorBlock.folded;
+    final label = isLink ? l10n.derivedPageText : l10n.derivedTranscript;
+    row = TextButton.icon(
+      key: ValueKey('derived-$id'),
+      onPressed: editorBlock.onToggleFold,
+      icon: Icon(folded ? Icons.chevron_right : Icons.expand_more, size: 18),
+      label: Text(
+        folded && editorBlock.hiddenCount > 0
+            ? '$label · ${editorBlock.hiddenCount}'
+            : label,
+      ),
+      style: _derivedStyle(scheme),
+    );
+  } else if (isLink &&
+      editorBlock.onCapturePage != null &&
+      (editorBlock.node.blockContent.content ?? '').trim().isNotEmpty) {
+    row = TextButton.icon(
+      key: ValueKey('page-text-$id'),
+      onPressed: () => editorBlock.onCapturePage!(editorBlock),
+      icon: const Icon(Icons.article_outlined, size: 18),
+      label: Text(l10n.pageTextAdd),
+      style: _derivedStyle(scheme),
+    );
+  } else {
+    return block;
+  }
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      block,
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: _gutter),
+        child: row,
+      ),
+    ],
+  );
+}
+
+ButtonStyle _derivedStyle(ColorScheme scheme) => TextButton.styleFrom(
+  foregroundColor: scheme.onSurfaceVariant,
+  visualDensity: VisualDensity.compact,
+  padding: const EdgeInsets.symmetric(horizontal: 8),
+);
 
 /// The height of one line of the block's text, to set a marker on it.
 double _lineHeight(EditorBlock editorBlock, BuildContext context) {

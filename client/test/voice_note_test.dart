@@ -194,19 +194,33 @@ class _FakePlayback implements AudioPlayback {
 late Database db;
 late Directory dir;
 
+/// The blocks of a note in document order: each block, then what is
+/// nested under it (the transcript under its recording).
 Future<List<(BlockType, String)>> _childrenOf(String noteId) async {
   final rows = await db.rawQuery(
-    'SELECT b.type, c.content FROM block b JOIN block_content c '
+    'SELECT b.id, b.type, c.content FROM block b JOIN block_content c '
     'ON c.block_id = b.id WHERE b.parent_id = ? ORDER BY b."order"',
     [noteId],
   );
   return [
-    for (final r in rows)
+    for (final r in rows) ...[
       (
         BlockType.values.byName(r['type'] as String),
         r['content'] as String? ?? '',
       ),
+      ...await _childrenOf(r['id'] as String),
+    ],
   ];
+}
+
+/// The type of the parent of the block whose text is [content].
+Future<String?> _parentTypeOf(String content) async {
+  final rows = await db.rawQuery(
+    'SELECT p.type FROM block_content c JOIN block b ON b.id = c.block_id '
+    'JOIN block p ON p.id = b.parent_id WHERE c.content = ?',
+    [content],
+  );
+  return rows.firstOrNull?['type'] as String?;
 }
 
 Widget _app(void Function(String?) onDone) => MaterialApp(
@@ -435,11 +449,15 @@ void main() {
       );
       expect(children[0].$2, 'Voice note');
       expect(children[2].$2, 'First #idea.');
+      // The transcript is nested under its recording (derived text §1).
+      expect(await _parentTypeOf('First #idea.'), 'audio');
+      expect(await _parentTypeOf('Second.'), 'audio');
       expect(AttachmentStore.instance.has(children[1].$2), isTrue);
       final tags = await db.rawQuery('SELECT tag FROM block_tags');
       expect(tags.single['tag'], 'idea');
 
-      // A second one gets its own title and one empty paragraph to write in.
+      // A second one gets its own title and one empty paragraph to write in,
+      // after the recording.
       final second = await _childrenOf(again);
       expect(second[0].$2, isNot('Voice note'));
       expect(
@@ -799,12 +817,25 @@ void main() {
         [for (final b in blocks.skip(3)) b.$2],
         ['First idea.', 'Second idea.', 'After'],
       );
-      // Every block sits at the top level, in order.
+      // The transcript is nested under the recording (derived text §1), the
+      // rest stays at the top level.
+      final audioId = editor.editorBlocks[2].node.id;
       expect(
-        {for (final b in editor.editorBlocks.skip(1)) b.node.parentId},
-        {'n1'},
+        [for (final b in editor.editorBlocks.skip(1)) b.node.parentId],
+        ['n1', 'n1', audioId, audioId, 'n1'],
       );
       expect(find.byType(AudioCard), findsOneWidget);
+      // A labeled row folds and unfolds the transcript.
+      final row = find.byKey(ValueKey('derived-$audioId'));
+      expect(row, findsOneWidget);
+      expect(find.text('First idea.'), findsOneWidget);
+      await tester.tap(row);
+      await tester.pump();
+      expect(find.text('First idea.'), findsNothing);
+      expect(find.textContaining('Transcript · 2'), findsOneWidget);
+      await tester.tap(row);
+      await tester.pump();
+      expect(find.text('First idea.'), findsOneWidget);
     });
 
     Future<RichTextEditorState> openNote(

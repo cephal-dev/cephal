@@ -37,14 +37,24 @@ class BlockDropTarget {
     required this.title,
     this.linked = false,
     this.beside = false,
-  });
+  }) : out = false;
 
   /// "Another note…": the picker with its search.
   const BlockDropTarget.other()
     : noteId = null,
       title = '',
       linked = false,
-      beside = false;
+      beside = false,
+      out = false;
+
+  /// "Take out of the note": a link or an attachment goes to the note's
+  /// folder (derived text design §4).
+  const BlockDropTarget.outOfNote()
+    : noteId = null,
+      title = '',
+      linked = false,
+      beside = false,
+      out = true;
 
   final String? noteId;
   final String title;
@@ -55,7 +65,10 @@ class BlockDropTarget {
   /// The note open in the pane beside (FR-4.12).
   final bool beside;
 
-  bool get isOther => noteId == null;
+  /// Out of the note, to its folder.
+  final bool out;
+
+  bool get isOther => noteId == null && !out;
 }
 
 /// Over the editor while a block is dragged by its handle (FR-3.4): a panel
@@ -85,7 +98,8 @@ class _BlockDropOverlayState extends State<BlockDropOverlay> {
   final _keys = <String, GlobalKey>{};
   String? _hovered;
 
-  static String _keyOf(BlockDropTarget t) => t.noteId ?? 'other';
+  static String _keyOf(BlockDropTarget t) =>
+      t.out ? 'out' : t.noteId ?? 'other';
 
   @override
   void initState() {
@@ -190,7 +204,9 @@ class _BlockDropOverlayState extends State<BlockDropOverlay> {
       final key = _keyOf(t);
       final hovered = _hovered == key;
       final label =
-          t.isOther
+          t.out
+              ? l10n.takeOutOfNote
+              : t.isOther
               ? l10n.dropOtherNote
               : (t.title.trim().isEmpty ? l10n.untitled : t.title);
       return AnimatedContainer(
@@ -216,7 +232,9 @@ class _BlockDropOverlayState extends State<BlockDropOverlay> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              t.isOther
+              t.out
+                  ? Icons.drive_file_move_outline
+                  : t.isOther
                   ? Icons.search
                   : t.beside
                   ? Icons.vertical_split_outlined

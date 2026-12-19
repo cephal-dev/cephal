@@ -459,6 +459,26 @@ void main() {
         expect(await a.parentOf('k'), 'n');
       },
     );
+
+    test('a recording keeps its transcript, a link its page, in a note; '
+        'a link of the home screen holds nothing (derived text §5)', () async {
+      await a.note('n', 'Plan', ['x']);
+      await a.block('rec', 'audio', 'attachments/r/a.wav', parentId: 'n');
+      await a.block('web', 'webbookmark', 'https://x.example', parentId: 'n');
+      await a.block('home', 'webbookmark', 'https://y.example');
+      await _start();
+      await b.block('t', 'paragraph', 'transcript', parentId: 'rec');
+      await b.block('p', 'paragraph', 'page', parentId: 'web');
+      await a.block('h', 'paragraph', 'stray', parentId: 'home');
+      await sync(a, b);
+      await expectConverged([a, b]);
+      for (final r in [a, b]) {
+        expect(await r.parentOf('t'), 'rec');
+        expect(await r.parentOf('p'), 'web');
+        expect(await r.parentOf('h'), isNot('home'));
+        expect(await r.text('h'), 'stray');
+      }
+    });
   });
 
   test(

@@ -73,6 +73,12 @@ extension BlockTypeAttachment on BlockType {
   /// Whether the content of a block of this type is an attachment reference.
   bool get isAttachment => attachmentTypes.contains(this);
 
+  /// Whether a block of this type, inside a note, holds the text that comes
+  /// from it as its children: a recording its transcript, a link its page
+  /// (`docs/DERIVED_TEXT_DESIGN.md`).
+  bool get holdsDerivedText =>
+      this == BlockType.audio || this == BlockType.webbookmark;
+
   /// Whether the text of a block of this type is kept as typed (FR-3.11,
   /// FR-8.6): no tag, link or reference is read in it, no Markdown shortcut
   /// applies, Enter adds a line.

@@ -1075,13 +1075,7 @@
   "whatsNewMenu": "What's new, version by version",
   "whatsNewHistory": "Every version",
   "whatsNewInstalled": "installed",
-  "webCaptureAction": "Keep the page's text",
   "webCaptureReading": "Reading the page…",
-  "webCaptureSaved": "Page saved: {title}",
-  "@webCaptureSaved": {"placeholders": {"title": {"type": "String"}}},
-  "webCaptureSummaryOnly": "{title} saved, but only its summary could be read",
-  "@webCaptureSummaryOnly": {"placeholders": {"title": {"type": "String"}}},
-  "webCaptureOpen": "Open",
   "webCaptureFailed": "The page could not be read: {reason}",
   "@webCaptureFailed": {"placeholders": {"reason": {"type": "String"}}},
   "webCaptureKeptAsLink": "The page could not be read ({reason}): kept as a link",
@@ -1092,5 +1086,10 @@
   "webCaptureNotPage": "it is not a web page",
   "webCaptureTooBig": "it is too big",
   "webCaptureSetting": "Keep the text of shared pages",
-  "webCaptureSettingHint": "A link shared from another app becomes a note with the page's text, readable offline. Off, it stays a link."
+  "webCaptureSettingHint": "A link shared from another app becomes a note with the page's text, readable offline. Off, it stays a link.",
+  "derivedTranscript": "Transcript",
+  "derivedPageText": "Page text",
+  "pageTextAdd": "Add the page text",
+  "takeOutOfNote": "Take out of the note",
+  "takeOutOfNoteDone": "Taken out of the note, into its folder"
 }

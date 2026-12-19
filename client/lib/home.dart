@@ -697,6 +697,16 @@ class _HomePageState extends State<HomePage> {
                             for (final p in stateManager.pinned) p.id,
                           },
                           onMove: _moveNode,
+                          onCreateNote:
+                              (item) => CreateNoteDropZone.create(
+                                context,
+                                item,
+                                onCreated:
+                                    (id) => navigationService.openNoteById(
+                                      context,
+                                      id,
+                                    ),
+                              ),
                           onTogglePin:
                               (node) => stateManager.togglePin(node.id),
                           onExport:
