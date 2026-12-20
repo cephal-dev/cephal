@@ -12,6 +12,9 @@ name: iOS
 #   APP_STORE_CONNECT_KEY_ID       the key's id (App Store Connect → Users and Access → Integrations)
 #   APP_STORE_CONNECT_ISSUER_ID    the issuer id shown above the keys
 #   APP_STORE_CONNECT_KEY          the content of the AuthKey_<id>.p8 file
+# Xcode makes a new Apple Development certificate on each signed run (the runner starts empty), and
+# Apple refuses one more once the team holds the maximum: the run revokes its own at the end
+# (.github/scripts/revoke_dev_certificates.py), the build uploaded being signed for distribution.
 on:
   push:
     tags: ['v*']
@@ -103,6 +106,15 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - name: Revoke this run's development certificate
+        if: always() && env.UPLOAD == 'true'
+        continue-on-error: true
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          [ -f "$KEY_PATH" ] || exit 0
+          python3 ../.github/scripts/revoke_dev_certificates.py "$KEY_PATH" "$KEY_ID" "$ISSUER_ID"
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
