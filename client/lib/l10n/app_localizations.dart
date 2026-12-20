@@ -141,6 +141,12 @@ abstract class AppLocalizations {
   /// **'Rename'**
   String get rename;
 
+  /// No description provided for @renameFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename the file'**
+  String get renameFile;
+
   /// No description provided for @link.
   ///
   /// In en, this message translates to:

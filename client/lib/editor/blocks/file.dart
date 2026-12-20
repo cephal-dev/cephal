@@ -2,6 +2,7 @@ import 'package:Cephal/components/attachment_presence.dart';
 import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/services/file_names.dart';
 import 'package:Cephal/services/media_indexer.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ Widget buildFile(EditorBlock editorBlock, BuildContext context) {
     builder:
         (context, state) => FileCard(
           key: ValueKey('file-${editorBlock.node.id}'),
+          blockId: editorBlock.node.id,
           reference: reference,
           state: state,
           onRemove:
@@ -38,10 +40,13 @@ class FileCard extends StatefulWidget {
     super.key,
     required this.reference,
     required this.state,
+    this.blockId,
     this.onRemove,
     this.onInsertText,
   });
 
+  /// Its block: given, the name the user gave the file is shown (#251).
+  final String? blockId;
   final String reference;
   final AttachmentState state;
   final VoidCallback? onRemove;
@@ -141,13 +146,22 @@ class _FileCardState extends State<FileCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        name,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
+                      ListenableBuilder(
+                        listenable: FileNames.instance,
+                        builder:
+                            (context, _) => Text(
+                              widget.blockId == null
+                                  ? name
+                                  : FileNames.instance.of(
+                                    widget.blockId!,
+                                    reference,
+                                  ),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
                       ),
                       const SizedBox(height: 2),
                       subtitle,

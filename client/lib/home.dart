@@ -12,6 +12,7 @@ import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/web/web_capture.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/fab.dart';
+import 'package:Cephal/components/file_rename.dart';
 import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/components/move_dialog.dart';
 import 'package:Cephal/components/folder_creation_dialog.dart';
@@ -32,6 +33,7 @@ import 'package:Cephal/components/whats_new.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/search_result.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/refactoring_service.dart';
@@ -463,7 +465,34 @@ class _HomePageState extends State<HomePage> {
       message = '$message\n${l10n.webCaptureKeptAsLink(why)}';
     }
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    // A file shared alone: its name is often known right then (#251).
+    final file = result.fileIds.length == 1 ? result.fileIds.single : null;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration:
+            file == null
+                ? const Duration(seconds: 4)
+                : const Duration(seconds: 10),
+        action:
+            file == null
+                ? null
+                : SnackBarAction(
+                  key: const ValueKey('shared-rename'),
+                  label: l10n.rename,
+                  onPressed: () => _renameShared(file),
+                ),
+      ),
+    );
+  }
+
+  Future<void> _renameShared(String blockId) async {
+    final content = await BlockContentDatabase.instance.selectBlockContent(
+      blockId,
+    );
+    final reference = content.content;
+    if (reference == null || reference.isEmpty || !mounted) return;
+    await FileRename.ask(context, blockId: blockId, reference: reference);
   }
 
   // ---------------------------------------------------------------------------

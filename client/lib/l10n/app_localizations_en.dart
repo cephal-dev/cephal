@@ -32,6 +32,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rename => 'Rename';
 
   @override
+  String get renameFile => 'Rename the file';
+
+  @override
   String get link => 'Link';
 
   @override

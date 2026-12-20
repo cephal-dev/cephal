@@ -26,6 +26,10 @@ class CaptureResult {
   int files = 0;
   int skipped = 0;
 
+  /// The blocks of the images, PDFs and files saved, in order: the one
+  /// shared alone can be renamed at once (#251).
+  final fileIds = <String>[];
+
   /// Shared pages kept as notes with their text (FR-9.8), counted in
   /// [notes] too.
   int pages = 0;
@@ -272,7 +276,9 @@ class CaptureService {
         continue;
       }
       try {
-        await addMedia(attachment.path, type, parentId: inbox);
+        result.fileIds.add(
+          await addMedia(attachment.path, type, parentId: inbox),
+        );
         result.files++;
       } catch (_) {
         result.skipped++;

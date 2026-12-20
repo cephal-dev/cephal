@@ -42,6 +42,11 @@ class BlockPropertyDatabase {
   /// may read more (#191).
   static const keyTextChecked = 'text_checked';
 
+  /// On an image, PDF, file or audio block: the name the user gave it
+  /// (#251), shown instead of its stored file's. The file keeps its name on
+  /// disk: sync, the trash and the backup find it by its reference.
+  static const keyFileName = '_name';
+
   /// Keys the app sets itself: not shown or edited in the property panel.
   static const internalKeys = {
     keySystem,

@@ -1,3 +1,4 @@
+import 'package:Cephal/components/file_rename.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
@@ -8,14 +9,28 @@ class PdfViewerPage extends StatefulWidget {
   final String filePath;
   final String title;
 
-  const PdfViewerPage({super.key, required this.filePath, required this.title});
+  /// The PDF's block and its reference: given, its name in the bar renames
+  /// it (#251).
+  final String? blockId;
+  final String? reference;
 
-  /// Opens the PDF in-app on mobile, falls back to the system viewer on Linux.
+  const PdfViewerPage({
+    super.key,
+    required this.filePath,
+    required this.title,
+    this.blockId,
+    this.reference,
+  });
+
+  /// Opens the PDF in-app on mobile, falls back to the system viewer on
+  /// desktop. With [blockId] and [reference], its name can be changed.
   static Future<void> open(
     BuildContext context,
     String filePath,
-    String title,
-  ) async {
+    String title, {
+    String? blockId,
+    String? reference,
+  }) async {
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
       final uri = Uri.file(filePath);
       if (await canLaunchUrl(uri)) {
@@ -28,7 +43,13 @@ class PdfViewerPage extends StatefulWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => PdfViewerPage(filePath: filePath, title: title),
+        builder:
+            (_) => PdfViewerPage(
+              filePath: filePath,
+              title: title,
+              blockId: blockId,
+              reference: reference,
+            ),
       ),
     );
   }
@@ -44,7 +65,13 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title, overflow: TextOverflow.ellipsis),
+        title:
+            widget.blockId != null && widget.reference != null
+                ? EditableFileTitle(
+                  blockId: widget.blockId!,
+                  reference: widget.reference!,
+                )
+                : Text(widget.title, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
             icon: const Icon(Icons.zoom_in),

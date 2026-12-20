@@ -3,6 +3,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/file_names.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -16,16 +17,19 @@ Widget buildDocument(EditorBlock editorBlock, BuildContext context) {
     );
   }
 
-  final fileName = path.split('/').last;
-
-  return AttachmentPresence(
-    reference: path,
+  // The name the user gave it (#251), else its file's.
+  return ListenableBuilder(
+    listenable: FileNames.instance,
     builder:
-        (context, state) => _card(
-          context,
-          path,
-          fileName,
-          waiting: state == AttachmentState.waiting,
+        (context, _) => AttachmentPresence(
+          reference: path,
+          builder:
+              (context, state) => _card(
+                context,
+                path,
+                FileNames.instance.of(editorBlock.node.id, path),
+                waiting: state == AttachmentState.waiting,
+              ),
         ),
   );
 }
