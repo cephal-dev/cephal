@@ -744,6 +744,8 @@
   "recorderKeys": "Enter: stop and save · Esc: cancel",
   "recorderSaved": "Saved in the Inbox",
   "recorderOpen": "Open the note",
+  "recorderDoneKeys": "Enter: open the note · Esc: close",
+  "recorderCloseKey": "Esc: close",
   "shortcutGlobalCapture": "New note from any app",
   "shortcutGlobalVoiceNote": "Voice note from any app",
   "addFile": "Add file",

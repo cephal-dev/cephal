@@ -1,16 +1,23 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:Cephal/components/recorder_panel.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/services/attachment_store.dart';
+import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/global_capture.dart';
 import 'package:Cephal/voice/background_voice_note.dart';
+import 'package:Cephal/voice/transcriber.dart';
+import 'package:Cephal/voice/transcript.dart';
 import 'package:Cephal/voice/voice_recorder.dart';
+import 'package:Cephal/voice/wav.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// The recorder panel of a voice note from the tray or its shortcut (FR-9.9).
 
@@ -59,17 +66,47 @@ class _Backend implements CaptureBackend {
 class _Recorder implements VoiceRecorder {
   final levels = StreamController<double>();
   bool cancelled = false;
+  String? path;
 
   @override
   Future<bool> hasPermission() async => true;
   @override
-  Future<Stream<double>> start(String path) async => levels.stream;
+  Future<Stream<double>> start(String path) async {
+    this.path = path;
+    return levels.stream;
+  }
+
   @override
-  Future<Duration> stop() async => Duration.zero;
+  Future<Duration> stop() async {
+    final writer = await WavWriter.open(path!);
+    await writer.add(Uint8List(WavFormat.sampleRate * 2));
+    await writer.close();
+    return const Duration(seconds: 1);
+  }
+
   @override
   Future<void> cancel() async => cancelled = true;
   @override
   void dispose() {}
+}
+
+/// No speech model: the recording is saved alone.
+class _NoModel implements Transcriber {
+  @override
+  int get downloadBytes => 1;
+  @override
+  Future<bool> isReady() async => false;
+  @override
+  Future<void> download({
+    void Function(int received, int total)? onProgress,
+  }) async {}
+  @override
+  Future<void> delete() async {}
+  @override
+  Future<List<TranscriptSegment>> transcribe(
+    String wavPath, {
+    void Function(int percent)? onProgress,
+  }) async => const [];
 }
 
 const TrayLabels _labels = (
@@ -165,5 +202,56 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(capture.panel, RecorderPanel.hidden);
+  });
+
+  testWidgets('saved: Enter opens the note, Esc closes, both said', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(440, 210);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    sqfliteFfiInit();
+    late Directory dir;
+    late Database db;
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('cephal-recorder-panel-');
+      db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: BlockDatabase.schemaVersion,
+          onCreate: BlockDatabase.onCreate,
+        ),
+      );
+    });
+    AttachmentStore.instance = AttachmentStore(dir.path);
+    BlockDatabase.useDatabaseForTesting(db);
+    Transcriber.current = _NoModel();
+    addTearDown(() async {
+      Transcriber.current = null;
+      BlockDatabase.useDatabaseForTesting(null);
+      await tester.runAsync(() async {
+        await db.close();
+        await dir.delete(recursive: true);
+      });
+    });
+
+    final capture = await open(tester, hidden: true);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    for (
+      var i = 0;
+      i < 20 && find.text('Saved in the Inbox').evaluate().isEmpty;
+      i++
+    ) {
+      await settle(tester);
+    }
+    expect(find.text('Saved in the Inbox'), findsOneWidget);
+    expect(find.text('Open the note'), findsOneWidget);
+    expect(find.text('Enter: open the note · Esc: close'), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'it fits');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(capture.panel, RecorderPanel.hidden);
+    expect(find.text('The notes'), findsOneWidget);
   });
 }

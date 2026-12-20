@@ -3177,6 +3177,18 @@ abstract class AppLocalizations {
   /// **'Open the note'**
   String get recorderOpen;
 
+  /// No description provided for @recorderDoneKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter: open the note · Esc: close'**
+  String get recorderDoneKeys;
+
+  /// No description provided for @recorderCloseKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Esc: close'**
+  String get recorderCloseKey;
+
   /// No description provided for @shortcutGlobalCapture.
   ///
   /// In en, this message translates to:

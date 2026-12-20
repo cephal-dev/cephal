@@ -1934,6 +1934,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recorderOpen => 'Open the note';
 
   @override
+  String get recorderDoneKeys => 'Enter: open the note · Esc: close';
+
+  @override
+  String get recorderCloseKey => 'Esc: close';
+
+  @override
   String get shortcutGlobalCapture => 'New note from any app';
 
   @override

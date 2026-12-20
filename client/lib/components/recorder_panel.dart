@@ -264,6 +264,7 @@ class _RecorderPanelViewState extends State<RecorderPanelView> {
           child: Text(l10n.voiceClose),
         ),
       ];
+      if (widget.alone) hint = l10n.recorderCloseKey;
     } else {
       top = Row(
         children: [
@@ -292,6 +293,12 @@ class _RecorderPanelViewState extends State<RecorderPanelView> {
             child: Text(l10n.recorderOpen),
           ),
       ];
+      if (widget.alone) {
+        hint =
+            voice.savedNote != null
+                ? l10n.recorderDoneKeys
+                : l10n.recorderCloseKey;
+      }
     }
 
     return Focus(

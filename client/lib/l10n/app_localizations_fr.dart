@@ -1944,6 +1944,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get recorderOpen => 'Ouvrir la note';
 
   @override
+  String get recorderDoneKeys => 'Entrée : ouvrir la note · Échap : fermer';
+
+  @override
+  String get recorderCloseKey => 'Échap : fermer';
+
+  @override
   String get shortcutGlobalCapture =>
       'Nouvelle note depuis n\'importe quelle app';
 

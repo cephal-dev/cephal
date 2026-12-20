@@ -513,6 +513,8 @@
   "recorderKeys": "Entrée : arrêter et enregistrer · Échap : annuler",
   "recorderSaved": "Enregistrée dans l'Inbox",
   "recorderOpen": "Ouvrir la note",
+  "recorderDoneKeys": "Entrée : ouvrir la note · Échap : fermer",
+  "recorderCloseKey": "Échap : fermer",
   "shortcutGlobalCapture": "Nouvelle note depuis n'importe quelle app",
   "shortcutGlobalVoiceNote": "Note vocale depuis n'importe quelle app",
   "addFile": "Ajouter un fichier",
