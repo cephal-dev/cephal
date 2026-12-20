@@ -29,14 +29,6 @@ class GlobalCaptureSettings extends StatelessWidget {
     );
   }
 
-  Future<void> _change(BuildContext context) async {
-    final key = await showDialog<HotKey>(
-      context: context,
-      builder: (_) => const HotKeyRecorderDialog(),
-    );
-    if (key != null) await capture.setHotKey(key);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -44,23 +36,6 @@ class GlobalCaptureSettings extends StatelessWidget {
     return ListenableBuilder(
       listenable: capture,
       builder: (context, _) {
-        final (icon, color, text) = switch (capture.status) {
-          CaptureStatus.ready => (
-            Icons.check_circle_outline,
-            theme.colorScheme.primary,
-            l10n.captureReady,
-          ),
-          CaptureStatus.failed => (
-            Icons.error_outline,
-            theme.colorScheme.error,
-            l10n.captureFailed,
-          ),
-          _ => (
-            Icons.hourglass_empty,
-            theme.colorScheme.onSurfaceVariant,
-            l10n.captureRegistering,
-          ),
-        };
         return Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
           child: SingleChildScrollView(
@@ -85,70 +60,26 @@ class GlobalCaptureSettings extends StatelessWidget {
                     ),
                   ),
                 ),
-                ListTile(
-                  title: Text(l10n.captureShortcut),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: _KeyCap(
-                        key: const ValueKey('capture-shortcut'),
-                        label: GlobalCapture.label(capture.hotKey),
-                      ),
-                    ),
-                  ),
-                  trailing: Wrap(
-                    spacing: 4,
-                    children: [
-                      if (!capture.isDefault)
-                        TextButton(
-                          key: const ValueKey('capture-reset'),
-                          onPressed: () => capture.setHotKey(null),
-                          child: Text(l10n.captureReset),
-                        ),
-                      FilledButton.tonal(
-                        key: const ValueKey('capture-change'),
-                        onPressed: () => _change(context),
-                        child: Text(l10n.captureChange),
-                      ),
-                    ],
-                  ),
+                _ShortcutSection(
+                  capture: capture,
+                  shortcut: capture.noteShortcut,
+                  title: l10n.captureShortcut,
+                  keyPrefix: 'capture',
+                  fallbackCommand: capture.fallbackCommand,
+                  fallbackHint: l10n.captureCommandHint,
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Row(
-                    key: ValueKey('capture-status-${capture.status.name}'),
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(icon, size: 18, color: color),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              text,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: color,
-                              ),
-                            ),
-                            if (capture.status == CaptureStatus.failed &&
-                                capture.error != null)
-                              Text(
-                                capture.error!,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
+                if (capture.voiceShortcut != null) ...[
+                  const Divider(),
+                  _ShortcutSection(
+                    capture: capture,
+                    shortcut: capture.voiceShortcut!,
+                    title: l10n.captureVoiceShortcut,
+                    hint: l10n.captureVoiceHint,
+                    keyPrefix: 'capture-voice',
+                    fallbackCommand: capture.voiceFallbackCommand,
+                    fallbackHint: l10n.captureVoiceCommandHint,
                   ),
-                ),
-                if (capture.status == CaptureStatus.failed &&
-                    capture.fallbackCommand != null)
-                  _CommandFallback(command: capture.fallbackCommand!),
+                ],
                 const Divider(),
                 SwitchListTile(
                   key: const ValueKey('capture-tray'),
@@ -166,12 +97,153 @@ class GlobalCaptureSettings extends StatelessWidget {
   }
 }
 
+/// One shortcut: its keys, Change and Default, whether the system took it,
+/// and the system's own shortcut to make when it refused.
+class _ShortcutSection extends StatelessWidget {
+  const _ShortcutSection({
+    required this.capture,
+    required this.shortcut,
+    required this.title,
+    required this.keyPrefix,
+    required this.fallbackCommand,
+    required this.fallbackHint,
+    this.hint,
+  });
+
+  final GlobalCapture capture;
+  final CaptureShortcut shortcut;
+  final String title;
+  final String? hint;
+
+  /// The keys of its widgets: `capture-shortcut`, `capture-change`…
+  final String keyPrefix;
+  final String? fallbackCommand;
+  final String fallbackHint;
+
+  Future<void> _change(BuildContext context) async {
+    final key = await showDialog<HotKey>(
+      context: context,
+      builder: (_) => const HotKeyRecorderDialog(),
+    );
+    if (key != null) await capture.setShortcut(shortcut, key);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final (icon, color, text) = switch (shortcut.status) {
+      CaptureStatus.ready => (
+        Icons.check_circle_outline,
+        theme.colorScheme.primary,
+        l10n.captureReady,
+      ),
+      CaptureStatus.failed => (
+        Icons.error_outline,
+        theme.colorScheme.error,
+        l10n.captureFailed,
+      ),
+      _ => (
+        Icons.hourglass_empty,
+        theme.colorScheme.onSurfaceVariant,
+        l10n.captureRegistering,
+      ),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ListTile(
+          title: Text(title),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (hint != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(hint!),
+                  ),
+                _KeyCap(
+                  key: ValueKey('$keyPrefix-shortcut'),
+                  label: GlobalCapture.label(shortcut.hotKey),
+                ),
+              ],
+            ),
+          ),
+          trailing: Wrap(
+            spacing: 4,
+            children: [
+              if (!shortcut.isDefault)
+                TextButton(
+                  key: ValueKey('$keyPrefix-reset'),
+                  onPressed: () => capture.setShortcut(shortcut, null),
+                  child: Text(l10n.captureReset),
+                ),
+              FilledButton.tonal(
+                key: ValueKey('$keyPrefix-change'),
+                onPressed: () => _change(context),
+                child: Text(l10n.captureChange),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Row(
+            key: ValueKey('$keyPrefix-status-${shortcut.status.name}'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      text,
+                      style: theme.textTheme.bodySmall?.copyWith(color: color),
+                    ),
+                    if (shortcut.status == CaptureStatus.failed &&
+                        shortcut.error != null)
+                      Text(
+                        shortcut.error!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (shortcut.status == CaptureStatus.failed && fallbackCommand != null)
+          _CommandFallback(
+            key: ValueKey('$keyPrefix-fallback'),
+            command: fallbackCommand!,
+            hint: fallbackHint,
+            copyKey: ValueKey('$keyPrefix-copy-command'),
+          ),
+      ],
+    );
+  }
+}
+
 /// How to capture anyway when the desktop refuses the shortcut: a shortcut of
 /// the system running [command].
 class _CommandFallback extends StatelessWidget {
-  const _CommandFallback({required this.command});
+  const _CommandFallback({
+    super.key,
+    required this.command,
+    required this.hint,
+    required this.copyKey,
+  });
 
   final String command;
+  final String hint;
+  final Key copyKey;
 
   Future<void> _copy(BuildContext context) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -185,12 +257,11 @@ class _CommandFallback extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Padding(
-      key: const ValueKey('capture-fallback'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.captureCommandHint, style: theme.textTheme.bodySmall),
+          Text(hint, style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsetsDirectional.only(start: 12),
@@ -210,7 +281,7 @@ class _CommandFallback extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  key: const ValueKey('capture-copy-command'),
+                  key: copyKey,
                   tooltip: l10n.captureCommandCopy,
                   icon: const Icon(Icons.copy_outlined, size: 18),
                   onPressed: () => _copy(context),

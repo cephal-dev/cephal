@@ -3018,13 +3018,13 @@ abstract class AppLocalizations {
   /// No description provided for @captureIntro.
   ///
   /// In en, this message translates to:
-  /// **'A shortcut that opens a new note in the Inbox from any app, even when Cephal is behind other windows or minimised.'**
+  /// **'Shortcuts that work from any app, even when Cephal is behind other windows or minimised.'**
   String get captureIntro;
 
   /// No description provided for @captureShortcut.
   ///
   /// In en, this message translates to:
-  /// **'Shortcut'**
+  /// **'New note'**
   String get captureShortcut;
 
   /// No description provided for @captureChange.
@@ -3129,11 +3129,77 @@ abstract class AppLocalizations {
   /// **'Saving the voice note…'**
   String get captureTraySavingVoiceNote;
 
+  /// No description provided for @captureVoiceShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note'**
+  String get captureVoiceShortcut;
+
+  /// No description provided for @captureVoiceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts a voice note from any app, in a small window that shows the time and your voice. Press it again, or Enter, to stop and save; Esc cancels.'**
+  String get captureVoiceHint;
+
+  /// No description provided for @captureVoiceCommandHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can make this shortcut in the system settings instead. On GNOME: Settings › Keyboard › View and Customize Shortcuts › Custom Shortcuts, add one with this command. It starts a voice note, or stops the one going on and saves it.'**
+  String get captureVoiceCommandHint;
+
+  /// No description provided for @recorderRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get recorderRecording;
+
+  /// No description provided for @recorderStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and save'**
+  String get recorderStop;
+
+  /// No description provided for @recorderKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter: stop and save · Esc: cancel'**
+  String get recorderKeys;
+
+  /// No description provided for @recorderSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in the Inbox'**
+  String get recorderSaved;
+
+  /// No description provided for @recorderOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the note'**
+  String get recorderOpen;
+
+  /// No description provided for @recorderDoneKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter: open the note · Esc: close'**
+  String get recorderDoneKeys;
+
+  /// No description provided for @recorderCloseKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Esc: close'**
+  String get recorderCloseKey;
+
   /// No description provided for @shortcutGlobalCapture.
   ///
   /// In en, this message translates to:
   /// **'New note from any app'**
   String get shortcutGlobalCapture;
+
+  /// No description provided for @shortcutGlobalVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note from any app'**
+  String get shortcutGlobalVoiceNote;
 
   /// No description provided for @addFile.
   ///

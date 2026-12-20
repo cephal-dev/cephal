@@ -109,6 +109,10 @@ class _HomePageState extends State<HomePage> {
     GlobalCapture.current?.voice?.onSaved = (_) {
       if (mounted) stateManager.refreshCurrentView();
     };
+    // "Open the note" in the recorder of that voice note.
+    GlobalCapture.current?.onOpenNote = (id) {
+      if (mounted) navigationService.openNoteById(context, id);
+    };
 
     // Ctrl/Cmd+N works from anywhere on desktop, whatever has the focus.
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
@@ -943,6 +947,7 @@ class _HomePageState extends State<HomePage> {
     AppLockService.current?.onDataReplaced = null;
     GlobalCapture.current?.onCapture = null;
     GlobalCapture.current?.voice?.onSaved = null;
+    GlobalCapture.current?.onOpenNote = null;
     _quickNoteShortcut?.detach();
     _dailyNoteShortcut?.detach();
     _switcherShortcut?.detach();
