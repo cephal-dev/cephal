@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/markdown_importer.dart';
 import 'package:Cephal/services/pin_service.dart';
@@ -45,10 +46,7 @@ Future<void> _block(
     'created_at': 1,
     'updated_at': 1,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
+  await SearchIndex.set(db, id, content ?? '');
 }
 
 Future<void> _note(String id, String title, List<String> paragraphs) async {

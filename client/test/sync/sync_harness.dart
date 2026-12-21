@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/sync/sync_applier.dart';
@@ -71,15 +72,13 @@ class Replica {
       'created_at': 1,
       'updated_at': 1,
     });
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+    await SearchIndex.set(
+      db,
+      id,
       // A file's reference is not searchable: its extracted text is.
-      [
-        const {'image', 'document', 'file', 'audio'}.contains(type)
-            ? ''
-            : content ?? '',
-        id,
-      ],
+      const {'image', 'document', 'file', 'audio'}.contains(type)
+          ? ''
+          : content ?? '',
     );
   }
 
@@ -112,12 +111,7 @@ class Replica {
       where: 'block_id = ?',
       whereArgs: [id],
     );
-    await db.delete(
-      'block_content_fts',
-      where: 'block_id = ?',
-      whereArgs: [id],
-    );
-    await db.insert('block_content_fts', {'content': text, 'block_id': id});
+    await SearchIndex.set(db, id, text);
   }
 
   /// Every note's title from its first block, as a save copies it.
@@ -143,15 +137,7 @@ class Replica {
         where: 'block_id = ?',
         whereArgs: [n['id']],
       );
-      await txn.delete(
-        'block_content_fts',
-        where: 'block_id = ?',
-        whereArgs: [n['id']],
-      );
-      await txn.insert('block_content_fts', {
-        'content': title,
-        'block_id': n['id'],
-      });
+      await SearchIndex.set(txn, n['id'] as String, title);
     }
   });
 

@@ -2,6 +2,7 @@ import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/task_reminders.dart';
@@ -38,10 +39,7 @@ Future<void> _row(
     'created_at': 1,
     'updated_at': 1,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
+  await SearchIndex.set(db, id, content ?? '');
 }
 
 /// A note with a title block and the given (type, text) blocks.

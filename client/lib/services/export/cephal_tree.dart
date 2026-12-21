@@ -1,5 +1,7 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/export/workspace_snapshot.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 
@@ -82,6 +84,7 @@ class CephalTree {
       // every id is known.
       final links = <(String, String)>[];
       final refs = <(String, String)>[];
+      final searchable = <String, String>{};
 
       void visit(Object? raw, String? parentId) {
         if (raw is! Map<String, dynamic>) {
@@ -110,7 +113,6 @@ class CephalTree {
           'updated_at': updated,
         });
         final props = raw['properties'];
-        final extracted = props is Map ? props['extracted_text'] : null;
         if (props is Map) {
           props.forEach((k, v) {
             batch.insert('block_property', {
@@ -123,19 +125,18 @@ class CephalTree {
             });
           });
         }
-        // A media block is searched through its extracted text, not its
-        // file reference (same rule as BlockContentDatabase).
         final type = BlockType.parse(_type(raw['type']));
-        final searchable =
+        String? property(String key) =>
+            props is Map ? props[key]?.toString() : null;
+        searchable[id] =
             type == BlockType.unknown
                 ? ''
                 : type.isAttachment
-                ? '${extracted ?? ''}'
+                ? SearchIndex.attachmentText(
+                  name: property(BlockPropertyDatabase.keyFileName),
+                  extracted: property(BlockPropertyDatabase.keyExtractedText),
+                )
                 : content;
-        batch.rawInsert(
-          'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-          [searchable, id],
-        );
         for (final tag in _strings(raw['tags'])) {
           batch.insert('block_tags', {
             'block_id': id,
@@ -178,6 +179,7 @@ class CephalTree {
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
       }
       await batch.commit(noResult: true);
+      await SearchIndex.setAll(txn, searchable);
     });
   }
 

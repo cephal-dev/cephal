@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/backlink.dart';
 import 'package:Cephal/services/block_text_events.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:Cephal/services/database/note_titles.dart';
@@ -8,6 +11,7 @@ import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
 import 'package:Cephal/services/database/note_tree_sql.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:sqflite/sqflite.dart';
 
 class LinkDatabase {
@@ -38,52 +42,54 @@ class LinkDatabase {
   // Writes
   // ---------------------------------------------------------------------------
 
-  /// Same as [syncLinksForBlock] for many blocks in a single transaction, so
-  /// saving a long note costs one commit instead of one per block.
+  /// Makes the links of each block of [targetNoteIdsByBlock] point to the
+  /// notes given for it. The links already there are read together, and only
+  /// the differences are written: a save gives every block of the note.
   Future<void> syncLinksForBlocks(
-    Map<String, List<String>> targetNoteIdsByBlock,
+    Map<String, Iterable<String>> targetNoteIdsByBlock,
   ) async {
     final db = await database;
     await db.transaction((txn) async {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      for (final entry in targetNoteIdsByBlock.entries) {
-        await txn.delete(
-          'links',
-          where: 'source_block_id = ?',
-          whereArgs: [entry.key],
+      final missing = {
+        for (final MapEntry(key: id, value: targets)
+            in targetNoteIdsByBlock.entries)
+          id: targets.toSet(),
+      };
+      final batch = txn.batch();
+      final ids = missing.keys.toList();
+      for (var i = 0; i < ids.length; i += BlockContentDatabase.maxParameters) {
+        final part = ids.sublist(
+          i,
+          min(i + BlockContentDatabase.maxParameters, ids.length),
         );
-        for (final targetId in entry.value) {
-          await txn.insert('links', {
+        final stored = await txn.query(
+          'links',
+          columns: ['id', 'source_block_id', 'target_note_id'],
+          where:
+              'source_block_id IN (${List.filled(part.length, '?').join(',')})',
+          whereArgs: part,
+        );
+        for (final row in stored) {
+          // Already there: nothing to write. Else no longer wanted.
+          if (missing[row['source_block_id']]!.remove(row['target_note_id'])) {
+            continue;
+          }
+          batch.delete('links', where: 'id = ?', whereArgs: [row['id']]);
+        }
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final MapEntry(key: id, value: targets) in missing.entries) {
+        for (final target in targets) {
+          batch.insert('links', {
             'id': IdFactory.generate(),
-            'source_block_id': entry.key,
-            'target_note_id': targetId,
+            'source_block_id': id,
+            'target_note_id': target,
             'created_at': now,
           });
         }
       }
+      await batch.commit(noResult: true);
     });
-  }
-
-  /// Replaces all outgoing links from [sourceBlockId] with [targetNoteIds].
-  /// Pass an empty list to clear all links from that block.
-  Future<void> syncLinksForBlock(
-    String sourceBlockId,
-    List<String> targetNoteIds,
-  ) async {
-    final db = await database;
-    await db.delete(
-      'links',
-      where: 'source_block_id = ?',
-      whereArgs: [sourceBlockId],
-    );
-    for (final targetId in targetNoteIds) {
-      await db.insert('links', {
-        'id': IdFactory.generate(),
-        'source_block_id': sourceBlockId,
-        'target_note_id': targetId,
-        'created_at': DateTime.now().millisecondsSinceEpoch,
-      });
-    }
   }
 
   /// Rewrites `[[oldTitle]]` to `[[newTitle]]` in every block (FR-5.5; titles
@@ -125,13 +131,7 @@ class LinkDatabase {
         where: 'id = ?',
         whereArgs: [blockId],
       );
-      await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-        blockId,
-      ]);
-      await db.rawInsert(
-        'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-        [after, blockId],
-      );
+      await SearchIndex.set(db, blockId, after);
       changed.add(blockId);
     }
     return changed;
@@ -192,13 +192,7 @@ class LinkDatabase {
       where: 'id = ?',
       whereArgs: [blockId],
     );
-    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-      blockId,
-    ]);
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [after, blockId],
-    );
+    await SearchIndex.set(db, blockId, after);
 
     await resyncLinks(db, blockId, after);
     return after;

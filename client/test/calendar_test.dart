@@ -10,6 +10,7 @@ import 'package:Cephal/services/calendar_settings.dart';
 import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,10 +48,7 @@ Future<void> _row(
     'created_at': time,
     'updated_at': time,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content, id],
-  );
+  await SearchIndex.set(db, id, content);
 }
 
 /// A note made at [at] with its title and (type, text) blocks `id-1`...

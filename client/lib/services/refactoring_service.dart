@@ -6,6 +6,7 @@ import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
@@ -959,13 +960,7 @@ class RefactoringService {
       where: 'block_id = ?',
       whereArgs: [blockId],
     );
-    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-      blockId,
-    ]);
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [text, blockId],
-    );
+    await SearchIndex.set(db, blockId, text);
   }
 }
 

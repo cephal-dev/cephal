@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -34,10 +35,7 @@ Future<void> _block(
     'created_at': 1,
     'updated_at': 1,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
+  await SearchIndex.set(db, id, content ?? '');
 }
 
 /// A note `id` titled [title] with a title block `<id>-t` and the paragraphs.

@@ -5,6 +5,7 @@ import 'package:Cephal/semantic/embedder.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/semantic/vectors.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -65,10 +66,7 @@ Future<void> _block(
     'created_at': now,
     'updated_at': now,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content, id],
-  );
+  await SearchIndex.set(db, id, content);
 }
 
 /// Waits until [done], for at most five seconds.

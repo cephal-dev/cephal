@@ -10,6 +10,7 @@ import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/block_text_events.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/task_service.dart';
 import 'package:Cephal/utils/block_parser.dart';
@@ -657,9 +658,7 @@ class QueryBoard {
     final id = added;
     return () async {
       await undoText();
-      await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-        id,
-      ]);
+      await SearchIndex.remove(db, [id]);
       await db.delete('block_tags', where: 'block_id = ?', whereArgs: [id]);
       await db.delete('block_content', where: 'block_id = ?', whereArgs: [id]);
       await db.delete('block', where: 'id = ?', whereArgs: [id]);
@@ -698,10 +697,7 @@ class QueryBoard {
       'created_at': now,
       'updated_at': now,
     });
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [text, block.id],
-    );
+    await SearchIndex.set(db, block.id, text);
     await TagDatabase.syncTags(db, {block.id: BlockParser.extractTags(text)});
     return block.id;
   }

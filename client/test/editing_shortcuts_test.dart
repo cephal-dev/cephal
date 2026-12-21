@@ -10,6 +10,7 @@ import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -41,10 +42,7 @@ Future<void> _row(
     'created_at': 1,
     'updated_at': updatedAt,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
+  await SearchIndex.set(db, id, content ?? '');
 }
 
 BlockNode _node(String id, BlockType type, String text, double order) {

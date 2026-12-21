@@ -17,6 +17,7 @@ import 'package:Cephal/semantic/vectors.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/hybrid_search.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -133,6 +134,7 @@ void main() {
         final folderId = 'folder-$f';
         await db.transaction((txn) async {
           final batch = txn.batch();
+          final searchable = <String, String>{};
           void add(
             String id,
             String? parent,
@@ -155,10 +157,7 @@ void main() {
               'created_at': now,
               'updated_at': now,
             });
-            batch.rawInsert(
-              'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-              [text, id],
-            );
+            searchable[id] = text;
           }
 
           add(folderId, null, 'folder', f.toDouble(), 'Wikipedia ${f + 1}');
@@ -187,6 +186,7 @@ void main() {
             }
           }
           await batch.commit(noResult: true);
+          await SearchIndex.setAll(txn, searchable);
         });
       }
       final loadTime = sw.elapsed;

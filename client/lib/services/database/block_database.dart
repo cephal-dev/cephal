@@ -15,6 +15,7 @@ import 'package:Cephal/sync/sync_schema.dart';
 import 'package:flutter/foundation.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/database/note_tree_sql.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -26,7 +27,7 @@ class BlockDatabase {
   static Database? _database;
 
   /// Current schema version; a backup made by a newer one cannot be restored.
-  static const schemaVersion = 15;
+  static const schemaVersion = 16;
 
   /// File name of the database inside the databases folder.
   static const fileName = 'pkm_database.db';
@@ -112,18 +113,19 @@ class BlockDatabase {
       // re-index all existing block_content rows so old notes are searchable.
       await db.execute('DROP TABLE IF EXISTS blocks_content_fts');
       await db.execute('DROP TABLE IF EXISTS block_content_fts');
-      await BlockContentDatabase.createFtsTable(db);
+      await SearchIndex.onCreate(db);
 
       final rows = await db.query(
         'block_content',
         columns: ['block_id', 'content'],
       );
-      for (final row in rows) {
-        await db.rawInsert(
-          'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-          [row['content'] ?? '', row['block_id']],
-        );
-      }
+      await SearchIndex.setAll(db, {
+        for (final row in rows)
+          row['block_id'] as String: (row['content'] as String?) ?? '',
+      });
+    } else if (oldVersion < 16) {
+      // Before the steps below: some write the index.
+      await SearchIndex.upgradeTo16(db);
     }
     if (oldVersion < 3) {
       await LinkDatabase.onCreate(db, newVersion);
@@ -284,9 +286,7 @@ class BlockDatabase {
   Future<void> deleteBlock(String blockId, {Transaction? txn}) async {
     final db = txn ?? await database;
     // Clean up FTS before the cascade removes block_content.
-    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-      blockId,
-    ]);
+    await SearchIndex.remove(db, [blockId]);
     await db.delete('block', where: 'id = ?', whereArgs: [blockId]);
   }
 
@@ -314,12 +314,7 @@ class BlockDatabase {
       final allIds = rows.map((r) => r['id'] as String).toList();
 
       // Clean FTS for every node in the subtree.
-      for (final id in allIds) {
-        await txn.rawDelete(
-          'DELETE FROM block_content_fts WHERE block_id = ?',
-          [id],
-        );
-      }
+      await SearchIndex.remove(txn, allIds);
 
       // Delete all block rows (block_content cascades automatically).
       for (final id in allIds) {

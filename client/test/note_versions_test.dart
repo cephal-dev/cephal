@@ -1,5 +1,6 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/trash_service.dart';
@@ -31,10 +32,7 @@ Future<void> _block(
     'created_at': 1,
     'updated_at': 1,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
+  await SearchIndex.set(db, id, content ?? '');
 }
 
 Future<void> _note(String id, String title, List<String> text) async {
@@ -58,11 +56,8 @@ Future<void> _setText(String id, String text) async {
     where: 'block_id = ?',
     whereArgs: [id],
   );
-  await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [id]);
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [text, id],
-  );
+  await SearchIndex.remove(db, [id]);
+  await SearchIndex.set(db, id, text);
 }
 
 Future<List<String>> _texts(String noteId) async => [

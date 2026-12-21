@@ -9,6 +9,7 @@ import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
 import 'package:Cephal/services/database/note_tree_sql.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Block references and transclusion (FR-5.10 to FR-5.14). The text of a block
@@ -120,13 +121,7 @@ class BlockReferenceDatabase {
       where: 'id = ?',
       whereArgs: [blockId],
     );
-    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-      blockId,
-    ]);
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [text, blockId],
-    );
+    await SearchIndex.set(db, blockId, text);
     await TagDatabase.syncTags(db, {blockId: BlockParser.extractTags(text)});
     await LinkDatabase.resyncLinks(db, blockId, text);
     await syncRefs(db, {blockId: BlockParser.extractBlockRefIds(text)});

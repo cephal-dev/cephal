@@ -1,5 +1,6 @@
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -27,10 +28,7 @@ Future<void> _block(
     'created_at': 1,
     'updated_at': 1,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
+  await SearchIndex.set(db, id, content ?? '');
 }
 
 Future<void> _link(String sourceBlockId, String targetNoteId) =>
@@ -93,6 +91,36 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  test('a save writes only the links that changed', () async {
+    BlockDatabase.useDatabaseForTesting(db);
+    addTearDown(() => BlockDatabase.useDatabaseForTesting(null));
+    // Written twice by an older version.
+    await db.insert('links', {
+      'id': 'twice',
+      'source_block_id': 'b3',
+      'target_note_id': 'other',
+      'created_at': 1,
+    });
+    await LinkDatabase.instance.syncLinksForBlocks({
+      'b1': ['target', 'target'],
+      'b2': ['target', 'other'],
+      'b3': ['other'],
+      // More blocks than one statement takes.
+      for (var i = 0; i < 1000; i++) 'none-$i': const [],
+    });
+    final rows = await db.query(
+      'links',
+      orderBy: 'source_block_id, target_note_id DESC',
+    );
+    expect(
+      [for (final r in rows) (r['source_block_id'], r['target_note_id'])],
+      [('b1', 'target'), ('b2', 'target'), ('b2', 'other'), ('b3', 'other')],
+    );
+    // The links that stay are the same rows.
+    expect(rows[0]['id'], 'l-b1-target');
+    expect(rows[1]['id'], 'l-b2-target');
+  });
 
   group('rewriteLinkText', () {
     test(
