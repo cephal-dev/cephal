@@ -32,6 +32,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rename => 'Renommer';
 
   @override
+  String get renameFile => 'Renommer le fichier';
+
+  @override
   String get link => 'Lier';
 
   @override

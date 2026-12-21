@@ -91,12 +91,30 @@ class BlockContentDatabase {
     if (!block.type.isAttachment) {
       return content ?? '';
     }
-    return await BlockPropertyDatabase.getValue(
-          db,
-          block.id,
-          BlockPropertyDatabase.keyExtractedText,
-        ) ??
-        '';
+    return _attachmentText(db, block.id);
+  }
+
+  /// What a media block is found by: the name the user gave it, then the
+  /// text read in its file.
+  Future<String> _attachmentText(
+    DatabaseExecutor db,
+    String blockId, {
+    String? extracted,
+  }) async {
+    final name = await BlockPropertyDatabase.getValue(
+      db,
+      blockId,
+      BlockPropertyDatabase.keyFileName,
+    );
+    extracted ??= await BlockPropertyDatabase.getValue(
+      db,
+      blockId,
+      BlockPropertyDatabase.keyExtractedText,
+    );
+    return [
+      if (name != null && name.isNotEmpty) name,
+      if (extracted != null && extracted.isNotEmpty) extracted,
+    ].join(' ');
   }
 
   /// Stores the text extracted from a media file and makes it searchable.
@@ -109,9 +127,17 @@ class BlockContentDatabase {
         BlockPropertyDatabase.keyExtractedText,
         text,
       );
-      await _upsertFts(txn, blockId, text);
+      await _upsertFts(
+        txn,
+        blockId,
+        await _attachmentText(txn, blockId, extracted: text),
+      );
     });
   }
+
+  /// Indexes a media block again, after the user renamed it (#251).
+  Future<void> reindexAttachment(DatabaseExecutor db, String blockId) async =>
+      _upsertFts(db, blockId, await _attachmentText(db, blockId));
 
   Future<void> _deleteFts(DatabaseExecutor db, String blockId) async {
     await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
@@ -300,13 +326,18 @@ class BlockContentDatabase {
     final db = await database;
     final ids = media.map((r) => r.blockId).toList();
     final rows = await db.rawQuery(
-      'SELECT block_id, content FROM block_content '
-      'WHERE block_id IN (${List.filled(ids.length, '?').join(',')})',
+      'SELECT c.block_id AS block_id, c.content AS content, p.value AS name '
+      'FROM block_content c '
+      'LEFT JOIN block_property p '
+      "ON p.block_id = c.block_id AND p.key = '${BlockPropertyDatabase.keyFileName}' "
+      'WHERE c.block_id IN (${List.filled(ids.length, '?').join(',')})',
       ids,
     );
+    // The name the user gave it (#251), else its stored file's.
     final nameById = {
       for (final row in rows)
         row['block_id'] as String:
+            (row['name'] as String?) ??
             ((row['content'] as String?) ?? '').split('/').last,
     };
 

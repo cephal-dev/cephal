@@ -1,6 +1,9 @@
 import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/components/attachment_presence.dart';
 import 'package:Cephal/components/file_attachment.dart';
+import 'package:Cephal/components/file_rename.dart';
+import 'package:Cephal/components/image_viewer_page.dart';
+import 'package:Cephal/services/file_names.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/home_state_manager.dart';
@@ -462,12 +465,23 @@ class BlockNodeTile extends StatelessWidget {
         child: _DragFeedback(title: title, icon: icon),
       ),
     );
-    // Notes have their own menu, with "Open beside".
-    if (node.type != BlockType.note && onMove != null) {
+    // Notes have their own menu, with "Open beside". An image, a PDF or a
+    // file is renamed from it on a computer (#251).
+    final reference = node.blockContent.content ?? '';
+    final renamable = node.type.isAttachment && reference.isNotEmpty;
+    if (node.type != BlockType.note && (onMove != null || renamable)) {
       child = OpenBesideMenu(
         onOpen: () {},
         onOpenBeside: null,
-        onMove: () => onMove!(node),
+        onMove: onMove == null ? null : () => onMove!(node),
+        onRename:
+            renamable
+                ? () => FileRename.ask(
+                  context,
+                  blockId: node.id,
+                  reference: reference,
+                )
+                : null,
         child: child,
       );
     }
@@ -515,12 +529,22 @@ class BlockNodeTile extends StatelessWidget {
         return _buildNote(context);
       case BlockType.webbookmark:
         return _buildBookmark(context);
+      // Their names may change (#251).
       case BlockType.image:
-        return _buildImage(context);
+        return ListenableBuilder(
+          listenable: FileNames.instance,
+          builder: (context, _) => _buildImage(context),
+        );
       case BlockType.document:
-        return _buildDocument(context);
+        return ListenableBuilder(
+          listenable: FileNames.instance,
+          builder: (context, _) => _buildDocument(context),
+        );
       case BlockType.file:
-        return _buildFile(context);
+        return ListenableBuilder(
+          listenable: FileNames.instance,
+          builder: (context, _) => _buildFile(context),
+        );
       case BlockType.unknown:
         return _buildNewer(context);
       default:
@@ -675,7 +699,7 @@ class BlockNodeTile extends StatelessWidget {
 
   Widget _buildImage(BuildContext context) {
     final path = node.blockContent.content ?? '';
-    final fileName = path.split('/').last;
+    final fileName = FileNames.instance.of(node.id, path);
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
 
@@ -756,6 +780,22 @@ class BlockNodeTile extends StatelessWidget {
                     ),
                   ),
                 ),
+                // A tap opens the image whole, its name renamable (#251).
+                if (path.isNotEmpty)
+                  Positioned.fill(
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        key: ValueKey('open-image-${node.id}'),
+                        onTap:
+                            () => ImageViewerPage.open(
+                              context,
+                              blockId: node.id,
+                              reference: path,
+                            ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   top: 6,
                   right: 6,
@@ -796,7 +836,7 @@ class BlockNodeTile extends StatelessWidget {
 
   Widget _buildDocument(BuildContext context) {
     final path = node.blockContent.content ?? '';
-    final fileName = path.split('/').last;
+    final fileName = FileNames.instance.of(node.id, path);
     return AttachmentPresence(
       reference: path,
       builder:
@@ -821,6 +861,8 @@ class BlockNodeTile extends StatelessWidget {
         context,
         AttachmentStore.instance.resolve(path),
         fileName,
+        blockId: node.id,
+        reference: path,
       );
     }
 
@@ -859,8 +901,8 @@ class BlockNodeTile extends StatelessWidget {
 
   Widget _buildFile(BuildContext context) {
     final reference = node.blockContent.content ?? '';
-    final name = FileAttachment.nameOf(reference);
-    final icon = FileAttachment.iconOf(name);
+    final name = FileNames.instance.of(node.id, reference);
+    final icon = FileAttachment.iconOf(FileAttachment.nameOf(reference));
     return AttachmentPresence(
       reference: reference,
       builder: (context, state) {
