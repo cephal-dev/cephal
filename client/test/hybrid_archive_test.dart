@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:Cephal/services/backup_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/export/cephal_tree.dart';
 import 'package:Cephal/services/export/markdown_files.dart';
 import 'package:Cephal/services/export/workspace_snapshot.dart';
@@ -41,10 +42,7 @@ void main() {
       'updated_at': 1,
     });
     // A media block is searched by its extracted text, never its file name.
-    await d.insert('block_content_fts', {
-      'content': type == 'image' ? 'scanned words' : content,
-      'block_id': id,
-    });
+    await SearchIndex.set(d, id, type == 'image' ? 'scanned words' : content);
   }
 
   /// Folder "Projects" > two notes whose titles collide as file names, a

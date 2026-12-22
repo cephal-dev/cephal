@@ -8,6 +8,7 @@ import 'dart:math';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/task_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,7 @@ void main() {
     for (var start = 0; start < _notes; start += 1000) {
       await db.transaction((txn) async {
         final batch = txn.batch();
+        final searchable = <String, String>{};
         for (var n = start; n < min(start + 1000, _notes); n++) {
           final note = 'n$n';
           void block(
@@ -80,10 +82,7 @@ void main() {
               'created_at': 1,
               'updated_at': 1,
             });
-            batch.insert('block_content_fts', {
-              'content': text,
-              'block_id': id,
-            });
+            searchable[id] = text;
           }
 
           block(note, null, 'note', n.toDouble(), 'Note $n');
@@ -118,6 +117,7 @@ void main() {
           blocksOf[note] = ids;
         }
         await batch.commit(noResult: true);
+        await SearchIndex.setAll(txn, searchable);
       });
     }
     built.stop();

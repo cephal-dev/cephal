@@ -13,6 +13,7 @@ import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/export/markdown_files.dart';
 import 'package:Cephal/services/export/workspace_snapshot.dart';
@@ -53,7 +54,7 @@ Future<void> _block(
     'created_at': 1,
     'updated_at': 1,
   });
-  await db.insert('block_content_fts', {'content': content, 'block_id': id});
+  await SearchIndex.set(db, id, content);
 }
 
 /// Note "Plan" (`n`):

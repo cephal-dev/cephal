@@ -11,6 +11,7 @@ import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/components/open_beside_menu.dart';
 import 'package:Cephal/components/move_dialog.dart';
+import 'package:Cephal/components/scaled_file_image.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
@@ -718,9 +719,9 @@ class BlockNodeTile extends StatelessWidget {
                         (context, state) =>
                             state == AttachmentState.waiting
                                 ? const WaitingForSync(compact: true)
-                                : Image.file(
+                                : ScaledFileImage(
                                   File(AttachmentStore.instance.resolve(path)),
-                                  fit: BoxFit.cover,
+                                  cropped: true,
                                   errorBuilder:
                                       (_, __, ___) => Center(
                                         child: Icon(

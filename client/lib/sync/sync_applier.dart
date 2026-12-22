@@ -11,6 +11,7 @@ import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/note_tree_sql.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/task_reminders.dart';
@@ -335,10 +336,7 @@ class SyncApplier {
       'created_at': now,
       'updated_at': now,
     });
-    await txn.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [content, id],
-    );
+    await SearchIndex.set(txn, id, content);
   }
 }
 
@@ -361,8 +359,8 @@ class _Merge {
   /// depend on what a type means are then left to it (sync design §7.7).
   var _newerAround = false;
 
-  /// Blocks this merge put in the live tables: they have no search entry
-  /// to remove (deleting from the full-text index by block id scans it).
+  /// Blocks this merge put in the live tables: they have no derived rows
+  /// to remove.
   final _inserted = <String>{};
 
   /// Notes whose title this merge wrote, search entry included.
@@ -390,6 +388,9 @@ class _Merge {
   /// about 0.1 ms in sqflite, the most of a first sync).
   final _inserts =
       <(String, ConflictAlgorithm?, String), List<Map<String, Object?>>>{};
+
+  /// Search entries of the phase, written after the inserts.
+  final _searchable = <String, String>{};
 
   void _insert(
     String table,
@@ -431,6 +432,9 @@ class _Merge {
         );
       }
     }
+    final searchable = {..._searchable};
+    _searchable.clear();
+    await SearchIndex.setAll(txn, searchable);
   }
 
   final _watch = Stopwatch();
@@ -971,8 +975,10 @@ class _Merge {
           'updated_at': now,
         });
       }
-      // The text of a file read on another device (#191): searchable here.
-      if (p.key == BlockPropertyDatabase.keyExtractedText &&
+      // The text of a file read on another device (#191) and the name given
+      // to it there (#251): searchable here.
+      if ((p.key == BlockPropertyDatabase.keyExtractedText ||
+              p.key == BlockPropertyDatabase.keyFileName) &&
           _attachmentTypeNames.contains(block['type'])) {
         _reindex.add(p.blockId);
       }
@@ -1231,11 +1237,7 @@ class _Merge {
 
   /// One block of a note out of the live tables, with what is derived from it.
   Future<void> _deleteRows(String id) async {
-    await txn.delete(
-      'block_content_fts',
-      where: 'block_id = ?',
-      whereArgs: [id],
-    );
+    await SearchIndex.remove(txn, [id]);
     await txn.delete('links', where: 'source_block_id = ?', whereArgs: [id]);
     await txn.delete(
       'block_references',
@@ -1764,12 +1766,7 @@ class _Merge {
       where: 'block_id = ?',
       whereArgs: [id],
     );
-    // A note this merge made has no search entry yet, unless its title was
-    // already written once.
-    if (!_inserted.contains(id) || _titleWritten.contains(id)) {
-      _w.delete('block_content_fts', where: 'block_id = ?', whereArgs: [id]);
-    }
-    _insert('block_content_fts', {'content': content, 'block_id': id});
+    _searchable[id] = content;
     _titleWritten.add(id);
   }
 
@@ -1831,15 +1828,16 @@ class _Merge {
 
     final media = {
       for (final r in await _byIdMany(
-        "SELECT block_id, value FROM block_property "
-        "WHERE key = '${BlockPropertyDatabase.keyExtractedText}' "
+        'SELECT block_id, key, value FROM block_property '
+        "WHERE key IN ('${BlockPropertyDatabase.keyFileName}', "
+        "'${BlockPropertyDatabase.keyExtractedText}') "
         'AND block_id IN (?)',
         [
           for (final r in rows.values)
             if (_attachmentTypeNames.contains(r['type'])) r['id'] as String,
         ],
       ))
-        r['block_id'] as String: (r['value'] as String?) ?? '',
+        (r['block_id'] as String, r['key'] as String): r['value'] as String?,
     };
     for (final r in rows.values) {
       final id = r['id'] as String;
@@ -1848,22 +1846,20 @@ class _Merge {
         // Its title is _updateTitles's; a new note whose title it did not
         // change still needs its search entry.
         if (_inserted.contains(id) && !_titleWritten.contains(id)) {
-          _insert('block_content_fts', {
-            'content': (r['content'] as String?) ?? '',
-            'block_id': id,
-          });
+          _searchable[id] = (r['content'] as String?) ?? '';
         }
         continue;
       }
       // A block of a newer version is not indexed: its text may not mean
       // what it seems (§7.7).
       final text = _indexed(type) ? (r['content'] as String?) ?? '' : '';
-      final searchable =
-          _attachmentTypeNames.contains(type) ? media[id] ?? '' : text;
-      if (!_inserted.contains(id)) {
-        _w.delete('block_content_fts', where: 'block_id = ?', whereArgs: [id]);
-      }
-      _insert('block_content_fts', {'content': searchable, 'block_id': id});
+      _searchable[id] =
+          _attachmentTypeNames.contains(type)
+              ? SearchIndex.attachmentText(
+                name: media[(id, BlockPropertyDatabase.keyFileName)],
+                extracted: media[(id, BlockPropertyDatabase.keyExtractedText)],
+              )
+              : text;
       if (!_inserted.contains(id)) {
         _w
           ..delete('block_tags', where: 'block_id = ?', whereArgs: [id])

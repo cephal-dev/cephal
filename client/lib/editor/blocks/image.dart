@@ -1,4 +1,5 @@
 import 'package:Cephal/components/attachment_presence.dart';
+import 'package:Cephal/components/scaled_file_image.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/services/attachment_store.dart';
@@ -35,9 +36,8 @@ Widget _image(String path) {
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: ClipRRect(
       borderRadius: BorderRadius.circular(8),
-      child: Image.file(
+      child: ScaledFileImage(
         File(AttachmentStore.instance.resolve(path)),
-        fit: BoxFit.cover,
         errorBuilder:
             (ctx, __, ___) => Padding(
               padding: const EdgeInsets.all(16),

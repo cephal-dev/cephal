@@ -5,6 +5,7 @@ import 'package:Cephal/models/property_filter.dart';
 import 'package:Cephal/query/query_syntax.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/utils/search_syntax.dart';
 import 'package:Cephal/utils/search_tokens.dart';
@@ -37,10 +38,7 @@ Future<void> _block(
     'created_at': created,
     'updated_at': created,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content, id],
-  );
+  await SearchIndex.set(db, id, content);
 }
 
 /// Waits until [done], for at most five seconds.

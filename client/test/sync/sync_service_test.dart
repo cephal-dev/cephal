@@ -90,7 +90,8 @@ Future<void> _until(
   }
 }
 
-/// Pairs a and b, the user confirming on both.
+/// Pairs a and b, the user confirming on both, and waits for the session
+/// that follows.
 Future<void> _pairBoth() async {
   await sa.openPairing();
   await sb.openPairing();
@@ -103,6 +104,13 @@ Future<void> _pairBoth() async {
   expect(answered.deviceName, 'computer');
   final both = await Future.wait([asked.answer(true), answered.answer(true)]);
   expect(both, [true, true]);
+  // Their first session: it may not have started yet, and each remembers
+  // where it reached the other at its end.
+  for (final r in [a, b]) {
+    await _until(
+      () async => (await SyncPeers(r.db).all()).single.lastSync != null,
+    );
+  }
 }
 
 void main() {
@@ -219,36 +227,39 @@ void main() {
     expect(await b.text('n-1'), 'one');
   });
 
-  test('a device found but not answering is taken off the network (#189)', () async {
-    await _pairBoth();
-    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
-    final id = sb.identity!.id;
-    final live = sa.found[id]!.port;
-    // Its announcement outlived it: the port it gave no longer answers.
-    final dead = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final port = dead.port;
-    await dead.close();
-    sa.found[id] = FoundDevice(
-      id: id,
-      platform: 'ios',
-      addresses: [InternetAddress.loopbackIPv4.address],
-      port: port,
-    );
-    // Where it was reached before is forgotten: only the stale
-    // announcement is left.
-    await a.db.delete('sync_meta', where: "key = 'peer_addr:$id'");
-    await sa.renamePeer(id, 'phone');
-    await sa.syncWith(id);
-    final error = (await SyncPeers(a.db).all()).single.lastError!;
-    expect(SyncErrorKind.of(error), SyncErrorKind.unreachable);
-    // Not a failure for the home screen.
-    expect(sa.status.state, isNot(SyncState.error));
+  test(
+    'a device found but not answering is taken off the network (#189)',
+    () async {
+      await _pairBoth();
+      await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+      final id = sb.identity!.id;
+      final live = sa.found[id]!.port;
+      // Its announcement outlived it: the port it gave no longer answers.
+      final dead = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = dead.port;
+      await dead.close();
+      sa.found[id] = FoundDevice(
+        id: id,
+        platform: 'ios',
+        addresses: [InternetAddress.loopbackIPv4.address],
+        port: port,
+      );
+      // Where it was reached before is forgotten: only the stale
+      // announcement is left.
+      await a.db.delete('sync_meta', where: "key = 'peer_addr:$id'");
+      await sa.renamePeer(id, 'phone');
+      await sa.syncWith(id);
+      final error = (await SyncPeers(a.db).all()).single.lastError!;
+      expect(SyncErrorKind.of(error), SyncErrorKind.unreachable);
+      // Not a failure for the home screen.
+      expect(sa.status.state, isNot(SyncState.error));
 
-    // The search starts again and finds it where it is now (#236).
-    await _until(() => sa.found[id]?.port == live);
-    await a.note('n', 'Written after the stale address', ['one']);
-    await _until(() async => await b.exists('n'));
-  });
+      // The search starts again and finds it where it is now (#236).
+      await _until(() => sa.found[id]?.port == live);
+      await a.note('n', 'Written after the stale address', ['one']);
+      await _until(() async => await b.exists('n'));
+    },
+  );
 
   test('a stale announcement is passed over: the device is reached where '
       'it was last reached (#236)', () async {
@@ -265,8 +276,11 @@ void main() {
       port: port,
     );
     await a.note('n', 'Written with a stale announcement', ['one']);
-    await sa.syncWith(id);
-    expect(await b.exists('n'), isTrue);
+    // Refused while a session started by the timer runs.
+    await _until(() async {
+      await sa.syncWith(id);
+      return b.exists('n');
+    });
     expect((await SyncPeers(a.db).all()).single.lastError, isNull);
   });
 

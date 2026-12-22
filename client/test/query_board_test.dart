@@ -3,6 +3,7 @@ import 'package:Cephal/query/query_engine.dart';
 import 'package:Cephal/query/query_syntax.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/utils/task_due.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,10 +36,7 @@ Future<void> _row(
     'created_at': 1,
     'updated_at': 1,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content, id],
-  );
+  await SearchIndex.set(db, id, content);
 }
 
 /// A note with its title and (type, text) blocks `id-1`..., tags indexed.

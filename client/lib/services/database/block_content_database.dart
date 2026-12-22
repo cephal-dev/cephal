@@ -8,6 +8,7 @@ import 'package:Cephal/services/database/note_tree_sql.dart';
 
 import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:sqflite/sqflite.dart';
 
 class BlockContentDatabase {
@@ -31,44 +32,12 @@ class BlockContentDatabase {
       )
     ''');
 
-    await createFtsTable(db);
-  }
-
-  /// Creates the FTS5 virtual table used for full-text search.
-  /// Kept separate so migrations can call it independently.
-  static Future<void> createFtsTable(Database db) async {
-    try {
-      await db.execute('''
-      CREATE VIRTUAL TABLE IF NOT EXISTS block_content_fts
-      USING fts5(content, block_id UNINDEXED)
-    ''');
-    } catch (e) {
-      await db.execute('''
-      CREATE VIRTUAL TABLE IF NOT EXISTS block_content_fts
-      USING fts4(content, block_id)
-    ''');
-    }
+    await SearchIndex.onCreate(db);
   }
 
   // ---------------------------------------------------------------------------
   // FTS helpers
   // ---------------------------------------------------------------------------
-
-  /// Replaces the FTS entry for [blockId] with [content].
-  /// Safe to call for both inserts and updates.
-  Future<void> _upsertFts(
-    DatabaseExecutor db,
-    String blockId,
-    String content,
-  ) async {
-    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-      blockId,
-    ]);
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [content, blockId],
-    );
-  }
 
   /// What is searchable for a block. A media block's content is a file
   /// reference, which is useless to search: index the text extracted from the
@@ -111,10 +80,7 @@ class BlockContentDatabase {
       blockId,
       BlockPropertyDatabase.keyExtractedText,
     );
-    return [
-      if (name != null && name.isNotEmpty) name,
-      if (extracted != null && extracted.isNotEmpty) extracted,
-    ].join(' ');
+    return SearchIndex.attachmentText(name: name, extracted: extracted);
   }
 
   /// Stores the text extracted from a media file and makes it searchable.
@@ -127,7 +93,7 @@ class BlockContentDatabase {
         BlockPropertyDatabase.keyExtractedText,
         text,
       );
-      await _upsertFts(
+      await SearchIndex.set(
         txn,
         blockId,
         await _attachmentText(txn, blockId, extracted: text),
@@ -137,13 +103,7 @@ class BlockContentDatabase {
 
   /// Indexes a media block again, after the user renamed it (#251).
   Future<void> reindexAttachment(DatabaseExecutor db, String blockId) async =>
-      _upsertFts(db, blockId, await _attachmentText(db, blockId));
-
-  Future<void> _deleteFts(DatabaseExecutor db, String blockId) async {
-    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-      blockId,
-    ]);
-  }
+      SearchIndex.set(db, blockId, await _attachmentText(db, blockId));
 
   // ---------------------------------------------------------------------------
   // CRUD
@@ -162,7 +122,7 @@ class BlockContentDatabase {
       'created_at': blockContent.createdAt.millisecondsSinceEpoch,
       'updated_at': blockContent.updatedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-    await _upsertFts(
+    await SearchIndex.set(
       db,
       block.id,
       await _ftsContent(db, block, blockContent.content),
@@ -185,7 +145,7 @@ class BlockContentDatabase {
       where: 'id = ?',
       whereArgs: [blockContent.id],
     );
-    await _upsertFts(
+    await SearchIndex.set(
       db,
       block.id,
       await _ftsContent(db, block, blockContent.content),
@@ -281,7 +241,7 @@ class BlockContentDatabase {
       where: 'block_id = ?',
       whereArgs: [blockId],
     );
-    await _deleteFts(db, blockId);
+    await SearchIndex.remove(db, [blockId]);
   }
 
   // ---------------------------------------------------------------------------

@@ -6,6 +6,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/spell/spell_checker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -65,10 +66,7 @@ Future<BlockNode> _note(
       'created_at': 1,
       'updated_at': 1,
     });
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [text, bid],
-    );
+    await SearchIndex.set(db, bid, text);
   }
 
   final title = blocks.first.$3;

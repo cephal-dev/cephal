@@ -3,6 +3,7 @@ import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/utils/block_parser.dart';
 
 import 'package:Cephal/services/database/note_tree_sql.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Tags (FR-6.x). A tag is attached to the **block** whose text contains it
@@ -134,13 +135,7 @@ class TagDatabase {
         where: 'id = ?',
         whereArgs: [blockId],
       );
-      await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-        blockId,
-      ]);
-      await db.rawInsert(
-        'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-        [after, blockId],
-      );
+      await SearchIndex.set(db, blockId, after);
       // The note block mirrors its title (first child); it is not indexed.
       if (row['type'] != 'note') {
         await syncTags(db, {blockId: BlockParser.extractTags(after)});

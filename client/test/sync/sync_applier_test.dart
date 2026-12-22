@@ -8,6 +8,7 @@ import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
+import 'package:Cephal/services/file_names.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/pin_service.dart';
 import 'package:Cephal/services/sample_content.dart';
@@ -617,6 +618,32 @@ void main() {
     );
     expect(found.map((r) => r.blockId), ['d']);
     expect(await b.count('block_property', "key = 'text_checked'"), 0);
+  });
+
+  test('a file renamed on a device is found by that name on the other '
+      '(#251)', () async {
+    await a.note('n', 'Note', ['x']);
+    await a.block('d', 'document', 'attachments/1/scan.pdf', parentId: 'n');
+    await a.block('new', 'image', 'attachments/2/IMG_1.jpg');
+    await _start();
+    await a.run(
+      () => BlockContentDatabase.instance.indexExtractedText('d', 'zebra'),
+    );
+    final names = FileNames();
+    addTearDown(names.dispose);
+    for (final (id, name) in [('d', 'Lease.pdf'), ('new', 'Beach.jpg')]) {
+      await a.run(() => names.rename(id, 'attachments/1/scan.pdf', name));
+    }
+    await sync(a, b);
+    Future<List<String>> found(String word) async => [
+      for (final r in await b.run(
+        () => BlockContentDatabase.instance.searchBlocks(word),
+      ))
+        r.blockId,
+    ];
+    expect(await found('lease'), ['d']);
+    expect(await found('zebra'), ['d']);
+    expect(await found('beach'), ['new']);
   });
 
   test('texts extracted before they were synced are sent once '

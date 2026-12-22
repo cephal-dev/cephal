@@ -11,6 +11,7 @@ import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/note_rename_events.dart';
@@ -584,13 +585,7 @@ class NoteVersions {
         where: 'block_id = ?',
         whereArgs: [noteId],
       );
-      await txn.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-        noteId,
-      ]);
-      await txn.rawInsert(
-        'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-        [title, noteId],
-      );
+      await SearchIndex.set(txn, noteId, title);
       if (oldTitle!.isNotEmpty && title.isNotEmpty && oldTitle != title) {
         await LinkDatabase.rewriteLinkText(txn, oldTitle!, title);
       }
