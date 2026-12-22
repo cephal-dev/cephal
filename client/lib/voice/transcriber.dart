@@ -58,6 +58,11 @@ class SpeechModel {
   }
 }
 
+/// A transcription was called off while it ran.
+class TranscriptionCancelled implements Exception {
+  const TranscriptionCancelled();
+}
+
 /// Turns a recording into text, on the device (FR-9.7).
 abstract class Transcriber {
   /// Whether the speech model is on the device.
@@ -72,10 +77,13 @@ abstract class Transcriber {
   /// Removes the downloaded model; the next voice note asks again.
   Future<void> delete();
 
-  /// The speech of the 16 kHz mono WAV at [wavPath], with its timing.
+  /// The speech of the WAV at [wavPath], with its timing. Once [cancelled]
+  /// completes, it stops at the next pause of the recording and throws
+  /// [TranscriptionCancelled].
   Future<List<TranscriptSegment>> transcribe(
     String wavPath, {
     void Function(int percent)? onProgress,
+    Future<void>? cancelled,
   });
 
   /// The transcriber of the app. Tests put a fake in its place.

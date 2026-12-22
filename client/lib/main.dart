@@ -35,6 +35,7 @@ import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:Cephal/theme/theme_config.dart';
 import 'package:Cephal/theme/theme_provider.dart';
 import 'package:Cephal/voice/background_voice_note.dart';
+import 'package:Cephal/voice/transcription_queue.dart';
 import 'package:Cephal/voice/transcriber.dart';
 
 import 'package:flutter/foundation.dart';
@@ -195,6 +196,14 @@ Future<void> main() async {
   BackgroundSync.attach(sync).catchError((Object e) {
     debugPrint('Background sync setup failed: $e');
   });
+  // The recordings whose text was not finished when the app was last closed
+  // (FR-9.7), once the app has started.
+  Timer(
+    const Duration(seconds: 5),
+    () => TranscriptionQueue.instance.resume().catchError((Object e) {
+      debugPrint('Resuming the transcriptions failed: $e');
+    }),
+  );
   // The licences of the spell check dictionaries shipped (FR-3.25).
   LicenseRegistry.addLicense(_dictionaryLicences);
   runApp(

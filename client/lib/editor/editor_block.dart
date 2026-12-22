@@ -219,6 +219,12 @@ class EditorBlock {
   /// Keeps the page of this web bookmark as a note (FR-9.8).
   final Future<void> Function(EditorBlock self)? onCapturePage;
 
+  /// Has the text of this recording written (FR-9.7).
+  final Future<void> Function(EditorBlock self)? onTranscribe;
+
+  /// Whether this recording has no text yet, so that its row offers it.
+  final bool Function(EditorBlock self)? lacksText;
+
   late final void Function(EditorBlock) onBackSpaceOrDelete;
   late final void Function(EditorBlock) _onMerge;
 
@@ -237,6 +243,8 @@ class EditorBlock {
     this.onContentChanged,
     this.onContextMenuItems,
     this.onCapturePage,
+    this.onTranscribe,
+    this.lacksText,
     this.onTagSearchStarted,
     this.onTagSearchEnded,
     this.onRefSearchStarted,

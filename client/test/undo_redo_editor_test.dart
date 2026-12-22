@@ -1,4 +1,7 @@
 import 'package:Cephal/editor/editor.dart';
+import 'package:Cephal/editor/note_history.dart';
+import 'package:Cephal/editor/note_outline.dart';
+import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
@@ -170,6 +173,53 @@ void main() {
     // The same block, so references and links to it still hold.
     expect([for (final c in note.children!) c.id], ['n-t', 'n-1']);
     expect(note.children![1].blockContent.id, 'c-n-1');
+
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester, rounds: 8);
+  });
+
+  testWidgets('a key looks at its block only, a heading at the outline too '
+      '(FR-15.1)', (tester) async {
+    final history = NoteHistory();
+    final outline = NoteOutline();
+    addTearDown(history.dispose);
+    final node = _node('n', BlockType.note, 'Plan', 0);
+    node.children!
+      ..add(_node('n-t', BlockType.heading1, 'Plan', 0))
+      ..add(_node('n-1', BlockType.paragraph, 'one', 1))
+      ..add(_node('n-2', BlockType.heading2, 'Then', 2))
+      ..add(_node('n-3', BlockType.paragraph, 'three', 3));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: RichTextEditor(node: node, history: history, outline: outline),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text('one'));
+    await tester.pump();
+    final before = history.current!.blocks;
+
+    await tester.enterText(find.byType(TextField).at(1), 'one more');
+    await tester.pump();
+    final after = history.current!.blocks;
+    expect([for (final b in after) b.text], ['Plan', 'one more', 'Then', 'three']);
+    for (final i in [0, 2, 3]) {
+      expect(after[i], same(before[i]), reason: 'block $i was not looked at');
+    }
+
+    // The caret alone copies nothing.
+    _field(tester, 1).selection = const TextSelection.collapsed(offset: 2);
+    await tester.pump();
+    expect(history.current!.blocks, same(after));
+    expect(history.current!.selection!.baseOffset, 2);
+
+    await tester.enterText(find.byType(TextField).at(2), 'Next');
+    await tester.pump();
+    expect([for (final h in outline.headings) h.text], ['Next']);
 
     await tester.pumpWidget(const SizedBox());
     await settle(tester, rounds: 8);

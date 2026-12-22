@@ -20,6 +20,10 @@ abstract interface class OpenEditor {
 
   /// Shows [blockId] or [heading] of this note.
   Future<void> reveal({String? heading, String? blockId});
+
+  /// Puts [paragraphs], the text of the recording [blockId], in this note
+  /// and saves it; false when the note does not hold that recording.
+  Future<bool> addTranscript(String blockId, List<String> paragraphs);
 }
 
 /// The editors open now, the last one used first.
@@ -56,6 +60,18 @@ class OpenEditors {
       if (!await e.saveForLeaving()) return false;
     }
     return true;
+  }
+
+  /// Gives the text of the recording [blockId] to the editor that holds it
+  /// (FR-9.7); false when no open note does.
+  static Future<bool> addTranscript(
+    String blockId,
+    List<String> paragraphs,
+  ) async {
+    for (final e in List.of(_all.reversed)) {
+      if (await e.addTranscript(blockId, paragraphs)) return true;
+    }
+    return false;
   }
 
   /// Saves every editor: the window is about to close or hide (FR-9.9).

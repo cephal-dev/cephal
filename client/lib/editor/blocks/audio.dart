@@ -209,6 +209,8 @@ class _AudioPlayerState extends State<_AudioPlayer> {
                 tooltip: _playing ? l10n.audioPause : l10n.audioPlay,
                 icon: Icon(_playing ? Icons.pause : Icons.play_arrow, size: 20),
                 iconSize: 20,
+                // The theme's icon colour is made for a light background.
+                color: scheme.onPrimary,
                 padding: EdgeInsets.zero,
                 style: const ButtonStyle(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,

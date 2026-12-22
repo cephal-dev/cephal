@@ -3,6 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/components/voice_note_sheet.dart';
+import 'package:Cephal/components/voice_settings.dart';
+import 'package:Cephal/voice/transcriber.dart';
+import 'package:Cephal/voice/transcription_queue.dart';
+import 'package:Cephal/voice/voice_note_service.dart';
 import 'package:Cephal/web/page_fetcher.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/web/page_text.dart';
@@ -300,11 +304,69 @@ class RichTextEditorState extends State<RichTextEditor> {
     );
   }
 
+  /// The note as last looked at, with the text and the caret of [block] as
+  /// they are now. Null when that does not tell the whole change: a block of
+  /// another type or at another place, a heading (the outline follows its
+  /// text), a caret elsewhere.
+  NoteSnapshot? _snapshotAfterTyping(EditorBlock block) {
+    final last = _history.current;
+    if (last == null ||
+        last.blocks.length != editorBlocks.length ||
+        !block.focusNode.hasFocus) {
+      return null;
+    }
+    final index = editorBlocks.indexOf(block);
+    if (index == -1) return null;
+    final node = block.node;
+    final old = last.blocks[index];
+    if (old.id != node.id ||
+        old.type != node.type ||
+        old.parentId != node.parentId) {
+      return null;
+    }
+    final text = block.text;
+    var blocks = last.blocks;
+    if (old.text != text) {
+      if (NoteOutline.levelOf(node.type) != null) return null;
+      blocks = List.of(blocks);
+      blocks[index] = BlockSnapshot(
+        node,
+        node.type,
+        text,
+        parentId: node.parentId,
+      );
+    }
+    return NoteSnapshot(blocks, focusId: node.id, selection: block.selection);
+  }
+
   /// Looks at the note once the change under way is over: Enter, for one,
   /// cuts the text of a block and then adds the next one, which together
   /// are one step.
   void _observeSoon() {
-    if (_quiet || _observeScheduled) return;
+    if (_quiet) return;
+    _touched = null;
+    _touchedMore = true;
+    _scheduleObserve();
+  }
+
+  /// [_observeSoon] for the text or the caret of [block] alone, which is
+  /// most of what happens in a note.
+  void _observeBlockSoon(EditorBlock block) {
+    if (_quiet || _touchedMore) return;
+    if (_touched != null && !identical(_touched, block)) {
+      return _observeSoon();
+    }
+    _touched = block;
+    _scheduleObserve();
+  }
+
+  /// The one block touched since the note was last looked at; null, with
+  /// [_touchedMore], when anything else may have changed.
+  EditorBlock? _touched;
+  bool _touchedMore = false;
+
+  void _scheduleObserve() {
+    if (_observeScheduled) return;
     _observeScheduled = true;
     scheduleMicrotask(_observe);
   }
@@ -312,7 +374,17 @@ class RichTextEditorState extends State<RichTextEditor> {
   void _observe() {
     if (!_observeScheduled) return;
     _observeScheduled = false;
+    final touched = _touched;
+    _touched = null;
+    _touchedMore = false;
     if (!mounted || _quiet) return;
+    // A key or a move of the caret does not walk the whole note, which a
+    // long one would feel (FR-15.1).
+    final typed = touched == null ? null : _snapshotAfterTyping(touched);
+    if (typed != null) {
+      _history.record(typed);
+      return;
+    }
     // The to-dos typed, removed or moved find their list (FR-3.32), in the
     // same step.
     if (_groupTodoLists()) {
@@ -928,6 +1000,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       onContentChanged: _onContentChanged,
       onContextMenuItems: _contextMenuItems,
       onCapturePage: capturePage,
+      onTranscribe: transcribe,
+      lacksText: _lacksText,
       onTagSearchStarted: _onTagSearchStarted,
       onTagSearchEnded: _onTagSearchEnded,
       isTitle:
@@ -964,7 +1038,7 @@ class RichTextEditorState extends State<RichTextEditor> {
             widget.onNavigateToNote?.call(noteId, blockId: blockId);
     // Clicking or typing anywhere ends the selection of the whole note.
     block.controller.addListener(_clearAllSelected);
-    block.controller.addListener(_observeSoon);
+    block.controller.addListener(() => _observeBlockSoon(block));
     block.controller.addListener(_notifyEdited);
     block.controller.addListener(() => _spellSoon(block));
     block.focusNode.addListener(() {
@@ -979,7 +1053,14 @@ class RichTextEditorState extends State<RichTextEditor> {
     return block;
   }
 
+  /// When the text of a block last changed, to tell a user who is writing
+  /// from a caret that only stands there (a phone puts it at the note's end).
+  DateTime? _lastTyped;
+
+  static const _stillWriting = Duration(seconds: 10);
+
   void _onContentChanged() {
+    _lastTyped = DateTime.now();
     widget.onContentChanged?.call();
     _linkStatusTimer?.cancel();
     _linkStatusTimer = Timer(
@@ -1301,10 +1382,9 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   Future<void> _insertMedia(EditorBlock after, BlockType type) async {
     if (type == BlockType.audio) {
-      await VoiceNoteSheet.recordInto(
+      await VoiceNoteSheet.recordBlock(
         context,
-        (wav, paragraphs) =>
-            insertVoiceRecording(wav, paragraphs, after: after),
+        (wav) => insertVoiceRecording(wav, after: after),
       );
       return;
     }
@@ -1350,10 +1430,9 @@ class RichTextEditorState extends State<RichTextEditor> {
         editorBlocks[focusedBlockIndex.clamp(0, editorBlocks.length - 1)];
     if (tableOf(at) case final table?) {
       // Nothing nests under a cell: a recording after the table (FR-3.24).
-      await VoiceNoteSheet.recordInto(
+      await VoiceNoteSheet.recordBlock(
         context,
-        (wav, paragraphs) =>
-            insertVoiceRecording(wav, paragraphs, after: table),
+        (wav) => insertVoiceRecording(wav, after: table),
       );
       return;
     }
@@ -1366,17 +1445,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   /// The block types a dictation writes into and nests its recording under.
-  static const dictationHosts = {
-    BlockType.paragraph,
-    BlockType.heading1,
-    BlockType.heading2,
-    BlockType.heading3,
-    BlockType.listItem,
-    BlockType.numberedItem,
-    BlockType.quote,
-    BlockType.todoItem,
-    BlockType.todoDone,
-  };
+  static const dictationHosts = VoiceNoteService.dictationHosts;
 
   /// Whether [block] is a dictation: an audio block nested under a text
   /// block (FR-9.7).
@@ -1515,19 +1584,83 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// Inserts a voice recording after [after] (the block in use, else the
   /// last one), as a voice note holds it (FR-9.7): an audio block for the
-  /// WAV at [wavPath], copied into the app, then [paragraphs], its
-  /// transcript, one text block each, nested under the audio block (derived
-  /// text design §1).
-  Future<void> insertVoiceRecording(
-    String wavPath,
-    List<String> paragraphs, {
+  /// WAV at [wavPath], copied into the app. Its text comes later, through
+  /// [addTranscript].
+  Future<({String audioId, String reference})?> insertVoiceRecording(
+    String wavPath, {
     EditorBlock? after,
   }) async {
     final anchor = after ?? _lastFocusedOrLast();
-    if (anchor == null) return;
+    if (anchor == null) return null;
     final audio = await _insertFile(anchor, wavPath, BlockType.audio);
-    if (audio == null || !mounted || paragraphs.isEmpty) return;
+    if (audio == null) return null;
+    return (
+      audioId: audio.node.id,
+      reference: audio.node.blockContent.content!,
+    );
+  }
+
+  /// The text block the recording [audio] was dictated in, if it was.
+  EditorBlock? _dictationHost(EditorBlock audio) {
+    final byId = {for (final b in editorBlocks) b.node.id: b};
+    return _isDictation(audio, byId) ? byId[_parentOf(audio)] : null;
+  }
+
+  bool _hasChildren(EditorBlock block) =>
+      editorBlocks.any((b) => _parentOf(b) == block.node.id);
+
+  /// Whether the text of the recording [audio] can still be written: nothing
+  /// is under it, and it was not dictated in a block that holds text.
+  bool _lacksText(EditorBlock audio) =>
+      !_hasChildren(audio) &&
+      (_dictationHost(audio)?.text.trim().isEmpty ?? true);
+
+  /// "Transcribe" under a recording: its text is written in the background
+  /// (FR-9.7), once the speech model is there, asked first.
+  Future<void> transcribe(EditorBlock audio) async {
+    var download = false;
+    if (!await Transcriber.current.isReady()) {
+      if (!mounted || !await VoiceSettings.confirmDownload(context)) return;
+      download = true;
+    }
+    TranscriptionQueue.instance.add(
+      audio.node.id,
+      reference: audio.node.blockContent.content,
+      download: download,
+    );
+  }
+
+  /// Puts [paragraphs], the text of the recording [blockId], under it
+  /// (derived text design §1), or in the empty block it was dictated in. One
+  /// undo step. Folded when the user is writing below, so that the line they
+  /// are on does not move away. False when the note has no such recording.
+  bool addTranscript(String blockId, List<String> paragraphs) {
+    final index = editorBlocks.indexWhere(
+      (b) => b.node.id == blockId && b.node.type == BlockType.audio,
+    );
+    if (index == -1) return false;
+    final audio = editorBlocks[index];
+    // The text came from elsewhere meanwhile.
+    if (!_lacksText(audio)) return true;
+    if (_dictationHost(audio) case final host?) {
+      final text = paragraphs.join(' ');
+      setState(
+        () =>
+            host.controller.value = TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            ),
+      );
+      return true;
+    }
+    final typed = _lastTyped;
+    if (typed != null &&
+        DateTime.now().difference(typed) < _stillWriting &&
+        editorBlocks.skip(index + 1).any((b) => b.focusNode.hasFocus)) {
+      _folded.add(blockId);
+    }
     _insertParagraphsAfter(audio, paragraphs, under: true);
+    return true;
   }
 
   /// Puts the text of the image, PDF or text file [media] in the note, as
@@ -3637,7 +3770,11 @@ class RichTextEditorState extends State<RichTextEditor> {
       if (!_isDictation(b, byId)) continue;
       final parent = byId[_parentOf(b)]!;
       parent.recordings++;
-      if (!_recordingsShown.contains(parent.node.id)) dictations.add(b.node.id);
+      // One with no text yet shows, with its "Transcribe".
+      if (!_recordingsShown.contains(parent.node.id) &&
+          parent.text.trim().isNotEmpty) {
+        dictations.add(b.node.id);
+      }
     }
     for (final b in editorBlocks) {
       b.recordingsShown = _recordingsShown.contains(b.node.id);

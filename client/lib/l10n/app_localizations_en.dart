@@ -2898,6 +2898,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get derivedPageText => 'Page text';
 
   @override
+  String get transcribe => 'Transcribe';
+
+  @override
+  String get transcribeWaiting => 'Waiting for its turn…';
+
+  @override
+  String get transcribeNothingHeard => 'Nothing was heard in this recording.';
+
+  @override
   String get pageTextAdd => 'Add the page text';
 
   @override

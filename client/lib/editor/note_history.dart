@@ -69,6 +69,8 @@ class NoteHistory extends ChangeNotifier {
   DateTime? _groupStart;
   DateTime? _lastTyped;
 
+  NoteSnapshot? get current => _current;
+
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
 
@@ -192,6 +194,8 @@ class NoteHistory extends ChangeNotifier {
     NoteSnapshot a,
     NoteSnapshot b,
   ) {
+    // Only the caret moved.
+    if (identical(a.blocks, b.blocks)) return (changed: false, typedIn: null);
     if (a.blocks.length != b.blocks.length) {
       return (changed: true, typedIn: null);
     }
@@ -200,6 +204,7 @@ class NoteHistory extends ChangeNotifier {
     for (var i = 0; i < a.blocks.length; i++) {
       final x = a.blocks[i];
       final y = b.blocks[i];
+      if (identical(x, y)) continue;
       if (x.id != y.id || x.type != y.type || x.parentId != y.parentId) {
         return (changed: true, typedIn: null);
       }

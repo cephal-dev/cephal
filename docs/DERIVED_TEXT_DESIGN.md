@@ -40,6 +40,7 @@ A first version kept the page in a `page_text` property of the home link, search
 
   A tap folds or unfolds the text. The row counts the paragraphs when folded.
 - **A link with no page text yet** shows "Add the page text" in the same place. A tap fetches the page (FR-9.8) and adds its text, unfolded this time, since the user asked for it.
+- **A recording with no text yet** shows "Transcribe" in the same place (2026-12-22). The text is written in the background, the note open or not, and comes unfolded, except when the user is typing below: the line they are on must not move. A dictation is offered it only when its block is empty, and the text goes in that block.
 - The children are ordinary blocks: edited, searched, tagged, linked. Tab and Shift+Tab work under a recording or a link like under any block.
 - Backspace at the start of the first child does not merge into the media block, as today for a block after a media block (FR-3.2).
 
