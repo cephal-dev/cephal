@@ -833,10 +833,15 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         // The tabs under it already leave the phone's home
                         // bar its room: not twice, under the add buttons.
-                        MediaQuery.removePadding(
-                          context: context,
-                          removeBottom: true,
-                          child: notes,
+                        // The builder: this page's own context still counts
+                        // the keyboard, left out above.
+                        Builder(
+                          builder:
+                              (context) => MediaQuery.removePadding(
+                                context: context,
+                                removeBottom: true,
+                                child: notes,
+                              ),
                         ),
                         other,
                       ],
