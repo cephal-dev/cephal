@@ -19,6 +19,34 @@ class VoiceSettings extends StatefulWidget {
     builder: (_) => const SafeArea(child: VoiceSettings()),
   );
 
+  static String get _megabytes =>
+      (Transcriber.current.downloadBytes / 1000000).toStringAsFixed(0);
+
+  /// Asks before the speech model is downloaded, with its size.
+  static Future<bool> confirmDownload(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    return await showDialog<bool>(
+          context: context,
+          builder:
+              (ctx) => AlertDialog(
+                title: Text(l10n.voiceModelDownloadTitle),
+                content: Text(l10n.voiceDownloadAsk(_megabytes)),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(l10n.cancel),
+                  ),
+                  FilledButton(
+                    key: const ValueKey('voice-model-confirm'),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(l10n.voiceDownload),
+                  ),
+                ],
+              ),
+        ) ??
+        false;
+  }
+
   @override
   State<VoiceSettings> createState() => _VoiceSettingsState();
 }
@@ -31,9 +59,6 @@ class _VoiceSettingsState extends State<VoiceSettings> {
   double? _download;
   bool _busy = false;
   bool _failed = false;
-
-  static String get _megabytes =>
-      (Transcriber.current.downloadBytes / 1000000).toStringAsFixed(0);
 
   @override
   void initState() {
@@ -48,27 +73,7 @@ class _VoiceSettingsState extends State<VoiceSettings> {
 
   /// Downloads the model, asked first.
   Future<void> _downloadModel() async {
-    final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: Text(l10n.voiceModelDownloadTitle),
-            content: Text(l10n.voiceDownloadAsk(_megabytes)),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(l10n.cancel),
-              ),
-              FilledButton(
-                key: const ValueKey('voice-model-confirm'),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(l10n.voiceDownload),
-              ),
-            ],
-          ),
-    );
-    if (ok != true || !mounted) return;
+    if (!await VoiceSettings.confirmDownload(context) || !mounted) return;
     setState(() {
       _busy = true;
       _failed = false;
@@ -141,7 +146,7 @@ class _VoiceSettingsState extends State<VoiceSettings> {
             LinearProgressIndicator(value: download),
           ] else if (installed) ...[
             Text(
-              l10n.voiceModelInstalled(_megabytes),
+              l10n.voiceModelInstalled(VoiceSettings._megabytes),
               key: const ValueKey('voice-model-state'),
               style: theme.textTheme.bodySmall,
             ),
@@ -165,7 +170,7 @@ class _VoiceSettingsState extends State<VoiceSettings> {
               key: const ValueKey('voice-model-download'),
               onPressed: _busy ? null : _downloadModel,
               icon: const Icon(Icons.download),
-              label: Text(l10n.voiceModelDownloadAction(_megabytes)),
+              label: Text(l10n.voiceModelDownloadAction(VoiceSettings._megabytes)),
             ),
           ],
         ],

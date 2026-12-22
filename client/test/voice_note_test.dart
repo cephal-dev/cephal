@@ -23,6 +23,7 @@ import 'package:Cephal/voice/audio_playback.dart';
 import 'package:Cephal/voice/transcribepsy_transcriber.dart';
 import 'package:Cephal/voice/transcriber.dart';
 import 'package:Cephal/voice/transcript.dart';
+import 'package:Cephal/voice/transcription_queue.dart';
 import 'package:Cephal/voice/voice_note_service.dart';
 import 'package:Cephal/voice/voice_recorder.dart';
 import 'package:Cephal/voice/wav.dart';
@@ -138,6 +139,7 @@ class _FakeTranscriber implements Transcriber {
   Future<List<TranscriptSegment>> transcribe(
     String wavPath, {
     void Function(int percent)? onProgress,
+    Future<void>? cancelled,
   }) async {
     heard = wavPath;
     expect(File(wavPath).existsSync(), isTrue);
@@ -254,12 +256,21 @@ Future<void> _untilClosed(WidgetTester tester) async {
   await _settle(tester, rounds: 2);
 }
 
+/// Lets the background write the text of the recordings.
+Future<void> _written(WidgetTester tester) async {
+  var done = false;
+  unawaited(TranscriptionQueue.instance.idle.then((_) => done = true));
+  await settleUntil(tester, () => done);
+  await _settle(tester, rounds: 3);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
 
   setUp(() async {
     databaseFactory = databaseFactoryFfiNoIsolate;
+    SharedPreferences.setMockInitialValues({});
     dir = await Directory.systemTemp.createTemp('cephal-voice-test-');
     AttachmentStore.instance = AttachmentStore(dir.path);
     db = await openTestDatabase();
@@ -267,6 +278,7 @@ void main() {
   });
 
   tearDown(() async {
+    TranscriptionQueue.instance = TranscriptionQueue();
     Transcriber.current = null;
     VoiceRecorder.create = MicrophoneRecorder.new;
     AudioPlayback.create = SystemAudioPlayback.new;
@@ -406,16 +418,20 @@ void main() {
       final wav = '${dir.path}/rec.wav';
       await _writeWav(wav, 1);
 
-      final id = await VoiceNoteService.create(
+      final (noteId: id, :audioId) = await VoiceNoteService.create(
         wavPath: wav,
         title: 'Voice note',
-        paragraphs: ['First #idea.', 'Second.'],
       );
-      final again = await VoiceNoteService.create(
+      final (noteId: again, audioId: _) = await VoiceNoteService.create(
         wavPath: wav,
         title: 'Voice note',
-        paragraphs: const [],
       );
+      await VoiceNoteService.addTranscript(audioId, [
+        'First #idea.',
+        'Second.',
+      ]);
+      // Written once: the text may come from another device meanwhile.
+      await VoiceNoteService.addTranscript(audioId, ['Again.']);
 
       final note = await BlockDatabase.instance.getBlockById(id);
       expect(note!.parentId, await CaptureService().ensureInbox());
@@ -426,6 +442,8 @@ void main() {
           BlockType.heading1,
           BlockType.audio,
           BlockType.paragraph,
+          BlockType.paragraph,
+          // To write in.
           BlockType.paragraph,
         ],
       );
@@ -473,6 +491,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('voice-download')));
       await _untilClosed(tester);
+      await _written(tester);
 
       expect(transcriber.downloads, 1);
       expect(made, isNotNull);
@@ -483,6 +502,7 @@ void main() {
           AttachmentStore.folderName,
           'Buy bread and milk #shopping.',
           'Call the plumber.',
+          '',
         ],
       );
       // The recording left the temporary folder for the attachments.
@@ -531,13 +551,30 @@ void main() {
     });
 
     for (final retry in [true, false]) {
-      testWidgets('a failed transcription says why, then '
+      testWidgets('a dictation that fails says why, then '
           '${retry ? 'tries again' : 'keeps the audio only'}', (tester) async {
         VoiceRecorder.create = _FakeRecorder.new;
-        final transcriber = _FakeTranscriber(ready: true, failures: 1);
-        Transcriber.current = transcriber;
-        String? made;
-        await tester.pumpWidget(_app((id) => made = id));
+        Transcriber.current = _FakeTranscriber(ready: true, failures: 1);
+        List<String>? got;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder:
+                    (context) => TextButton(
+                      onPressed:
+                          () => VoiceNoteSheet.recordInto(
+                            context,
+                            (_, paragraphs) async => got = paragraphs,
+                          ),
+                      child: const Text('record'),
+                    ),
+              ),
+            ),
+          ),
+        );
 
         await tester.tap(find.text('record'));
         await _settle(tester);
@@ -548,20 +585,18 @@ void main() {
           find.textContaining('symbol not found: request'),
           findsOneWidget,
         );
-        expect(made, isNull);
+        expect(got, isNull);
 
         await tester.tap(
           find.byKey(ValueKey(retry ? 'voice-retry' : 'voice-keep-audio')),
         );
         await _untilClosed(tester);
-        final children = await tester.runAsync(() => _childrenOf(made!));
         expect(
-          [for (final c in children!) c.$1],
+          got,
           retry
-              ? hasLength(4)
-              : [BlockType.heading1, BlockType.audio, BlockType.paragraph],
+              ? ['Buy bread and milk #shopping.', 'Call the plumber.']
+              : isEmpty,
         );
-        if (retry) expect(children[2].$2, 'Buy bread and milk #shopping.');
       });
     }
 
@@ -772,11 +807,14 @@ void main() {
       await tester.runAsync(() => _writeWav(wav, 1));
 
       await tester.runAsync(
-        () => editor.insertVoiceRecording(wav, [
-          'First idea.',
-          'Second idea.',
-        ], after: editor.editorBlocks[1]),
+        () =>
+            editor.insertVoiceRecording(wav, after: editor.editorBlocks[1]),
       );
+      await tester.pump();
+      editor.addTranscript(editor.editorBlocks[2].node.id, [
+        'First idea.',
+        'Second idea.',
+      ]);
       await tester.pump();
 
       final blocks = [
@@ -992,10 +1030,10 @@ void main() {
         return path;
       });
       await tester.runAsync(
-        () => editor.insertVoiceRecording(wav!, [
-          'Said.',
-        ], after: editor.editorBlocks[1]),
+        () =>
+            editor.insertVoiceRecording(wav!, after: editor.editorBlocks[1]),
       );
+      editor.addTranscript(editor.editorBlocks[2].node.id, ['Said.']);
       await _settle(tester);
       expect(
         [for (final b in editor.editorBlocks) b.node.type],
@@ -1220,7 +1258,7 @@ void main() {
   test(
     'TranscribePsy2 transcribes a recording piece by piece',
     () async {
-      final found = TranscribePsyTranscriber.transcribeFile(
+      final found = await TranscribePsyTranscriber.transcribeFile(
         Platform.environment['CEPHAL_SPEECH_MODEL']!,
         Platform.environment['CEPHAL_SPEECH_WAV']!,
         threads: 4,

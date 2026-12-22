@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:Cephal/voice/transcriber.dart';
-import 'package:Cephal/voice/transcript.dart';
+import 'package:Cephal/voice/transcription_queue.dart';
 import 'package:Cephal/voice/voice_note_service.dart';
 import 'package:Cephal/voice/voice_recorder.dart';
 import 'package:flutter/foundation.dart';
@@ -16,15 +16,15 @@ enum BackgroundVoiceState {
   /// Recording: the next [BackgroundVoiceNote.toggle] stops and saves.
   recording,
 
-  /// The recording is being transcribed and saved.
+  /// The recording is being saved.
   saving,
 }
 
 /// A voice note recorded from the tray or the voice note shortcut (FR-9.9),
 /// the window left closed: [toggle] starts the microphone, [toggle] again
-/// stops it, then the recording is transcribed when the speech model is there
-/// (else kept alone, nothing is downloaded without asking) and saved as a note
-/// in the Inbox, as the voice note sheet does (FR-9.7). The small recorder
+/// stops it and saves the recording as a note in the Inbox, as the voice note
+/// sheet does (FR-9.7); its text is written in the background when the speech
+/// model is there (nothing is downloaded without asking). The small recorder
 /// panel (`components/tray_recorder.dart`) shows [wave] and [elapsed].
 class BackgroundVoiceNote extends ChangeNotifier {
   BackgroundVoiceNote({required this.title, this.onSaved});
@@ -40,7 +40,6 @@ class BackgroundVoiceNote extends ChangeNotifier {
   StreamSubscription<double>? _levels;
   final _clock = Stopwatch();
   BackgroundVoiceState _state = BackgroundVoiceState.idle;
-  bool _transcribing = false;
   String? _savedNote;
   bool _failed = false;
 
@@ -51,9 +50,6 @@ class BackgroundVoiceNote extends ChangeNotifier {
 
   /// How long the recording going on, or the last one, has lasted.
   Duration get elapsed => _clock.elapsed;
-
-  /// While saving: the speech model is writing what was said.
-  bool get transcribing => _transcribing;
 
   /// The note the last recording made, until the next one starts.
   String? get savedNote => _savedNote;
@@ -121,30 +117,19 @@ class BackgroundVoiceNote extends ChangeNotifier {
     _set(BackgroundVoiceState.saving);
     try {
       await recorder.stop();
-      var paragraphs = const <String>[];
-      final transcriber = Transcriber.current;
-      if (await transcriber.isReady()) {
-        _transcribing = true;
-        notifyListeners();
-        try {
-          paragraphs = Transcript.paragraphs(await transcriber.transcribe(path));
-        } catch (e) {
-          // The recording is kept alone: nothing is lost.
-          debugPrint('Voice note from the tray: transcription failed: $e');
-        }
-      }
-      final id = await VoiceNoteService.create(
+      final made = await VoiceNoteService.create(
         wavPath: path,
         title: title(DateTime.now()),
-        paragraphs: paragraphs,
       );
-      _savedNote = id;
-      onSaved?.call(id);
+      if (await Transcriber.current.isReady()) {
+        TranscriptionQueue.instance.add(made.audioId);
+      }
+      _savedNote = made.noteId;
+      onSaved?.call(made.noteId);
     } catch (e) {
       debugPrint('Voice note from the tray: saving failed: $e');
       _failed = true;
     } finally {
-      _transcribing = false;
       await _cleanUp();
       _set(BackgroundVoiceState.idle);
     }

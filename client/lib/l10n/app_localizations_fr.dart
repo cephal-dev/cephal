@@ -2918,6 +2918,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get derivedPageText => 'Texte de la page';
 
   @override
+  String get transcribe => 'Transcrire';
+
+  @override
+  String get transcribeWaiting => 'En attente de son tour…';
+
+  @override
+  String get transcribeNothingHeard =>
+      'Rien d\'audible dans cet enregistrement.';
+
+  @override
   String get pageTextAdd => 'Ajouter le texte de la page';
 
   @override

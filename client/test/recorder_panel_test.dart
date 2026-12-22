@@ -108,6 +108,7 @@ class _NoModel implements Transcriber {
   Future<List<TranscriptSegment>> transcribe(
     String wavPath, {
     void Function(int percent)? onProgress,
+    Future<void>? cancelled,
   }) async => const [];
 }
 

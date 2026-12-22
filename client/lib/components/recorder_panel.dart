@@ -240,9 +240,7 @@ class _RecorderPanelViewState extends State<RecorderPanelView> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              voice.transcribing
-                  ? l10n.voiceTranscribing
-                  : l10n.captureTraySavingVoiceNote,
+              l10n.captureTraySavingVoiceNote,
               key: const ValueKey('recorder-saving'),
               style: theme.textTheme.titleMedium,
             ),

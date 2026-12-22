@@ -10,6 +10,7 @@ import 'package:Cephal/editor/blocks/text.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/todo_view.dart';
 import 'package:Cephal/editor/widgets/transclusion_card.dart';
+import 'package:Cephal/editor/widgets/transcribe_row.dart';
 import 'package:Cephal/models/block.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -92,8 +93,8 @@ Widget _withFold(EditorBlock editorBlock, BuildContext context) {
 
 /// Under a recording or a link, the text that comes from it (derived text
 /// design §3): a labeled row, easier to find and to tap than the fold arrow,
-/// that shows or hides its transcript or page text; under a link with no
-/// text yet, a row that adds it.
+/// that shows or hides its transcript or page text; when there is no text
+/// yet, a row that adds it.
 Widget _withDerivedText(
   EditorBlock editorBlock,
   Widget block,
@@ -126,6 +127,15 @@ Widget _withDerivedText(
       onPressed: () => editorBlock.onCapturePage!(editorBlock),
       icon: const Icon(Icons.article_outlined, size: 18),
       label: Text(l10n.pageTextAdd),
+      style: _derivedStyle(scheme),
+    );
+  } else if (!isLink &&
+      editorBlock.onTranscribe != null &&
+      (editorBlock.lacksText?.call(editorBlock) ?? false)) {
+    row = TranscribeRow(
+      blockId: id,
+      reference: editorBlock.node.blockContent.content ?? '',
+      onTranscribe: () => editorBlock.onTranscribe!(editorBlock),
       style: _derivedStyle(scheme),
     );
   } else {

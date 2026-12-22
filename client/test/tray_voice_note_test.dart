@@ -7,6 +7,7 @@ import 'package:Cephal/services/global_capture.dart';
 import 'package:Cephal/voice/background_voice_note.dart';
 import 'package:Cephal/voice/transcriber.dart';
 import 'package:Cephal/voice/transcript.dart';
+import 'package:Cephal/voice/transcription_queue.dart';
 import 'package:Cephal/voice/voice_recorder.dart';
 import 'package:Cephal/voice/wav.dart';
 import 'package:flutter/foundation.dart';
@@ -143,6 +144,7 @@ class _Transcriber implements Transcriber {
   Future<List<TranscriptSegment>> transcribe(
     String wavPath, {
     void Function(int percent)? onProgress,
+    Future<void>? cancelled,
   }) async {
     expect(File(wavPath).existsSync(), isTrue);
     return const [
@@ -209,6 +211,7 @@ void main() {
   });
 
   tearDown(() async {
+    await TranscriptionQueue.instance.idle;
     Transcriber.current = null;
     VoiceRecorder.create = MicrophoneRecorder.new;
     BlockDatabase.useDatabaseForTesting(null);
@@ -232,7 +235,8 @@ void main() {
     expect(voice.state, BackgroundVoiceState.idle);
     expect(backend.voiceLabel, 'Voice note');
     expect(saved, hasLength(1));
-    expect(await _texts(), ['Voice note 16 Dec', 'Buy bread.']);
+    await TranscriptionQueue.instance.idle;
+    expect(await _texts(), ['Voice note 16 Dec', 'Buy bread.', '']);
     final audio = await db.rawQuery(
       "SELECT id FROM block WHERE type = 'audio'",
     );

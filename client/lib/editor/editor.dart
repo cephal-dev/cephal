@@ -282,6 +282,17 @@ class _EditorState extends State<Editor> implements OpenEditor {
     if (id != null) await editor.scrollToBlock(id);
   }
 
+  @override
+  Future<bool> addTranscript(String blockId, List<String> paragraphs) async {
+    if (!mounted || _deleted || _newer) return false;
+    final editor = _editorKey.currentState;
+    if (editor == null || !editor.addTranscript(blockId, paragraphs)) {
+      return false;
+    }
+    await _save();
+    return true;
+  }
+
   /// Ctrl (Cmd on macOS) is held: a click on a link opens it beside.
   static bool get _commandHeld {
     final keyboard = HardwareKeyboard.instance;

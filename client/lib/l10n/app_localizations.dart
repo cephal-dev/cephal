@@ -4809,6 +4809,24 @@ abstract class AppLocalizations {
   /// **'Page text'**
   String get derivedPageText;
 
+  /// No description provided for @transcribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe'**
+  String get transcribe;
+
+  /// No description provided for @transcribeWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for its turn…'**
+  String get transcribeWaiting;
+
+  /// No description provided for @transcribeNothingHeard.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was heard in this recording.'**
+  String get transcribeNothingHeard;
+
   /// No description provided for @pageTextAdd.
   ///
   /// In en, this message translates to:
