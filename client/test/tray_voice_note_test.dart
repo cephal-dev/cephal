@@ -15,6 +15,8 @@ import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// A voice note recorded from the tray, the window left closed (FR-9.9).
 
 class _Backend implements CaptureBackend {
@@ -184,14 +186,7 @@ void main() {
     SharedPreferences.setMockInitialValues({GlobalCapture.trayKey: true});
     dir = await Directory.systemTemp.createTemp('cephal-tray-voice-test-');
     AttachmentStore.instance = AttachmentStore(dir.path);
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     recorder = _Recorder();
     VoiceRecorder.create = () => recorder;
@@ -349,6 +344,6 @@ Future<void> _until(
 }) async {
   final end = DateTime.now().add(within);
   while (!done() && DateTime.now().isBefore(end)) {
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
   }
 }

@@ -3,41 +3,17 @@ import 'package:Cephal/query/query_engine.dart';
 import 'package:Cephal/query/query_syntax.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
-import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/utils/task_due.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 /// 2026-12-04 at noon: the "now" of every test.
 final now = DateTime(2026, 12, 4, 12);
-
-Future<void> _row(
-  String id,
-  String type,
-  String content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await SearchIndex.set(db, id, content);
-}
 
 /// A note with its title and (type, text) blocks `id-1`..., tags indexed.
 Future<void> _note(
@@ -45,11 +21,12 @@ Future<void> _note(
   String title,
   List<(String, String)> blocks,
 ) async {
-  await _row(id, 'note', title);
-  await _row('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < blocks.length; i++) {
     final blockId = '$id-${i + 1}';
-    await _row(
+    await insertBlock(
+      db,
       blockId,
       blocks[i].$1,
       blocks[i].$2,
@@ -260,14 +237,7 @@ void main() {
   group('on the database', () {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
-      db = await databaseFactoryFfi.openDatabase(
-        inMemoryDatabasePath,
-        options: OpenDatabaseOptions(
-          version: BlockDatabase.schemaVersion,
-          onCreate: BlockDatabase.onCreate,
-          onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        ),
-      );
+      db = await openTestDatabase();
       BlockDatabase.useDatabaseForTesting(db);
     });
 

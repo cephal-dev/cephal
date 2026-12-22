@@ -53,7 +53,7 @@ void main() {
     RawImage raw() => tester.widget<RawImage>(find.byType(RawImage));
     for (var i = 0; i < 100 && raw().image == null; i++) {
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        () => Future<void>.delayed(const Duration(milliseconds: 2)),
       );
       await tester.pump();
     }

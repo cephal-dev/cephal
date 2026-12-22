@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// Words hashed into the vector: texts sharing words are close. Enough to
 /// test the index without the model.
 class BagOfWords implements Embedder {
@@ -114,14 +116,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     sqfliteFfiInit();
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     words = BagOfWords();
     index = SemanticIndex(pause: Duration.zero)..useEmbedder(words);
@@ -150,15 +145,15 @@ void main() {
     // passage per note here.
     expect(await index.update(), 3);
     expect(await index.counts(), (passages: 3, notes: 3));
-    final cook = await db.query(
-      'chunk_embedding',
-      where: "note_id = 'cook'",
-    );
+    final cook = await db.query('chunk_embedding', where: "note_id = 'cook'");
     expect(cook.single['block_ids'], 'cook-1 cook-2');
-    expect(words.seen, contains(
-      'Bread › Bake sourdough bread with flour water salt '
-      'The oven must be very hot for bread',
-    ));
+    expect(
+      words.seen,
+      contains(
+        'Bread › Bake sourdough bread with flour water salt '
+        'The oven must be very hot for bread',
+      ),
+    );
   });
 
   test('a search finds notes by their closest passage, and shows the block '
@@ -236,37 +231,38 @@ void main() {
     expect(await index.counts(), (passages: 2, notes: 2));
   });
 
-  test('a long note is cut in several passages, a heading starts one',
-      () async {
-    final long = List.filled(70, 'river').join(' ');
-    await note('trip', 'Trip', [long, long]);
-    await block('trip-h', 'trip', 'Boats', type: 'heading2');
-    await db.update(
-      'block',
-      {'order': 2},
-      where: 'id = ?',
-      whereArgs: ['trip-h'],
-    );
-    await block('trip-3', 'trip', 'Sailing on the lake');
-    await db.update(
-      'block',
-      {'order': 3},
-      where: 'id = ?',
-      whereArgs: ['trip-3'],
-    );
-    await index.update();
-    final rows = await db.query(
-      'chunk_embedding',
-      where: "note_id = 'trip'",
-      orderBy: 'seq',
-    );
-    expect([for (final r in rows) r['block_ids']], [
-      'trip-1',
-      'trip-2',
-      'trip-h trip-3',
-    ]);
-    expect(words.seen, contains('Trip › Boats Sailing on the lake'));
-  });
+  test(
+    'a long note is cut in several passages, a heading starts one',
+    () async {
+      final long = List.filled(70, 'river').join(' ');
+      await note('trip', 'Trip', [long, long]);
+      await block('trip-h', 'trip', 'Boats', type: 'heading2');
+      await db.update(
+        'block',
+        {'order': 2},
+        where: 'id = ?',
+        whereArgs: ['trip-h'],
+      );
+      await block('trip-3', 'trip', 'Sailing on the lake');
+      await db.update(
+        'block',
+        {'order': 3},
+        where: 'id = ?',
+        whereArgs: ['trip-3'],
+      );
+      await index.update();
+      final rows = await db.query(
+        'chunk_embedding',
+        where: "note_id = 'trip'",
+        orderBy: 'seq',
+      );
+      expect(
+        [for (final r in rows) r['block_ids']],
+        ['trip-1', 'trip-2', 'trip-h trip-3'],
+      );
+      expect(words.seen, contains('Trip › Boats Sailing on the lake'));
+    },
+  );
 
   test('an image or a PDF is found by its extracted text, shown by its '
       'name (#191)', () async {
@@ -294,7 +290,9 @@ void main() {
     // Cut on its own, named by its file.
     expect(
       words.seen,
-      contains('Astronomy › catalogue.pdf › Sourdough flour catalogue of mills'),
+      contains(
+        'Astronomy › catalogue.pdf › Sourdough flour catalogue of mills',
+      ),
     );
     final found = await index.search('sourdough mills', minSimilarity: 0.1);
     final match = found.firstWhere((m) => m.blockId == 'pdf');

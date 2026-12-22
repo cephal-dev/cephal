@@ -250,7 +250,7 @@ void main() {
 
     await b.recorder.enable();
     await b.applier.apply(round);
-    await settle([a, b]);
+    await syncAll([a, b]);
     await expectConverged([a, b]);
   });
 
@@ -337,7 +337,7 @@ void main() {
     await a.setText('n-3', 'line 2, edited meanwhile');
     await _session(idA, idB, batchSize: 3);
     expect(await b.text('n-3'), 'line 2, edited meanwhile');
-    await settle([a, b]);
+    await syncAll([a, b]);
     await expectConverged([a, b]);
   });
 }

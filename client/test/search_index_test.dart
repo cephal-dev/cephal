@@ -7,6 +7,8 @@ import 'package:Cephal/services/export/cephal_tree.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 Future<List<Object?>> found(String word) async => [
@@ -27,7 +29,7 @@ void main() {
 
   group('entries', () {
     setUp(() async {
-      db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      db = await databaseFactoryFfiNoIsolate.openDatabase(inMemoryDatabasePath);
       await SearchIndex.onCreate(db);
     });
     tearDown(() => db.close());
@@ -74,13 +76,7 @@ void main() {
   });
 
   test('a renamed file read from cephal.json is found by its name', () async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-      ),
-    );
+    db = await openTestDatabase();
     addTearDown(() => db.close());
     await CephalTree.restoreInto(db, {
       'format': CephalTree.formatName,
@@ -101,10 +97,10 @@ void main() {
 
   test('a database of version 15 is upgraded', () async {
     final dir = await Directory.systemTemp.createTemp('cephal_index_');
-    databaseFactory = databaseFactoryFfi;
-    await databaseFactoryFfi.setDatabasesPath(dir.path);
+    databaseFactory = databaseFactoryFfiNoIsolate;
+    await databaseFactoryFfiNoIsolate.setDatabasesPath(dir.path);
     BlockDatabase.useDatabaseForTesting(null);
-    final old = await databaseFactoryFfi.openDatabase(
+    final old = await databaseFactoryFfiNoIsolate.openDatabase(
       '${dir.path}/${BlockDatabase.fileName}',
       options: OpenDatabaseOptions(
         version: 15,

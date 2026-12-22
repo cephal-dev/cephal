@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 Future<void> _block(
@@ -69,7 +71,7 @@ Future<void> _open(WidgetTester tester, BlockNode node) async {
   );
   // Real database I/O: let it finish, then paint.
   for (var i = 0; i < 20; i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 25));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
@@ -79,14 +81,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: 8,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 

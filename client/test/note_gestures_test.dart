@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 BlockNode _node(String id, BlockType type, String text, double order) {
@@ -32,29 +34,13 @@ BlockNode _node(String id, BlockType type, String text, double order) {
   );
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 /// Gestures in a note on a phone: a swipe to the right closes it.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -93,7 +79,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await _settle(tester);
+    await settle(tester);
     expect(find.byType(Editor), findsOneWidget);
   }
 
@@ -111,7 +97,7 @@ void main() {
               ? text - const Offset(60, 0)
               : Offset(40, text.dy + 200);
       await tester.dragFrom(start, const Offset(160, 0));
-      await _settle(tester, rounds: 20);
+      await settle(tester, rounds: 20);
       expect(find.byType(Editor), findsNothing);
       expect(find.text('open'), findsOneWidget);
     });
@@ -128,7 +114,7 @@ void main() {
         const Duration(milliseconds: 500),
       );
       await tester.dragFrom(text, const Offset(20, 200));
-      await _settle(tester);
+      await settle(tester);
       expect(find.byType(Editor), findsOneWidget);
     });
   }

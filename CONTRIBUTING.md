@@ -39,14 +39,14 @@ pins).
 cd client
 flutter pub get
 flutter analyze
-flutter test
+dart tool/test.dart
 flutter run -d linux     # or android, ios, macos, windows
 ```
 
 On Linux the build needs `clang cmake ninja-build pkg-config libgtk-3-dev
 libx11-dev libxi-dev libsecret-1-dev libgstreamer1.0-dev
 libgstreamer-plugins-base1.0-dev`. CI runs `flutter analyze` and
-`flutter test` on every pull request: both must pass. Run `dart format` on
+`dart tool/test.dart` on every pull request: both must pass. Run `dart format` on
 the files you change.
 
 ## Conventions

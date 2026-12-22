@@ -11,10 +11,7 @@ import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
-import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
-import 'package:Cephal/services/factories/block_content_factory.dart';
-import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -27,27 +24,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// Moving something up to a parent folder, on a phone screen (FR-4.3).
 late Database db;
-
-Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
-Future<String> _add(BlockType type, String title, String? parent) async {
-  final block = BlockFactory.create(type: type, parent: parent);
-  await BlockDatabase.instance.insertBlock(block);
-  await BlockContentDatabase.instance.insertBlockContent(
-    BlockContentFactory.create(content: title, blockId: block.id),
-    block,
-  );
-  return block.id;
-}
 
 /// The home screen showing Outer / Inner, which holds [notes] notes.
 Future<HomeStateManager> _open(
@@ -61,12 +41,12 @@ Future<HomeStateManager> _open(
   addTearDown(tester.view.reset);
   late HomeStateManager manager;
   await tester.runAsync(() async {
-    final outer = await _add(BlockType.folder, 'Outer', null);
-    final inner = await _add(BlockType.folder, 'Inner', outer);
+    final outer = await addBlock(BlockType.folder, 'Outer', null);
+    final inner = await addBlock(BlockType.folder, 'Inner', outer);
     for (var i = 0; i < notes; i++) {
-      await _add(BlockType.note, 'Note $i', inner);
+      await addBlock(BlockType.note, 'Note $i', inner);
     }
-    if (link != null) await _add(BlockType.webbookmark, link, inner);
+    if (link != null) await addBlock(BlockType.webbookmark, link, inner);
     manager = HomeStateManager();
     await Future<void>.delayed(const Duration(milliseconds: 100));
     await manager.openFolderById(inner);
@@ -89,21 +69,19 @@ Future<HomeStateManager> _open(
       ),
     ),
   );
-  await _settle(tester);
+  await settle(tester);
   expect(manager.currentPath, ['Outer', 'Inner']);
   if (boundary != null) {
     // The whole screen, for a picture of it.
     await tester.pumpWidget(
-      RepaintBoundary(key: boundary, child: tester.widget(find.byType(MultiProvider))),
+      RepaintBoundary(
+        key: boundary,
+        child: tester.widget(find.byType(MultiProvider)),
+      ),
     );
-    await _settle(tester);
+    await settle(tester);
   }
   return manager;
-}
-
-Future<void> _close(WidgetTester tester) async {
-  await tester.pumpWidget(const SizedBox());
-  await _settle(tester, rounds: 8);
 }
 
 Future<String?> _parentOf(WidgetTester tester, String title) async {
@@ -141,7 +119,7 @@ Future<void> _dragToCrumb(
   await gesture.moveTo(tester.getCenter(target));
   await tester.pump(const Duration(milliseconds: 100));
   await gesture.up();
-  await _settle(tester);
+  await settle(tester);
 }
 
 void main() {
@@ -150,16 +128,9 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
     AttachmentStore.instance = AttachmentStore('/nowhere');
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -176,7 +147,7 @@ void main() {
     ) async {
       final manager = await _open(tester);
       if (grid != manager.isGridView) manager.toggleViewMode();
-      await _settle(tester);
+      await settle(tester);
       final outer = manager.currentPathIds.first;
 
       await _dragToCrumb(tester, 'Note 0', 'Outer');
@@ -185,19 +156,19 @@ void main() {
       expect(manager.isDragging, isFalse);
       expect(find.byKey(const ValueKey('more-actions')), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await _close(tester);
+      await closeApp(tester);
     });
 
     testWidgets('a note is dragged to the root ($view)', (tester) async {
       final manager = await _open(tester);
       if (grid != manager.isGridView) manager.toggleViewMode();
-      await _settle(tester);
+      await settle(tester);
 
       await _dragToCrumb(tester, 'Note 1', 'Notes');
 
       expect(await _parentOf(tester, 'Note 1'), isNull);
       expect(tester.takeException(), isNull);
-      await _close(tester);
+      await closeApp(tester);
     });
 
     testWidgets('"Move to…" of the right-click menu moves a note ($view)', (
@@ -205,7 +176,7 @@ void main() {
     ) async {
       final manager = await _open(tester, notes: 1);
       if (grid != manager.isGridView) manager.toggleViewMode();
-      await _settle(tester);
+      await settle(tester);
 
       // No button on the tile: it is in the menu.
       expect(find.byTooltip('Move to…'), findsNothing);
@@ -216,15 +187,15 @@ void main() {
         ),
         buttons: kSecondaryButton,
       );
-      await _settle(tester);
+      await settle(tester);
       await tester.tap(find.byKey(const ValueKey('menu-move')));
-      await _settle(tester);
+      await settle(tester);
       await tester.tap(find.byKey(const ValueKey('move-to-root')));
-      await _settle(tester);
+      await settle(tester);
 
       expect(await _parentOf(tester, 'Note 0'), isNull);
       expect(tester.takeException(), isNull);
-      await _close(tester);
+      await closeApp(tester);
     });
   }
 
@@ -250,7 +221,7 @@ void main() {
     await gesture.moveTo(tester.getCenter(note));
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.up();
-    await _settle(tester);
+    await settle(tester);
 
     late String noteId;
     await tester.runAsync(() async {
@@ -266,11 +237,11 @@ void main() {
     expect(manager.isDragging, isFalse);
 
     await tester.tap(find.text('Undo'));
-    await _settle(tester);
+    await settle(tester);
     expect(await _parentOf(tester, url), inner);
     expect(card, findsOneWidget);
     expect(tester.takeException(), isNull);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a link is dragged to the parent folder like a note', (
@@ -294,11 +265,11 @@ void main() {
     await gesture.moveTo(tester.getCenter(target));
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.up();
-    await _settle(tester);
+    await settle(tester);
 
     expect(await _parentOf(tester, url), outer);
     expect(tester.takeException(), isNull);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('on a phone, a PDF goes into a note of another folder through '
@@ -306,35 +277,35 @@ void main() {
     late String pdf;
     late String other;
     await tester.runAsync(() async {
-      other = await _add(BlockType.note, 'Elsewhere', null);
+      other = await addBlock(BlockType.note, 'Elsewhere', null);
     });
     final manager = await _open(tester, notes: 0);
     await tester.runAsync(() async {
-      pdf = await _add(
+      pdf = await addBlock(
         BlockType.document,
         'attachments/report.pdf',
         manager.currentPathIds.last,
       );
       await manager.refreshCurrentView();
     });
-    await _settle(tester);
+    await settle(tester);
 
     await tester.tap(find.byKey(ValueKey('move-$pdf')));
-    await _settle(tester);
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('move-into-note')));
-    await _settle(tester);
+    await settle(tester);
     await tester.enterText(
       find.byKey(const ValueKey('switcher-field')),
       'Elsew',
     );
-    await _settle(tester);
+    await settle(tester);
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await _settle(tester);
+    await settle(tester);
 
     expect(await _parentOf(tester, 'attachments/report.pdf'), other);
     expect(find.byKey(ValueKey('move-$pdf')), findsNothing);
     expect(tester.takeException(), isNull);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a PDF dragged to "Create a note" becomes a note named after '
@@ -343,14 +314,14 @@ void main() {
     final inner = manager.currentPathIds.last;
     late String pdf;
     await tester.runAsync(() async {
-      pdf = await _add(
+      pdf = await addBlock(
         BlockType.document,
         'attachments/annual-report.pdf',
         inner,
       );
       await manager.refreshCurrentView();
     });
-    await _settle(tester);
+    await settle(tester);
     expect(find.byKey(CreateNoteDropZone.zoneKey), findsNothing);
 
     final tile = find.descendant(
@@ -366,13 +337,16 @@ void main() {
     await gesture.moveTo(tester.getCenter(zone));
     await tester.pump(const Duration(milliseconds: 200));
     await gesture.up();
-    await _settle(tester, rounds: 20);
+    await settle(tester, rounds: 20);
 
     late Map<String, Object?> note;
     await tester.runAsync(() async {
       final parent =
-          (await db.query('block', where: 'id = ?', whereArgs: [pdf]))
-              .single['parent_id'];
+          (await db.query(
+            'block',
+            where: 'id = ?',
+            whereArgs: [pdf],
+          )).single['parent_id'];
       note =
           (await db.rawQuery(
             'SELECT b.parent_id AS folder, c.content AS title FROM block b '
@@ -385,7 +359,7 @@ void main() {
     expect(note['folder'], inner);
     expect(manager.isDragging, isFalse);
     expect(tester.takeException(), isNull);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   test('a PDF is named after its first line that reads as a title', () {
@@ -421,8 +395,8 @@ void main() {
     expect((centre - pointer).distance, lessThan(4));
 
     await gesture.up();
-    await _settle(tester);
-    await _close(tester);
+    await settle(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a folder cannot go into itself or its sub-folders', (
@@ -438,6 +412,6 @@ void main() {
       await manager.moveNodeToParent(node, outer);
     });
     expect(await _parentOf(tester, 'Outer'), isNull);
-    await _close(tester);
+    await closeApp(tester);
   });
 }

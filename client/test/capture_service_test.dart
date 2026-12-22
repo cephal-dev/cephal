@@ -19,6 +19,8 @@ import 'package:share_handler/share_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 late Directory tmp;
 final capture = CaptureService();
@@ -81,14 +83,7 @@ void main() {
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('cephal_capture_');
     AttachmentStore.instance = AttachmentStore(p.join(tmp.path, 'app'));
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: 7,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     // Shared pages stay bookmarks unless a test turns the capture on.
     SharedPreferences.setMockInitialValues({'webCapture.shared': false});
@@ -490,11 +485,12 @@ void main() {
       expect(await MediaIndexer.catchUp(pause: Duration.zero), 1);
       final found = await BlockContentDatabase.instance.searchBlocks('zebra');
       expect(found.map((r) => r.blockId), [waiting]);
-      Future<int> marked(String id) async => (await db.query(
-        'block_property',
-        where: 'block_id = ? AND key = ?',
-        whereArgs: [id, BlockPropertyDatabase.keyTextChecked],
-      )).length;
+      Future<int> marked(String id) async =>
+          (await db.query(
+            'block_property',
+            where: 'block_id = ? AND key = ?',
+            whereArgs: [id, BlockPropertyDatabase.keyTextChecked],
+          )).length;
       // No text in it: not tried again. No file here: tried when it comes.
       expect(await marked(blank), 1);
       expect(await marked(gone), 0);

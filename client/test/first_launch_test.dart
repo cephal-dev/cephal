@@ -15,9 +15,9 @@ void main() {
 
   setUp(() async {
     sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
     dir = await Directory.systemTemp.createTemp('cephal_first_launch');
-    await databaseFactoryFfi.setDatabasesPath(dir.path);
+    await databaseFactoryFfiNoIsolate.setDatabasesPath(dir.path);
     BlockDatabase.useDatabaseForTesting(null);
   });
 

@@ -17,6 +17,8 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart' show Sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 BlockNode _note(List<(BlockType, String)> blocks, {String id = 'n1'}) =>
@@ -74,14 +76,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: 8,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -492,8 +487,9 @@ void main() {
 /// Leaves the editor with the back button and waits for its save (real I/O).
 Future<void> _back(WidgetTester tester) async {
   await tester.pageBack();
-  for (var i = 0; i < 100 && find.byType(Editor).evaluate().isNotEmpty; i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+  // Already in real time: the test runs in `runAsync`.
+  for (var i = 0; i < 500 && find.byType(Editor).evaluate().isNotEmpty; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 2));
     await tester.pump(const Duration(milliseconds: 50));
   }
 }

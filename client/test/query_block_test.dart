@@ -9,7 +9,6 @@ import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
-import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/utils/markdown_exporter.dart';
 import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:flutter/gestures.dart';
@@ -18,32 +17,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-late Database db;
+import 'support/support.dart';
 
-Future<void> _row(
-  String id,
-  String type,
-  String content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await SearchIndex.set(db, id, content);
-}
+late Database db;
 
 /// A saved note [id] with its title and (type, text) blocks `id-1`...
 Future<void> _saved(
@@ -51,10 +27,11 @@ Future<void> _saved(
   String title,
   List<(String, String)> blocks,
 ) async {
-  await _row(id, 'note', title);
-  await _row('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < blocks.length; i++) {
-    await _row(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       blocks[i].$1,
       blocks[i].$2,
@@ -97,15 +74,6 @@ Future<BlockNode> _queryNote(List<(BlockType, String)> blocks) async {
   return note;
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 250));
-  }
-}
-
 Future<void> _open(WidgetTester tester, BlockNode node) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -114,7 +82,7 @@ Future<void> _open(WidgetTester tester, BlockNode node) async {
       home: Editor(node: node),
     ),
   );
-  await _settle(tester);
+  await settle(tester, step: _step);
 }
 
 Future<void> _type(WidgetTester tester, String text) async {
@@ -127,24 +95,15 @@ Future<void> _type(WidgetTester tester, String text) async {
   await tester.pump();
 }
 
-Future<void> _finish(WidgetTester tester) async {
-  await tester.pumpWidget(const SizedBox());
-  await _settle(tester, rounds: 8);
-}
+/// What moves at each round of waiting: the menus and pages slide in.
+const _step = Duration(milliseconds: 250);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -172,17 +131,17 @@ void main() {
 
     await tester.tap(find.byType(TextField).at(1));
     await _type(tester, 'coffee');
-    await _settle(tester);
+    await settle(tester, step: _step);
     expect(find.text('1 result'), findsOneWidget);
     expect(find.byKey(const ValueKey('query-hit-a')), findsNothing);
 
     await _type(tester, 'is:nothing');
-    await _settle(tester);
+    await settle(tester, step: _step);
     expect(
       find.text('is:nothing: use is:task, is:open, is:done or is:block.'),
       findsOneWidget,
     );
-    await _finish(tester);
+    await closeApp(tester);
   });
 
   testWidgets('ticking a task of the result updates its note', (tester) async {
@@ -195,7 +154,7 @@ void main() {
 
     expect(find.text('send the report'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('query-todo-w-1')));
-    await _settle(tester);
+    await settle(tester, step: _step);
 
     late String type;
     await tester.runAsync(() async {
@@ -209,7 +168,7 @@ void main() {
           .value,
       isTrue,
     );
-    await _finish(tester);
+    await closeApp(tester);
   });
 
   testWidgets('```query then Enter makes a query block', (tester) async {
@@ -224,12 +183,12 @@ void main() {
     expect(note.children![1].type, BlockType.code);
     await _type(tester, 'query');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await _settle(tester);
+    await settle(tester, step: _step);
 
     expect(note.children![1].type, BlockType.query);
     expect(note.children![1].blockContent.content, '');
     expect(find.byKey(const ValueKey('query-error')), findsOneWidget);
-    await _finish(tester);
+    await closeApp(tester);
   });
 
   testWidgets('the word typed is completed from the keyboard', (tester) async {
@@ -242,7 +201,7 @@ void main() {
 
     await tester.tap(find.byType(TextField).at(1));
     await _type(tester, 'i');
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     expect(find.byKey(const ValueKey('query-suggestion-is:')), findsOneWidget);
     expect(find.byKey(const ValueKey('query-suggestion-in:')), findsOneWidget);
     expect(find.text('a folder and its sub-folders'), findsOneWidget);
@@ -251,7 +210,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     expect(query.blockContent.content, 'is:');
     expect(
       find.byKey(const ValueKey('query-suggestion-is:open')),
@@ -259,24 +218,24 @@ void main() {
     );
 
     await _type(tester, 'is:o');
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await _settle(tester);
+    await settle(tester, step: _step);
     expect(query.blockContent.content, 'is:open ');
     expect(note.children!.length, 2, reason: 'Enter made no new block');
     expect(find.byKey(const ValueKey('query-suggestions')), findsNothing);
 
     // Escape puts the list away until the text changes.
     await _type(tester, 'is:open du');
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     expect(find.byKey(const ValueKey('query-suggestions')), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(find.byKey(const ValueKey('query-suggestions')), findsNothing);
     await _type(tester, 'is:open due');
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     expect(find.byKey(const ValueKey('query-suggestions')), findsOneWidget);
-    await _finish(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a tag of the workspace is suggested and taken by a tap', (
@@ -292,13 +251,13 @@ void main() {
 
     await tester.tap(find.byType(TextField).at(1));
     await _type(tester, '#dr');
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     await tester.tap(find.byKey(const ValueKey('query-suggestion-#drinks')));
-    await _settle(tester);
+    await settle(tester, step: _step);
 
     expect(note.children![1].blockContent.content, '#drinks ');
     expect(find.byKey(const ValueKey('query-hit-a')), findsOneWidget);
-    await _finish(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a card dragged to another column writes the note, and undoes', (
@@ -334,7 +293,7 @@ void main() {
     );
     await tester.pump();
     await gesture.up();
-    await _settle(tester);
+    await settle(tester, step: _step);
 
     Future<String?> status() async {
       String? value;
@@ -366,7 +325,7 @@ void main() {
     expect(layout, contains('"v:done":["b","a"]'));
 
     await tester.tap(find.byKey(const ValueKey('board-undo')));
-    await _settle(tester);
+    await settle(tester, step: _step);
     expect(await status(), 'todo');
     expect(
       find.descendant(
@@ -375,7 +334,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await _finish(tester);
+    await closeApp(tester);
   });
 
   testWidgets('an empty query lists every command', (tester) async {
@@ -387,7 +346,7 @@ void main() {
     final query = note.children![1];
 
     await tester.tap(find.byType(TextField).at(1));
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     for (final command in QueryCompletion.commands) {
       expect(
         find.byKey(ValueKey('query-suggestion-${command.insert}')),
@@ -396,16 +355,16 @@ void main() {
     }
     // No line is chosen: Tab takes nothing until the down arrow.
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     expect(query.blockContent.content, '');
 
     await tester.tap(find.byType(TextField).at(1));
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     expect(query.blockContent.content, 'is:');
-    await _finish(tester);
+    await closeApp(tester);
   });
 
   testWidgets('an example of the help becomes the query', (tester) async {
@@ -416,17 +375,17 @@ void main() {
     await _open(tester, note);
 
     await tester.tap(find.byKey(const ValueKey('query-help-button')));
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3, step: _step);
     // The help now opens with a paragraph: the example may be below.
     final example = find.byKey(const ValueKey('query-example-modified:7d'));
     await tester.ensureVisible(example);
     await tester.pump();
     await tester.tap(example);
-    await _settle(tester);
+    await settle(tester, step: _step);
 
     expect(find.byKey(const ValueKey('query-help')), findsNothing);
     expect(note.children![1].blockContent.content, 'modified:7d');
-    await _finish(tester);
+    await closeApp(tester);
   });
 
   test('every example of the help is a valid query', () {

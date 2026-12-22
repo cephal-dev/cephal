@@ -16,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 /// Friday 2026-12-04 at noon: the "now" of every test.
@@ -92,14 +94,7 @@ Future<void> _edit(String blockId, int at) async {
 Future<void> _openDb() async {
   SharedPreferences.setMockInitialValues({});
   CalendarSettings.instance.reset();
-  db = await databaseFactoryFfi.openDatabase(
-    inMemoryDatabasePath,
-    options: OpenDatabaseOptions(
-      version: BlockDatabase.schemaVersion,
-      onCreate: BlockDatabase.onCreate,
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-    ),
-  );
+  db = await openTestDatabase();
   BlockDatabase.useDatabaseForTesting(db);
   DailyNoteService.instance.clearDrafts();
 }
@@ -133,6 +128,9 @@ Future<void> _december() async {
     ('todoItem', 'agenda @2026-12-04'),
   ], folder: 'tpl');
 }
+
+/// What moves at each round of waiting: the menus and pages slide in.
+const _step = Duration(milliseconds: 100);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -246,7 +244,7 @@ void main() {
           ),
         ),
       );
-      await settle(tester);
+      await settle(tester, step: _step);
       return opened;
     }
 
@@ -275,7 +273,7 @@ void main() {
       expect(find.text('sent'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('calendar-task-check-w-2')));
-      await settle(tester);
+      await settle(tester, step: _step);
       late String type;
       await tester.runAsync(() async {
         type =
@@ -289,20 +287,20 @@ void main() {
       expect(type, 'todoDone');
 
       await tester.tap(find.byKey(const ValueKey('calendar-day-2026-12-24')));
-      await settle(tester);
+      await settle(tester, step: _step);
       expect(
         find.byKey(const ValueKey('calendar-section-dated')),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const ValueKey('calendar-note-party')));
-      await settle(tester);
+      await settle(tester, step: _step);
       expect(opened, ['party']);
 
       await tester.tap(find.byKey(const ValueKey('calendar-next')));
-      await settle(tester);
+      await settle(tester, step: _step);
       expect(find.text('January 2027'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('calendar-today')));
-      await settle(tester);
+      await settle(tester, step: _step);
       expect(find.text('December 2026'), findsOneWidget);
     });
 
@@ -316,10 +314,13 @@ void main() {
 
       expect(find.text('Write the note of this day'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('calendar-daily-note')));
-      await settle(tester);
+      await settle(tester, step: _step);
       expect(opened, hasLength(1));
       // A draft: nothing is written until the editor's first save finds text.
-      expect(DailyNoteService.instance.draftOf(opened.single)?.key, '2026-12-07');
+      expect(
+        DailyNoteService.instance.draftOf(opened.single)?.key,
+        '2026-12-07',
+      );
       late String? day;
       await tester.runAsync(
         () async =>
@@ -345,7 +346,7 @@ void main() {
       await pump(tester);
 
       await tester.tap(find.byKey(const ValueKey('calendar-week-toggle')));
-      await settle(tester);
+      await settle(tester, step: _step);
       expect(CalendarSettings.instance.weekView, isTrue);
       expect(
         find.byKey(const ValueKey('calendar-day-2026-12-04')),
@@ -356,7 +357,7 @@ void main() {
         findsNothing,
       );
       await tester.tap(find.byKey(const ValueKey('calendar-next')));
-      await settle(tester);
+      await settle(tester, step: _step);
       expect(
         find.byKey(const ValueKey('calendar-day-2026-12-10')),
         findsOneWidget,
@@ -447,7 +448,7 @@ void main() {
           home: Editor(node: note),
         ),
       );
-      await settle(tester);
+      await settle(tester, step: _step);
       final button = find.byKey(const ValueKey('open-calendar-day'));
       expect(button, findsOneWidget);
 
@@ -458,7 +459,7 @@ void main() {
       await tester.pump();
 
       await tester.tap(button);
-      await settle(tester);
+      await settle(tester, step: _step);
       expect(find.byType(CalendarPage), findsOneWidget);
       expect(
         find.text('Wednesday, December 2, 2026'),
@@ -466,16 +467,7 @@ void main() {
         reason: 'its day is chosen',
       );
       await tester.pumpWidget(const SizedBox());
-      await settle(tester);
+      await settle(tester, step: _step);
     });
   });
-}
-
-Future<void> settle(WidgetTester tester, {int rounds = 10}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-  }
 }

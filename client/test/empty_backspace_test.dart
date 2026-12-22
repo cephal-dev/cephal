@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 BlockNode _node(String id, BlockType type, String text, double order) {
@@ -32,15 +34,6 @@ BlockNode _node(String id, BlockType type, String text, double order) {
   );
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 /// Backspace at the start of a block on iOS, whose keyboard sends no key event
 /// there (#164): the block begins with an invisible sentinel while the caret
 /// stands at its start.
@@ -50,14 +43,7 @@ void main() {
 
   setUp(() async {
     EmptyBackspace.enabledForTesting = true;
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -87,7 +73,7 @@ void main() {
         home: Editor(node: node),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     return node;
   }
 
@@ -97,7 +83,7 @@ void main() {
   /// Focuses the empty line (the third field).
   Future<void> focusEmpty(WidgetTester tester) async {
     await tester.tap(find.byType(TextField).at(2));
-    await _settle(tester);
+    await settle(tester);
   }
 
   testWidgets('an empty block holds the sentinel only while it has the focus', (
@@ -111,7 +97,7 @@ void main() {
     expect(node.children![2].blockContent.content, '');
 
     await tester.tap(find.byType(TextField).at(1));
-    await _settle(tester);
+    await settle(tester);
     expect(field(tester, 2).controller!.text, '');
     expect(node.children![2].blockContent.content, '');
   });
@@ -125,7 +111,7 @@ void main() {
     tester.testTextInput.updateEditingValue(
       const TextEditingValue(selection: TextSelection.collapsed(offset: 0)),
     );
-    await _settle(tester);
+    await settle(tester);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(node.children!.map((c) => c.id), ['n-t', 'n-1']);
   });
@@ -139,7 +125,7 @@ void main() {
         selection: TextSelection.collapsed(offset: 2),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     expect(field(tester, 2).controller!.text, 'a');
     expect(field(tester, 2).controller!.selection.baseOffset, 1);
     expect(node.children![2].blockContent.content, 'a');
@@ -148,7 +134,7 @@ void main() {
     tester.testTextInput.updateEditingValue(
       const TextEditingValue(selection: TextSelection.collapsed(offset: 0)),
     );
-    await _settle(tester);
+    await settle(tester);
     expect(find.byType(TextField), findsNWidgets(3));
     expect(field(tester, 2).controller!.text, EmptyBackspace.sentinel);
     expect(node.children![2].blockContent.content, '');
@@ -165,7 +151,7 @@ void main() {
         selection: TextSelection.collapsed(offset: 3),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     expect(node.children![2].type, BlockType.listItem);
     expect(node.children![2].blockContent.content, '');
   });
@@ -173,14 +159,14 @@ void main() {
   /// Focuses the fourth field, the caret at the start of its text.
   Future<void> caretAtStartOfLast(WidgetTester tester) async {
     await tester.tap(find.byType(TextField).at(3));
-    await _settle(tester);
+    await settle(tester);
     tester.testTextInput.updateEditingValue(
       TextEditingValue(
         text: field(tester, 3).controller!.text,
         selection: const TextSelection.collapsed(offset: 0),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
   }
 
   testWidgets('a block begins with the sentinel while the caret is at its '
@@ -201,7 +187,7 @@ void main() {
         selection: TextSelection.collapsed(offset: 4),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     expect(field(tester, 3).controller!.text, 'second');
     expect(field(tester, 3).controller!.selection.baseOffset, 3);
   });
@@ -214,18 +200,18 @@ void main() {
     tester.testTextInput.updateEditingValue(
       const TextEditingValue(selection: TextSelection.collapsed(offset: 0)),
     );
-    await _settle(tester);
+    await settle(tester);
     expect(node.children!.map((c) => c.id), ['n-t', 'n-1', 'n-3']);
 
     await tester.tap(find.byType(TextField).at(2));
-    await _settle(tester);
+    await settle(tester);
     tester.testTextInput.updateEditingValue(
       const TextEditingValue(
         text: 'second',
         selection: TextSelection.collapsed(offset: 0),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     // What iOS sends when Backspace deletes the sentinel.
     tester.testTextInput.updateEditingValue(
       const TextEditingValue(
@@ -233,7 +219,7 @@ void main() {
         selection: TextSelection.collapsed(offset: 0),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     expect(node.children!.map((c) => c.id), ['n-t', 'n-1']);
     expect(node.children![1].blockContent.content, 'firstsecond');
     expect(field(tester, 1).controller!.text, 'firstsecond');
@@ -251,7 +237,7 @@ void main() {
         selection: TextSelection.collapsed(offset: 2),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     expect(field(tester, 3).controller!.text, 'Asecond');
     expect(field(tester, 3).controller!.selection.baseOffset, 1);
     expect(node.children![3].blockContent.content, 'Asecond');

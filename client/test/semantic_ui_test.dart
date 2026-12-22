@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'semantic_index_test.dart' show BagOfWords;
+import 'support/support.dart';
 
 Widget _app(Widget child) => MaterialApp(
   localizationsDelegates: appLocalizationsDelegates,
@@ -26,29 +27,13 @@ Widget _app(Widget child) => MaterialApp(
   home: Scaffold(body: child),
 );
 
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 10; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 void main() {
   late Database db;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     sqfliteFfiInit();
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -65,16 +50,16 @@ void main() {
     );
     final index = SemanticIndex()..store = ModelStore(dir!.path);
     await tester.pumpWidget(_app(SemanticSettings(index: index)));
-    await _settle(tester);
+    await settle(tester);
 
     await tester.tap(find.byKey(const ValueKey('semantic-switch')));
-    await _settle(tester);
+    await settle(tester);
     expect(find.textContaining('65 MB'), findsOneWidget);
     expect(find.textContaining('huggingface.co'), findsOneWidget);
 
     // Cancelled: nothing downloaded, still off.
     await tester.tap(find.text('Cancel'));
-    await _settle(tester);
+    await settle(tester);
     expect(index.enabled, isFalse);
     expect(
       tester
@@ -132,7 +117,7 @@ void main() {
       expect(prefs!.getString(SemanticIndex.modelKey), SemanticIndex.version);
 
       await tester.pumpWidget(_app(SemanticSettings(index: index)));
-      await _settle(tester);
+      await settle(tester);
       expect(
         find.byKey(const ValueKey('semantic-model-changed')),
         findsOneWidget,
@@ -253,10 +238,10 @@ void main() {
         ),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     expect(find.byKey(const ValueKey('related-notes')), findsOneWidget);
     await tester.tap(find.textContaining('Related notes'));
-    await _settle(tester);
+    await settle(tester);
     expect(find.text('Pizza'), findsOneWidget);
     expect(find.text('Stars'), findsNothing);
     await tester.tap(find.text('Pizza'));
@@ -311,7 +296,7 @@ void main() {
           ),
         ),
       );
-      await _settle(tester);
+      await settle(tester);
       // No title holds these words: only the semantic section has notes.
       expect(find.text('Close in meaning'), findsOneWidget);
       expect(find.byKey(const ValueKey('semantic-link-b')), findsOneWidget);

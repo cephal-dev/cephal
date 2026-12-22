@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
-import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/markdown_importer.dart';
 import 'package:Cephal/services/pin_service.dart';
@@ -20,40 +19,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../support/support.dart';
+
 late Database db;
 late Directory tmp;
 late SyncRecorder recorder;
 
-Future<void> _block(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await SearchIndex.set(db, id, content ?? '');
-}
-
 Future<void> _note(String id, String title, List<String> paragraphs) async {
-  await _block(id, 'note', title);
-  await _block('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < paragraphs.length; i++) {
-    await _block(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       'paragraph',
       paragraphs[i],
@@ -105,14 +82,7 @@ void main() {
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('cephal_sync_');
     AttachmentStore.instance = AttachmentStore(p.join(tmp.path, 'app'));
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     recorder = SyncRecorder.of(db);
   });
@@ -175,8 +145,8 @@ void main() {
 
   test('turning sync on records the workspace with the oldest stamp', () async {
     await _note('n', 'Title', ['one', 'two 😀']);
-    await _block('f', 'folder', 'Folder');
-    await _block('img', 'image', 'attachments/x/a.png', parentId: 'n');
+    await insertBlock(db, 'f', 'folder', 'Folder');
+    await insertBlock(db, 'img', 'image', 'attachments/x/a.png', parentId: 'n');
     await BlockPropertyDatabase.setValue(db, 'n', 'status', 'draft');
     await BlockPropertyDatabase.setValue(db, 'img', 'extracted_text', 'OCR');
     await BlockPropertyDatabase.setValue(db, 'img', 'text_checked', '1');
@@ -347,7 +317,7 @@ void main() {
 
   test('a block created and deleted before a flush leaves nothing', () async {
     await recorder.enable();
-    await _block('tmp', 'paragraph', 'x');
+    await insertBlock(db, 'tmp', 'paragraph', 'x');
     await db.delete('block', where: 'id = ?', whereArgs: ['tmp']);
     await recorder.flush();
     expect(await _count('sync_tombstone'), 0);

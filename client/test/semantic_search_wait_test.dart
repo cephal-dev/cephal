@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 /// An embedder that answers each call only once the test lets it.
@@ -73,7 +75,7 @@ Future<void> _block(
 Future<void> _until(bool Function() done) async {
   final end = DateTime.now().add(const Duration(seconds: 5));
   while (!done() && DateTime.now().isBefore(end)) {
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
   }
 }
 
@@ -86,14 +88,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     sqfliteFfiInit();
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     await _block('dune', 'note', 'Dune');
     await _block('dune-t', 'heading1', 'Dune', parentId: 'dune');

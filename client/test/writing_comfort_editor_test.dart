@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'writing_comfort_test.dart' show FakeSpellBackend;
+import 'support/support.dart';
 
 late Database db;
 
@@ -96,25 +97,15 @@ List<(String, BlockType, String)> _longNote(
     ('$prefix-end-$i', BlockType.paragraph, 'Closing paragraph $i'),
 ];
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 /// Waits until [count] editors are open, the second one pushed by a link.
 Future<void> _waitForEditors(WidgetTester tester, int count) async {
-  for (var i = 0; i < 200; i++) {
-    if (find.byType(Editor, skipOffstage: false).evaluate().length == count)
-      break;
-    await _settle(tester, rounds: 1);
-  }
+  await settleUntil(
+    tester,
+    () => find.byType(Editor, skipOffstage: false).evaluate().length == count,
+  );
   // The page transition and the scroll to the heading.
   await tester.pumpAndSettle();
-  await _settle(tester, rounds: 6);
+  await settle(tester, rounds: 6);
 }
 
 Future<void> _open(WidgetTester tester, BlockNode note) async {
@@ -125,12 +116,7 @@ Future<void> _open(WidgetTester tester, BlockNode note) async {
       home: Editor(node: note),
     ),
   );
-  await _settle(tester);
-}
-
-Future<void> _close(WidgetTester tester) async {
-  await tester.pumpWidget(const SizedBox());
-  await _settle(tester, rounds: 8);
+  await settle(tester);
 }
 
 void _size(WidgetTester tester, Size size) {
@@ -178,14 +164,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -217,7 +196,7 @@ void main() {
     expect(_scrolled(tester), 0);
 
     await tester.tap(find.byKey(const ValueKey('outline-n-h1')));
-    await _settle(tester);
+    await settle(tester);
     expect(_scrolled(tester), greaterThan(0));
     // The heading is at the top of the editor, and marked as the one read.
     final top = tester.getTopLeft(find.byType(ReorderableListView)).dy;
@@ -232,7 +211,7 @@ void main() {
     );
     expect(row.color, isNot(Colors.transparent));
 
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a narrow window opens the outline from the bar', (tester) async {
@@ -245,15 +224,15 @@ void main() {
 
     expect(find.byKey(const ValueKey('note-outline')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('open-outline')));
-    await _settle(tester);
+    await settle(tester);
     expect(find.byKey(const ValueKey('note-outline')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('outline-n-h2')));
-    await _settle(tester);
+    await settle(tester);
     expect(find.byKey(const ValueKey('note-outline')), findsNothing);
     expect(_scrolled(tester), greaterThan(0));
 
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('two headings make no outline', (tester) async {
@@ -264,7 +243,7 @@ void main() {
     });
     await _open(tester, note);
     expect(find.byKey(const ValueKey('note-outline')), findsNothing);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('[[Note#Heading]] opens the note at the heading (FR-5.15)', (
@@ -294,7 +273,7 @@ void main() {
     final top = tester.getTopLeft(find.byType(ReorderableListView).last).dy;
     expect(tester.getTopLeft(_field('Late')).dy, closeTo(top, 80));
 
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a missing heading opens the note at its top', (tester) async {
@@ -314,7 +293,7 @@ void main() {
     await _waitForEditors(tester, 2);
     expect(find.byType(Editor, skipOffstage: false), findsNWidgets(2));
     expect(_scrolled(tester), 0);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('focus mode hides the bar and the panels, shows the counts '
@@ -332,7 +311,7 @@ void main() {
     expect(find.byType(AppBar), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('focus-mode')));
-    await _settle(tester);
+    await settle(tester);
     expect(find.byType(AppBar), findsNothing);
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('focus-stats'))).data,
@@ -346,24 +325,24 @@ void main() {
       baseOffset: 0,
       extentOffset: 11,
     );
-    await _settle(tester, rounds: 6);
+    await settle(tester, rounds: 6);
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('focus-stats'))).data,
       'Selection: 2 words · 7 characters · 1 min read',
     );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await _settle(tester);
+    await settle(tester);
     expect(find.byType(AppBar), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.f11);
-    await _settle(tester);
+    await settle(tester);
     expect(find.byType(AppBar), findsNothing);
     await tester.tap(find.byKey(const ValueKey('leave-focus-mode')));
-    await _settle(tester);
+    await settle(tester);
     expect(find.byType(AppBar), findsOneWidget);
 
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('misspelled words are marked and corrected from the menu '
@@ -396,7 +375,7 @@ void main() {
         ]);
       });
       await _open(tester, note);
-      await _settle(tester, rounds: 16);
+      await settle(tester, rounds: 16);
 
       final controller = _controller(tester, 'one wrnog word mot here');
       expect(controller.misspelled, [(4, 9, 'wrnog')]);
@@ -409,24 +388,24 @@ void main() {
         buttons: kSecondaryMouseButton,
       );
       await gesture.up();
-      await _settle(tester, rounds: 4);
+      await settle(tester, rounds: 4);
       expect(find.text('wrong'), findsOneWidget);
       expect(find.text('Add to dictionary'), findsOneWidget);
       await tester.tap(find.text('wrong'));
-      await _settle(tester, rounds: 16);
+      await settle(tester, rounds: 16);
       expect(controller.text, 'one wrong word mot here');
 
       // Added to the dictionary, a word is no longer marked.
       controller.text = 'one zorglub word';
-      await _settle(tester, rounds: 16);
+      await settle(tester, rounds: 16);
       expect(controller.misspelled.map((m) => m.$3), ['zorglub']);
       await tester.runAsync(
         () => SpellChecker.instance.addToDictionary('zorglub'),
       );
-      await _settle(tester, rounds: 16);
+      await settle(tester, rounds: 16);
       expect(controller.misspelled, isEmpty);
 
-      await _close(tester);
+      await closeApp(tester);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -461,7 +440,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.byKey(const ValueKey('link-preview')), findsNothing);
       await tester.pump(const Duration(milliseconds: 400));
-      await _settle(tester, rounds: 6);
+      await settle(tester, rounds: 6);
       expect(find.byKey(const ValueKey('link-preview')), findsOneWidget);
       expect(find.text('Inside the late part'), findsOneWidget);
       expect(find.text('Not in the preview'), findsNothing);
@@ -474,14 +453,14 @@ void main() {
       // Back on it, then "Open".
       await gesture.moveTo(_centerOf(tester, 'Go to [[Bee#Late]] now', 'Late'));
       await tester.pump(const Duration(milliseconds: 600));
-      await _settle(tester, rounds: 6);
+      await settle(tester, rounds: 6);
       expect(find.byKey(const ValueKey('preview-open')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('preview-open')));
       await _waitForEditors(tester, 2);
       expect(find.byKey(const ValueKey('link-preview')), findsNothing);
       expect(find.byType(Editor, skipOffstage: false), findsNWidgets(2));
 
-      await _close(tester);
+      await closeApp(tester);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
