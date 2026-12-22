@@ -10,6 +10,7 @@ import 'package:Cephal/editor/blocks/text.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/todo_view.dart';
 import 'package:Cephal/editor/widgets/transclusion_card.dart';
+import 'package:Cephal/editor/widgets/image_text_row.dart';
 import 'package:Cephal/editor/widgets/transcribe_row.dart';
 import 'package:Cephal/models/block.dart';
 
@@ -91,10 +92,10 @@ Widget _withFold(EditorBlock editorBlock, BuildContext context) {
   );
 }
 
-/// Under a recording or a link, the text that comes from it (derived text
-/// design §3): a labeled row, easier to find and to tap than the fold arrow,
-/// that shows or hides its transcript or page text; when there is no text
-/// yet, a row that adds it.
+/// Under a recording, a link or an image, the text that comes from it
+/// (derived text design §3): a labeled row, easier to find and to tap than
+/// the fold arrow, that shows or hides its transcript, its page's text or the
+/// text read in it; when there is no text yet, a row that adds it.
 Widget _withDerivedText(
   EditorBlock editorBlock,
   Widget block,
@@ -103,11 +104,16 @@ Widget _withDerivedText(
   final l10n = AppLocalizations.of(context);
   final scheme = Theme.of(context).colorScheme;
   final id = editorBlock.node.id;
-  final isLink = editorBlock.node.type == BlockType.webbookmark;
+  final type = editorBlock.node.type;
+  final isLink = type == BlockType.webbookmark;
   final Widget row;
   if (editorBlock.foldable) {
     final folded = editorBlock.folded;
-    final label = isLink ? l10n.derivedPageText : l10n.derivedTranscript;
+    final label = switch (type) {
+      BlockType.webbookmark => l10n.derivedPageText,
+      BlockType.image => l10n.derivedImageText,
+      _ => l10n.derivedTranscript,
+    };
     row = TextButton.icon(
       key: ValueKey('derived-$id'),
       onPressed: editorBlock.onToggleFold,
@@ -129,7 +135,14 @@ Widget _withDerivedText(
       label: Text(l10n.pageTextAdd),
       style: _derivedStyle(scheme),
     );
-  } else if (!isLink &&
+  } else if (type == BlockType.image && editorBlock.onInsertText != null) {
+    row = ImageTextRow(
+      key: ValueKey('image-text-row-$id'),
+      blockId: id,
+      onAdd: () => editorBlock.onInsertText!(editorBlock),
+      style: _derivedStyle(scheme),
+    );
+  } else if (type == BlockType.audio &&
       editorBlock.onTranscribe != null &&
       (editorBlock.lacksText?.call(editorBlock) ?? false)) {
     row = TranscribeRow(
@@ -496,13 +509,15 @@ const _checkboxSize = 24.0;
 const _checkboxSquare = 18.0;
 
 /// An image or a PDF cannot be selected like text, so it gets a cross to be
-/// removed from the note, and a button that puts its text in the note.
+/// removed from the note, and a PDF a button that puts its text in the note
+/// (an image has a row under it for this, [_withDerivedText]).
 Widget _withRemoveButton(
   EditorBlock editorBlock,
   Widget media,
   BuildContext context,
 ) {
-  final insertText = editorBlock.onInsertText;
+  final insertText =
+      editorBlock.node.type.holdsDerivedText ? null : editorBlock.onInsertText;
   if (editorBlock.onRemove == null && insertText == null) return media;
   final l10n = AppLocalizations.of(context);
   final style = IconButton.styleFrom(

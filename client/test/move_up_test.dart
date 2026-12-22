@@ -9,9 +9,13 @@ import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/factories/block_content_factory.dart';
+import 'package:Cephal/services/file_names.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -306,6 +310,104 @@ void main() {
     expect(find.byKey(ValueKey('move-$pdf')), findsNothing);
     expect(tester.takeException(), isNull);
     await closeApp(tester);
+  });
+
+  testWidgets('an image dragged to "Create a note" becomes a note named as '
+      'the user named it', (tester) async {
+    final manager = await _open(tester, notes: 1);
+    final inner = manager.currentPathIds.last;
+    late String image;
+    await tester.runAsync(() async {
+      image = await addBlock(
+        BlockType.image,
+        'attachments/x/IMG_0532.HEIC',
+        inner,
+      );
+      await FileNames.instance.rename(
+        image,
+        'attachments/x/IMG_0532.HEIC',
+        'Poster of the fair.HEIC',
+      );
+      await manager.refreshCurrentView();
+    });
+    await settle(tester);
+
+    final tile = find.byKey(ValueKey('open-image-$image'));
+    final gesture = await tester.startGesture(tester.getCenter(tile));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump(const Duration(milliseconds: 200));
+    final zone = find.byKey(CreateNoteDropZone.zoneKey);
+    expect(zone, findsOneWidget, reason: 'shown while an image is dragged');
+    await gesture.moveTo(tester.getCenter(zone));
+    await tester.pump(const Duration(milliseconds: 200));
+    await gesture.up();
+    await settle(tester, rounds: 20);
+
+    late String? title;
+    await tester.runAsync(() async {
+      title =
+          (await db.rawQuery(
+                'SELECT c.content AS title FROM block b '
+                'JOIN block_content c ON c.block_id = b.parent_id '
+                'WHERE b.id = ?',
+                [image],
+              )).single['title']
+              as String?;
+    });
+    expect(title, 'Poster of the fair');
+    expect(find.byType(Editor), findsOneWidget, reason: 'the note opens');
+    // Its message leaves the note by itself.
+    expect(find.text('Note created'), findsOneWidget);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await settle(tester);
+    expect(find.text('Note created'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await closeApp(tester);
+  });
+
+  test('an image without a name of its own is named after its short text, '
+      'else its file', () async {
+    final database = await openTestDatabase();
+    BlockDatabase.useDatabaseForTesting(database);
+    addTearDown(() async {
+      BlockDatabase.useDatabaseForTesting(db);
+      await database.close();
+    });
+    Future<String> titleOf(String file, {String? text}) async {
+      final id = await addBlock(BlockType.image, 'attachments/x/$file', null);
+      if (text != null) {
+        await BlockPropertyDatabase.setValue(
+          database,
+          id,
+          BlockPropertyDatabase.keyExtractedText,
+          text,
+        );
+      }
+      final now = DateTime.now();
+      return CreateNoteDropZone.titleFor(
+        BlockNode(
+          id: id,
+          parentId: null,
+          type: BlockType.image,
+          order: 0,
+          blockContent: BlockContentFactory.create(
+            blockId: id,
+            content: 'attachments/x/$file',
+          ),
+          children: [],
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+    }
+
+    expect(await titleOf('IMG_1.png', text: 'Opening hours'), 'Opening hours');
+    expect(await titleOf('IMG_2.png', text: 'word ' * 20), 'IMG_2');
+    expect(await titleOf('IMG_3.png'), 'IMG_3');
+    expect(await titleOf('8D2F0C1A-1B2C-4D5E-8F90-0123456789AB.png'), 'Image');
   });
 
   testWidgets('a PDF dragged to "Create a note" becomes a note named after '

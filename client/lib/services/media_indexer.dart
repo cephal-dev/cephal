@@ -43,6 +43,11 @@ class MediaIndexer {
     }
   }
 
+  static final _textRead = StreamController<String>.broadcast();
+
+  /// The id of each media block whose text was just read on this device.
+  static Stream<String> get textRead => _textRead.stream;
+
   /// [index] without its catch. A file read with no text in it is marked
   /// [BlockPropertyDatabase.keyTextChecked], so [catchUp] leaves it.
   static Future<String?> _index(
@@ -71,6 +76,7 @@ class MediaIndexer {
       return null;
     }
     await BlockContentDatabase.instance.indexExtractedText(blockId, clean);
+    _textRead.add(blockId);
     // Its note may now be found by the meaning of this text too.
     final note = await BlockDatabase.noteIdOf(
       await BlockDatabase.instance.database,

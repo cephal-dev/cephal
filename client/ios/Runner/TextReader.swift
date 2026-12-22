@@ -14,7 +14,8 @@ enum TextReader {
   /// Larger photos are read at this size: enough for the text of a page.
   static let maxPixels = 4096
 
-  /// The lines read in the file at [path], from top to bottom. [languages]
+  /// The lines read in the file at [path], from top to bottom, with a blank
+  /// line between two paragraphs. [languages]
   /// are tried in this order ("fr-FR"); those the system lacks are left out.
   /// Blocks: call it off the main thread.
   static func read(path: String, languages: [String]) throws -> String {
@@ -48,8 +49,26 @@ enum TextReader {
     let wanted = languages.filter { known.contains($0) }
     if !wanted.isEmpty { request.recognitionLanguages = wanted }
     try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-    return (request.results ?? [])
-      .compactMap { $0.topCandidates(1).first?.string }
-      .joined(separator: "\n")
+    var text = ""
+    var above: CGRect?
+    for line in request.results ?? [] {
+      guard let read = line.topCandidates(1).first?.string else { continue }
+      if let above = above {
+        text += startsParagraph(line.boundingBox, after: above) ? "\n\n" : "\n"
+      }
+      text += read
+      above = line.boundingBox
+    }
+    return text
+  }
+
+  /// Whether the line in [box] starts a paragraph: further from the one
+  /// [above] than two lines of a text are, of another size, or in another
+  /// column. Vision counts from the bottom of the image.
+  static func startsParagraph(_ box: CGRect, after above: CGRect) -> Bool {
+    let gap = above.minY - box.maxY
+    let small = min(box.height, above.height)
+    let large = max(box.height, above.height)
+    return gap > 0.8 * small || gap < -large || large > 1.6 * small
   }
 }

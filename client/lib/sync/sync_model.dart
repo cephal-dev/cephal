@@ -18,7 +18,8 @@ class SyncModel {
   /// (sync design §7.7).
   ///
   /// 7: the first level that syncs with other levels.
-  static const current = 7;
+  /// 8: an image in a note holds its text (derived text design §5).
+  static const current = 8;
 
   /// The level a test plays.
   @visibleForTesting

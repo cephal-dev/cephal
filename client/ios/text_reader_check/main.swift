@@ -28,6 +28,11 @@ NSRect(x: 0, y: 0, width: size, height: size / 2).fill()
   withAttributes: [
     .font: NSFont.systemFont(ofSize: 90), .foregroundColor: NSColor.black,
   ])
+("Entrée libre" as NSString).draw(
+  in: NSRect(x: 60, y: 10, width: size - 120, height: 120),
+  withAttributes: [
+    .font: NSFont.systemFont(ofSize: 90), .foregroundColor: NSColor.black,
+  ])
 NSGraphicsContext.restoreGraphicsState()
 let picture = folder.appendingPathComponent("picture.png")
 try bitmap.representation(using: .png, properties: [:])!.write(to: picture)
@@ -37,6 +42,8 @@ print("read: \(text)")
 for word in ["Réunion", "école", "mardi", "heures"] where !text.contains(word) {
   fail("\"\(word)\" not read")
 }
+// Two lines of one paragraph, then another one further down.
+if text.components(separatedBy: "\n\n").count != 2 { fail("paragraphs not told apart") }
 
 let broken = folder.appendingPathComponent("broken.jpg")
 try Data("not an image".utf8).write(to: broken)

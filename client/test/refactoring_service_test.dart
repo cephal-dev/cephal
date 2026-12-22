@@ -272,12 +272,12 @@ void main() {
       expect((await _row('pdf'))['order'], 7);
     });
 
-    test('refuses an image, a block of a note, or an empty title', () async {
-      await insertBlock(db, 'img', 'image', 'attachments/x.png');
+    test('refuses a file, a block of a note, or an empty title', () async {
+      await insertBlock(db, 'zip', 'file', 'attachments/x.zip');
       await insertBlock(db, 'link', 'webbookmark', 'https://example.org');
 
       expect(
-        await _problem(() => service.noteFromItem('img', 'Picture')),
+        await _problem(() => service.noteFromItem('zip', 'Archive')),
         RefactoringProblem.notANote,
       );
       expect(

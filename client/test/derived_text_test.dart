@@ -3,8 +3,11 @@ import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
+import 'package:Cephal/sync/sync_applier.dart';
 import 'package:Cephal/web/page_fetcher.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -124,5 +127,108 @@ void main() {
     await tester.tap(row);
     await tester.pump();
     expect(find.textContaining('Les tardigrades'), findsOneWidget);
+  });
+
+  group('an image', () {
+    Future<RichTextEditorState> open(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await insertBlock(db, 'n1', 'note', 'Trip');
+        await insertBlock(
+          db,
+          'img',
+          'image',
+          'attachments/x/a.png',
+          parentId: 'n1',
+        );
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: RichTextEditor(
+              node: BlockNode(
+                id: 'n1',
+                parentId: null,
+                type: BlockType.note,
+                order: 0,
+                blockContent: BlockNode.NoteFromScratch(0).blockContent,
+                children: [
+                  _block('t', BlockType.heading1, 'Trip'),
+                  _block('img', BlockType.image, 'attachments/x/a.png'),
+                  _block('after', BlockType.paragraph, 'After'),
+                ],
+                createdAt: DateTime.now(),
+                updatedAt: DateTime.now(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      return tester.state<RichTextEditorState>(find.byType(RichTextEditor));
+    }
+
+    final add = find.byKey(const ValueKey('image-text-img'));
+
+    setUp(() => AttachmentStore.instance = AttachmentStore('/nowhere'));
+
+    testWidgets('with text offers it, puts it under itself, and folds it', (
+      tester,
+    ) async {
+      final editor = await open(tester);
+      expect(add, findsNothing, reason: 'not read yet');
+      await tester.runAsync(
+        () => BlockPropertyDatabase.setValue(
+          db,
+          'img',
+          BlockPropertyDatabase.keyExtractedText,
+          'Boarding at gate 12.',
+        ),
+      );
+      // The text read on another device arrives.
+      SyncEvents.emit(const RemoteChanges(changed: {'n1'}));
+      await settle(tester);
+      expect(find.text('Add the image text'), findsOneWidget);
+
+      await tester.tap(add);
+      await settle(tester);
+      final blocks = editor.editorBlocks;
+      expect(blocks.map((b) => b.node.id).take(2), ['t', 'img']);
+      expect(blocks[2].node.parentId, 'img');
+      expect(blocks[2].text, 'Boarding at gate 12.');
+      expect(blocks.last.node.id, 'after');
+      expect(blocks.last.node.parentId, 'n1');
+      expect(add, findsNothing);
+
+      final row = find.byKey(const ValueKey('derived-img'));
+      expect(find.text('Image text'), findsOneWidget);
+      await tester.tap(row);
+      await tester.pump();
+      expect(find.text('Image text · 1'), findsOneWidget);
+      expect(find.textContaining('Boarding'), findsNothing);
+
+      // One undo step.
+      editor.undo();
+      await settle(tester);
+      editor.undo();
+      await settle(tester);
+      expect(editor.editorBlocks.map((b) => b.node.id), ['t', 'img', 'after']);
+    });
+
+    testWidgets('without text offers nothing', (tester) async {
+      await open(tester);
+      await tester.runAsync(
+        () => BlockPropertyDatabase.setValue(
+          db,
+          'img',
+          BlockPropertyDatabase.keyExtractedText,
+          'x .',
+        ),
+      );
+      SyncEvents.emit(const RemoteChanges(changed: {'n1'}));
+      await settle(tester);
+      expect(add, findsNothing);
+    });
   });
 }

@@ -4809,6 +4809,12 @@ abstract class AppLocalizations {
   /// **'Page text'**
   String get derivedPageText;
 
+  /// No description provided for @derivedImageText.
+  ///
+  /// In en, this message translates to:
+  /// **'Image text'**
+  String get derivedImageText;
+
   /// No description provided for @transcribe.
   ///
   /// In en, this message translates to:
@@ -4832,6 +4838,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add the page text'**
   String get pageTextAdd;
+
+  /// No description provided for @imageTextAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the image text'**
+  String get imageTextAdd;
 
   /// No description provided for @takeOutOfNote.
   ///

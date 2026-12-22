@@ -2896,6 +2896,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get derivedPageText => 'Page text';
 
   @override
+  String get derivedImageText => 'Image text';
+
+  @override
   String get transcribe => 'Transcribe';
 
   @override
@@ -2906,6 +2909,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageTextAdd => 'Add the page text';
+
+  @override
+  String get imageTextAdd => 'Add the image text';
 
   @override
   String get takeOutOfNote => 'Take out of the note';

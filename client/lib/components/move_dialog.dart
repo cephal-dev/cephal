@@ -158,6 +158,8 @@ class MoveDialog {
       SnackBar(
         content: Text(l10n.refactorMoved(1, title)),
         duration: const Duration(seconds: 10),
+        // With an action a bar would stay until dismissed, hours later.
+        persist: false,
         action: SnackBarAction(
           label: l10n.refactorUndo,
           onPressed: () async {

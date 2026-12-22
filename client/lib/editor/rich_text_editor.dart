@@ -1664,7 +1664,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   /// Puts the text of the image, PDF or text file [media] in the note, as
-  /// paragraphs after it: to read it, copy it or correct it. Asks first when
+  /// paragraphs after it, or under it for an image (derived text design §1):
+  /// to read it, copy it or correct it. Asks first when
   /// it makes many paragraphs. One undo step.
   Future<void> insertTextOf(EditorBlock media) async {
     final l10n = AppLocalizations.of(context);
@@ -1702,7 +1703,11 @@ class RichTextEditorState extends State<RichTextEditor> {
       );
       if (go != true || !mounted) return;
     }
-    _insertParagraphsAfter(media, paragraphs);
+    final under = media.node.type.holdsDerivedText;
+    // It came from elsewhere meanwhile.
+    if (under && _hasChildren(media)) return;
+    if (under) _folded.remove(media.node.id);
+    _insertParagraphsAfter(media, paragraphs, under: under);
   }
 
   /// Reads the page of the link [bookmark] and puts its text under it
@@ -2175,7 +2180,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
     final reference = block.node.blockContent.content;
     setState(() {
-      // A recording's transcript, a link's page stay, where they were.
+      // A recording's transcript, a link's page, an image's text stay, where
+      // they were.
       _handChildrenTo(block, _parentOf(block));
       widget.node.children!.removeAt(index);
       editorBlocks.removeAt(index);
@@ -3387,8 +3393,8 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// The parent of a block added right after the one at [index]: that block
   /// when its children follow it (the new one is its first child), else its
-  /// own parent. Never the title, nor a media block other than a recording or
-  /// a link (nesting design I3, I4; derived text design §1).
+  /// own parent. Never the title, nor a media block other than a recording, a
+  /// link or an image (nesting design I3, I4; derived text design §1).
   String _newBlockParent(int index) {
     final block = editorBlocks[index];
     final hasChildren =
@@ -3401,8 +3407,8 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   /// The title and media blocks hold no children (nesting design I3, I4),
-  /// but a recording or a link holds the text that comes from it (derived
-  /// text design §1).
+  /// but a recording, a link or an image holds the text that comes from it
+  /// (derived text design §1).
   bool _canHoldChildren(EditorBlock block) =>
       !isTitleBlock(block.node) &&
       (block.node.type.holdsDerivedText ||

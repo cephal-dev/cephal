@@ -478,6 +478,8 @@ class _HomePageState extends State<HomePage> {
             file == null
                 ? const Duration(seconds: 4)
                 : const Duration(seconds: 10),
+        // With an action a bar would stay until dismissed, hours later.
+        persist: false,
         action:
             file == null
                 ? null
@@ -764,7 +766,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ],
                 ),
-                // A PDF or a link being dragged can become a note.
+                // A PDF, an image or a link being dragged can become a note.
                 if (stateManager.dragged case final dragged?
                     when RefactoringService.canBecomeNote(dragged.type))
                   Positioned(
