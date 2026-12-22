@@ -14,7 +14,7 @@ Cephal is a note-taking app that works on your devices only. It has no account, 
 - **Sync.** Sync goes only between your own devices, paired with a code, directly over your local network, encrypted. No third party receives your notes.
 - **Links you open** open in your browser.
 
-**Permissions.** The microphone is used only while you record a voice note; the recording is transcribed on the device. Notifications are used for the task reminders you set. Biometrics, if you turn the app lock on, are checked by the system: the app never sees them.
+**Permissions.** The microphone is used only while you record a voice note; the recording is transcribed on the device. On a phone, "Take a photo" opens the system's camera; only the photo you keep is added to your notes, on the device. Notifications are used for the task reminders you set. Biometrics, if you turn the app lock on, are checked by the system: the app never sees them.
 
 **Text recognition.** The text of your images is read on the device: by the system itself on iOS, by Google's ML Kit on Android. Your images and their text do not leave the device; on Android, ML Kit may send Google technical information about its own operation, under Google's privacy policy.
 
@@ -40,7 +40,7 @@ Cephal est une application de prise de notes qui fonctionne uniquement sur vos a
 - **Synchronisation.** Elle se fait uniquement entre vos propres appareils, appairés par un code, directement sur votre réseau local, chiffrée. Aucun tiers ne reçoit vos notes.
 - **Les liens que vous ouvrez** s'ouvrent dans votre navigateur.
 
-**Autorisations.** Le micro n'est utilisé que pendant l'enregistrement d'une note vocale, transcrite sur l'appareil. Les notifications servent aux rappels de tâches que vous programmez. La biométrie, si vous activez le verrouillage, est vérifiée par le système : l'application n'y a jamais accès.
+**Autorisations.** Le micro n'est utilisé que pendant l'enregistrement d'une note vocale, transcrite sur l'appareil. Sur téléphone, « Prendre une photo » ouvre l'appareil photo du système ; seule la photo que vous gardez est ajoutée à vos notes, sur l'appareil. Les notifications servent aux rappels de tâches que vous programmez. La biométrie, si vous activez le verrouillage, est vérifiée par le système : l'application n'y a jamais accès.
 
 **Reconnaissance de texte.** Le texte de vos images est lu sur l'appareil : par le système lui-même sur iOS, par ML Kit de Google sur Android. Vos images et leur texte ne quittent pas l'appareil ; sur Android, ML Kit peut envoyer à Google des informations techniques sur son propre fonctionnement, selon la politique de confidentialité de Google.
 

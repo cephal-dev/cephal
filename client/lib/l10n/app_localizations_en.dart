@@ -2367,8 +2367,79 @@ class AppLocalizationsEn extends AppLocalizations {
       'is:block needs a word, a phrase or a #tag to look for.';
 
   @override
-  String get addButtonTooltip =>
-      'New note in this folder · long press: quick note in the Inbox';
+  String addButtonTooltip(String tap, String longPress) {
+    return '$tap · long press: $longPress';
+  }
+
+  @override
+  String get addButtonTitle => 'Capture button';
+
+  @override
+  String get addButtonNoteHere => 'Note in the folder shown';
+
+  @override
+  String get addButtonNoteInbox => 'Note in the Inbox';
+
+  @override
+  String get addButtonTap => 'Tap';
+
+  @override
+  String get addButtonLongPress => 'Long press';
+
+  @override
+  String get addButtonLongPressMouse => 'Long press or right click';
+
+  @override
+  String get addButtonList => 'List of actions';
+
+  @override
+  String get addButtonListHint => 'Opens above the button';
+
+  @override
+  String get addButtonInList => 'In the list';
+
+  @override
+  String get addButtonInListHint =>
+      'Photos, voice notes, files and notes from a template go into the folder shown.';
+
+  @override
+  String get addButtonTemplate => 'Note from a template';
+
+  @override
+  String get addButtonFile => 'Choose a file';
+
+  @override
+  String get addButtonPhoto => 'Take a photo';
+
+  @override
+  String get addButtonMicrophone => 'Microphone button';
+
+  @override
+  String get addButtonMicrophoneHint =>
+      'Above the capture button: a voice note in one tap, in the Inbox';
+
+  @override
+  String get photoAdded => 'Photo added to the folder shown';
+
+  @override
+  String get photoFailed => 'The photo could not be added';
+
+  @override
+  String get photoRefused =>
+      'Cephal may not use the camera. Allow it in the system settings.';
+
+  @override
+  String get photoRecovered => 'Photo added';
+
+  @override
+  String get fileAdded => 'File added to the folder shown';
+
+  @override
+  String get fileAddFailed => 'The file could not be added';
+
+  @override
+  String get settingsKeywordsAddButton =>
+      'add button, floating button, pencil, new note, quick note, Inbox, long press, swap, photo, camera, voice, microphone, file, template';
 
   @override
   String get queryHintKind => 'tasks (task, open, done) or blocks';

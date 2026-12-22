@@ -3900,8 +3900,140 @@ abstract class AppLocalizations {
   /// No description provided for @addButtonTooltip.
   ///
   /// In en, this message translates to:
-  /// **'New note in this folder · long press: quick note in the Inbox'**
-  String get addButtonTooltip;
+  /// **'{tap} · long press: {longPress}'**
+  String addButtonTooltip(String tap, String longPress);
+
+  /// No description provided for @addButtonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture button'**
+  String get addButtonTitle;
+
+  /// No description provided for @addButtonNoteHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Note in the folder shown'**
+  String get addButtonNoteHere;
+
+  /// No description provided for @addButtonNoteInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Note in the Inbox'**
+  String get addButtonNoteInbox;
+
+  /// No description provided for @addButtonTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap'**
+  String get addButtonTap;
+
+  /// No description provided for @addButtonLongPress.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press'**
+  String get addButtonLongPress;
+
+  /// No description provided for @addButtonLongPressMouse.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press or right click'**
+  String get addButtonLongPressMouse;
+
+  /// No description provided for @addButtonList.
+  ///
+  /// In en, this message translates to:
+  /// **'List of actions'**
+  String get addButtonList;
+
+  /// No description provided for @addButtonListHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens above the button'**
+  String get addButtonListHint;
+
+  /// No description provided for @addButtonInList.
+  ///
+  /// In en, this message translates to:
+  /// **'In the list'**
+  String get addButtonInList;
+
+  /// No description provided for @addButtonInListHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos, voice notes, files and notes from a template go into the folder shown.'**
+  String get addButtonInListHint;
+
+  /// No description provided for @addButtonTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Note from a template'**
+  String get addButtonTemplate;
+
+  /// No description provided for @addButtonFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file'**
+  String get addButtonFile;
+
+  /// No description provided for @addButtonPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get addButtonPhoto;
+
+  /// No description provided for @addButtonMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone button'**
+  String get addButtonMicrophone;
+
+  /// No description provided for @addButtonMicrophoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Above the capture button: a voice note in one tap, in the Inbox'**
+  String get addButtonMicrophoneHint;
+
+  /// No description provided for @photoAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo added to the folder shown'**
+  String get photoAdded;
+
+  /// No description provided for @photoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo could not be added'**
+  String get photoFailed;
+
+  /// No description provided for @photoRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal may not use the camera. Allow it in the system settings.'**
+  String get photoRefused;
+
+  /// No description provided for @photoRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo added'**
+  String get photoRecovered;
+
+  /// No description provided for @fileAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'File added to the folder shown'**
+  String get fileAdded;
+
+  /// No description provided for @fileAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be added'**
+  String get fileAddFailed;
+
+  /// No description provided for @settingsKeywordsAddButton.
+  ///
+  /// In en, this message translates to:
+  /// **'add button, floating button, pencil, new note, quick note, Inbox, long press, swap, photo, camera, voice, microphone, file, template'**
+  String get settingsKeywordsAddButton;
 
   /// No description provided for @queryHintKind.
   ///

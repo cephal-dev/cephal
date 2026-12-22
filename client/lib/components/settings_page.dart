@@ -1,4 +1,5 @@
 import 'package:Cephal/web/web_capture.dart';
+import 'package:Cephal/components/add_button_settings_view.dart';
 import 'package:Cephal/components/app_lock_settings.dart';
 import 'package:Cephal/components/auto_backup_settings.dart';
 import 'package:Cephal/components/calendar_page.dart';
@@ -31,6 +32,7 @@ import 'package:url_launcher/url_launcher.dart';
 /// The sections of the settings page (FR-14.6), in their order.
 enum SettingsSection {
   general,
+  addButton,
   journal,
   writing,
   semantic,
@@ -55,6 +57,7 @@ enum SettingsSection {
 
   IconData get icon => switch (this) {
     general => Icons.palette_outlined,
+    addButton => Icons.edit_outlined,
     journal => Icons.calendar_month_outlined,
     writing => Icons.spellcheck,
     semantic => Icons.auto_awesome_outlined,
@@ -68,6 +71,7 @@ enum SettingsSection {
 
   String title(AppLocalizations l10n) => switch (this) {
     general => l10n.settingsGeneral,
+    addButton => l10n.addButtonTitle,
     journal => l10n.settingsJournal,
     writing => l10n.settingsWriting,
     semantic => l10n.semanticTitle,
@@ -81,6 +85,7 @@ enum SettingsSection {
 
   String keywords(AppLocalizations l10n) => switch (this) {
     general => l10n.settingsKeywordsGeneral,
+    addButton => l10n.settingsKeywordsAddButton,
     journal => l10n.settingsKeywordsJournal,
     writing => l10n.settingsKeywordsWriting,
     semantic => l10n.settingsKeywordsSemantic,
@@ -95,6 +100,12 @@ enum SettingsSection {
   /// The names of the settings it holds, as the search lists them.
   List<String> settings(AppLocalizations l10n) => switch (this) {
     general => [l10n.language, l10n.settingsTheme],
+    addButton => [
+      l10n.addButtonTitle,
+      l10n.addButtonTap,
+      l10n.addButtonLongPress,
+      l10n.addButtonMicrophone,
+    ],
     journal => [
       l10n.dailyFormatMenu,
       l10n.dailyTemplateMenu,
@@ -504,6 +515,11 @@ class _Summary extends StatelessWidget {
         _languageName(l10n, context.watch<LocaleProvider>().locale),
         _themeName(l10n, context.watch<ThemeProvider>().themeMode),
       ].join(' · '),
+      SettingsSection.addButton => [
+        l10n.addButtonTap,
+        l10n.addButtonLongPress,
+        l10n.addButtonMicrophone,
+      ].join(' · '),
       SettingsSection.semantic => onOff(
         context.watch<SemanticIndex?>()?.enabled ??
             SemanticIndex.instance.enabled,
@@ -557,6 +573,7 @@ class SettingsSectionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (section) {
     SettingsSection.general => const _General(),
+    SettingsSection.addButton => _scroll(const AddButtonSettingsView()),
     SettingsSection.journal => const _Journal(),
     SettingsSection.writing => _scroll(const SpellSettings(showTitle: false)),
     SettingsSection.semantic => _scroll(

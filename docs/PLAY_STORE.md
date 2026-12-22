@@ -72,7 +72,7 @@ Play Console → Policy and programs → App content, and Store presence:
 - **Content rating** questionnaire: a productivity app, no user-to-user content shared by Cephal.
 - **Target audience**: adults (18+), not designed for children.
 - **Data safety**: Cephal collects nothing and shares nothing; the notes stay on the device (Android backup is off, `android:allowBackup="false"`), sync goes only between the user's own devices, encrypted. One point to check before answering: on Android, OCR uses Google's ML Kit, which may send Google diagnostic data about its own use (not the images or text); read ML Kit's data disclosure page (developers.google.com/ml-kit, "Data disclosure") and declare what it lists, if anything.
-- **Permissions**: microphone (voice notes, only while recording), notifications and exact alarms (task reminders), biometrics (app lock); none needs a declaration form.
+- **Permissions**: microphone (voice notes, only while recording), notifications and exact alarms (task reminders), biometrics (app lock); none needs a declaration form. No camera permission: "Take a photo" opens the system's camera app, which needs none.
 - **Store listing**: short and full description, 512 × 512 icon, 1024 × 500 feature graphic, at least two phone screenshots.
 
 ## 7. Checked by the workflow

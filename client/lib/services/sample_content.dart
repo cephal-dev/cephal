@@ -279,7 +279,8 @@ class SampleContent {
               'and choose "Move to…". Swipe right (two fingers on a trackpad) to go back up. '
               'A tap on the + button opens a new note in this folder; holding '
               'it (or a right click) opens a quick note in the Inbox; the '
-              'microphone above it records a voice note. What you delete is not lost: it '
+              'microphone above it records a voice note. Settings › Capture '
+              'button changes what each does. What you delete is not lost: it '
               'waits 30 days in the trash (the bin button), from where you '
               'can restore it.',
           'Le bouton dossier crée un dossier. Glisse une note sur un dossier '
@@ -289,7 +290,8 @@ class SampleContent {
               'deux doigts sur le pavé tactile) pour remonter. Un appui sur le '
               'bouton + ouvre une nouvelle note dans ce dossier ; un '
               'appui long (ou un clic droit) ouvre une note rapide dans '
-              'l\'Inbox ; le micro au-dessus enregistre une note vocale. Ce que tu '
+              'l\'Inbox ; le micro au-dessus enregistre une note vocale. '
+              'Réglages › Bouton de capture change ce que fait chacun. Ce que tu '
               'supprimes n\'est pas perdu : il attend 30 jours dans la '
               'corbeille (le bouton poubelle), d\'où tu peux le restaurer.',
         ),

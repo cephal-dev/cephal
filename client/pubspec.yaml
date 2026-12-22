@@ -84,6 +84,11 @@ dependencies:
     git:
       url: https://github.com/cephal-dev/parakeet_ggml.git
       ref: fb30d22fc0f0b4efa691d9ef845a24fc0d6788c9
+  # The camera of phones (FR-4.5). Not `image_picker` itself: it would bring
+  # the desktop's file dialogs, which `file_picker` already gives.
+  image_picker_platform_interface: ^2.11.2
+  image_picker_android: ^0.8.13+25
+  image_picker_ios: ^0.8.13+16
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   flutter_native_splash: ^2.4.7

@@ -1,11 +1,14 @@
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/components/fab.dart';
+import 'package:Cephal/services/add_button_settings.dart';
+import 'package:Cephal/services/photo_capture.dart';
 import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _fab({required Map<String, int> taps}) {
   void count(String what) => taps.update(what, (n) => n + 1, ifAbsent: () => 1);
@@ -18,12 +21,22 @@ Widget _fab({required Map<String, int> taps}) {
         onAddNote: () => count('note'),
         onQuickNote: () => count('quick'),
         onVoiceNote: () => count('voice'),
+        onAction: (action) => count(action.name),
       ),
     ),
   );
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    AddButtonSettings.instance.reset();
+  });
+  tearDown(() {
+    PhotoCapture.availableForTesting = null;
+    AddButtonSettings.instance.reset();
+  });
+
   group('add button', () {
     final both = TargetPlatformVariant({
       TargetPlatform.android,
@@ -69,6 +82,136 @@ void main() {
 
       expect(taps, {'voice': 1});
     }, variant: both);
+  });
+
+  group('add button, as chosen in the settings', () {
+    final settings = AddButtonSettings.instance;
+    final add = find.byKey(const ValueKey('fab-add'));
+
+    testWidgets('each gesture makes the note chosen', (tester) async {
+      final taps = <String, int>{};
+      await settings.setTap(AddButtonTap.inbox);
+      await settings.setLongPress(AddButtonLongPress.folder);
+      await tester.pumpWidget(_fab(taps: taps));
+
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(taps, {'quick': 1});
+
+      await tester.longPress(add);
+      await tester.pumpAndSettle();
+      expect(taps, {'quick': 1, 'note': 1});
+
+      // The same note for both, if that is what the user wants.
+      await settings.setTap(AddButtonTap.folder);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(taps, {'quick': 1, 'note': 2});
+    });
+
+    testWidgets('the microphone is left out', (tester) async {
+      await tester.pumpWidget(_fab(taps: {}));
+      expect(find.byKey(const ValueKey('fab-voice')), findsOneWidget);
+      await settings.setMicrophone(false);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fab-voice')), findsNothing);
+    });
+
+    testWidgets('a long press opens the list of actions', (tester) async {
+      PhotoCapture.availableForTesting = true;
+      final taps = <String, int>{};
+      await settings.setLongPress(AddButtonLongPress.actions);
+      await tester.pumpWidget(_fab(taps: taps));
+
+      for (final (label, what) in [
+        ('Note in the folder shown', 'note'),
+        ('Note in the Inbox', 'quick'),
+        ('Voice note', 'voiceNote'),
+        ('Take a photo', 'photo'),
+        ('Choose a file', 'file'),
+        ('Note from a template', 'template'),
+      ]) {
+        taps.clear();
+        await tester.longPress(add);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(taps, {what: 1});
+        expect(find.text(label), findsNothing, reason: 'the list is closed');
+      }
+    });
+
+    testWidgets('the list closes with its button or a tap beside it, and '
+        'does nothing', (tester) async {
+      final taps = <String, int>{};
+      await settings.setLongPress(AddButtonLongPress.actions);
+      await tester.pumpWidget(_fab(taps: taps));
+
+      await tester.longPress(add);
+      await tester.pumpAndSettle();
+      final close = find.byKey(const ValueKey('fab-close'));
+      expect(
+        tester.getRect(close),
+        tester.getRect(add),
+        reason: 'it takes the place of the add button',
+      );
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(close, findsNothing);
+
+      await tester.longPress(add);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(close, findsNothing);
+      expect(taps, isEmpty);
+    });
+
+    testWidgets('the list scrolls on a phone held sideways, in large text', (
+      tester,
+    ) async {
+      PhotoCapture.availableForTesting = true;
+      tester.view.physicalSize = const Size(640, 320);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final taps = <String, int>{};
+      await settings.setLongPress(AddButtonLongPress.actions);
+      await tester.pumpWidget(_fab(taps: taps));
+
+      await tester.longPress(add);
+      await tester.pumpAndSettle();
+      final template = find.text('Note from a template');
+      await tester.ensureVisible(template);
+      await tester.pumpAndSettle();
+      await tester.tap(template);
+      await tester.pumpAndSettle();
+      expect(taps, {'template': 1});
+    });
+
+    test('the settings are kept, and the list never empties', () async {
+      PhotoCapture.availableForTesting = false;
+      await settings.setTap(AddButtonTap.inbox);
+      await settings.setLongPress(AddButtonLongPress.actions);
+      await settings.setMicrophone(false);
+      expect(settings.actions, isNot(contains(AddButtonAction.photo)));
+      for (final action in AddButtonAction.values) {
+        await settings.setAction(action, shown: false);
+      }
+      expect(settings.actions, [AddButtonAction.folderNote]);
+      await settings.setAction(AddButtonAction.file, shown: true);
+
+      settings.reset();
+      await settings.load();
+      expect(settings.tap, AddButtonTap.inbox);
+      expect(settings.longPress, AddButtonLongPress.actions);
+      expect(settings.microphone, isFalse);
+      expect(settings.actions, [
+        AddButtonAction.file,
+        AddButtonAction.folderNote,
+      ]);
+    });
   });
 
   group('QuickNoteShortcut', () {

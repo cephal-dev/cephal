@@ -1,5 +1,10 @@
 import 'package:Cephal/components/calendar_page.dart';
+import 'package:Cephal/components/file_attachment.dart';
+import 'package:Cephal/services/add_button_settings.dart';
 import 'package:Cephal/services/calendar_settings.dart';
+import 'package:Cephal/services/media_picker_service.dart';
+import 'package:Cephal/services/photo_capture.dart';
+import 'package:Cephal/utils/file_kinds.dart';
 import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/services/global_capture.dart';
@@ -109,6 +114,7 @@ class _HomePageState extends State<HomePage> {
     // What changed in this version, once after an update (FR-14.8).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) WhatsNew.showIfDue(context);
+      _recoverPhoto();
     });
 
     // A voice note recorded from the tray appears in the list shown.
@@ -338,6 +344,93 @@ class _HomePageState extends State<HomePage> {
     await stateManager.refreshCurrentView();
     if (!mounted) return;
     await navigationService.openNoteById(context, id);
+  }
+
+  /// An action of the add button's list (FR-4.5), for the folder shown.
+  Future<void> _addAction(AddButtonAction action) => _adding.run(
+    () => switch (action) {
+      AddButtonAction.photo => _takePhoto(),
+      AddButtonAction.voiceNote => _voiceNoteHere(),
+      AddButtonAction.file => _addFile(),
+      AddButtonAction.template => _newFromTemplate(),
+      // The two notes are the button's own.
+      AddButtonAction.inboxNote ||
+      AddButtonAction.folderNote => Future<void>.value(),
+    },
+  );
+
+  final _adding = OneAtATime();
+
+  Future<void> _voiceNoteHere() async {
+    final id = await VoiceNoteSheet.record(
+      context,
+      parentId: stateManager.currentFolderId,
+      inbox: false,
+    );
+    if (id == null || !mounted) return;
+    await stateManager.refreshCurrentView();
+    if (!mounted) return;
+    await navigationService.openNoteById(context, id);
+  }
+
+  Future<void> _takePhoto() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    String message;
+    try {
+      final id = await PhotoCapture.take(stateManager.currentFolderId);
+      if (id == null) return;
+      await stateManager.refreshCurrentView();
+      message = l10n.photoAdded;
+    } on PlatformException catch (e) {
+      debugPrint('The camera did not open: $e');
+      message =
+          e.code.startsWith('camera_access')
+              ? l10n.photoRefused
+              : l10n.photoFailed;
+    } catch (e) {
+      debugPrint('Adding a photo failed: $e');
+      message = l10n.photoFailed;
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// The photo taken while Android had closed the app (FR-4.5).
+  Future<void> _recoverPhoto() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final id = await PhotoCapture.recover();
+      if (id == null || !mounted) return;
+      await stateManager.refreshCurrentView();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).photoRecovered)),
+      );
+    } catch (e) {
+      debugPrint('Recovering a photo failed: $e');
+    }
+  }
+
+  Future<void> _addFile() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    final folder = stateManager.currentFolderId;
+    final path = await context.read<MediaPickerService>().pickFile();
+    if (path == null || !mounted) return;
+    if ((await FileAttachment.confirmLarge(context, [path])).isEmpty) return;
+    var message = l10n.fileAdded;
+    try {
+      await CaptureService().addMedia(
+        path,
+        FileKinds.blockTypeFor(path),
+        parentId: folder,
+      );
+      await stateManager.refreshCurrentView();
+    } catch (e) {
+      debugPrint('Adding a file failed: $e');
+      message = l10n.fileAddFailed;
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Ctrl/Cmd+D: the note of today (FR-4.11), only from the home screen's
@@ -942,6 +1035,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                         onQuickNote: _quickNote,
                         onVoiceNote: _voiceNote,
+                        onAction: _addAction,
                       ),
                     ),
                   ),

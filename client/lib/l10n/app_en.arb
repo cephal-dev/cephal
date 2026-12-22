@@ -928,7 +928,39 @@
   "@queryErrorNegatedKind": {"placeholders": {"word": {"type": "String"}}},
   "queryErrorMixed": "A query lists tasks or blocks, not both.",
   "queryErrorBlockTerm": "is:block needs a word, a phrase or a #tag to look for.",
-  "addButtonTooltip": "New note in this folder · long press: quick note in the Inbox",
+  "addButtonTooltip": "{tap} · long press: {longPress}",
+  "@addButtonTooltip": {
+    "placeholders": {
+      "tap": {
+        "type": "String"
+      },
+      "longPress": {
+        "type": "String"
+      }
+    }
+  },
+  "addButtonTitle": "Capture button",
+  "addButtonNoteHere": "Note in the folder shown",
+  "addButtonNoteInbox": "Note in the Inbox",
+  "addButtonTap": "Tap",
+  "addButtonLongPress": "Long press",
+  "addButtonLongPressMouse": "Long press or right click",
+  "addButtonList": "List of actions",
+  "addButtonListHint": "Opens above the button",
+  "addButtonInList": "In the list",
+  "addButtonInListHint": "Photos, voice notes, files and notes from a template go into the folder shown.",
+  "addButtonTemplate": "Note from a template",
+  "addButtonFile": "Choose a file",
+  "addButtonPhoto": "Take a photo",
+  "addButtonMicrophone": "Microphone button",
+  "addButtonMicrophoneHint": "Above the capture button: a voice note in one tap, in the Inbox",
+  "photoAdded": "Photo added to the folder shown",
+  "photoFailed": "The photo could not be added",
+  "photoRefused": "Cephal may not use the camera. Allow it in the system settings.",
+  "photoRecovered": "Photo added",
+  "fileAdded": "File added to the folder shown",
+  "fileAddFailed": "The file could not be added",
+  "settingsKeywordsAddButton": "add button, floating button, pencil, new note, quick note, Inbox, long press, swap, photo, camera, voice, microphone, file, template",
   "queryHintKind": "tasks (task, open, done) or blocks",
   "queryHintDue": "tasks by due date",
   "queryHintFolder": "a folder and its sub-folders",

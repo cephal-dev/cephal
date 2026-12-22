@@ -2381,8 +2381,79 @@ class AppLocalizationsFr extends AppLocalizations {
       'is:block a besoin d\'un mot, d\'une expression ou d\'un #tag à chercher.';
 
   @override
-  String get addButtonTooltip =>
-      'Nouvelle note dans ce dossier · appui long : note rapide dans l\'Inbox';
+  String addButtonTooltip(String tap, String longPress) {
+    return '$tap · appui long : $longPress';
+  }
+
+  @override
+  String get addButtonTitle => 'Bouton de capture';
+
+  @override
+  String get addButtonNoteHere => 'Note dans le dossier affiché';
+
+  @override
+  String get addButtonNoteInbox => 'Note dans l\'Inbox';
+
+  @override
+  String get addButtonTap => 'Appui court';
+
+  @override
+  String get addButtonLongPress => 'Appui long';
+
+  @override
+  String get addButtonLongPressMouse => 'Appui long ou clic droit';
+
+  @override
+  String get addButtonList => 'Liste d\'actions';
+
+  @override
+  String get addButtonListHint => 'S\'ouvre au-dessus du bouton';
+
+  @override
+  String get addButtonInList => 'Dans la liste';
+
+  @override
+  String get addButtonInListHint =>
+      'Les photos, notes vocales, fichiers et notes depuis un modèle vont dans le dossier affiché.';
+
+  @override
+  String get addButtonTemplate => 'Note depuis un modèle';
+
+  @override
+  String get addButtonFile => 'Choisir un fichier';
+
+  @override
+  String get addButtonPhoto => 'Prendre une photo';
+
+  @override
+  String get addButtonMicrophone => 'Bouton du micro';
+
+  @override
+  String get addButtonMicrophoneHint =>
+      'Au-dessus du bouton de capture : une note vocale en un appui, dans l\'Inbox';
+
+  @override
+  String get photoAdded => 'Photo ajoutée au dossier affiché';
+
+  @override
+  String get photoFailed => 'La photo n\'a pas pu être ajoutée';
+
+  @override
+  String get photoRefused =>
+      'Cephal n\'a pas accès à l\'appareil photo. Autorise-le dans les réglages du système.';
+
+  @override
+  String get photoRecovered => 'Photo ajoutée';
+
+  @override
+  String get fileAdded => 'Fichier ajouté au dossier affiché';
+
+  @override
+  String get fileAddFailed => 'Le fichier n\'a pas pu être ajouté';
+
+  @override
+  String get settingsKeywordsAddButton =>
+      'bouton d\'écriture, bouton flottant, crayon, nouvelle note, note rapide, Inbox, appui long, inverser, photo, appareil photo, vocale, micro, fichier, modèle';
 
   @override
   String get queryHintKind => 'des tâches (task, open, done) ou des blocs';
