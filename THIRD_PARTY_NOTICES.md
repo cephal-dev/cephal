@@ -11,7 +11,7 @@ is shipped with the app and shown in its "Licenses" page (Flutter's
 | Component | License | Problem | Status |
 |---|---|---|---|
 | PDFium, brought by `pdfrx` through `pdfium_dart` | BSD-3-Clause and Apache-2.0 | Compatible. Its build hook downloads prebuilt binaries ([bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)): an F-Droid build, which builds from source, needs PDFium built from source instead | To handle in the F-Droid recipe |
-| Google ML Kit text recognition, brought by `google_mlkit_text_recognition` on Android and iOS | The Dart plugin is MIT; the native ML Kit libraries it downloads are proprietary (Google APIs Terms of Service) | Not open source: blocks an F-Droid build, where it must be left out or replaced (for example by Tesseract, as on desktop). Google Play and the App Store accept it | Not changed yet |
+| Google ML Kit text recognition, brought by `google_mlkit_text_recognition` on Android and iOS | The Dart plugin is MIT; the native ML Kit libraries it downloads are proprietary (Google APIs Terms of Service) | Not open source: blocks an F-Droid build, where it must be left out or replaced (for example by Tesseract, as on desktop). Google Play and the App Store accept it | Still used on Android; on iOS the system's Vision reads the images since #259, the libraries stay linked there with the plugin |
 
 Every other package below is under a permissive license (MIT, BSD, Apache-2.0)
 or a weak copyleft one (MPL-2.0, LGPL-3.0), all compatible with the AGPL.

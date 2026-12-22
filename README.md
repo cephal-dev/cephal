@@ -101,7 +101,7 @@ flutter analyze
 
 On Linux, building needs: `sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`. Voice recording needs `pulseaudio-utils` (`parecord`) at run time, and spell check `libhunspell` with its dictionaries (`dart run tool/fetch_dictionaries.dart`, or the system's `hunspell-fr`).
 
-Desktop OCR needs Tesseract: `sudo apt install tesseract-ocr tesseract-ocr-fra` (Windows: the UB Mannheim installer, found on the `PATH` or in its default folder). Mobile uses on-device ML Kit.
+Desktop OCR needs Tesseract: `sudo apt install tesseract-ocr tesseract-ocr-fra` (Windows: the UB Mannheim installer, found on the `PATH` or in its default folder). Android uses on-device ML Kit, iOS the system's own Vision.
 
 ### Linux
 

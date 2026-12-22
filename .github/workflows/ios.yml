@@ -60,6 +60,13 @@ jobs:
           echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - run: flutter pub get
 
+      # Vision is the same on the runner as on a phone: a build alone would not show that an image
+      # cannot be read (#259).
+      - name: Text of an image
+        run: |
+          swiftc ios/Runner/TextReader.swift ios/text_reader_check/main.swift -o "$RUNNER_TEMP/text_reader_check"
+          "$RUNNER_TEMP/text_reader_check"
+
       - name: Unsigned build
         if: env.UPLOAD != 'true'
         run: flutter build ios --release --no-codesign --build-name="$VERSION" --build-number="$BUILD_NUMBER"

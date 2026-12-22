@@ -12,6 +12,7 @@ import 'package:Cephal/services/ocr_service.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Makes the content of images, PDFs and plain-text files searchable (FR-9.3,
 /// FR-9.4, FR-9.12): extracts
@@ -51,8 +52,8 @@ class MediaIndexer {
   ) async {
     final path = AttachmentStore.instance.resolve(reference);
     final text = switch (type) {
-      BlockType.document => await pdfText(path),
-      BlockType.image => await _ocr(path),
+      BlockType.document => await _counted(blockId, () => pdfText(path)),
+      BlockType.image => await _counted(blockId, () => _ocr(path)),
       // A file is found by its name, and by its text when it is plain text.
       BlockType.file =>
         '${reference.split('/').last} ${await plainText(path) ?? ''}',
@@ -77,6 +78,46 @@ class MediaIndexer {
     );
     if (note != null) SemanticIndex.instance.requestUpdate(noteId: note);
     return clean;
+  }
+
+  /// Images and PDFs whose reading was started and never ended, with how many
+  /// times: `{block id: starts}`, in the preferences of this device.
+  @visibleForTesting
+  static const startsKey = 'media.reading';
+
+  /// A file started this many times without an end is left alone by
+  /// [catchUp]: it may be what stops the app, at every start (#259).
+  static const maxStarts = 2;
+
+  static Future<Map<String, int>> _starts() async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final json = jsonDecode(prefs.getString(startsKey) ?? '{}');
+      return Map<String, int>.from(json as Map);
+    } catch (e) {
+      debugPrint('Reading the media starts failed: $e');
+      return {};
+    }
+  }
+
+  /// Runs [read], native code that could end the app, and remembers that it
+  /// was started until it ends, well or not.
+  static Future<T> _counted<T>(
+    String blockId,
+    Future<T> Function() read,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final before = await _starts();
+    before[blockId] = (before[blockId] ?? 0) + 1;
+    await prefs.setString(startsKey, jsonEncode(before));
+    try {
+      return await read();
+    } finally {
+      final after =
+          await _starts()
+            ..remove(blockId);
+      await prefs.setString(startsKey, jsonEncode(after));
+    }
   }
 
   /// One extraction at a time: PDFium and OCR are heavy.
@@ -126,7 +167,9 @@ class MediaIndexer {
   }) async {
     var indexed = 0;
     var ocrBroken = false;
+    final starts = await _starts();
     for (final r in rows) {
+      if ((starts[r['id']] ?? 0) >= maxStarts) continue;
       final type = BlockType.parse(r['type'] as String?);
       final reference = (r['content'] as String?) ?? '';
       if (reference.isEmpty || !AttachmentStore.instance.has(reference)) {
@@ -301,8 +344,11 @@ class MediaIndexer {
     return clean.length <= maxChars ? clean : clean.substring(0, maxChars);
   }
 
+  @visibleForTesting
+  static OcrService Function() ocr = OcrService.new;
+
   static Future<String> _ocr(String path) async {
-    final service = OcrService();
+    final service = ocr();
     try {
       return (await service.recognizeFromFile(path)).text;
     } finally {

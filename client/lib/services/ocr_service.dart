@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 /// Result of an OCR operation.
@@ -20,7 +20,10 @@ class OcrBlock {
 
 /// Local, on-device OCR — no network call, no external API.
 ///
-/// - Android / iOS  : Google ML Kit (bundled model, runs on-device).
+/// - Android : Google ML Kit (bundled model, runs on-device).
+/// - iOS : the system's Vision ([VisionOcrService]). Not ML Kit: its plugin
+///   leaves the model out of the iOS app, and ends the app when asked to read
+///   (#259).
 /// - Linux / macOS / Windows : Tesseract CLI subprocess (`tesseract` must be
 ///   installed: `sudo apt install tesseract-ocr tesseract-ocr-fra`; on Windows
 ///   the UB Mannheim installer, found on the `PATH` or in its default folder,
@@ -28,16 +31,16 @@ class OcrBlock {
 ///   indexer catches the error.
 abstract class OcrService {
   factory OcrService() {
-    if (Platform.isAndroid || Platform.isIOS) {
-      return _MlKitOcrService();
-    }
+    if (Platform.isAndroid) return _MlKitOcrService();
+    if (Platform.isIOS) return const VisionOcrService();
     return _TesseractOcrService();
   }
 
   /// Extract text from the image at [imagePath].
   ///
   /// [languages] is the list of Tesseract language codes to use on desktop
-  /// (e.g. `['fra', 'eng']`). Ignored on mobile (ML Kit uses auto-detect).
+  /// (e.g. `['fra', 'eng']`), those of Vision on iOS. Ignored on Android (ML
+  /// Kit uses auto-detect).
   Future<OcrResult> recognizeFromFile(
     String imagePath, {
     List<String> languages = const ['fra', 'eng'],
@@ -48,7 +51,7 @@ abstract class OcrService {
 }
 
 // ---------------------------------------------------------------------------
-// Mobile — Google ML Kit (on-device, no internet)
+// Android — Google ML Kit (on-device, no internet)
 // ---------------------------------------------------------------------------
 class _MlKitOcrService implements OcrService {
   final TextRecognizer _recognizer = TextRecognizer(
@@ -75,6 +78,40 @@ class _MlKitOcrService implements OcrService {
   Future<void> dispose() async {
     await _recognizer.close();
   }
+}
+
+// ---------------------------------------------------------------------------
+// iOS — Vision, through `ios/Runner/TextReader.swift`
+// ---------------------------------------------------------------------------
+class VisionOcrService implements OcrService {
+  const VisionOcrService();
+
+  static const _channel = MethodChannel('cephal/text_reader');
+
+  /// The names Vision gives to the languages of Tesseract.
+  static const _names = {'fra': 'fr-FR', 'eng': 'en-US'};
+
+  @override
+  Future<OcrResult> recognizeFromFile(
+    String imagePath, {
+    List<String> languages = const ['fra', 'eng'],
+  }) async {
+    final text = await _channel.invokeMethod<String>('read', {
+      'path': imagePath,
+      'languages': [for (final l in languages) _names[l] ?? l],
+    });
+    return OcrResult(
+      text: text ?? '',
+      blocks: [
+        for (final line in (text ?? '').split('\n'))
+          if (line.trim().isNotEmpty)
+            OcrBlock(text: line, boundingBox: Rect.zero),
+      ],
+    );
+  }
+
+  @override
+  Future<void> dispose() async {}
 }
 
 /// The Tesseract program to run. On Windows the usual installer does not put
