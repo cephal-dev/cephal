@@ -45,5 +45,30 @@ import workmanager_apple
       UIApplication.shared.isIdleTimerDisabled = (call.arguments as? Bool) ?? false
       result(nil)
     }
+    // The text of an image (FR-9.3), read away from the main thread.
+    FlutterMethodChannel(
+      name: "cephal/text_reader",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "read" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let args = call.arguments as? [String: Any]
+      guard let path = args?["path"] as? String else {
+        result(FlutterError(code: "arguments", message: "No path", details: nil))
+        return
+      }
+      let languages = args?["languages"] as? [String] ?? []
+      DispatchQueue.global(qos: .utility).async {
+        let answer: Any
+        do {
+          answer = try TextReader.read(path: path, languages: languages)
+        } catch {
+          answer = FlutterError(code: "unreadable", message: "\(error)", details: nil)
+        }
+        DispatchQueue.main.async { result(answer) }
+      }
+    }
   }
 }

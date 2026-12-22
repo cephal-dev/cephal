@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Last updated: 7 December 2026.* [Version française plus bas.](#politique-de-confidentialité)
+*Last updated: 22 December 2026.* [Version française plus bas.](#politique-de-confidentialité)
 
 Cephal is a note-taking app that works on your devices only. It has no account, no server, no advertising and no analytics. The developer receives none of your data.
 
@@ -16,7 +16,7 @@ Cephal is a note-taking app that works on your devices only. It has no account, 
 
 **Permissions.** The microphone is used only while you record a voice note; the recording is transcribed on the device. Notifications are used for the task reminders you set. Biometrics, if you turn the app lock on, are checked by the system: the app never sees them.
 
-**Text recognition.** On Android and iOS, the text of your images is read on the device by Google's ML Kit. Your images and their text do not leave the device; ML Kit may send Google technical information about its own operation, under Google's privacy policy.
+**Text recognition.** The text of your images is read on the device: by the system itself on iOS, by Google's ML Kit on Android. Your images and their text do not leave the device; on Android, ML Kit may send Google technical information about its own operation, under Google's privacy policy.
 
 **Children.** Cephal is not designed for children.
 
@@ -26,7 +26,7 @@ Cephal is a note-taking app that works on your devices only. It has no account, 
 
 ## Politique de confidentialité
 
-*Dernière mise à jour : 7 décembre 2026.*
+*Dernière mise à jour : 22 décembre 2026.*
 
 Cephal est une application de prise de notes qui fonctionne uniquement sur vos appareils. Elle n'a ni compte, ni serveur, ni publicité, ni mesure d'audience. Le développeur ne reçoit aucune de vos données.
 
@@ -42,7 +42,7 @@ Cephal est une application de prise de notes qui fonctionne uniquement sur vos a
 
 **Autorisations.** Le micro n'est utilisé que pendant l'enregistrement d'une note vocale, transcrite sur l'appareil. Les notifications servent aux rappels de tâches que vous programmez. La biométrie, si vous activez le verrouillage, est vérifiée par le système : l'application n'y a jamais accès.
 
-**Reconnaissance de texte.** Sur Android et iOS, le texte de vos images est lu sur l'appareil par ML Kit de Google. Vos images et leur texte ne quittent pas l'appareil ; ML Kit peut envoyer à Google des informations techniques sur son propre fonctionnement, selon la politique de confidentialité de Google.
+**Reconnaissance de texte.** Le texte de vos images est lu sur l'appareil : par le système lui-même sur iOS, par ML Kit de Google sur Android. Vos images et leur texte ne quittent pas l'appareil ; sur Android, ML Kit peut envoyer à Google des informations techniques sur son propre fonctionnement, selon la politique de confidentialité de Google.
 
 **Enfants.** Cephal n'est pas destinée aux enfants.
 
