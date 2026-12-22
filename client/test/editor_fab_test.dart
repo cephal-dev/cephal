@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 BlockNode _node(String id, BlockType type, String text, double order) {
@@ -31,15 +33,6 @@ BlockNode _node(String id, BlockType type, String text, double order) {
   );
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 /// The voice button of a note stays while the keyboard is up, above the
 /// backlinks, whose chevron sits just above the keyboard (#152, #184).
 void main() {
@@ -47,14 +40,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -113,14 +99,14 @@ void main() {
         home: Editor(node: node),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     final voice = find.byKey(const ValueKey('editor-voice'));
     final backlinks = find.byType(ExpansionTile);
     expect(voice, findsOneWidget);
     expect(backlinks, findsOneWidget);
 
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-    await _settle(tester);
+    await settle(tester);
     expect(voice, findsOneWidget);
     // Above the panel, clear of its row and chevron, and above the keyboard.
     final panelTop = tester.getTopLeft(backlinks).dy;
@@ -128,7 +114,7 @@ void main() {
     expect(tester.getRect(voice).bottom, lessThan(844 - 300));
 
     tester.view.viewInsets = FakeViewPadding.zero;
-    await _settle(tester);
+    await settle(tester);
     expect(voice, findsOneWidget);
   });
 
@@ -176,18 +162,15 @@ void main() {
         home: Editor(node: node),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     final voice = find.byKey(const ValueKey('editor-voice'));
     final mentions = find.byType(ExpansionTile).first;
     await tester.tap(mentions);
-    await _settle(tester, rounds: 20);
+    await settle(tester, rounds: 20);
     final link = find.widgetWithText(TextButton, 'Link');
     expect(link, findsOneWidget);
     // Keyboard down: the button floats above the open panel, not over it.
-    expect(
-      tester.getRect(voice).overlaps(tester.getRect(link)),
-      isFalse,
-    );
+    expect(tester.getRect(voice).overlaps(tester.getRect(link)), isFalse);
     expect(
       tester.getRect(voice).bottom,
       lessThanOrEqualTo(tester.getTopLeft(mentions).dy),

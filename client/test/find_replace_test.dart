@@ -6,71 +6,27 @@ import 'package:Cephal/editor/widgets/find_replace_bar.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
-import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
-import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
-
-Future<void> _row(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await SearchIndex.set(db, id, content ?? '');
-}
-
-BlockNode _node(String id, BlockType type, String text, double order) {
-  final now = DateTime.now();
-  return BlockNode(
-    id: id,
-    parentId: null,
-    type: type,
-    order: order,
-    blockContent: BlockContent(
-      id: 'c-$id',
-      blockId: id,
-      content: text,
-      createdAt: now,
-      updatedAt: now,
-    ),
-    children: type == BlockType.note ? [] : null,
-    createdAt: now,
-    updatedAt: now,
-  );
-}
 
 /// A saved note "Plan" with these paragraphs, and its node for the editor.
 Future<BlockNode> _note(List<String> paragraphs) async {
-  await _row('n', 'note', 'Plan');
-  await _row('n-t', 'heading1', 'Plan', parentId: 'n', order: 0);
-  final node = _node('n', BlockType.note, 'Plan', 0);
-  node.children!.add(_node('n-t', BlockType.heading1, 'Plan', 0));
+  await insertBlock(db, 'n', 'note', 'Plan');
+  await insertBlock(db, 'n-t', 'heading1', 'Plan', parentId: 'n', order: 0);
+  final node = blockNode('n', BlockType.note, 'Plan', 0);
+  node.children!.add(blockNode('n-t', BlockType.heading1, 'Plan', 0));
   for (var i = 0; i < paragraphs.length; i++) {
-    await _row(
+    await insertBlock(
+      db,
       'n-${i + 1}',
       'paragraph',
       paragraphs[i],
@@ -78,19 +34,10 @@ Future<BlockNode> _note(List<String> paragraphs) async {
       order: i + 1.0,
     );
     node.children!.add(
-      _node('n-${i + 1}', BlockType.paragraph, paragraphs[i], i + 1.0),
+      blockNode('n-${i + 1}', BlockType.paragraph, paragraphs[i], i + 1.0),
     );
   }
   return node;
-}
-
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
 }
 
 Widget _app(Widget home) => MaterialApp(
@@ -234,14 +181,7 @@ void main() {
 
   group('the find bar', () {
     setUp(() async {
-      db = await databaseFactoryFfi.openDatabase(
-        inMemoryDatabasePath,
-        options: OpenDatabaseOptions(
-          version: BlockDatabase.schemaVersion,
-          onCreate: BlockDatabase.onCreate,
-          onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        ),
-      );
+      db = await openTestDatabase();
       BlockDatabase.useDatabaseForTesting(db);
     });
 
@@ -258,7 +198,7 @@ void main() {
         () async => node = await _note(['an apple', 'Apple pie', 'pear']),
       );
       await tester.pumpWidget(_app(Editor(node: node)));
-      await _settle(tester);
+      await settle(tester);
 
       await tester.tap(find.byType(TextField).at(1));
       await tester.pump();
@@ -308,14 +248,14 @@ void main() {
       );
 
       await tester.pump(const Duration(seconds: 3));
-      await _settle(tester);
+      await settle(tester);
     });
 
     testWidgets('replaces one occurrence, then the next one', (tester) async {
       late BlockNode node;
       await tester.runAsync(() async => node = await _note(['a cat, a cat']));
       await tester.pumpWidget(_app(Editor(node: node)));
-      await _settle(tester);
+      await settle(tester);
 
       await tester.tap(find.byKey(const ValueKey('open-find')));
       await tester.pump();
@@ -336,7 +276,7 @@ void main() {
       expect(_highlighted(tester).where((h) => h.$2).single.$1, 'cat');
 
       await tester.pump(const Duration(seconds: 3));
-      await _settle(tester);
+      await settle(tester);
     });
 
     testWidgets('replaces all in one step, keeps a version, and undoes', (
@@ -359,7 +299,7 @@ void main() {
         );
       });
       await tester.pumpWidget(_app(Editor(node: node)));
-      await _settle(tester);
+      await settle(tester);
 
       await tester.tap(find.byKey(const ValueKey('open-find')));
       await tester.pump();
@@ -374,7 +314,7 @@ void main() {
       expect(_status(tester), '1 of 3');
 
       await tester.tap(find.byKey(const ValueKey('replace-all')));
-      await _settle(tester, rounds: 40);
+      await settle(tester, rounds: 40);
 
       expect(_blockControllers(tester).map((c) => c.text).skip(1), [
         'one cat',
@@ -410,7 +350,7 @@ void main() {
 
       // The autosave writes the text back.
       await tester.pump(const Duration(seconds: 3));
-      await _settle(tester, rounds: 20);
+      await settle(tester, rounds: 20);
       await tester.runAsync(() async {
         expect(await _text('n-1'), 'one fish');
       });

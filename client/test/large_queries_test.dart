@@ -5,6 +5,8 @@ import 'package:Cephal/services/database/search_index.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// A workspace large enough that one `IN (...)` per id would pass SQLite's
 /// limit on parameters (FR-15.3).
 void main() {
@@ -13,14 +15,7 @@ void main() {
 
   setUp(() async {
     sqfliteFfiInit();
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     final batch = db.batch();
     final searchable = <String, String>{};

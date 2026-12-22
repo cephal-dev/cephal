@@ -2,7 +2,6 @@ import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
-import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/search_index.dart';
@@ -10,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 late Database db;
 
@@ -39,35 +40,6 @@ Future<void> _row(
   await SearchIndex.set(db, id, content ?? '');
 }
 
-BlockNode _node(String id, BlockType type, String text, double order) {
-  final now = DateTime.now();
-  return BlockNode(
-    id: id,
-    parentId: null,
-    type: type,
-    order: order,
-    blockContent: BlockContent(
-      id: 'c-$id',
-      blockId: id,
-      content: text,
-      createdAt: now,
-      updatedAt: now,
-    ),
-    children: type == BlockType.note ? [] : null,
-    createdAt: now,
-    updatedAt: now,
-  );
-}
-
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 Future<void> _ctrl(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
   await tester.sendKeyEvent(key);
@@ -80,14 +52,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -104,10 +69,10 @@ void main() {
       await _row('n', 'note', 'Plan', order: 0);
       await _row('n-t', 'heading1', 'Plan', parentId: 'n', order: 0);
       await _row('n-1', 'paragraph', 'one word', parentId: 'n');
-      node = _node('n', BlockType.note, 'Plan', 0);
+      node = blockNode('n', BlockType.note, 'Plan', 0);
       node.children!
-        ..add(_node('n-t', BlockType.heading1, 'Plan', 0))
-        ..add(_node('n-1', BlockType.paragraph, 'one word', 1));
+        ..add(blockNode('n-t', BlockType.heading1, 'Plan', 0))
+        ..add(blockNode('n-1', BlockType.paragraph, 'one word', 1));
     });
     await tester.pumpWidget(
       MaterialApp(
@@ -116,7 +81,7 @@ void main() {
         home: Editor(node: node),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
 
     await tester.tap(find.text('one word'));
     await tester.pump();
@@ -162,7 +127,7 @@ void main() {
     expect(title.controller!.text, 'Plan');
 
     await tester.pumpWidget(const SizedBox());
-    await _settle(tester, rounds: 8);
+    await settle(tester, rounds: 8);
   });
 
   test('the last change of a note is the latest of its blocks', () async {

@@ -16,7 +16,7 @@ void main() {
 
   setUpAll(() {
     sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
   });
 
   setUp(() async {
@@ -31,10 +31,11 @@ void main() {
   String legacy(String name) => p.join(root.path, name, 'databases');
   String dbIn(String folder) => p.join(folder, BlockDatabase.fileName);
 
-  Future<Database> open(String folder) => databaseFactoryFfi.openDatabase(
-    dbIn(folder),
-    options: OpenDatabaseOptions(singleInstance: false),
-  );
+  Future<Database> open(String folder) =>
+      databaseFactoryFfiNoIsolate.openDatabase(
+        dbIn(folder),
+        options: OpenDatabaseOptions(singleInstance: false),
+      );
 
   Future<void> addNote(DatabaseExecutor db, String id) => db.insert('block', {
     'id': id,
@@ -46,7 +47,7 @@ void main() {
 
   Future<void> makeDatabase(String folder, List<String> notes) async {
     await Directory(folder).create(recursive: true);
-    final db = await databaseFactoryFfi.openDatabase(
+    final db = await databaseFactoryFfiNoIsolate.openDatabase(
       dbIn(folder),
       options: OpenDatabaseOptions(
         version: BlockDatabase.schemaVersion,

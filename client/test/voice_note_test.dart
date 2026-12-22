@@ -32,6 +32,8 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// Voice notes (FR-9.7): the WAV file, the transcript's paragraphs, the note
 /// made, the recorder sheet and the audio block.
 
@@ -237,31 +239,18 @@ Widget _app(void Function(String?) onDone) => MaterialApp(
   ),
 );
 
-Future<void> _settle(
-  WidgetTester tester, {
-  int rounds = 10,
-  Finder? until,
-}) async {
-  // With [until], waits for it instead (a slow machine, the Windows runner,
-  // may need more than the usual rounds for the files to be written).
-  for (var i = 0; i < (until == null ? rounds : 200); i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-    if (until != null && until.evaluate().isNotEmpty) return;
-  }
-}
+/// Waits for [until], or a few rounds.
+Future<void> _settle(WidgetTester tester, {int rounds = 10, Finder? until}) =>
+    until == null
+        ? settle(tester, rounds: rounds)
+        : settleUntil(tester, () => until.evaluate().isNotEmpty);
 
 /// Lets the sheet finish its work (files, database) until it closes.
 Future<void> _untilClosed(WidgetTester tester) async {
-  for (
-    var i = 0;
-    i < 100 && find.byType(VoiceNoteSheet).evaluate().isNotEmpty;
-    i++
-  ) {
-    await _settle(tester, rounds: 1);
-  }
+  await settleUntil(
+    tester,
+    () => find.byType(VoiceNoteSheet).evaluate().isEmpty,
+  );
   await _settle(tester, rounds: 2);
 }
 
@@ -270,17 +259,10 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
     dir = await Directory.systemTemp.createTemp('cephal-voice-test-');
     AttachmentStore.instance = AttachmentStore(dir.path);
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -1197,7 +1179,9 @@ void main() {
   });
 
   test('the Whisper models offered before are removed', () async {
-    SharedPreferences.setMockInitialValues({SpeechModel.retiredPrefsKey: 'fast'});
+    SharedPreferences.setMockInitialValues({
+      SpeechModel.retiredPrefsKey: 'fast',
+    });
     final base = await Directory.systemTemp.createTemp('retired');
     addTearDown(() => base.delete(recursive: true));
     final small = Directory(p.join(base.path, 'models', 'whisper-small-q5_1'));
@@ -1205,7 +1189,9 @@ void main() {
       p.join(small.path, 'ggml-small-q5_1.bin'),
     ).create(recursive: true);
     final light = Directory(p.join(base.path, 'models', 'whisper-base-q5_1'));
-    await File(p.join(light.path, 'ggml-base-q5_1.bin')).create(recursive: true);
+    await File(
+      p.join(light.path, 'ggml-base-q5_1.bin'),
+    ).create(recursive: true);
     final kept = Directory(p.join(base.path, 'models', SpeechModel.folder));
     await kept.create(recursive: true);
 
@@ -1220,9 +1206,10 @@ void main() {
 
   test('the samples of a WAV are read after its data header', () {
     final pcm = Int16List.fromList([0, 1000, -1000, 32767]);
-    final bytes = BytesBuilder()
-      ..add(WavFormat.header(pcm.lengthInBytes))
-      ..add(pcm.buffer.asUint8List());
+    final bytes =
+        BytesBuilder()
+          ..add(WavFormat.header(pcm.lengthInBytes))
+          ..add(pcm.buffer.asUint8List());
     expect(
       TranscribePsyTranscriber.samplesOfWav(bytes.toBytes()),
       orderedEquals(pcm),
@@ -1247,8 +1234,8 @@ void main() {
     // A TranscribePsy GGUF and a 16 kHz mono WAV of speech.
     skip:
         Platform.environment['CEPHAL_SPEECH_MODEL'] == null ||
-            Platform.environment['CEPHAL_SPEECH_WAV'] == null
-        ? 'no model or WAV given'
-        : false,
+                Platform.environment['CEPHAL_SPEECH_WAV'] == null
+            ? 'no model or WAV given'
+            : false,
   );
 }

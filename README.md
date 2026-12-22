@@ -95,7 +95,7 @@ The speech engine for TranscribePsy2 is its own package, [parakeet_ggml](https:/
 cd client
 flutter pub get
 flutter run -d linux     # or android, ios, macos, windows
-flutter test
+dart tool/test.dart
 flutter analyze
 ```
 

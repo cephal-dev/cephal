@@ -56,7 +56,7 @@ jobs:
           flutter-version: 3.50.1
           cache: true
       - run: flutter pub get
-      - run: flutter test
+      - run: dart tool/test.dart
       - name: Hunspell dictionaries (spell check, FR-3.25)
         run: dart run tool/fetch_dictionaries.dart
       - run: flutter build linux --release --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER"

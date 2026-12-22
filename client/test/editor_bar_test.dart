@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 BlockNode _node(String id, BlockType type, String text, double order) {
@@ -31,15 +33,6 @@ BlockNode _node(String id, BlockType type, String text, double order) {
   );
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 /// The note editor's bar on a phone (issue #116): the less used actions
 /// fold into a "More" menu, nothing overflows, every action stays there.
 void main() {
@@ -47,14 +40,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -98,7 +84,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await _settle(tester);
+    await settle(tester);
   }
 
   for (final width in [360.0, 320.0]) {
@@ -183,9 +169,7 @@ void main() {
     });
   }
 
-  testWidgets('a large window keeps every action as a button', (
-    tester,
-  ) async {
+  testWidgets('a large window keeps every action as a button', (tester) async {
     await open(tester, const Size(1280, 800));
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('editor-more')), findsNothing);

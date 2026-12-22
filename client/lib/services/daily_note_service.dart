@@ -52,8 +52,6 @@ class DailyNoteService {
   static const journalName = 'Journal';
   static const _formatKey = 'daily_note_format';
 
-  SharedPreferences? _prefs;
-
   /// The day as stored in the property: 2026-11-24.
   static String dayKey(DateTime day) =>
       '${day.year.toString().padLeft(4, '0')}-'
@@ -62,7 +60,7 @@ class DailyNoteService {
 
   Future<DailyTitleFormat> format() async {
     try {
-      final prefs = _prefs ??= await SharedPreferences.getInstance();
+      final prefs = await SharedPreferences.getInstance();
       final name = prefs.getString(_formatKey);
       return DailyTitleFormat.values.firstWhere(
         (f) => f.name == name,
@@ -77,7 +75,7 @@ class DailyNoteService {
   /// Used for the notes of the days to come; a note already made keeps its
   /// title.
   Future<void> setFormat(DailyTitleFormat format) async {
-    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_formatKey, format.name);
   }
 

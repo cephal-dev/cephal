@@ -14,6 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// The text of an image, PDF or text file put in the note as paragraphs.
 void main() {
   group('paragraphsOf', () {
@@ -51,13 +53,7 @@ void main() {
     late String reference;
     await tester.runAsync(() async {
       sqfliteFfiInit();
-      final db = await databaseFactoryFfi.openDatabase(
-        inMemoryDatabasePath,
-        options: OpenDatabaseOptions(
-          version: BlockDatabase.schemaVersion,
-          onCreate: BlockDatabase.onCreate,
-        ),
-      );
+      final db = await openTestDatabase();
       BlockDatabase.useDatabaseForTesting(db);
       addTearDown(() async {
         BlockDatabase.useDatabaseForTesting(null);

@@ -12,7 +12,6 @@ import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:Cephal/services/database/note_titles.dart';
-import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/export/markdown_files.dart';
 import 'package:Cephal/services/export/workspace_snapshot.dart';
 import 'package:Cephal/services/markdown_importer.dart';
@@ -24,32 +23,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-late Database db;
+import 'support/support.dart';
 
-Future<void> _block(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await SearchIndex.set(db, id, content ?? '');
-}
+late Database db;
 
 /// A note [id] titled [title], with a heading and these paragraphs.
 Future<void> _note(
@@ -58,10 +34,11 @@ Future<void> _note(
   List<String> paragraphs = const [],
   String? parentId,
 ]) async {
-  await _block(id, 'note', title, parentId: parentId);
-  await _block('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title, parentId: parentId);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < paragraphs.length; i++) {
-    await _block(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       'paragraph',
       paragraphs[i],
@@ -90,14 +67,7 @@ Future<List<String>> _linkTargets(String blockId) async => [
 ];
 
 Future<void> _open() async {
-  db = await databaseFactoryFfi.openDatabase(
-    inMemoryDatabasePath,
-    options: OpenDatabaseOptions(
-      version: BlockDatabase.schemaVersion,
-      onCreate: BlockDatabase.onCreate,
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-    ),
-  );
+  db = await openTestDatabase();
   BlockDatabase.useDatabaseForTesting(db);
 }
 
@@ -116,7 +86,7 @@ void main() {
 
     test('are listed in the order they were pinned, then reordered', () async {
       await _note('a', 'Alpha');
-      await _block('f', 'folder', 'Projects');
+      await insertBlock(db, 'f', 'folder', 'Projects');
       await _note('b', 'Beta');
 
       await PinService.instance.pin('b');
@@ -373,15 +343,6 @@ void main() {
   group('the property panel (FR-2.9)', () {
     setUp(_open);
     tearDown(_close);
-
-    Future<void> settle(WidgetTester tester) async {
-      for (var i = 0; i < 10; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-    }
 
     testWidgets('adds an alias, refuses a taken one, adds a property', (
       tester,

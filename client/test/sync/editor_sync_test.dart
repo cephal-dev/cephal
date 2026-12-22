@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'sync_harness.dart';
+import '../support/support.dart';
 
 /// The open editor with sync (sync design §5.7): a save writes only what
 /// the session changed, and a change from another device shows in the open
@@ -39,15 +40,6 @@ Future<BlockNode> _load(String id) async {
     for (final c in children) BlockNode.fromBlockAndContent(c, contents[c.id]!),
   ];
   return node;
-}
-
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
 }
 
 /// Runs [action] in the test's own zone, where the editor's database work
@@ -111,7 +103,7 @@ Future<void> _open(WidgetTester tester, String id) async {
   );
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
-  await _settle(tester);
+  await settle(tester);
 }
 
 /// The texts of the blocks on screen, the title first.
@@ -128,12 +120,12 @@ Future<void> _type(WidgetTester tester, int index, String text) async {
 /// Past the autosave delay, and the save done.
 Future<void> _autosave(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 3));
-  await _settle(tester);
+  await settle(tester);
 }
 
 Future<void> _sync(WidgetTester tester) async {
   await _drive(tester, () => sync(a, b));
-  await _settle(tester);
+  await settle(tester);
 }
 
 void main() {
@@ -210,7 +202,7 @@ void main() {
     await _sync(tester);
     await _drive(tester, () async {
       expect(await b.text('n-1'), 'first, typed here');
-      await settle([a, b]);
+      await syncAll([a, b]);
       await expectConverged([a, b]);
     });
   });
@@ -232,7 +224,7 @@ void main() {
     await _sync(tester);
     await _drive(tester, () async {
       expect(await b.text('n-1'), 'The black cat sat down');
-      await settle([a, b]);
+      await syncAll([a, b]);
       await expectConverged([a, b]);
     });
   });
@@ -287,7 +279,7 @@ void main() {
       expect(await b.text('n-1'), 'x, typed here');
       expect(await b.exists('n'), isTrue);
       expect(await a.count('trash_item'), 0);
-      await settle([a, b]);
+      await syncAll([a, b]);
       await expectConverged([a, b]);
     });
   });

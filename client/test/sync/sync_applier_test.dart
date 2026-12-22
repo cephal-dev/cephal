@@ -527,7 +527,7 @@ void main() {
         await r.note('n$id', 'Note $id', ['x'], parentId: id);
       }
       await _start();
-      await settle([a, b]);
+      await syncAll([a, b]);
       await expectConverged([a, b]);
       expect(await a.exists('ia'), isTrue);
       expect(await a.exists('ib'), isFalse);

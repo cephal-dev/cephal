@@ -49,8 +49,6 @@ class TemplateService {
     )
   ''';
 
-  SharedPreferences? _prefs;
-
   Future<Database> get _db => BlockDatabase.instance.database;
 
   /// The id of the Templates folder, made at the root if there is none.
@@ -111,7 +109,7 @@ class TemplateService {
   /// A template deleted since counts as none.
   Future<String?> dailyTemplate() async {
     try {
-      final prefs = _prefs ??= await SharedPreferences.getInstance();
+      final prefs = await SharedPreferences.getInstance();
       final id = prefs.getString(_dailyKey);
       if (id == null) return null;
       final block = await BlockDatabase.instance.getBlockById(id);
@@ -123,7 +121,7 @@ class TemplateService {
   }
 
   Future<void> setDailyTemplate(String? templateId) async {
-    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    final prefs = await SharedPreferences.getInstance();
     if (templateId == null) {
       await prefs.remove(_dailyKey);
     } else {

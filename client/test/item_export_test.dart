@@ -78,10 +78,10 @@ void main() {
 
   setUp(() async {
     sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
     dir = await Directory.systemTemp.createTemp('cephal_export_app');
     src = await Directory.systemTemp.createTemp('cephal_export_src');
-    await databaseFactoryFfi.setDatabasesPath(dir.path);
+    await databaseFactoryFfiNoIsolate.setDatabasesPath(dir.path);
     BlockDatabase.useDatabaseForTesting(null);
     AttachmentStore.instance = AttachmentStore(dir.path);
     importer = MarkdownImporter(indexMedia: false);

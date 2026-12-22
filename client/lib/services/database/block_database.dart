@@ -50,8 +50,10 @@ class BlockDatabase {
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDatabase();
-    return _database!;
+    final opened = await _initDatabase();
+    // One set meanwhile stays: work left over from a test opens this one
+    // while the next test already has its own.
+    return _database ??= opened;
   }
 
   Future<Database> _initDatabase() async {

@@ -16,18 +16,11 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// A note or an item made by a newer version of Cephal, on this one
 /// (FR-12.9, sync design §7.7): read-only, kept as it is, explained.
 late Database db;
-
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
 
 Future<void> _row(
   String id,
@@ -96,7 +89,7 @@ Future<void> _open(WidgetTester tester, BlockNode node) async {
     ),
   );
   await tester.tap(find.text('open'));
-  await _settle(tester);
+  await settle(tester);
 }
 
 void main() {
@@ -105,14 +98,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     await _row('n', null, 'note', 'Trip', 1);
     await _row('t', 'n', 'heading1', 'Trip', 0);
@@ -146,7 +132,7 @@ void main() {
     );
     final before = await tester.runAsync(rows);
     await tester.pageBack();
-    await _settle(tester);
+    await settle(tester);
     expect(find.text('open'), findsOneWidget);
     expect(await tester.runAsync(rows), before);
   });
@@ -169,7 +155,7 @@ void main() {
     );
     SyncEvents.emit(const RemoteChanges(changed: {'n'}));
     // The save of what was typed, then the note read again.
-    await _settle(tester, rounds: 40);
+    await settle(tester, rounds: 40);
 
     expect(find.byKey(const ValueKey('newer-note-banner')), findsOneWidget);
     expect(find.text('Before the beach, at dawn'), findsOneWidget);

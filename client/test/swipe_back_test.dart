@@ -6,10 +6,7 @@ import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
-import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
-import 'package:Cephal/services/factories/block_content_factory.dart';
-import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -22,36 +19,19 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// A swipe to the right on the home screen goes up one folder (FR-4.4).
 late Database db;
-
-Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
-Future<String> _add(BlockType type, String title, String? parent) async {
-  final block = BlockFactory.create(type: type, parent: parent);
-  await BlockDatabase.instance.insertBlock(block);
-  await BlockContentDatabase.instance.insertBlockContent(
-    BlockContentFactory.create(content: title, blockId: block.id),
-    block,
-  );
-  return block.id;
-}
 
 /// The home screen showing Outer / Inner, which holds [notes] notes.
 Future<HomeStateManager> _open(WidgetTester tester, {int notes = 30}) async {
   late HomeStateManager manager;
   await tester.runAsync(() async {
-    final outer = await _add(BlockType.folder, 'Outer', null);
-    final inner = await _add(BlockType.folder, 'Inner', outer);
+    final outer = await addBlock(BlockType.folder, 'Outer', null);
+    final inner = await addBlock(BlockType.folder, 'Inner', outer);
     for (var i = 0; i < notes; i++) {
-      await _add(BlockType.note, 'Note $i', inner);
+      await addBlock(BlockType.note, 'Note $i', inner);
     }
     manager = HomeStateManager();
     await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -75,14 +55,9 @@ Future<HomeStateManager> _open(WidgetTester tester, {int notes = 30}) async {
       ),
     ),
   );
-  await _settle(tester);
+  await settle(tester);
   expect(manager.currentPath, ['Outer', 'Inner']);
   return manager;
-}
-
-Future<void> _close(WidgetTester tester) async {
-  await tester.pumpWidget(const SizedBox());
-  await _settle(tester, rounds: 8);
 }
 
 Offset _middle(WidgetTester tester) =>
@@ -112,7 +87,7 @@ Future<void> _trackpad(WidgetTester tester, Offset by, {int steps = 10}) async {
     await tester.pump(const Duration(milliseconds: 16));
   }
   await gesture.panZoomEnd(timeStamp: Duration(milliseconds: 16 * steps + 16));
-  await _settle(tester);
+  await settle(tester);
 }
 
 void main() {
@@ -121,16 +96,9 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
     AttachmentStore.instance = AttachmentStore('/nowhere');
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -145,23 +113,23 @@ void main() {
       final manager = await _open(tester);
       if (!grid) {
         manager.toggleViewMode();
-        await _settle(tester);
+        await settle(tester);
       }
 
       // Long, across the tiles: still one folder.
       await tester.dragFrom(const Offset(60, 350), const Offset(600, 10));
-      await _settle(tester);
+      await settle(tester);
       expect(manager.currentPath, ['Outer']);
 
       await tester.flingFrom(_middle(tester), const Offset(60, 0), 1500);
-      await _settle(tester);
+      await settle(tester);
       expect(manager.currentPath, isEmpty);
 
       await tester.dragFrom(_middle(tester), const Offset(300, 0));
-      await _settle(tester);
+      await settle(tester);
       expect(manager.currentPath, isEmpty);
       expect(find.text('Outer'), findsOneWidget);
-      await _close(tester);
+      await closeApp(tester);
     });
 
     testWidgets('scrolling, swiping left and short moves stay in the folder '
@@ -169,25 +137,25 @@ void main() {
       final manager = await _open(tester);
       if (!grid) {
         manager.toggleViewMode();
-        await _settle(tester);
+        await settle(tester);
       }
 
       await tester.dragFrom(_middle(tester), const Offset(60, -250));
-      await _settle(tester);
+      await settle(tester);
       expect(_list(tester).pixels, greaterThan(100));
       await tester.dragFrom(_middle(tester), const Offset(-300, 0));
       await tester.dragFrom(_middle(tester), const Offset(50, 0));
-      await _settle(tester);
+      await settle(tester);
 
       // Brought back to where it began: called off.
       final gesture = await tester.startGesture(_middle(tester));
       await gesture.moveBy(const Offset(200, 0));
       await gesture.moveBy(const Offset(-190, 0));
       await gesture.up();
-      await _settle(tester);
+      await settle(tester);
 
       expect(manager.currentPath, ['Outer', 'Inner']);
-      await _close(tester);
+      await closeApp(tester);
     });
   }
 
@@ -205,20 +173,20 @@ void main() {
     await gesture.moveBy(const Offset(200, 0));
     await tester.pump();
     await gesture.up();
-    await _settle(tester);
+    await settle(tester);
     expect(manager.currentPath, ['Outer', 'Inner']);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a swipe leaves an empty folder', (tester) async {
     final manager = await _open(tester, notes: 0);
     await tester.dragFrom(_middle(tester), const Offset(40, 300));
-    await _settle(tester);
+    await settle(tester);
     expect(manager.currentPath, ['Outer', 'Inner']);
     await tester.dragFrom(_middle(tester), const Offset(200, 20));
-    await _settle(tester);
+    await settle(tester);
     expect(manager.currentPath, ['Outer']);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   for (final grid in [true, false]) {
@@ -229,7 +197,7 @@ void main() {
         final manager = await _open(tester);
         if (!grid) {
           manager.toggleViewMode();
-          await _settle(tester);
+          await settle(tester);
         }
 
         await _trackpad(tester, const Offset(0, -250));
@@ -243,7 +211,7 @@ void main() {
         expect(manager.currentPath, isEmpty);
         await _trackpad(tester, const Offset(200, 0));
         expect(manager.currentPath, isEmpty);
-        await _close(tester);
+        await closeApp(tester);
       },
       // The desktop tiles, which drag at once with the mouse.
       variant: TargetPlatformVariant.only(TargetPlatform.linux),
@@ -257,8 +225,8 @@ void main() {
       const Offset(300, 0),
       kind: PointerDeviceKind.mouse,
     );
-    await _settle(tester);
+    await settle(tester);
     expect(manager.currentPath, ['Outer', 'Inner']);
-    await _close(tester);
+    await closeApp(tester);
   });
 }

@@ -14,13 +14,14 @@ import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/file_names.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_handler/share_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 /// Renaming an image, a PDF or a file that is not in a note (#251).
 
@@ -30,13 +31,7 @@ late Directory dir;
 Future<void> _openDatabase() async {
   dir = await Directory.systemTemp.createTemp('cephal-file-rename-test-');
   AttachmentStore.instance = AttachmentStore(dir.path);
-  db = await databaseFactoryFfi.openDatabase(
-    inMemoryDatabasePath,
-    options: OpenDatabaseOptions(
-      version: BlockDatabase.schemaVersion,
-      onCreate: BlockDatabase.onCreate,
-    ),
-  );
+  db = await openTestDatabase();
   BlockDatabase.useDatabaseForTesting(db);
   FileNames.instance = FileNames();
 }

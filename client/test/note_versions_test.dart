@@ -7,39 +7,17 @@ import 'package:Cephal/services/trash_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 final versions = NoteVersions.instance;
 
-Future<void> _block(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await SearchIndex.set(db, id, content ?? '');
-}
-
 Future<void> _note(String id, String title, List<String> text) async {
-  await _block(id, 'note', title);
-  await _block('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < text.length; i++) {
-    await _block(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       'paragraph',
       text[i],
@@ -79,14 +57,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -152,7 +123,7 @@ void main() {
       'a note with nothing in it, or not saved yet, has nothing to keep',
       () async {
         expect(await versions.snapshotIfDue(db, 'nope', force: true), isFalse);
-        await _block('empty', 'note', 'Empty');
+        await insertBlock(db, 'empty', 'note', 'Empty');
         expect(await versions.snapshotIfDue(db, 'empty', force: true), isFalse);
       },
     );
@@ -249,7 +220,7 @@ void main() {
       final old = (await versions.list('n')).single;
       await _setText('n-1', 'ONE');
       await db.delete('block', where: 'id = ?', whereArgs: ['n-2']);
-      await _block('n-9', 'paragraph', 'new', parentId: 'n', order: 9);
+      await insertBlock(db, 'n-9', 'paragraph', 'new', parentId: 'n', order: 9);
 
       final diff = NoteVersions.diff(
         await versions.blocksOf(old.id),
@@ -326,7 +297,14 @@ void main() {
     test('a block added since is taken out', () async {
       await _note('n', 'Plan', ['one']);
       final old = await keep('n', t0);
-      await _block('n-9', 'paragraph', 'added later', parentId: 'n', order: 9);
+      await insertBlock(
+        db,
+        'n-9',
+        'paragraph',
+        'added later',
+        parentId: 'n',
+        order: 9,
+      );
 
       await versions.restore(old.id, now: at(30));
 
@@ -445,7 +423,8 @@ void main() {
     test('an image taken out goes to the trash, its file is kept', () async {
       await _note('n', 'Plan', ['one']);
       final old = await keep('n', t0);
-      await _block(
+      await insertBlock(
+        db,
         'n-img',
         'image',
         'attachments/x/a.png',

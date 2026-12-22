@@ -14,6 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 Future<void> _block(
@@ -182,13 +184,7 @@ void main() {
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
-      db = await databaseFactoryFfi.openDatabase(
-        inMemoryDatabasePath,
-        options: OpenDatabaseOptions(
-          version: BlockDatabase.schemaVersion,
-          onCreate: BlockDatabase.onCreate,
-        ),
-      );
+      db = await openTestDatabase();
       BlockDatabase.useDatabaseForTesting(db);
       final now = DateTime.now().millisecondsSinceEpoch;
       await _block('dune', 'note', 'Dune', created: now);

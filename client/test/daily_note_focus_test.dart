@@ -12,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// Opening the note of today (FR-4.11) leaves the caret under its title.
 late Database db;
 
@@ -37,15 +39,6 @@ Future<void> _block(
     'created_at': 1,
     'updated_at': 1,
   });
-}
-
-Future<void> _settle(WidgetTester tester, {int rounds = 20}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
 }
 
 /// The text of the field with the focus, with `|` where the caret is.
@@ -78,16 +71,11 @@ Future<void> _openToday(WidgetTester tester) async {
     ),
   );
   await tester.tap(find.text('today'));
-  await _settle(tester);
+  await settle(tester);
   // On a loaded machine the note takes longer to be made and opened.
   for (var i = 0; i < 20 && _caret(tester) == null; i++) {
-    await _settle(tester, rounds: 5);
+    await settle(tester, rounds: 5);
   }
-}
-
-Future<void> _close(WidgetTester tester) async {
-  await tester.pumpWidget(const SizedBox());
-  await _settle(tester, rounds: 8);
 }
 
 List<String> _fields(WidgetTester tester) => [
@@ -121,14 +109,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     // No file is read: the picture of a test is missing.
     AttachmentStore.instance = AttachmentStore('/nowhere');
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     DailyNoteService.instance.clearDrafts();
   });
@@ -150,7 +131,7 @@ void main() {
     tester.testTextInput.enterText('hello');
     await tester.pump();
     expect(_fields(tester)[1], 'hello');
-    await _close(tester);
+    await closeApp(tester);
   }, variant: desktop);
 
   testWidgets('a filled daily note: caret at the end of the second line', (
@@ -162,7 +143,7 @@ void main() {
     await _openToday(tester);
     expect(_caret(tester), 'first|');
     expect(_fields(tester).skip(1), ['first', 'second']);
-    await _close(tester);
+    await closeApp(tester);
   }, variant: desktop);
 
   testWidgets('with a daily template, its first line has the caret', (
@@ -177,7 +158,7 @@ void main() {
     });
     await _openToday(tester);
     expect(_caret(tester), 'Plan|');
-    await _close(tester);
+    await closeApp(tester);
   }, variant: desktop);
 
   testWidgets('a note with only a title gets a line, which is saved', (
@@ -189,12 +170,12 @@ void main() {
     expect(_caret(tester), '|');
     // The save after the pause (FR-3.18).
     await tester.pump(const Duration(seconds: 3));
-    await _settle(tester);
+    await settle(tester);
     await tester.runAsync(() async {
       final blocks = await BlockDatabase.instance.getBlocksByNoteId('n');
       expect(blocks.map((b) => b.type.name), ['heading1', 'paragraph']);
     });
-    await _close(tester);
+    await closeApp(tester);
   }, variant: desktop);
 
   testWidgets('a picture under the title is skipped', (tester) async {
@@ -206,14 +187,14 @@ void main() {
     );
     await _openToday(tester);
     expect(_caret(tester), 'after|');
-    await _close(tester);
+    await closeApp(tester);
   }, variant: desktop);
 
   group('a daily note is saved once something is written in it (#219)', () {
     /// Back from the note, as the back button does: the page saves first.
     Future<void> back(WidgetTester tester) async {
       tester.state<NavigatorState>(find.byType(Navigator)).maybePop();
-      await _settle(tester);
+      await settle(tester);
     }
 
     Future<List<Map<String, Object?>>> rows(String sql) => db.rawQuery(sql);
@@ -225,14 +206,14 @@ void main() {
       expect(_fields(tester), hasLength(2));
       // Past the save after a pause (FR-3.18), then back.
       await tester.pump(const Duration(seconds: 3));
-      await _settle(tester);
+      await settle(tester);
       await back(tester);
       expect(find.text('today'), findsOneWidget);
       await tester.runAsync(() async {
         expect(await rows('SELECT id FROM block'), isEmpty);
         expect(await rows('SELECT id FROM block_property'), isEmpty);
       });
-      await _close(tester);
+      await closeApp(tester);
     }, variant: desktop);
 
     testWidgets('written in, it is saved in the Journal with its day', (
@@ -270,7 +251,7 @@ void main() {
         DailyNoteService.dayKey(DateTime.now()),
         'hello',
       ]);
-      await _close(tester);
+      await closeApp(tester);
     }, variant: desktop);
 
     test('a title of its own is worth keeping, spaces are not', () async {

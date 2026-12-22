@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// Step 3 of the nesting design (`docs/NESTING_DESIGN.md` §2.3, §4.4):
 /// folding (FR-3.29).
 late Database db;
@@ -43,15 +45,6 @@ BlockNode _node(
   );
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 /// The texts of the fields shown.
 List<String> _shown(WidgetTester tester) => [
   for (final f in tester.widgetList<TextField>(find.byType(TextField)))
@@ -74,14 +67,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -102,13 +88,8 @@ void main() {
         home: Editor(node: note),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     return note;
-  }
-
-  Future<void> close(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox());
-    await _settle(tester, rounds: 6);
   }
 
   testWidgets('a block folds its children, a heading its section', (
@@ -144,7 +125,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('fold-a')));
     await tester.pump();
     expect(_shown(tester).length, 8);
-    await close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('Ctrl+. folds; Enter on a folded block adds after it', (
@@ -173,7 +154,7 @@ void main() {
     // After alpha's children, as alpha's sibling.
     expect(ids.indexOf(added.id), ids.indexOf('a2') + 1);
     expect(added.parentId, 'n');
-    await close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('showing a hidden block unfolds what hides it', (tester) async {
@@ -190,7 +171,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(_shown(tester), contains('alpha two'));
-    await close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a fold is saved and comes back when the note opens', (
@@ -201,7 +182,7 @@ void main() {
     await tester.pump();
     // The autosave runs 2 s after a change.
     await tester.pump(const Duration(seconds: 3));
-    await _settle(tester);
+    await settle(tester);
     await tester.runAsync(() async {
       final value = await BlockPropertyDatabase.getValue(
         db,
@@ -210,7 +191,7 @@ void main() {
       );
       expect(value, '1');
     });
-    await close(tester);
+    await closeApp(tester);
 
     // Opened again from the database.
     late BlockNode note;
@@ -243,7 +224,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('fold-a')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 3));
-    await _settle(tester);
+    await settle(tester);
     await tester.runAsync(() async {
       expect(
         await BlockPropertyDatabase.getValue(
@@ -254,6 +235,6 @@ void main() {
         isNull,
       );
     });
-    await close(tester);
+    await closeApp(tester);
   });
 }

@@ -3,40 +3,16 @@ import 'dart:io';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
-import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 late Directory tmp;
 final trash = TrashService.instance;
-
-Future<void> _block(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await SearchIndex.set(db, id, content ?? '');
-}
 
 /// A note `id` titled [title] with a title block `<id>-t` and the paragraphs.
 Future<void> _note(
@@ -46,10 +22,11 @@ Future<void> _note(
   String? folder,
   double order = 1,
 }) async {
-  await _block(id, 'note', title, parentId: folder, order: order);
-  await _block('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title, parentId: folder, order: order);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < paragraphs.length; i++) {
-    await _block(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       'paragraph',
       paragraphs[i],
@@ -105,14 +82,7 @@ void main() {
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('cephal_trash_');
     AttachmentStore.instance = AttachmentStore(p.join(tmp.path, 'app'));
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -135,8 +105,8 @@ void main() {
     test(
       'a folder goes with everything under it, out of every table',
       () async {
-        await _block('f', 'folder', 'Projects');
-        await _block('sub', 'folder', 'Old', parentId: 'f');
+        await insertBlock(db, 'f', 'folder', 'Projects');
+        await insertBlock(db, 'sub', 'folder', 'Old', parentId: 'f');
         await _note('n', 'Plan zebra', ['one', 'two'], folder: 'sub');
         await db.insert('block_tags', {'block_id': 'n-1', 'tag': 'idea'});
         await _note('other', 'Other', ['see [[Plan zebra]]']);
@@ -166,7 +136,7 @@ void main() {
     );
 
     test('the item says what and where it was', () async {
-      await _block('f', 'folder', 'Projects');
+      await insertBlock(db, 'f', 'folder', 'Projects');
       await _note('n', 'Plan', ['one'], folder: 'f');
 
       final item = await trash.moveToTrash('n-1');
@@ -217,7 +187,7 @@ void main() {
 
   group('restoring', () {
     test('everything comes back as it was', () async {
-      await _block('f', 'folder', 'Projects', order: 4);
+      await insertBlock(db, 'f', 'folder', 'Projects', order: 4);
       await _note('n', 'Plan zebra', ['one', 'link to [[Other]]'], folder: 'f');
       await _note('other', 'Other', ['back to [[Plan zebra]]']);
       await db.insert('block_tags', {'block_id': 'n-1', 'tag': 'idea/x'});
@@ -229,7 +199,8 @@ void main() {
         'created_at': 1,
         'updated_at': 1,
       });
-      await _block(
+      await insertBlock(
+        db,
         'quoter',
         'paragraph',
         '((n-2))',
@@ -314,8 +285,8 @@ void main() {
     });
 
     test('a folder whose parent is gone goes to the root', () async {
-      await _block('f', 'folder', 'Outer');
-      await _block('inner', 'folder', 'Inner', parentId: 'f');
+      await insertBlock(db, 'f', 'folder', 'Outer');
+      await insertBlock(db, 'inner', 'folder', 'Inner', parentId: 'f');
       final item = await trash.moveToTrash('inner');
       await trash.moveToTrash('f');
 
@@ -423,7 +394,7 @@ void main() {
       await src.parent.create(recursive: true);
       await src.writeAsString('pdf');
       final reference = await AttachmentStore.instance.import(src.path);
-      await _block(id, 'document', reference, parentId: parent);
+      await insertBlock(db, id, 'document', reference, parentId: parent);
       return (reference, File(AttachmentStore.instance.resolve(reference)));
     }
 
@@ -466,7 +437,7 @@ void main() {
 
     test('a file also used by a live block survives a purge', () async {
       final (reference, file) = await media('d');
-      await _block('d2', 'document', reference);
+      await insertBlock(db, 'd2', 'document', reference);
       final item = await trash.moveToTrash('d');
 
       await trash.purge(item.id);

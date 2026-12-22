@@ -51,9 +51,9 @@ void main() {
 
   setUp(() async {
     sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
     dir = await Directory.systemTemp.createTemp('cephal_backup');
-    await databaseFactoryFfi.setDatabasesPath(dir.path);
+    await databaseFactoryFfiNoIsolate.setDatabasesPath(dir.path);
     BlockDatabase.useDatabaseForTesting(null);
     service = BackupService(baseDir: dir.path);
     // Create the (sample-seeded) database, then start from known content.

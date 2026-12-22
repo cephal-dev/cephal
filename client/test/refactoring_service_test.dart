@@ -1,37 +1,13 @@
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
-import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 final service = RefactoringService.instance;
-
-Future<void> _block(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await SearchIndex.set(db, id, content ?? '');
-}
 
 /// A note with a title block `<id>-t` and the given paragraphs, `<id>-1`...
 Future<void> _note(
@@ -40,10 +16,11 @@ Future<void> _note(
   List<String> paragraphs, {
   String? folder,
 }) async {
-  await _block(id, 'note', title, parentId: folder, order: 1);
-  await _block('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title, parentId: folder, order: 1);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < paragraphs.length; i++) {
-    await _block(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       'paragraph',
       paragraphs[i],
@@ -101,16 +78,9 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
-    await _block('folder', 'folder', 'Folder');
+    await insertBlock(db, 'folder', 'folder', 'Folder');
     await _note('a', 'Alpha', [
       'one',
       'two',
@@ -142,7 +112,14 @@ void main() {
       'a block keeps its id, its text, its tags and its references',
       () async {
         await db.insert('block_tags', {'block_id': 'a-1', 'tag': 'idea'});
-        await _block('ref', 'paragraph', '((a-1))', parentId: 'b', order: 9);
+        await insertBlock(
+          db,
+          'ref',
+          'paragraph',
+          '((a-1))',
+          parentId: 'b',
+          order: 9,
+        );
         await db.insert('block_references', {
           'source_block_id': 'ref',
           'target_block_id': 'a-1',
@@ -215,7 +192,8 @@ void main() {
   group('moveIntoNote (FR-4.3)', () {
     test('a link of the home screen becomes the last block of a note, '
         'and Undo puts it back in its folder', () async {
-      await _block(
+      await insertBlock(
+        db,
         'link',
         'webbookmark',
         'https://example.org',
@@ -236,7 +214,7 @@ void main() {
     });
 
     test('an image at the root goes into a note too', () async {
-      await _block('img', 'image', 'attachments/x.png');
+      await insertBlock(db, 'img', 'image', 'attachments/x.png');
 
       await service.moveIntoNote('img', 'a');
 
@@ -245,7 +223,7 @@ void main() {
 
     test('refuses a block already in a note, a note, or a target that is '
         'not a note', () async {
-      await _block('link', 'webbookmark', 'https://example.org');
+      await insertBlock(db, 'link', 'webbookmark', 'https://example.org');
 
       expect(
         await _problem(() => service.moveIntoNote('a-1', 'b')),
@@ -266,7 +244,8 @@ void main() {
   group('noteFromItem (FR-4.3)', () {
     test('a PDF of a folder goes into a new note that takes its place, and '
         'Undo puts it back', () async {
-      await _block(
+      await insertBlock(
+        db,
         'pdf',
         'document',
         'attachments/report.pdf',
@@ -294,8 +273,8 @@ void main() {
     });
 
     test('refuses an image, a block of a note, or an empty title', () async {
-      await _block('img', 'image', 'attachments/x.png');
-      await _block('link', 'webbookmark', 'https://example.org');
+      await insertBlock(db, 'img', 'image', 'attachments/x.png');
+      await insertBlock(db, 'link', 'webbookmark', 'https://example.org');
 
       expect(
         await _problem(() => service.noteFromItem('img', 'Picture')),
@@ -312,7 +291,8 @@ void main() {
     });
 
     test('a link\'s page goes under it, folded; Undo takes it away', () async {
-      await _block(
+      await insertBlock(
+        db,
         'link',
         'webbookmark',
         'https://example.org',
@@ -366,15 +346,30 @@ void main() {
   group('takeOutOfNote (derived text design §4)', () {
     test('a link goes to the note\'s folder, its page stays in the note; '
         'Undo puts both back', () async {
-      await _block(
+      await insertBlock(
+        db,
         'link',
         'webbookmark',
         'https://example.org',
         parentId: 'a',
         order: 1.5,
       );
-      await _block('p1', 'paragraph', 'page one', parentId: 'link', order: 0);
-      await _block('p2', 'paragraph', 'page two', parentId: 'link', order: 1);
+      await insertBlock(
+        db,
+        'p1',
+        'paragraph',
+        'page one',
+        parentId: 'link',
+        order: 0,
+      );
+      await insertBlock(
+        db,
+        'p2',
+        'paragraph',
+        'page two',
+        parentId: 'link',
+        order: 1,
+      );
       await BlockPropertyDatabase.setValue(
         db,
         'link',
@@ -425,9 +420,21 @@ void main() {
 
     test('a nested PDF of a note at the root goes to the root; '
         'a recording, a paragraph or a home item stay', () async {
-      await _block('pdf', 'document', 'attachments/r.pdf', parentId: 'b-1');
-      await _block('rec', 'audio', 'attachments/r.wav', parentId: 'b');
-      await _block('home', 'document', 'attachments/h.pdf', parentId: 'folder');
+      await insertBlock(
+        db,
+        'pdf',
+        'document',
+        'attachments/r.pdf',
+        parentId: 'b-1',
+      );
+      await insertBlock(db, 'rec', 'audio', 'attachments/r.wav', parentId: 'b');
+      await insertBlock(
+        db,
+        'home',
+        'document',
+        'attachments/h.pdf',
+        parentId: 'folder',
+      );
 
       await service.takeOutOfNote('pdf');
       expect((await _row('pdf'))['parent_id'], isNull);
@@ -561,7 +568,8 @@ void main() {
 
     test('links to the merged note now point to the target', () async {
       await _note('c', 'Gamma', []);
-      await _block(
+      await insertBlock(
+        db,
         'linker',
         'paragraph',
         'see [[Beta]] and [[beta]] and [[Alpha]]',
@@ -597,7 +605,8 @@ void main() {
     });
 
     test('undo brings the note, its title and its links back', () async {
-      await _block(
+      await insertBlock(
+        db,
         'linker',
         'paragraph',
         'see [[Beta]]',

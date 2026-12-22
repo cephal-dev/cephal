@@ -19,6 +19,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// The recorder panel of a voice note from the tray or its shortcut (FR-9.9).
 
 class _Backend implements CaptureBackend {
@@ -123,7 +125,7 @@ const TrayLabels _labels = (
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      () => Future<void>.delayed(const Duration(milliseconds: 2)),
     );
     await tester.pump();
   }
@@ -215,13 +217,7 @@ void main() {
     late Database db;
     await tester.runAsync(() async {
       dir = await Directory.systemTemp.createTemp('cephal-recorder-panel-');
-      db = await databaseFactoryFfi.openDatabase(
-        inMemoryDatabasePath,
-        options: OpenDatabaseOptions(
-          version: BlockDatabase.schemaVersion,
-          onCreate: BlockDatabase.onCreate,
-        ),
-      );
+      db = await openTestDatabase();
     });
     AttachmentStore.instance = AttachmentStore(dir.path);
     BlockDatabase.useDatabaseForTesting(db);

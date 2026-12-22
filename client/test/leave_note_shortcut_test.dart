@@ -19,17 +19,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// Ctrl/Cmd+W leaves the notes for the home screen (FR-3.19).
 late Database db;
-
-Future<void> _settle(WidgetTester tester, {int rounds = 20}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
 
 /// Presses Ctrl+[key] and waits until [done]: a loaded machine takes longer.
 Future<void> _ctrl(
@@ -40,9 +33,9 @@ Future<void> _ctrl(
   await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
   await tester.sendKeyEvent(key);
   await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-  await _settle(tester);
+  await settle(tester);
   for (var i = 0; i < 40 && !done(); i++) {
-    await _settle(tester, rounds: 5);
+    await settle(tester, rounds: 5);
   }
 }
 
@@ -64,16 +57,9 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
     AttachmentStore.instance = AttachmentStore('/nowhere');
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -107,7 +93,7 @@ void main() {
         ),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
 
     // Today's note, and a quick note over it.
     await _ctrl(tester, LogicalKeyboardKey.keyD, () => _ready(tester, 1));
@@ -128,6 +114,6 @@ void main() {
     });
 
     await tester.pumpWidget(const SizedBox());
-    await _settle(tester, rounds: 8);
+    await settle(tester, rounds: 8);
   });
 }

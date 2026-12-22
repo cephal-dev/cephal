@@ -5,11 +5,9 @@ import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
-import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_database.dart';
-import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,39 +15,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 late Directory tmp;
 
-Future<void> _row(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await SearchIndex.set(db, id, content ?? '');
-}
-
 Future<void> _note(String id, String title, List<String> text) async {
-  await _row(id, 'note', title);
-  await _row('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < text.length; i++) {
-    await _row(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       'paragraph',
       text[i],
@@ -62,41 +38,11 @@ Future<void> _note(String id, String title, List<String> text) async {
 Future<bool> _exists(String id) async =>
     (await db.query('block', where: 'id = ?', whereArgs: [id])).isNotEmpty;
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  // Real database I/O: let it finish, then paint.
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 Widget _app(Widget home) => MaterialApp(
   localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: home,
 );
-
-BlockNode _node(String id, BlockType type, String text, double order) {
-  final now = DateTime.now();
-  return BlockNode(
-    id: id,
-    parentId: null,
-    type: type,
-    order: order,
-    blockContent: BlockContent(
-      id: 'c-$id',
-      blockId: id,
-      content: text,
-      createdAt: now,
-      updatedAt: now,
-    ),
-    children: type == BlockType.note ? [] : null,
-    createdAt: now,
-    updatedAt: now,
-  );
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -105,14 +51,7 @@ void main() {
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('cephal_trash_ui_');
     AttachmentStore.instance = AttachmentStore(p.join(tmp.path, 'app'));
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -125,7 +64,7 @@ void main() {
   group('the trash page', () {
     testWidgets('says so when it is empty', (tester) async {
       await tester.pumpWidget(_app(const TrashPage()));
-      await _settle(tester);
+      await settle(tester);
 
       expect(find.text('The trash is empty'), findsOneWidget);
       final empty = tester.widget<IconButton>(
@@ -139,7 +78,7 @@ void main() {
     ) async {
       late TrashItem item;
       await tester.runAsync(() async {
-        await _row('f', 'folder', 'Projects');
+        await insertBlock(db, 'f', 'folder', 'Projects');
         await _note('n', 'Plan', ['one', 'two']);
         await db.update(
           'block',
@@ -153,7 +92,7 @@ void main() {
         );
       });
       await tester.pumpWidget(_app(const TrashPage()));
-      await _settle(tester);
+      await settle(tester);
 
       expect(find.text('Plan'), findsOneWidget);
       expect(find.textContaining('Projects'), findsOneWidget);
@@ -172,10 +111,10 @@ void main() {
       });
       var refreshed = 0;
       await tester.pumpWidget(_app(TrashPage(onChanged: () => refreshed++)));
-      await _settle(tester);
+      await settle(tester);
 
       await tester.tap(find.byKey(ValueKey('restore-${item.id}')));
-      await _settle(tester);
+      await settle(tester);
 
       expect(find.text('Restored “Plan”'), findsOneWidget);
       expect(find.text('The trash is empty'), findsOneWidget);
@@ -193,19 +132,19 @@ void main() {
         item = await TrashService.instance.moveToTrash('n');
       });
       await tester.pumpWidget(_app(const TrashPage()));
-      await _settle(tester);
+      await settle(tester);
 
       await tester.tap(find.byKey(ValueKey('purge-${item.id}')));
-      await _settle(tester);
+      await settle(tester);
       expect(find.text('Delete “Plan” forever?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
-      await _settle(tester);
+      await settle(tester);
       expect(find.byKey(ValueKey('trash-${item.id}')), findsOneWidget);
 
       await tester.tap(find.byKey(ValueKey('purge-${item.id}')));
-      await _settle(tester);
+      await settle(tester);
       await tester.tap(find.text('Delete forever').last);
-      await _settle(tester);
+      await settle(tester);
       expect(find.byKey(ValueKey('trash-${item.id}')), findsNothing);
       await tester.runAsync(() async {
         expect(await TrashService.instance.count(), 0);
@@ -222,13 +161,13 @@ void main() {
         await TrashService.instance.moveToTrash('b');
       });
       await tester.pumpWidget(_app(const TrashPage()));
-      await _settle(tester);
+      await settle(tester);
 
       await tester.tap(find.byKey(const ValueKey('empty-trash')));
-      await _settle(tester);
+      await settle(tester);
       expect(find.textContaining('2 items will be erased'), findsOneWidget);
       await tester.tap(find.text('Empty the trash'));
-      await _settle(tester);
+      await settle(tester);
 
       expect(find.text('The trash is empty'), findsOneWidget);
     });
@@ -244,7 +183,7 @@ void main() {
         );
       });
       await tester.pumpWidget(_app(const TrashPage()));
-      await _settle(tester);
+      await settle(tester);
 
       expect(find.text('Old'), findsNothing);
       expect(find.text('The trash is empty'), findsOneWidget);
@@ -258,7 +197,7 @@ void main() {
       state = HomeStateManager();
       await Future<void>.delayed(const Duration(milliseconds: 100));
       final item = await state.deleteNode(
-        _node('n', BlockType.note, 'Plan', 1),
+        blockNode('n', BlockType.note, 'Plan', 1),
       );
       expect(item.title, 'Plan');
       expect(await _exists('n'), isFalse);
@@ -279,26 +218,40 @@ void main() {
       await src.writeAsString('pdf');
       final reference = await AttachmentStore.instance.import(src.path);
       file = File(AttachmentStore.instance.resolve(reference));
-      await _row('n', 'note', 'Plan');
-      await _row('n-t', 'heading1', 'Plan', parentId: 'n', order: 0);
-      await _row('n-1', 'paragraph', 'text', parentId: 'n', order: 1);
-      await _row('n-d', 'document', reference, parentId: 'n', order: 2);
-      node = _node('n', BlockType.note, 'Plan', 0);
+      await insertBlock(db, 'n', 'note', 'Plan');
+      await insertBlock(db, 'n-t', 'heading1', 'Plan', parentId: 'n', order: 0);
+      await insertBlock(
+        db,
+        'n-1',
+        'paragraph',
+        'text',
+        parentId: 'n',
+        order: 1,
+      );
+      await insertBlock(
+        db,
+        'n-d',
+        'document',
+        reference,
+        parentId: 'n',
+        order: 2,
+      );
+      node = blockNode('n', BlockType.note, 'Plan', 0);
       node.children!
-        ..add(_node('n-t', BlockType.heading1, 'Plan', 0))
-        ..add(_node('n-1', BlockType.paragraph, 'text', 1))
-        ..add(_node('n-d', BlockType.document, reference, 2));
+        ..add(blockNode('n-t', BlockType.heading1, 'Plan', 0))
+        ..add(blockNode('n-1', BlockType.paragraph, 'text', 1))
+        ..add(blockNode('n-d', BlockType.document, reference, 2));
     });
     await tester.pumpWidget(_app(Editor(node: node)));
-    await _settle(tester);
+    await settle(tester);
 
     await tester.tap(find.byIcon(Icons.close).first);
     // The block leaves the note, which starts the 2 s autosave delay...
-    await _settle(tester, rounds: 6);
+    await settle(tester, rounds: 6);
     expect(find.byIcon(Icons.close), findsNothing);
     // ...past which the note is saved.
     await tester.pump(const Duration(seconds: 3));
-    await _settle(tester, rounds: 20);
+    await settle(tester, rounds: 20);
 
     await tester.runAsync(() async {
       expect(await _exists('n-d'), isFalse);
@@ -313,6 +266,6 @@ void main() {
       expect(await _exists('n-d'), isTrue);
     });
     await tester.pumpWidget(const SizedBox());
-    await _settle(tester, rounds: 8);
+    await settle(tester, rounds: 8);
   });
 }

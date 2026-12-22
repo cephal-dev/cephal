@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// Lists of to-dos and their filter: ticked ones hidden or moved to the
 /// bottom (FR-3.32).
 late Database db;
@@ -103,15 +105,6 @@ BlockNode _note() {
   return note;
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 List<String> _shown(WidgetTester tester) => [
   for (final f in tester.widgetList<TextField>(find.byType(TextField)))
     f.controller!.text,
@@ -125,12 +118,7 @@ Future<void> _open(WidgetTester tester, BlockNode note) async {
       home: Editor(node: note),
     ),
   );
-  await _settle(tester);
-}
-
-Future<void> _close(WidgetTester tester) async {
-  await tester.pumpWidget(const SizedBox());
-  await _settle(tester, rounds: 8);
+  await settle(tester);
 }
 
 /// The list blocks of the note, in order.
@@ -189,7 +177,7 @@ Future<void> _undo(WidgetTester tester, {bool redo = false}) async {
   await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
   if (redo) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
   await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-  await _settle(tester, rounds: 3);
+  await settle(tester, rounds: 3);
 }
 
 bool _barShown(WidgetTester tester, String listId) =>
@@ -207,14 +195,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -352,8 +333,8 @@ void main() {
       'colle',
     ]);
     await tester.pump(const Duration(seconds: 3));
-    await _settle(tester);
-    await _close(tester);
+    await settle(tester);
+    await closeApp(tester);
     late List<Map<String, Object?>> rows;
     await tester.runAsync(() async {
       rows = await db.query(
@@ -373,7 +354,7 @@ void main() {
     await _caret(tester, 'lait');
     expect(_barShown(tester, lists[0].id), isTrue);
     expect(_barShown(tester, lists[1].id), isFalse);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('one list hides its ticked to-dos, the other not', (
@@ -402,7 +383,7 @@ void main() {
     await _tick(tester, 'b');
     await tester.pump();
     expect(_shown(tester), isNot(contains('lait')));
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('ticked to-dos go to the bottom of their list', (tester) async {
@@ -415,7 +396,7 @@ void main() {
     expect(_items(note, first), ['riz', 'lait', 'pain', 'oeufs']);
     // The other list is as it was.
     expect(_items(note, _lists(note)[1].id), ['vis', 'colle']);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('the view stays with its list', (tester) async {
@@ -425,8 +406,8 @@ void main() {
     await _choose(tester, note, first, 'todo-hide-done');
     // The autosave runs 2 s after a change.
     await tester.pump(const Duration(seconds: 3));
-    await _settle(tester, rounds: 40);
-    await _close(tester);
+    await settle(tester, rounds: 40);
+    await closeApp(tester);
 
     late List<Map<String, Object?>> rows;
     await tester.runAsync(() async {
@@ -448,7 +429,7 @@ void main() {
           .todoViewOf(first),
       const TodoView(hideDone: true),
     );
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('Enter on an empty last to-do leaves the list', (tester) async {
@@ -456,16 +437,16 @@ void main() {
     await _open(tester, note);
     await _caret(tester, 'colle');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await _settle(tester, rounds: 2);
+    await settle(tester, rounds: 2);
     await tester.tap(find.byType(TextField).last);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await _settle(tester, rounds: 2);
+    await settle(tester, rounds: 2);
     final last = note.children!.last;
     expect(last.type, text);
     expect(last.parentId, 'n');
     expect(_items(note, _lists(note)[1].id), ['vis', 'colle']);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a to-do typed between two lists joins them', (tester) async {
@@ -479,7 +460,7 @@ void main() {
         selection: TextSelection.collapsed(offset: 4),
       ),
     );
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3);
     expect(_lists(note), hasLength(1));
     expect(_items(note, first), [
       'pain',
@@ -490,7 +471,7 @@ void main() {
       'vis',
       'colle',
     ]);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('the first to-do moves up out of its list', (tester) async {
@@ -502,7 +483,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3);
     // Above "Bricolage", at the end of the first list.
     expect(_shown(tester), [
       'Courses',
@@ -516,7 +497,7 @@ void main() {
       'colle',
     ]);
     expect(_items(note, _lists(note)[0].id).last, 'vis');
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('Backspace at the start of a list merges above it', (
@@ -526,10 +507,10 @@ void main() {
     await _open(tester, note);
     await _caret(tester, 'vis', offset: 0);
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3);
     expect(_shown(tester), contains('Bricolagevis'));
     expect(_items(note, _lists(note)[1].id), ['colle']);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('going to a hidden to-do shows it', (tester) async {
@@ -546,7 +527,7 @@ void main() {
     }
     expect(_shown(tester), contains('oeufs'));
     expect(_shown(tester), isNot(contains('pain')));
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('undo takes back a move to the bottom, with the tick', (
@@ -556,15 +537,15 @@ void main() {
     await _open(tester, note);
     final first = _lists(note)[0].id;
     await _choose(tester, note, first, 'todo-done-last');
-    await _settle(tester, rounds: 2);
+    await settle(tester, rounds: 2);
     await _tick(tester, 'b');
-    await _settle(tester, rounds: 2);
+    await settle(tester, rounds: 2);
     expect(_items(note, first), ['riz', 'lait', 'pain', 'oeufs']);
     await _caret(tester, 'riz');
     await _undo(tester);
     expect(_items(note, first), ['lait', 'riz', 'pain', 'oeufs']);
     expect(note.children!.firstWhere((b) => b.id == 'b').type, todo);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('undo splits two lists joined by a to-do, redo joins them', (
@@ -580,7 +561,7 @@ void main() {
         selection: TextSelection.collapsed(offset: 4),
       ),
     );
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3);
     expect(_lists(note), hasLength(1));
 
     await _undo(tester);
@@ -588,13 +569,13 @@ void main() {
     expect(note.children!.firstWhere((b) => b.id == 'q').type, text);
     expect(_items(note, ids[1]), ['vis', 'colle']);
     // Taking it back does not group the blocks again by itself.
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3);
     expect(_lists(note), hasLength(2));
 
     await _undo(tester, redo: true);
     expect(_lists(note), hasLength(1));
     expect(_items(note, ids[0]), contains('Bricolage'));
-    await _close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a to-do dragged into another list joins it', (tester) async {
@@ -619,9 +600,9 @@ void main() {
     await gesture.moveBy(const Offset(0, -10));
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.up();
-    await _settle(tester, rounds: 6);
+    await settle(tester, rounds: 6);
     expect(_items(note, lists[0]), ['pain', 'lait', 'vis', 'oeufs', 'riz']);
     expect(_items(note, lists[1]), ['colle']);
-    await _close(tester);
+    await closeApp(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

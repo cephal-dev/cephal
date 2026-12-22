@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'sync_harness.dart';
+import '../support/support.dart';
 
 /// Lists of to-dos (FR-3.32) made by two devices on their own: a note
 /// written before lists is grouped by each device that opens it, and the
@@ -37,15 +38,6 @@ Future<BlockNode> _load(String id) async {
   return node;
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 /// Opens note `n` on [device], lets the autosave run, then closes it.
 Future<void> _openAndSave(WidgetTester tester, Replica device) async {
   BlockDatabase.useDatabaseForTesting(device.db);
@@ -58,11 +50,11 @@ Future<void> _openAndSave(WidgetTester tester, Replica device) async {
       home: Editor(node: node),
     ),
   );
-  await _settle(tester);
+  await settle(tester);
   await tester.pump(const Duration(seconds: 3));
-  await _settle(tester, rounds: 30);
+  await settle(tester, rounds: 30);
   await tester.pumpWidget(const SizedBox());
-  await _settle(tester);
+  await settle(tester);
 }
 
 Future<List<Map<String, Object?>>> _lists(Replica r) =>
@@ -107,7 +99,7 @@ void main() {
       final listA = await _lists(a), listB = await _lists(b);
       expect(listA, hasLength(1));
       expect(listB.single['id'], listA.single['id']);
-      await settle([a, b]);
+      await syncAll([a, b]);
       await expectConverged([a, b]);
       final list = (await _lists(a)).single['id'];
       for (final id in ['n-2', 'n-3', 'n-4']) {
@@ -119,7 +111,7 @@ void main() {
     await _openAndSave(tester, a);
     await tester.runAsync(() async {
       expect(await _lists(a), hasLength(1));
-      await settle([a, b]);
+      await syncAll([a, b]);
       await expectConverged([a, b]);
     });
   });
