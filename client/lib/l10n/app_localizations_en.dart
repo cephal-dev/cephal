@@ -717,9 +717,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String movedToTrash(String title) {
-    return '“$title” moved to the trash';
-  }
+  String get movedToTrash => 'Moved to the trash';
 
   @override
   String get undo => 'Undo';

@@ -1128,8 +1128,8 @@ abstract class AppLocalizations {
   /// No description provided for @movedToTrash.
   ///
   /// In en, this message translates to:
-  /// **'“{title}” moved to the trash'**
-  String movedToTrash(String title);
+  /// **'Moved to the trash'**
+  String get movedToTrash;
 
   /// No description provided for @undo.
   ///

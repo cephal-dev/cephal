@@ -63,6 +63,10 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  /// The add button (FR-4.5): its size and its distance to the edges.
+  static const double _addSize = 56;
+  static const double _addMargin = 16;
+
   late HomeStateManager stateManager;
   late NavigationService navigationService;
   late ShareHandlerService shareHandlerService;
@@ -540,8 +544,18 @@ class _HomePageState extends State<HomePage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            l10n.movedToTrash(item.title.isEmpty ? l10n.untitled : item.title),
+          // Two lines at most, however long the title.
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.title.isEmpty ? l10n.untitled : item.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(l10n.movedToTrash),
+            ],
           ),
           duration: const Duration(seconds: 8),
           // With an action a bar would stay until dismissed, hours later.
@@ -873,7 +887,10 @@ class _HomePageState extends State<HomePage> {
           // Wide windows (desktop) have the actions in a sidebar at the left
           // instead of icons in the bar.
           final wide = HomeSidebar.fits(context);
-          final page = Scaffold(
+          // Out of the way of the drop zones while something is dragged.
+          final showAdd =
+              !stateManager.hasSearchInput && !stateManager.isDragging;
+          final notesPage = Scaffold(
             appBar: CephalAppBar(
               stateManager: stateManager,
               onCreateFolder: () => _showCreateFolderDialog(context),
@@ -883,26 +900,54 @@ class _HomePageState extends State<HomePage> {
               showActions: !wide,
               tabs: !wide,
             ),
-            body: Column(
+            // The add buttons are in the body, not the scaffold's own: it would
+            // put the message bars (undo a deletion) above them.
+            body: Stack(
               children: [
-                if (wide) _searchBar(stateManager),
-                const AutoBackupBanner(),
-                if (wide) _suggestions(stateManager),
-                Expanded(child: _notesContent(stateManager)),
+                Column(
+                  children: [
+                    if (wide) _searchBar(stateManager),
+                    const AutoBackupBanner(),
+                    if (wide) _suggestions(stateManager),
+                    Expanded(child: _notesContent(stateManager)),
+                  ],
+                ),
+                if (showAdd)
+                  Positioned(
+                    right: _addMargin,
+                    bottom: _addMargin,
+                    child: SafeArea(
+                      child: CephalFab(
+                        isVisible: true,
+                        onAddNote:
+                            () => navigationService.noteHere(
+                              context,
+                              stateManager.nodes.length,
+                            ),
+                        onQuickNote: _quickNote,
+                        onVoiceNote: _voiceNote,
+                      ),
+                    ),
+                  ),
               ],
             ),
-            floatingActionButton: CephalFab(
-              // Out of the way of the drop zones while something is dragged.
-              isVisible:
-                  !stateManager.hasSearchInput && !stateManager.isDragging,
-              onAddNote:
-                  () => navigationService.noteHere(
-                    context,
-                    stateManager.nodes.length,
-                  ),
-              onQuickNote: _quickNote,
-              onVoiceNote: _voiceNote,
+          );
+          final theme = Theme.of(context);
+          final page = Theme(
+            data: theme.copyWith(
+              snackBarTheme: theme.snackBarTheme.copyWith(
+                // Beside the add button, on the same line.
+                insetPadding: EdgeInsets.fromLTRB(
+                  _addMargin,
+                  5,
+                  showAdd ? _addMargin + _addSize + 12 : _addMargin,
+                  _addMargin,
+                ),
+                // The bar being narrower, "Undo" would go on a line of its own.
+                actionOverflowThreshold: 0.5,
+              ),
             ),
+            child: notesPage,
           );
           // The system's back (Android button or gesture) empties the search
           // bar first, then shows the Notes tab, then goes up one folder; at

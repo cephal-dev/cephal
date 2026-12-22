@@ -720,9 +720,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String movedToTrash(String title) {
-    return '« $title » placé dans la corbeille';
-  }
+  String get movedToTrash => 'Placé dans la corbeille';
 
   @override
   String get undo => 'Annuler';
