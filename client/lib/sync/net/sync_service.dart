@@ -11,6 +11,7 @@ import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_session.dart';
 import 'package:Cephal/sync/net/wire.dart';
 import 'package:Cephal/sync/sync_applier.dart';
+import 'package:Cephal/sync/sync_changes.dart';
 import 'package:Cephal/sync/sync_model.dart';
 import 'package:Cephal/sync/sync_recorder.dart';
 import 'package:flutter/foundation.dart';
@@ -232,6 +233,10 @@ class SyncService extends ChangeNotifier {
   /// in the background.
   @visibleForTesting
   Future<void> loseServerForTesting() async => _server?.close();
+
+  /// The socket itself: a new one may be given the same port.
+  @visibleForTesting
+  Object? get serverForTesting => _server;
 
   /// How long "Sync now" waits for a paired device it looks for again.
   static const lookAgainFor = Duration(seconds: 5);
@@ -562,11 +567,31 @@ class SyncService extends ChangeNotifier {
 
   Future<void> _tick() async {
     if (peers.isEmpty) return;
-    final db = await database();
-    if (await SyncRecorder.of(db).enabled && await SyncRecorder.of(db).dirty) {
-      await syncNow();
+    final recorder = SyncRecorder.of(await database());
+    if (await recorder.enabled) {
+      if (await recorder.dirty) {
+        await syncNow();
+      } else {
+        final known = await recorder.vector();
+        await Future.wait([
+          for (final p in peers)
+            if (_isBehind(p, known) && canTry(p.id)) syncWith(p.id),
+        ]);
+      }
     }
     _tryAbsent();
+  }
+
+  /// Whether [peer] lacked something this device knows ([known]) at the end
+  /// of their last session (#254): what is written while a session runs is
+  /// recorded by its end, too late to be sent, and is no longer dirty. After
+  /// a failure, the device is tried again when it is found again or when
+  /// something is written.
+  static bool _isBehind(SyncPeer peer, VersionVector known) {
+    final vector = peer.vector;
+    return vector != null &&
+        peer.lastError == null &&
+        known.values.any((stamp) => !coveredBy(stamp, vector));
   }
 
   /// Paired devices not found are tried at the addresses this device

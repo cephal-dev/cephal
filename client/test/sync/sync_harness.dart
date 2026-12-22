@@ -26,7 +26,7 @@ class Replica {
   SyncApplier get applier => SyncApplier.of(db);
 
   static Future<Replica> open(Directory dir, String name) async {
-    final db = await databaseFactoryFfi.openDatabase(
+    final db = await databaseFactoryFfiNoIsolate.openDatabase(
       p.join(dir.path, '$name.db'),
       options: OpenDatabaseOptions(
         version: BlockDatabase.schemaVersion,
@@ -280,7 +280,7 @@ Future<int> sync(
 
 /// Syncs every pair until all are equal, then checks the recorders hold
 /// the live tables.
-Future<void> settle(List<Replica> replicas) async {
+Future<void> syncAll(List<Replica> replicas) async {
   for (var pass = 0; pass < 4; pass++) {
     var quiet = true;
     for (var i = 0; i < replicas.length; i++) {

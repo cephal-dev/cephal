@@ -8,6 +8,7 @@ import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/sync_errors.dart';
 import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
+import 'package:Cephal/sync/net/sync_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -172,7 +173,7 @@ void main() {
     await _until(
       () async => (await SyncPeers(a.db).all()).single.lastSync != null,
     );
-    await settle([a, b]);
+    await syncAll([a, b]);
     await expectConverged([a, b]);
   });
 
@@ -276,7 +277,7 @@ void main() {
       port: port,
     );
     await a.note('n', 'Written with a stale announcement', ['one']);
-    // Refused while a session started by the timer runs.
+    // Refused while the session of the timer is under way.
     await _until(() async {
       await sa.syncWith(id);
       return b.exists('n');
@@ -421,9 +422,9 @@ void main() {
       '(iOS, #236)', () async {
     await _pairBoth();
     await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
-    final before = sb.port;
+    final before = sb.serverForTesting;
     await sb.loseServerForTesting();
-    await _until(() => sb.port != null && sb.port != before);
+    await _until(() => !identical(sb.serverForTesting, before));
     expect(sb.running, isTrue);
     await _until(() => sa.found[sb.identity!.id]?.port == sb.port);
     await a.note('n', 'Written after the socket was lost', ['one']);
@@ -441,6 +442,37 @@ void main() {
     await sa.syncNow(lookAgain: true);
     expect(sa.found.containsKey(id), isTrue);
     await _until(() async => await b.exists('n'));
+  });
+
+  test('what is written while a session runs is sent without another edit '
+      '(#254)', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    await a.note('n', 'Plan', ['one']);
+    await _until(() async => await b.exists('n-1'));
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+
+    // Both write when the first batch of the next session is applied: after
+    // what each sends was read, before the session ends.
+    SyncSession.onBatchApplied = (_) {
+      SyncSession.onBatchApplied = null;
+      unawaited(a.setText('n-1', 'late on a'));
+      unawaited(b.setText('n-2', 'late on b'));
+    };
+    addTearDown(() => SyncSession.onBatchApplied = null);
+    await b.block('n-2', 'paragraph', 'two', parentId: 'n', order: 9);
+    Future<Object?> text(Replica r, String id) async =>
+        (await r.db.query(
+          'block_content',
+          where: 'block_id = ?',
+          whereArgs: [id],
+        )).firstOrNull?['content'];
+    await _until(
+      () async =>
+          await text(b, 'n-1') == 'late on a' &&
+          await text(a, 'n-2') == 'late on b',
+      timeout: const Duration(seconds: 5),
+    );
   });
 
   test('stopping does not open the socket again', () async {

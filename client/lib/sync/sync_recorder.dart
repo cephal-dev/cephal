@@ -263,6 +263,12 @@ class SyncRecorder {
     return rows.isNotEmpty;
   }
 
+  /// What this replica knew when it last recorded its changes.
+  Future<Map<String, String>> vector() async => {
+    for (final r in await db.query('sync_vv'))
+      r['replica'] as String: r['stamp'] as String,
+  };
+
   /// Records the writes noted by the triggers. Returns the number of blocks
   /// and properties that got a stamp.
   Future<int> flush() => _serial(_flush);
