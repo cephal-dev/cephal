@@ -1,4 +1,5 @@
-// Checks `Runner/TextReader.swift` on a Mac, where Vision is the same (CI, ios.yml):
+// Checks `Runner/TextReader.swift` on a Mac (CI, ios.yml). A virtual Mac has only Vision's fast
+// level, a real one or a phone the accurate one too:
 //   swiftc ios/Runner/TextReader.swift ios/text_reader_check/main.swift -o /tmp/check && /tmp/check
 // An image with French text is read, a file that is not an image is refused.
 import AppKit

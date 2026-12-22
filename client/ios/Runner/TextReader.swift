@@ -29,8 +29,20 @@ enum TextReader {
       let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     else { throw Failure.notAnImage }
 
+    do {
+      return try lines(of: image, languages: languages, level: .accurate)
+    } catch {
+      // The accurate models do not run everywhere: a virtual Mac, as in CI,
+      // refuses them. The fast ones do, accents included.
+      return try lines(of: image, languages: languages, level: .fast)
+    }
+  }
+
+  private static func lines(
+    of image: CGImage, languages: [String], level: VNRequestTextRecognitionLevel
+  ) throws -> String {
     let request = VNRecognizeTextRequest()
-    request.recognitionLevel = .accurate
+    request.recognitionLevel = level
     request.usesLanguageCorrection = true
     let known = try request.supportedRecognitionLanguages()
     let wanted = languages.filter { known.contains($0) }
