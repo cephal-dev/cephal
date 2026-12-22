@@ -304,11 +304,69 @@ class RichTextEditorState extends State<RichTextEditor> {
     );
   }
 
+  /// The note as last looked at, with the text and the caret of [block] as
+  /// they are now. Null when that does not tell the whole change: a block of
+  /// another type or at another place, a heading (the outline follows its
+  /// text), a caret elsewhere.
+  NoteSnapshot? _snapshotAfterTyping(EditorBlock block) {
+    final last = _history.current;
+    if (last == null ||
+        last.blocks.length != editorBlocks.length ||
+        !block.focusNode.hasFocus) {
+      return null;
+    }
+    final index = editorBlocks.indexOf(block);
+    if (index == -1) return null;
+    final node = block.node;
+    final old = last.blocks[index];
+    if (old.id != node.id ||
+        old.type != node.type ||
+        old.parentId != node.parentId) {
+      return null;
+    }
+    final text = block.text;
+    var blocks = last.blocks;
+    if (old.text != text) {
+      if (NoteOutline.levelOf(node.type) != null) return null;
+      blocks = List.of(blocks);
+      blocks[index] = BlockSnapshot(
+        node,
+        node.type,
+        text,
+        parentId: node.parentId,
+      );
+    }
+    return NoteSnapshot(blocks, focusId: node.id, selection: block.selection);
+  }
+
   /// Looks at the note once the change under way is over: Enter, for one,
   /// cuts the text of a block and then adds the next one, which together
   /// are one step.
   void _observeSoon() {
-    if (_quiet || _observeScheduled) return;
+    if (_quiet) return;
+    _touched = null;
+    _touchedMore = true;
+    _scheduleObserve();
+  }
+
+  /// [_observeSoon] for the text or the caret of [block] alone, which is
+  /// most of what happens in a note.
+  void _observeBlockSoon(EditorBlock block) {
+    if (_quiet || _touchedMore) return;
+    if (_touched != null && !identical(_touched, block)) {
+      return _observeSoon();
+    }
+    _touched = block;
+    _scheduleObserve();
+  }
+
+  /// The one block touched since the note was last looked at; null, with
+  /// [_touchedMore], when anything else may have changed.
+  EditorBlock? _touched;
+  bool _touchedMore = false;
+
+  void _scheduleObserve() {
+    if (_observeScheduled) return;
     _observeScheduled = true;
     scheduleMicrotask(_observe);
   }
@@ -316,7 +374,17 @@ class RichTextEditorState extends State<RichTextEditor> {
   void _observe() {
     if (!_observeScheduled) return;
     _observeScheduled = false;
+    final touched = _touched;
+    _touched = null;
+    _touchedMore = false;
     if (!mounted || _quiet) return;
+    // A key or a move of the caret does not walk the whole note, which a
+    // long one would feel (FR-15.1).
+    final typed = touched == null ? null : _snapshotAfterTyping(touched);
+    if (typed != null) {
+      _history.record(typed);
+      return;
+    }
     // The to-dos typed, removed or moved find their list (FR-3.32), in the
     // same step.
     if (_groupTodoLists()) {
@@ -970,7 +1038,7 @@ class RichTextEditorState extends State<RichTextEditor> {
             widget.onNavigateToNote?.call(noteId, blockId: blockId);
     // Clicking or typing anywhere ends the selection of the whole note.
     block.controller.addListener(_clearAllSelected);
-    block.controller.addListener(_observeSoon);
+    block.controller.addListener(() => _observeBlockSoon(block));
     block.controller.addListener(_notifyEdited);
     block.controller.addListener(() => _spellSoon(block));
     block.focusNode.addListener(() {
