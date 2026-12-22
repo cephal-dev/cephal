@@ -171,7 +171,7 @@
   "trashRestored": "« {title} » restauré",
   "trashRestoredRenamed": "Restauré sous « {title} » : son titre était pris",
   "trashRestoredInNewNote": "Sa note n'existe plus : restauré dans la nouvelle note « {title} »",
-  "movedToTrash": "« {title} » placé dans la corbeille",
+  "movedToTrash": "Placé dans la corbeille",
   "undo": "Annuler",
   "trashFailed": "La corbeille n'a pas pu être mise à jour",
   "autoBackupMenu": "Sauvegarde automatique…",

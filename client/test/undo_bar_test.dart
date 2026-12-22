@@ -10,6 +10,7 @@ import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
 import 'package:Cephal/services/share_handler_service.dart';
+import 'package:Cephal/theme/theme_config.dart';
 import 'package:Cephal/theme/theme_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,6 +48,7 @@ Future<HomeStateManager> _open(WidgetTester tester, {int notes = 30}) async {
         ChangeNotifierProvider(create: (_) => AutoBackupService.forApp()),
       ],
       child: MaterialApp(
+        theme: AppTheme.lightTheme,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: HomePage(),
@@ -87,6 +89,57 @@ void main() {
     }
     await settle(tester);
     expect(find.byType(SnackBar), findsNothing);
+    await closeApp(tester);
+  });
+
+  testWidgets('on a phone the undo bar stands beside the add button', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(top: 59, bottom: 34);
+    addTearDown(tester.view.reset);
+    final manager = await _open(tester, notes: 1);
+    await tester.runAsync(() async {
+      await addBlock(
+        BlockType.note,
+        'Voice note Dec 19, 2026 18:30, with a much longer title',
+        manager.currentFolderId,
+      );
+      await manager.refreshCurrentView();
+    });
+    await settle(tester);
+    final add = find.byKey(const ValueKey('fab-add'));
+    final before = tester.getRect(add);
+    expect(
+      tester.getRect(find.byType(TextField)).top - before.bottom,
+      lessThan(40),
+      reason: 'the button is right above the search bar',
+    );
+
+    await tester.tap(find.byTooltip('Delete').last);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+
+    // The bar itself, without the space around it.
+    final bar = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(SnackBar),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(tester.getRect(add), before, reason: 'the button does not move');
+    expect(bar.bottom, before.bottom);
+    expect(bar.right, lessThan(before.left));
+    final undo = find.text('Undo').hitTestable();
+    expect(
+      tester.getCenter(undo).dy,
+      moreOrLessEquals(bar.center.dy, epsilon: 2),
+      reason: '"Undo" is beside the text, not on a line under it',
+    );
     await closeApp(tester);
   });
 }
