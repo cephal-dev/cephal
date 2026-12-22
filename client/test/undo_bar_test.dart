@@ -112,6 +112,11 @@ void main() {
     await settle(tester);
     final add = find.byKey(const ValueKey('fab-add'));
     final before = tester.getRect(add);
+    expect(
+      tester.getRect(find.byType(TextField)).top - before.bottom,
+      lessThan(40),
+      reason: 'the button is right above the search bar',
+    );
 
     await tester.tap(find.byTooltip('Delete').last);
     await settle(tester);

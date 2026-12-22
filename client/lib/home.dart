@@ -830,7 +830,16 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     IndexedStack(
                       index: _tab == HomeTab.notes ? 0 : 1,
-                      children: [notes, other],
+                      children: [
+                        // The tabs under it already leave the phone's home
+                        // bar its room: not twice, under the add buttons.
+                        MediaQuery.removePadding(
+                          context: context,
+                          removeBottom: true,
+                          child: notes,
+                        ),
+                        other,
+                      ],
                     ),
                     if (resultsOver)
                       Positioned.fill(
