@@ -45,14 +45,14 @@ const maxMessageLength = 256 * 1024 * 1024;
 class _ByteQueue {
   _ByteQueue(Socket input) {
     // A write that fails (the other side has gone) ends the reads too.
-    input.done.then((_) {}, onError: _fail);
+    input.done.then((_) {}, onError: fail);
     _subscription = input.listen(
       (chunk) {
         _chunks.add(chunk);
         _length += chunk.length;
         _wake();
       },
-      onError: _fail,
+      onError: fail,
       onDone: () {
         _closed = true;
         _wake();
@@ -96,7 +96,8 @@ class _ByteQueue {
     if (!_broken.isCompleted) _broken.complete();
   }
 
-  void _fail(Object e) {
+  /// The connection is of no more use, because of [e].
+  void fail(Object e) {
     _error ??= e;
     _break();
     _wake();
@@ -229,9 +230,11 @@ class SecureChannel {
         final frame = await _send.encrypt(plain);
         _input.check();
         await _writeFrame(_socket, frame);
+        // One frame at a time: Dart does not accept one more in a socket
+        // that failed while it wrote the last.
+        await _flush();
         at = end;
       } while (at < message.length);
-      await _flush();
     });
     _sending = next.catchError((_) {});
     return next;
@@ -239,13 +242,18 @@ class SecureChannel {
 
   /// Waits for what was written to leave, unless the other device is gone.
   Future<void> _flush() async {
-    await Future.any([
-      _socket.flush(),
-      _input.broken.then((_) => _input.check()),
-    ]).timeout(
-      timeout,
-      onTimeout: () => throw const ChannelException('timeout'),
-    );
+    try {
+      await Future.any([
+        _socket.flush(),
+        _input.broken.then((_) => _input.check()),
+      ]).timeout(timeout);
+    } on TimeoutException {
+      _input.fail(const ChannelException('timeout'));
+      throw const ChannelException('timeout');
+    } catch (e) {
+      _input.fail(e);
+      rethrow;
+    }
   }
 
   /// The next message.
