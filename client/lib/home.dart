@@ -376,17 +376,22 @@ class _HomePageState extends State<HomePage> {
     await navigationService.openNoteById(context, id);
   }
 
-  /// Adds the photo [from] gives (the camera or the library) to the folder
+  /// Adds the photos [from] gives (the camera or the library) to the folder
   /// shown.
-  Future<void> _addPhoto(Future<String?> Function(String?) from) async {
+  Future<void> _addPhoto(Future<PhotosAdded> Function(String?) from) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     String message;
     try {
-      final id = await from(stateManager.currentFolderId);
-      if (id == null) return;
+      final photos = await from(stateManager.currentFolderId);
+      if (photos.added + photos.failed == 0) return;
       await stateManager.refreshCurrentView();
-      message = l10n.photoAdded;
+      message =
+          photos.failed == 0
+              ? l10n.photoAdded(photos.added)
+              : photos.added == 0
+              ? l10n.photoFailed
+              : l10n.photosPartly(photos.added, photos.failed);
     } on PlatformException catch (e) {
       debugPrint('The camera or the photo library did not open: $e');
       message =
@@ -404,12 +409,16 @@ class _HomePageState extends State<HomePage> {
   Future<void> _recoverPhoto() async {
     if (!Platform.isAndroid) return;
     try {
-      final id = await PhotoCapture.recover();
-      if (id == null || !mounted) return;
+      final photos = await PhotoCapture.recover();
+      if (photos.added == 0 || !mounted) return;
       await stateManager.refreshCurrentView();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).photoRecovered)),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).photoRecovered(photos.added),
+          ),
+        ),
       );
     } catch (e) {
       debugPrint('Recovering a photo failed: $e');
@@ -931,19 +940,19 @@ class _HomePageState extends State<HomePage> {
                     IndexedStack(
                       index: _tab == HomeTab.notes ? 0 : 1,
                       children: [
-                        // The tabs under it already leave the phone's home
+                        // The tabs under them already leave the phone's home
                         // bar its room: not twice, under the add buttons.
                         // The builder: this page's own context still counts
                         // the keyboard, left out above.
-                        Builder(
-                          builder:
-                              (context) => MediaQuery.removePadding(
-                                context: context,
-                                removeBottom: true,
-                                child: notes,
-                              ),
-                        ),
-                        other,
+                        for (final tab in [notes, other])
+                          Builder(
+                            builder:
+                                (context) => MediaQuery.removePadding(
+                                  context: context,
+                                  removeBottom: true,
+                                  child: tab,
+                                ),
+                          ),
                       ],
                     ),
                     if (resultsOver)

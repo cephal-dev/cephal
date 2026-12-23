@@ -83,11 +83,13 @@ class NoteTitles {
       }
       taken.add(normalize(candidate));
       seen.add(normalize(candidate));
-      await _setTitle(db, id, row['title'] as String, candidate);
+      await setTitle(db, id, row['title'] as String, candidate);
     }
   }
 
-  static Future<void> _setTitle(
+  /// Titles note [noteId] [newTitle], in its own content and in its first
+  /// block when that one says the same.
+  static Future<void> setTitle(
     DatabaseExecutor db,
     String noteId,
     String oldTitle,

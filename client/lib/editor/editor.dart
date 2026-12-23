@@ -13,6 +13,7 @@ import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/editor/widgets/file_drop_area.dart';
+import 'package:Cephal/editor/widgets/note_add_bar.dart';
 import 'package:Cephal/editor/widgets/find_replace_bar.dart';
 import 'package:Cephal/editor/widgets/refactoring_dialogs.dart';
 import 'package:Cephal/models/block.dart';
@@ -142,21 +143,6 @@ class _EditorState extends State<Editor> implements OpenEditor {
 
   /// A version of the note was kept at the first save of this session.
   bool _versionedThisSession = false;
-
-  /// The backlinks and related notes under the note, and their height, that
-  /// the microphone button keeps above, open or closed, with the keyboard up
-  /// or down (#184, #224).
-  final _panelsKey = GlobalKey();
-  double _panelsHeight = 0;
-
-  void _measurePanels(Duration _) {
-    if (!mounted) return;
-    final box = _panelsKey.currentContext?.findRenderObject();
-    final height = box is RenderBox && box.hasSize ? box.size.height : 0.0;
-    if ((height - _panelsHeight).abs() > 0.5) {
-      setState(() => _panelsHeight = height);
-    }
-  }
 
   /// Bumped to rebuild the backlinks panel when coming back from another note.
   int _backlinksVersion = 0;
@@ -1485,7 +1471,6 @@ class _EditorState extends State<Editor> implements OpenEditor {
   @override
   Widget build(BuildContext context) {
     if (_newer) return _pageAround(_newerPage());
-    WidgetsBinding.instance.addPostFrameCallback(_measurePanels);
     final wide =
         MediaQuery.sizeOf(context).width >= NoteOutlinePanel.sideMinWidth;
     Widget editorArea = Padding(
@@ -1584,21 +1569,6 @@ class _EditorState extends State<Editor> implements OpenEditor {
               () => _setFocusMode(false),
       },
       child: Scaffold(
-        // Dictation into this note, at the caret (FR-9.7); hidden in focus
-        // mode, like the bar. It stands above the backlinks and related
-        // notes, whose chevrons and buttons it would hide, with the keyboard
-        // up or down (#152, #184, #224).
-        floatingActionButtonLocation: _LiftedFabLocation(_panelsHeight),
-        floatingActionButton:
-            _focusMode
-                ? null
-                : FloatingActionButton.small(
-                  key: const ValueKey('editor-voice'),
-                  heroTag: null,
-                  tooltip: AppLocalizations.of(context).dictate,
-                  onPressed: () => _editorKey.currentState?.recordVoiceHere(),
-                  child: const Icon(Icons.mic_none),
-                ),
         appBar:
             _focusMode
                 ? null
@@ -1631,45 +1601,39 @@ class _EditorState extends State<Editor> implements OpenEditor {
                 Expanded(child: editorArea),
                 if (_focusMode)
                   _FocusBar(stats: _stats, onExit: () => _setFocusMode(false))
-                else
-                  // Measured again when a panel opens or closes.
-                  NotificationListener<SizeChangedLayoutNotification>(
-                    onNotification: (_) {
-                      WidgetsBinding.instance.addPostFrameCallback(
-                        _measurePanels,
-                      );
-                      return true;
-                    },
-                    child: SizeChangedLayoutNotifier(
-                      child: Column(
-                        key: _panelsKey,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          BacklinksPanel(
-                            key: ValueKey(
-                              'backlinks-${widget.node.id}-$_backlinksVersion',
-                            ),
-                            noteId: widget.node.id,
-                            noteTitle: _savedTitle,
-                            onOpenNote: _onNavigateToNote,
-                            onOpenBeside:
-                                (id, {blockId}) => _onNavigateToNote(
-                                  id,
-                                  blockId: blockId,
-                                  beside: true,
-                                ),
-                          ),
-                          RelatedNotesPanel(
-                            key: ValueKey(
-                              'related-${widget.node.id}-$_backlinksVersion',
-                            ),
-                            noteId: widget.node.id,
-                            onOpenNote: _onNavigateToNote,
-                          ),
-                        ],
-                      ),
+                else ...[
+                  BacklinksPanel(
+                    key: ValueKey(
+                      'backlinks-${widget.node.id}-$_backlinksVersion',
                     ),
+                    noteId: widget.node.id,
+                    noteTitle: _savedTitle,
+                    onOpenNote: _onNavigateToNote,
+                    onOpenBeside:
+                        (id, {blockId}) => _onNavigateToNote(
+                          id,
+                          blockId: blockId,
+                          beside: true,
+                        ),
                   ),
+                  RelatedNotesPanel(
+                    key: ValueKey(
+                      'related-${widget.node.id}-$_backlinksVersion',
+                    ),
+                    noteId: widget.node.id,
+                    onOpenNote: _onNavigateToNote,
+                  ),
+                  // At the very bottom, right above the keyboard: nothing of the
+                  // note nor of the panels is under it (#152, #184, #224).
+                  // Hidden in focus mode, like the bar.
+                  NoteAddBar(
+                    noteId: widget.node.id,
+                    onPhoto:
+                        (path, previous) async => _editorKey.currentState
+                            ?.insertPhoto(path, previous: previous),
+                    onDictate: () => _editorKey.currentState?.recordVoiceHere(),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1972,25 +1936,4 @@ class _FocusBar extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Where the microphone button goes: where a button usually floats, [lift]
-/// higher, above the panels under the note (#184, #224).
-class _LiftedFabLocation extends FloatingActionButtonLocation {
-  const _LiftedFabLocation(this.lift);
-
-  final double lift;
-
-  @override
-  Offset getOffset(ScaffoldPrelayoutGeometry geometry) =>
-      FloatingActionButtonLocation.endFloat
-          .getOffset(geometry)
-          .translate(0, -lift);
-
-  @override
-  bool operator ==(Object other) =>
-      other is _LiftedFabLocation && other.lift == lift;
-
-  @override
-  int get hashCode => lift.hashCode;
 }

@@ -1650,8 +1650,14 @@ abstract class AppLocalizations {
   /// No description provided for @dailyFormatHint.
   ///
   /// In en, this message translates to:
-  /// **'Used for the next days; the notes already made keep their title.'**
+  /// **'The notes of the journal already made change too, with the links to them. A title of your own stays.'**
   String get dailyFormatHint;
+
+  /// No description provided for @dailyFormatDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Title changed for the next days} =1{1 note of the journal renamed} other{{count} notes of the journal renamed}}'**
+  String dailyFormatDone(int count);
 
   /// No description provided for @save.
   ///
@@ -4092,7 +4098,7 @@ abstract class AppLocalizations {
   /// No description provided for @addButtonChoosePhoto.
   ///
   /// In en, this message translates to:
-  /// **'Choose a photo'**
+  /// **'Choose photos'**
   String get addButtonChoosePhoto;
 
   /// No description provided for @addButtonMicrophone.
@@ -4110,8 +4116,14 @@ abstract class AppLocalizations {
   /// No description provided for @photoAdded.
   ///
   /// In en, this message translates to:
-  /// **'Photo added to the folder shown'**
-  String get photoAdded;
+  /// **'{count, plural, =1{Photo added to the folder shown} other{{count} photos added to the folder shown}}'**
+  String photoAdded(int count);
+
+  /// No description provided for @photosPartly.
+  ///
+  /// In en, this message translates to:
+  /// **'{added} added, {failed} could not be'**
+  String photosPartly(int added, int failed);
 
   /// No description provided for @photoFailed.
   ///
@@ -4128,8 +4140,8 @@ abstract class AppLocalizations {
   /// No description provided for @photoRecovered.
   ///
   /// In en, this message translates to:
-  /// **'Photo added'**
-  String get photoRecovered;
+  /// **'{count, plural, =1{Photo added} other{{count} photos added}}'**
+  String photoRecovered(int count);
 
   /// No description provided for @fileAdded.
   ///

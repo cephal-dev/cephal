@@ -34,12 +34,15 @@ import 'support/support.dart';
 late Database db;
 late Directory dir;
 
+const _none = (added: 0, failed: 0);
+
 /// A camera that gives [photo], or fails with [error].
 class _Camera extends ImagePickerPlatform {
   String? photo;
   PlatformException? error;
   ImageSource? asked;
-  ImagePickerOptions? options;
+  MultiImagePickerOptions? options;
+  List<String>? several;
 
   @override
   Future<XFile?> getImageFromSource({
@@ -47,9 +50,20 @@ class _Camera extends ImagePickerPlatform {
     ImagePickerOptions options = const ImagePickerOptions(),
   }) async {
     asked = source;
-    this.options = options;
     if (error case final e?) throw e;
     return photo == null ? null : XFile(photo!);
+  }
+
+  @override
+  Future<List<XFile>> getMultiImageWithOptions({
+    MultiImagePickerOptions options = const MultiImagePickerOptions(),
+  }) async {
+    asked = ImageSource.gallery;
+    this.options = options;
+    if (error case final e?) throw e;
+    return [
+      for (final path in several ?? [if (photo != null) photo!]) XFile(path),
+    ];
   }
 
   @override
@@ -61,10 +75,9 @@ class _Camera extends ImagePickerPlatform {
 
 class _AndroidPicker extends ImagePickerAndroid {
   @override
-  Future<XFile?> getImageFromSource({
-    required ImageSource source,
-    ImagePickerOptions options = const ImagePickerOptions(),
-  }) async => null;
+  Future<List<XFile>> getMultiImageWithOptions({
+    MultiImagePickerOptions options = const MultiImagePickerOptions(),
+  }) async => const [];
 }
 
 class _Files extends MediaPickerService {
@@ -210,11 +223,11 @@ void main() {
   ) async {
     camera.photo = shot();
     final work = await _open(tester);
-    await _choose(tester, 'Choose a photo');
+    await _choose(tester, 'Choose photos');
 
     expect(camera.asked, ImageSource.gallery);
     expect(
-      camera.options!.requestFullMetadata,
+      camera.options!.imageOptions.requestFullMetadata,
       isFalse,
       reason: 'iOS would ask for the whole library',
     );
@@ -225,10 +238,40 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('several photos chosen at once are all added, each under its own '
+      'name', (tester) async {
+    camera.several = [
+      for (var i = 0; i < 3; i++)
+        (File('${dir.path}/pick$i.jpg')..writeAsBytesSync([i])).path,
+    ];
+    final work = await _open(tester);
+    await _choose(tester, 'Choose photos');
+    final added = (await tester.runAsync(() => _in(work)))!;
+    expect([for (final (type, _) in added) type], everyElement('image'));
+    expect({for (final (_, reference) in added) reference}, hasLength(3));
+    expect(
+      added.map((a) => a.$2),
+      containsAll([endsWith(' (2).jpg'), endsWith(' (3).jpg')]),
+    );
+    expect(find.text('3 photos added to the folder shown'), findsOneWidget);
+    expect(dir.listSync().whereType<File>(), isEmpty);
+    await closeApp(tester);
+  });
+
+  testWidgets('one photo of several that cannot be read: the others are added, '
+      'and it is said', (tester) async {
+    camera.several = ['${dir.path}/gone.jpg', shot()];
+    final work = await _open(tester);
+    await _choose(tester, 'Choose photos');
+    expect(await tester.runAsync(() => _in(work)), hasLength(1));
+    expect(find.text('1 added, 1 could not be'), findsOneWidget);
+    await closeApp(tester);
+  });
+
   test('Android opens its photo picker, not the file browser', () async {
     final android = _AndroidPicker();
     ImagePickerPlatform.instance = android;
-    expect(await PhotoCapture.choose(null), isNull);
+    expect(await PhotoCapture.choose(null), _none);
     expect(android.useAndroidPhotoPicker, isTrue);
   });
 
@@ -257,17 +300,17 @@ void main() {
       'folder, or in the Inbox when that one is gone', () async {
     final work = await addBlock(BlockType.folder, 'Work', null);
     camera.photo = shot();
-    expect(await PhotoCapture.recover(), isNull, reason: 'none was asked');
+    expect(await PhotoCapture.recover(), _none, reason: 'none was asked');
 
     SharedPreferences.setMockInitialValues({'photo_capture.folder': work});
-    expect(await PhotoCapture.recover(), isNotNull);
+    expect(await PhotoCapture.recover(), (added: 1, failed: 0));
     expect((await _in(work)).single.$1, 'image');
 
     camera.photo = shot();
-    expect(await PhotoCapture.recover(), isNull, reason: 'only once');
+    expect(await PhotoCapture.recover(), _none, reason: 'only once');
 
     SharedPreferences.setMockInitialValues({'photo_capture.folder': 'gone'});
-    expect(await PhotoCapture.recover(), isNotNull);
+    expect(await PhotoCapture.recover(), (added: 1, failed: 0));
     final inbox = await CaptureService().ensureInbox();
     expect((await _in(inbox)).single.$1, 'image');
   });
