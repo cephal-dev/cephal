@@ -8,11 +8,13 @@ import 'package:material_ui/material_ui.dart';
 /// desktop. What they do is chosen in the settings ([AddButtonSettings]); as
 /// installed:
 /// - a tap on the big one opens a new note in the folder shown;
-/// - a long press on it, or a right click, a quick note in the Inbox (FR-4.8);
+/// - a long press on it, or a right click, opens the list of everything that
+///   can be added ([AddButtonMenu]): a folder, a photo, a file, a note in the
+///   Inbox (FR-4.8)…;
 /// - the small microphone above it records a voice note at once (FR-9.7).
 ///
-/// Each gesture can make either note, the long press can open a list of actions
-/// ([AddButtonMenu]) and the microphone can be left out.
+/// Each gesture can make either note instead, and the microphone can be left
+/// out.
 class CephalFab extends StatefulWidget {
   final bool isVisible;
 
@@ -67,6 +69,12 @@ class _CephalFabState extends State<CephalFab> {
     AddButtonTap.inbox => widget.onQuickNote(),
   };
 
+  /// The add button is the last thing of this column.
+  double _buttonBottom() {
+    final box = context.findRenderObject() as RenderBox;
+    return box.localToGlobal(Offset(0, box.size.height)).dy;
+  }
+
   Future<void> _longPress() async {
     Feedback.forLongPress(context);
     switch (_settings.longPress) {
@@ -75,7 +83,11 @@ class _CephalFabState extends State<CephalFab> {
       case AddButtonLongPress.inbox:
         return widget.onQuickNote();
       case AddButtonLongPress.actions:
-        final action = await AddButtonMenu.show(context, _link);
+        final action = await AddButtonMenu.show(
+          context,
+          _link,
+          buttonBottom: _buttonBottom,
+        );
         if (action == null || !mounted) return;
         switch (action) {
           case AddButtonAction.folderNote:

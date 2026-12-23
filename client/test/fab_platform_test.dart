@@ -4,12 +4,14 @@ import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/add_button_settings.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
+import 'package:Cephal/services/photo_capture.dart';
 import 'package:Cephal/services/share_handler_service.dart';
 import 'package:Cephal/theme/theme_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,12 +77,13 @@ void main() {
   });
 
   tearDown(() async {
+    AddButtonSettings.instance.reset();
     BlockDatabase.useDatabaseForTesting(null);
     await db.close();
   });
 
   testWidgets(
-    'two buttons and no menu of actions, on phones and desktop',
+    'two buttons, and the list on a long press, on phones and desktop',
     (tester) async {
       await _open(tester);
 
@@ -88,8 +91,8 @@ void main() {
       expect(find.byKey(const ValueKey('fab-voice')), findsOneWidget);
       await tester.longPress(find.byKey(const ValueKey('fab-add')));
       await settle(tester, rounds: 20);
-      expect(find.byTooltip('Add image'), findsNothing);
-      expect(find.byTooltip('New note from a template'), findsNothing);
+      expect(find.text('Create folder'), findsOneWidget);
+      expect(find.text('Note from a template'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await closeApp(tester);
     },
@@ -116,9 +119,97 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('a long press on a phone opens a quick note, ready to type', (
+  testWidgets('a folder is made from the add button, in the folder shown', (
     tester,
   ) async {
+    final manager = await _open(tester);
+    await tester.tap(find.byKey(const ValueKey('more-actions')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('menu-template')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('menu-folder')),
+      findsNothing,
+      reason: 'the add button makes them',
+    );
+    await tester.tap(find.byKey(const ValueKey('more-actions')));
+    await settle(tester);
+
+    await tester.longPress(find.byKey(const ValueKey('fab-add')));
+    await settle(tester);
+    await tester.tap(find.text('Create folder'));
+    await settle(tester);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Trips',
+    );
+    await tester.tap(find.text('Create'));
+    await settle(tester, rounds: 20);
+
+    final made =
+        (await tester.runAsync(
+          () => db.rawQuery(
+            'SELECT b.parent_id FROM block b JOIN block_content c '
+            "ON c.block_id = b.id WHERE b.type = 'folder' AND c.content = 'Trips'",
+          ),
+        ))!;
+    expect(made.single['parent_id'], manager.currentFolderId);
+    expect(find.text('Trips'), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  testWidgets('the menu makes folders when the add button does not', (
+    tester,
+  ) async {
+    final settings = AddButtonSettings.instance;
+    await _open(tester);
+    Future<void> expectInMenu(Matcher matcher) async {
+      await tester.tap(find.byKey(const ValueKey('more-actions')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('menu-folder')), matcher);
+      await tester.tap(find.byKey(const ValueKey('more-actions')));
+      await settle(tester);
+    }
+
+    await expectInMenu(findsNothing);
+    await settings.setAction(AddButtonAction.folder, shown: false);
+    await settle(tester);
+    await expectInMenu(findsOneWidget);
+    await settings.setAction(AddButtonAction.folder, shown: true);
+    await settings.setLongPress(AddButtonLongPress.inbox);
+    await settle(tester);
+    await expectInMenu(findsOneWidget);
+    await closeApp(tester);
+  });
+
+  testWidgets('the whole list is on the screen of a small phone', (
+    tester,
+  ) async {
+    PhotoCapture.availableForTesting = true;
+    addTearDown(() => PhotoCapture.availableForTesting = null);
+    await _open(tester);
+    for (final size in const [Size(320, 568), Size(640, 320)]) {
+      tester.view.physicalSize = size;
+      await settle(tester);
+      await tester.longPress(find.byKey(const ValueKey('fab-add')));
+      await settle(tester);
+      final template = find.text('Note from a template');
+      await tester.ensureVisible(template);
+      await settle(tester);
+      expect(tester.getTopLeft(template).dy, greaterThanOrEqualTo(0));
+      await tester.tap(find.byKey(const ValueKey('fab-close')));
+      await settle(tester);
+      expect(template, findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+    await closeApp(tester);
+  });
+
+  testWidgets('a long press on a phone opens a quick note, ready to type, '
+      'when chosen', (tester) async {
+    await AddButtonSettings.instance.setLongPress(AddButtonLongPress.inbox);
     await _open(tester);
 
     // Wide enough for the editor's bar, which overflows below about 440 px.

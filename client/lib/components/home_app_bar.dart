@@ -10,6 +10,7 @@ import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/graph/global_graph_page.dart';
 import 'package:Cephal/models/home_sort.dart';
+import 'package:Cephal/services/add_button_settings.dart';
 import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -19,6 +20,9 @@ import 'package:provider/provider.dart';
 
 class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
   final HomeStateManager stateManager;
+
+  /// "Create folder" in the menu, when the add button does not offer it
+  /// ([AddButtonSettings.makesFolders]).
   final VoidCallback onCreateFolder;
 
   /// Opens the note of today (FR-4.11).
@@ -239,69 +243,75 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       // When a device is paired (FR-12.7).
       const SyncStatusButton(),
-      MenuAnchor(
-        alignmentOffset: const Offset(-180, 0),
-        menuChildren: [
-          if (!tabs) ...[
-            entry(Icons.sell_outlined, l10n.tags, tagsAction),
-            entry(
-              Icons.hub_outlined,
-              l10n.globalGraphTitle,
-              graphAction,
-              key: const ValueKey('open-graph'),
-            ),
-            entry(
-              Icons.delete_outline,
-              l10n.trashTitle,
-              trashAction,
-              key: const ValueKey('open-trash'),
-            ),
-          ],
-          entry(
-            Icons.create_new_folder_outlined,
-            l10n.createFolder,
-            onCreateFolder,
-          ),
-          if (onNewFromTemplate != null)
-            entry(
-              Icons.description_outlined,
-              l10n.newFromTemplate,
-              onNewFromTemplate!,
-              key: const ValueKey('menu-template'),
-            ),
-          const Divider(height: 8),
-          entry(
-            stateManager.isGridView ? Icons.view_list : Icons.grid_view,
-            stateManager.isGridView ? l10n.viewAsList : l10n.viewAsGrid,
-            stateManager.toggleViewMode,
-          ),
-          submenu(
-            Icons.sort,
-            l10n.sortMenu,
-            sortMenuItems(l10n, stateManager.sort),
-            (value) => onSortSelected(stateManager, value),
-            key: const ValueKey('sort-menu'),
-          ),
-          // The theme, the backups and the settings are on the settings
-          // page (FR-14.6), a tab of its own on a phone.
-          if (!tabs)
-            entry(
-              Icons.settings_outlined,
-              l10n.settingsMenu,
-              () => SettingsPage.open(context),
-              key: const ValueKey('settings-menu'),
-            ),
-        ],
+      ListenableBuilder(
+        listenable: AddButtonSettings.instance,
         builder:
-            (context, controller, _) => IconButton(
-              key: const ValueKey('more-actions'),
-              icon: const Icon(Icons.more_vert),
-              tooltip: l10n.moreActions,
-              onPressed:
-                  () =>
-                      controller.isOpen
-                          ? controller.close()
-                          : controller.open(),
+            (context, _) => MenuAnchor(
+              alignmentOffset: const Offset(-180, 0),
+              menuChildren: [
+                if (!tabs) ...[
+                  entry(Icons.sell_outlined, l10n.tags, tagsAction),
+                  entry(
+                    Icons.hub_outlined,
+                    l10n.globalGraphTitle,
+                    graphAction,
+                    key: const ValueKey('open-graph'),
+                  ),
+                  entry(
+                    Icons.delete_outline,
+                    l10n.trashTitle,
+                    trashAction,
+                    key: const ValueKey('open-trash'),
+                  ),
+                ],
+                if (!AddButtonSettings.instance.makesFolders)
+                  entry(
+                    Icons.create_new_folder_outlined,
+                    l10n.createFolder,
+                    onCreateFolder,
+                    key: const ValueKey('menu-folder'),
+                  ),
+                if (onNewFromTemplate != null)
+                  entry(
+                    Icons.description_outlined,
+                    l10n.newFromTemplate,
+                    onNewFromTemplate!,
+                    key: const ValueKey('menu-template'),
+                  ),
+                const Divider(height: 8),
+                entry(
+                  stateManager.isGridView ? Icons.view_list : Icons.grid_view,
+                  stateManager.isGridView ? l10n.viewAsList : l10n.viewAsGrid,
+                  stateManager.toggleViewMode,
+                ),
+                submenu(
+                  Icons.sort,
+                  l10n.sortMenu,
+                  sortMenuItems(l10n, stateManager.sort),
+                  (value) => onSortSelected(stateManager, value),
+                  key: const ValueKey('sort-menu'),
+                ),
+                // The theme, the backups and the settings are on the settings
+                // page (FR-14.6), a tab of its own on a phone.
+                if (!tabs)
+                  entry(
+                    Icons.settings_outlined,
+                    l10n.settingsMenu,
+                    () => SettingsPage.open(context),
+                    key: const ValueKey('settings-menu'),
+                  ),
+              ],
+              builder:
+                  (context, controller, _) => IconButton(
+                    key: const ValueKey('more-actions'),
+                    icon: const Icon(Icons.more_vert),
+                    tooltip: l10n.moreActions,
+                    onPressed:
+                        () =>
+                            controller.isOpen
+                                ? controller.close()
+                                : controller.open(),
+                  ),
             ),
       ),
       const SizedBox(width: 4),

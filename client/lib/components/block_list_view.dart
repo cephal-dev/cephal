@@ -1,3 +1,4 @@
+import 'package:Cephal/services/add_button_settings.dart';
 import 'package:Cephal/components/block_node_tile.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
@@ -129,7 +130,9 @@ class _EmptyFolder extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                l10n.emptyFolderHint,
+                AddButtonSettings.instance.makesFolders
+                    ? l10n.emptyFolderHintList
+                    : l10n.emptyFolderHint,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),

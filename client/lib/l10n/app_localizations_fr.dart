@@ -1200,6 +1200,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Crée une note avec le bouton en bas à droite, ou glisse ici des notes et des dossiers.';
 
   @override
+  String get emptyFolderHintList =>
+      'Écris une note avec le bouton en bas à droite. Garde le doigt dessus (ou fais un clic droit) pour un dossier, un fichier et le reste. Tu peux aussi glisser ici des notes et des dossiers.';
+
+  @override
   String removePropertyFilter(String filter) {
     return 'Retirer le filtre $filter';
   }
@@ -2414,7 +2418,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get addButtonInListHint =>
-      'Les photos, notes vocales, fichiers et notes depuis un modèle vont dans le dossier affiché.';
+      'Les nouveaux dossiers, photos, notes vocales, fichiers et notes depuis un modèle vont dans le dossier affiché.';
 
   @override
   String get addButtonTemplate => 'Note depuis un modèle';
@@ -2456,7 +2460,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsKeywordsAddButton =>
-      'bouton d\'écriture, bouton flottant, crayon, nouvelle note, note rapide, Inbox, appui long, inverser, photo, appareil photo, photothèque, galerie, vocale, micro, fichier, modèle';
+      'bouton d\'écriture, bouton flottant, crayon, nouvelle note, nouveau dossier, créer un dossier, note rapide, Inbox, appui long, inverser, photo, appareil photo, photothèque, galerie, vocale, micro, fichier, modèle';
 
   @override
   String get queryHintKind => 'des tâches (task, open, done) ou des blocs';

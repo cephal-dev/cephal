@@ -1195,6 +1195,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Create a note with the button at the bottom right, or drag notes and folders here.';
 
   @override
+  String get emptyFolderHintList =>
+      'Write a note with the button at the bottom right. Hold it (or right-click it) for a folder, a file and more. You can also drag notes and folders here.';
+
+  @override
   String removePropertyFilter(String filter) {
     return 'Remove the filter $filter';
   }
@@ -2400,7 +2404,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addButtonInListHint =>
-      'Photos, voice notes, files and notes from a template go into the folder shown.';
+      'New folders, photos, voice notes, files and notes from a template go into the folder shown.';
 
   @override
   String get addButtonTemplate => 'Note from a template';
@@ -2442,7 +2446,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAddButton =>
-      'add button, floating button, pencil, new note, quick note, Inbox, long press, swap, photo, camera, photo library, gallery, voice, microphone, file, template';
+      'add button, floating button, pencil, new note, new folder, create folder, quick note, Inbox, long press, swap, photo, camera, photo library, gallery, voice, microphone, file, template';
 
   @override
   String get queryHintKind => 'tasks (task, open, done) or blocks';

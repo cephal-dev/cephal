@@ -5,7 +5,7 @@ import 'package:Cephal/services/add_button_settings.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-/// The list a long press on the add button can open (FR-4.5): the actions
+/// The list a long press on the add button opens (FR-4.5): the actions
 /// kept in the settings, each with its icon and its name, above the button,
 /// which closes the list meanwhile.
 class AddButtonMenu {
@@ -17,6 +17,7 @@ class AddButtonMenu {
     AddButtonAction.choosePhoto => Icons.photo_library_outlined,
     AddButtonAction.photo => Icons.photo_camera_outlined,
     AddButtonAction.voiceNote => Icons.mic_none,
+    AddButtonAction.folder => Icons.create_new_folder_outlined,
     AddButtonAction.inboxNote => Icons.inbox_outlined,
     AddButtonAction.folderNote => Icons.create_outlined,
   };
@@ -28,13 +29,18 @@ class AddButtonMenu {
         AddButtonAction.choosePhoto => l10n.addButtonChoosePhoto,
         AddButtonAction.photo => l10n.addButtonPhoto,
         AddButtonAction.voiceNote => l10n.voiceNote,
+        AddButtonAction.folder => l10n.createFolder,
         AddButtonAction.inboxNote => l10n.addButtonNoteInbox,
         AddButtonAction.folderNote => l10n.addButtonNoteHere,
       };
 
-  /// Shows the list above the button [link] is on; returns the action chosen,
-  /// null when the list was closed.
-  static Future<AddButtonAction?> show(BuildContext context, LayerLink link) {
+  /// Shows the list above the button [link] is on, whose bottom is at
+  /// [buttonBottom]; returns the action chosen, null when the list was closed.
+  static Future<AddButtonAction?> show(
+    BuildContext context,
+    LayerLink link, {
+    required double Function() buttonBottom,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     return showGeneralDialog<AddButtonAction>(
       context: context,
@@ -46,22 +52,55 @@ class AddButtonMenu {
           (context, animation, _, child) =>
               FadeTransition(opacity: animation, child: child),
       pageBuilder:
-          (context, animation, _) => _List(link: link, animation: animation),
+          (context, animation, _) => _List(
+            link: link,
+            buttonBottom: buttonBottom,
+            animation: animation,
+          ),
     );
   }
 }
 
 class _List extends StatelessWidget {
-  const _List({required this.link, required this.animation});
+  const _List({
+    required this.link,
+    required this.buttonBottom,
+    required this.animation,
+  });
 
   final LayerLink link;
+
+  /// How far down the screen the add button ends: the room of the list.
+  final double Function() buttonBottom;
   final Animation<double> animation;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final screen = MediaQuery.sizeOf(context);
+    final top = MediaQuery.paddingOf(context).top;
     final actions = AddButtonSettings.instance.actions;
+    // Measured in the layout, after the button's own: a rotation moves it.
+    return LayoutBuilder(
+      builder:
+          (context, _) => _list(
+            context,
+            l10n,
+            actions,
+            maxWidth: min(screen.width - 32, 360),
+            // On a small phone, or one held sideways, the list scrolls.
+            maxHeight: max(120, buttonBottom() - top - 8),
+          ),
+    );
+  }
+
+  Widget _list(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<AddButtonAction> actions, {
+    required double maxWidth,
+    required double maxHeight,
+  }) {
     return Align(
       alignment: Alignment.bottomRight,
       child: CompositedTransformFollower(
@@ -69,11 +108,7 @@ class _List extends StatelessWidget {
         targetAnchor: Alignment.bottomRight,
         followerAnchor: Alignment.bottomRight,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: min(screen.width - 32, 360),
-            // On a phone held sideways the list scrolls.
-            maxHeight: screen.height * 0.8,
-          ),
+          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,

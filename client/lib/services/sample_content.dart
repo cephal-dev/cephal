@@ -273,24 +273,26 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'The folder button creates a folder. Drag a note onto a folder to '
+          'Drag a note onto a folder to '
               'move it in. In a folder, drag it onto a parent folder in the '
               'path at the top to move it up, or, on a computer, right-click it '
               'and choose "Move to…". Swipe right (two fingers on a trackpad) to go back up. '
               'A tap on the + button opens a new note in this folder; holding '
-              'it (or a right click) opens a quick note in the Inbox; the '
+              'it (or a right click) lists what else you can add: a folder, a '
+              'photo, a file, a quick note in the Inbox…; the '
               'microphone above it records a voice note. Settings › Capture '
               'button changes what each does. What you delete is not lost: it '
               'waits 30 days in the trash (the bin button), from where you '
               'can restore it.',
-          'Le bouton dossier crée un dossier. Glisse une note sur un dossier '
+          'Glisse une note sur un dossier '
               'pour l\'y ranger. Dans un dossier, glisse-la sur un dossier '
               'parent du chemin, en haut, pour la remonter, ou, sur ordinateur, '
               'fais un clic droit et choisis « Déplacer vers… ». Balaie vers la droite (à '
               'deux doigts sur le pavé tactile) pour remonter. Un appui sur le '
               'bouton + ouvre une nouvelle note dans ce dossier ; un '
-              'appui long (ou un clic droit) ouvre une note rapide dans '
-              'l\'Inbox ; le micro au-dessus enregistre une note vocale. '
+              'appui long (ou un clic droit) montre ce que tu peux ajouter '
+              'd\'autre : un dossier, une photo, un fichier, une note rapide '
+              'dans l\'Inbox… ; le micro au-dessus enregistre une note vocale. '
               'Réglages › Bouton de capture change ce que fait chacun. Ce que tu '
               'supprimes n\'est pas perdu : il attend 30 jours dans la '
               'corbeille (le bouton poubelle), d\'où tu peux le restaurer.',

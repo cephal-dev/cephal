@@ -18,6 +18,7 @@ enum AddButtonAction {
   choosePhoto,
   photo,
   voiceNote,
+  folder,
   inboxNote,
   folderNote,
 }
@@ -39,7 +40,7 @@ class AddButtonSettings extends ChangeNotifier {
   static const _microphoneKey = 'add_button.microphone';
 
   var _tap = AddButtonTap.folder;
-  var _longPress = AddButtonLongPress.inbox;
+  var _longPress = AddButtonLongPress.actions;
   var _hidden = <AddButtonAction>{};
   var _microphone = true;
 
@@ -68,6 +69,12 @@ class AddButtonSettings extends ChangeNotifier {
     return shown.isEmpty ? const [AddButtonAction.folderNote] : shown;
   }
 
+  /// Whether the button makes folders. When it does not, "Create folder" is
+  /// in the home bar's menu instead: there is always one place for it.
+  bool get makesFolders =>
+      _longPress == AddButtonLongPress.actions &&
+      actions.contains(AddButtonAction.folder);
+
   Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -78,7 +85,7 @@ class AddButtonSettings extends ChangeNotifier {
           AddButtonLongPress.values.asNameMap()[prefs.getString(
             _longPressKey,
           )] ??
-          AddButtonLongPress.inbox;
+          AddButtonLongPress.actions;
       final hidden = prefs.getStringList(_hiddenKey) ?? const [];
       _hidden = {
         for (final action in AddButtonAction.values)
@@ -141,7 +148,7 @@ class AddButtonSettings extends ChangeNotifier {
   @visibleForTesting
   void reset() {
     _tap = AddButtonTap.folder;
-    _longPress = AddButtonLongPress.inbox;
+    _longPress = AddButtonLongPress.actions;
     _hidden = {};
     _microphone = true;
     notifyListeners();

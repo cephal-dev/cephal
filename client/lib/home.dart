@@ -354,6 +354,7 @@ class _HomePageState extends State<HomePage> {
       AddButtonAction.voiceNote => _voiceNoteHere(),
       AddButtonAction.file => _addFile(),
       AddButtonAction.template => _newFromTemplate(),
+      AddButtonAction.folder => _showCreateFolderDialog(context),
       // The two notes are the button's own.
       AddButtonAction.inboxNote ||
       AddButtonAction.folderNote => Future<void>.value(),
@@ -725,8 +726,8 @@ class _HomePageState extends State<HomePage> {
   // Folder creation
   // ---------------------------------------------------------------------------
 
-  void _showCreateFolderDialog(BuildContext context) {
-    showDialog(
+  Future<void> _showCreateFolderDialog(BuildContext context) {
+    return showDialog<void>(
       context: context,
       builder: (BuildContext context) {
         return FolderCreationDialog(

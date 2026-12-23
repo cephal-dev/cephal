@@ -1947,6 +1947,12 @@ abstract class AppLocalizations {
   /// **'Create a note with the button at the bottom right, or drag notes and folders here.'**
   String get emptyFolderHint;
 
+  /// No description provided for @emptyFolderHintList.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note with the button at the bottom right. Hold it (or right-click it) for a folder, a file and more. You can also drag notes and folders here.'**
+  String get emptyFolderHintList;
+
   /// No description provided for @removePropertyFilter.
   ///
   /// In en, this message translates to:
@@ -3960,7 +3966,7 @@ abstract class AppLocalizations {
   /// No description provided for @addButtonInListHint.
   ///
   /// In en, this message translates to:
-  /// **'Photos, voice notes, files and notes from a template go into the folder shown.'**
+  /// **'New folders, photos, voice notes, files and notes from a template go into the folder shown.'**
   String get addButtonInListHint;
 
   /// No description provided for @addButtonTemplate.
@@ -4038,7 +4044,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsAddButton.
   ///
   /// In en, this message translates to:
-  /// **'add button, floating button, pencil, new note, quick note, Inbox, long press, swap, photo, camera, photo library, gallery, voice, microphone, file, template'**
+  /// **'add button, floating button, pencil, new note, new folder, create folder, quick note, Inbox, long press, swap, photo, camera, photo library, gallery, voice, microphone, file, template'**
   String get settingsKeywordsAddButton;
 
   /// No description provided for @queryHintKind.

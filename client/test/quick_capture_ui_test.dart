@@ -53,23 +53,38 @@ void main() {
       expect(taps, {'note': 1});
     }, variant: both);
 
-    testWidgets('a long press or a right click is a quick note', (
-      tester,
-    ) async {
+    testWidgets('as installed, a long press or a right click opens the list, '
+        'which makes folders', (tester) async {
       final taps = <String, int>{};
       await tester.pumpWidget(_fab(taps: taps));
 
       await tester.longPress(find.byKey(const ValueKey('fab-add')));
       await tester.pumpAndSettle();
-      expect(taps, {'quick': 1});
+      expect(taps, isEmpty);
+      await tester.tap(find.text('Create folder'));
+      await tester.pumpAndSettle();
+      expect(taps, {'folder': 1});
 
       await tester.tap(
         find.byKey(const ValueKey('fab-add')),
         buttons: kSecondaryButton,
       );
       await tester.pumpAndSettle();
-      expect(taps, {'quick': 2});
+      await tester.tap(find.text('Note in the Inbox'));
+      await tester.pumpAndSettle();
+      expect(taps, {'folder': 1, 'quick': 1});
     }, variant: both);
+
+    testWidgets('a long press is a quick note at once when chosen', (
+      tester,
+    ) async {
+      final taps = <String, int>{};
+      await AddButtonSettings.instance.setLongPress(AddButtonLongPress.inbox);
+      await tester.pumpWidget(_fab(taps: taps));
+      await tester.longPress(find.byKey(const ValueKey('fab-add')));
+      await tester.pumpAndSettle();
+      expect(taps, {'quick': 1});
+    });
 
     testWidgets('the microphone records a voice note in one tap', (
       tester,
@@ -126,6 +141,7 @@ void main() {
       for (final (label, what) in [
         ('Note in the folder shown', 'note'),
         ('Note in the Inbox', 'quick'),
+        ('Create folder', 'folder'),
         ('Voice note', 'voiceNote'),
         ('Take a photo', 'photo'),
         ('Choose a photo', 'choosePhoto'),
@@ -183,6 +199,11 @@ void main() {
 
       await tester.longPress(add);
       await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.byType(SingleChildScrollView)).dy,
+        greaterThanOrEqualTo(0),
+        reason: 'the list stays on the screen',
+      );
       final template = find.text('Note from a template');
       await tester.ensureVisible(template);
       await tester.pumpAndSettle();
@@ -202,6 +223,7 @@ void main() {
         await settings.setAction(action, shown: false);
       }
       expect(settings.actions, [AddButtonAction.folderNote]);
+      expect(settings.makesFolders, isFalse);
       await settings.setAction(AddButtonAction.file, shown: true);
 
       settings.reset();
