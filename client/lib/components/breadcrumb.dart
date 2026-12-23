@@ -14,6 +14,10 @@ class Breadcrumb extends StatelessWidget {
   final void Function(int index) onTap;
   final Future<void> Function(int index, BlockNode node)? onDrop;
 
+  /// While something is dragged: what is held over an item opens its folder,
+  /// and the drag goes on in it (FR-4.15).
+  final void Function(int index)? onHold;
+
   /// The folder an item stands for (null = the root), when Markdown files can
   /// be dropped on the items (FR-11.3).
   final String? Function(int index)? folderIdAt;
@@ -37,6 +41,7 @@ class Breadcrumb extends StatelessWidget {
     required this.items,
     required this.onTap,
     this.onDrop,
+    this.onHold,
     this.folderIdAt,
     this.expanded = false,
   });
@@ -48,10 +53,17 @@ class Breadcrumb extends StatelessWidget {
       isLast: isLast,
       icon: index == 0 ? Icons.home_outlined : null,
       onTap: isLast ? null : () => onTap(index),
-      onDrop: isLast || onDrop == null ? null : (node) => onDrop!(index, node),
+      // The folder shown takes a tile too, when it was opened by the drag.
+      onDrop:
+          onDrop == null || (isLast && !expanded)
+              ? null
+              : (node) => onDrop!(index, node),
+      onHold: isLast || onHold == null ? null : () => onHold!(index),
     );
-    // The last item is the folder being shown: it needs no region.
-    return isLast || folderIdAt == null
+    // The last item is the folder being shown: it needs no region. During a
+    // drag it has one all the same: a folder opened by the drag becomes the
+    // last under the pointer, and must stay the same widget.
+    return (isLast && !expanded) || folderIdAt == null
         ? item
         : ImportDropRegion(folderId: folderIdAt!(index), child: item);
   }
@@ -115,7 +127,7 @@ class Breadcrumb extends StatelessWidget {
             children: [
               for (final i in shown) ...[
                 if (i != 0) separator,
-                Flexible(child: _item(i)),
+                Flexible(key: ValueKey('crumb-$i'), child: _item(i)),
               ],
             ],
           );

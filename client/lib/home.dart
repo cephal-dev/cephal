@@ -691,9 +691,9 @@ class _HomePageState extends State<HomePage> {
     await stateManager.moveNodeToParent(node, target.folderId);
   }
 
-  /// A tile let go on the folder above, or in a folder opened during the drag
-  /// (FR-4.15).
-  Future<void> _moveByEdge(
+  /// A tile let go on the folder above, on a folder of the path, or in one
+  /// opened during the drag (FR-4.15).
+  Future<void> _moveDragged(
     BlockNode node,
     String? folderId,
     String name,
@@ -833,7 +833,7 @@ class _HomePageState extends State<HomePage> {
                     Expanded(
                       child: ParentEdgeZone(
                         manager: stateManager,
-                        onMoved: _moveByEdge,
+                        onMoved: _moveDragged,
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 280),
                           switchInCurve: Curves.easeOutCubic,
@@ -1037,6 +1037,7 @@ class _HomePageState extends State<HomePage> {
             appBar: CephalAppBar(
               stateManager: stateManager,
               showActions: !wide,
+              onDropped: _moveDragged,
             ),
             // The add buttons are in the body, not the scaffold's own: it would
             // put the message bars (undo a deletion) above them.

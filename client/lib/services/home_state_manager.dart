@@ -135,6 +135,18 @@ class HomeStateManager with ChangeNotifier {
     if (_isDragging == value && _dragged == node) return;
     _isDragging = value;
     _dragged = value ? node : null;
+    _overFolder = null;
+    notifyListeners();
+  }
+
+  /// The name of the folder of the path what is dragged is over: let go, it
+  /// goes into it (FR-4.15). The tile under the finger hides that name.
+  String? get overFolder => _overFolder;
+  String? _overFolder;
+
+  void setOverFolder(String? name) {
+    if (_overFolder == name) return;
+    _overFolder = name;
     notifyListeners();
   }
 
@@ -852,11 +864,14 @@ class HomeStateManager with ChangeNotifier {
     refreshCurrentView();
   }
 
-  void navigateBack() {
-    if (_folderStack.isNotEmpty) {
-      _folderStack.removeLast();
-      refreshCurrentView();
-    }
+  void navigateBack() => navigateUp(1);
+
+  /// Shows the folder [levels] above.
+  void navigateUp(int levels) {
+    final keep = _folderStack.length - levels;
+    if (levels <= 0 || keep < 0) return;
+    _folderStack.removeRange(keep, _folderStack.length);
+    refreshCurrentView();
   }
 
   /// The note or folder [id]: from the list on screen when it is there, else

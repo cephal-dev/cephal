@@ -138,7 +138,9 @@ class _ParentEdgeZoneState extends State<ParentEdgeZone> {
                 children: [
                   widget.child,
                   // Not over one of its folders, which takes the tile itself.
-                  if (elsewhere && (over.isNotEmpty || _mustLeave))
+                  if (dragged != null &&
+                      (_manager.overFolder != null ||
+                          (elsewhere && (over.isNotEmpty || _mustLeave))))
                     Positioned(
                       left: 16,
                       right: 16,
@@ -148,7 +150,11 @@ class _ParentEdgeZoneState extends State<ParentEdgeZone> {
                               ? 104
                               : 24,
                       child: IgnorePointer(
-                        child: Center(child: _Here(name: _name(l10n, 0))),
+                        child: Center(
+                          child: _Here(
+                            name: _manager.overFolder ?? _name(l10n, 0),
+                          ),
+                        ),
                       ),
                     ),
                 ],

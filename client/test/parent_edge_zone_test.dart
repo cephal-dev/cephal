@@ -1,4 +1,5 @@
 import 'package:Cephal/components/block_list_view.dart';
+import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/parent_edge_zone.dart';
 import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
@@ -241,6 +242,106 @@ void main() {
     await settle(tester);
     expect((await _place(tester, ids['a']!)).$1, isNull);
     expect(tester.takeException(), isNull);
+    await closeApp(tester);
+  });
+
+  Finder crumb(String name) =>
+      find.descendant(of: find.byType(Breadcrumb), matching: find.text(name));
+
+  testWidgets('held on a folder of the path, it opens under the note, which '
+      'goes into it there', (tester) async {
+    final manager = await _open(tester);
+    final before = await _place(tester, ids['a']!);
+    final gesture = await _take(tester, 'Note A');
+    await _moveTo(tester, gesture, tester.getCenter(crumb('Outer')));
+    await tester.pump(ParentEdgeZone.hold);
+    await settle(tester);
+    expect(manager.currentPath, ['Outer']);
+    expect(manager.isDragging, isTrue);
+    expect(find.text('Side'), findsOneWidget, reason: 'its content shows');
+    expect(find.byKey(ParentEdgeZone.hereKey), findsOneWidget);
+
+    // Let go without moving, still over its name.
+    await gesture.up();
+    await settle(tester);
+    expect((await _place(tester, ids['a']!)).$1, ids['outer']);
+    expect(find.text('Moved to “Outer”'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(await _place(tester, ids['a']!), before);
+    expect(tester.takeException(), isNull);
+    await closeApp(tester);
+  });
+
+  testWidgets('the path then the edge, and the edge then the path', (
+    tester,
+  ) async {
+    for (final edgeFirst in [false, true]) {
+      final manager = await _open(tester);
+      final gesture = await _take(tester, 'Note A');
+      Future<void> byEdge() => _moveTo(tester, gesture, edge);
+      Future<void> byPath(String name) =>
+          _moveTo(tester, gesture, tester.getCenter(crumb(name)));
+      await (edgeFirst ? byEdge() : byPath('Outer'));
+      await tester.pump(ParentEdgeZone.hold);
+      await settle(tester);
+      expect(manager.currentPath, ['Outer']);
+
+      await _moveTo(tester, gesture, const Offset(300, 640));
+      await (edgeFirst ? byPath('Notes') : byEdge());
+      await tester.pump(ParentEdgeZone.hold);
+      await settle(tester);
+      expect(manager.currentPath, isEmpty);
+      expect(manager.isDragging, isTrue);
+
+      // At the root, let go in the list or on its name.
+      if (!edgeFirst) await _moveTo(tester, gesture, const Offset(300, 640));
+      await gesture.up();
+      await settle(tester);
+      expect((await _place(tester, ids['a']!)).$1, isNull);
+      expect(find.text('Moved to “Notes”'), findsOneWidget);
+      expect(manager.isDragging, isFalse);
+      expect(tester.takeException(), isNull);
+      await closeApp(tester);
+      await tester.runAsync(() => db.delete('block'));
+    }
+  });
+
+  testWidgets('two levels up at once by the path, then down into a folder', (
+    tester,
+  ) async {
+    final manager = await _open(tester);
+    final gesture = await _take(tester, 'Note A');
+    await _moveTo(tester, gesture, tester.getCenter(crumb('Notes')));
+    await tester.pump(ParentEdgeZone.hold);
+    await settle(tester);
+    expect(manager.currentPath, isEmpty);
+    final outer = find.descendant(
+      of: find.byType(BlockListView),
+      matching: find.text('Outer'),
+    );
+    await _moveTo(tester, gesture, tester.getCenter(outer));
+    expect(find.byKey(ParentEdgeZone.hereKey), findsNothing);
+    await gesture.up();
+    await settle(tester);
+    expect((await _place(tester, ids['a']!)).$1, ids['outer']);
+    await closeApp(tester);
+  });
+
+  testWidgets('passing over the path opens nothing', (tester) async {
+    final manager = await _open(tester);
+    final before = await _place(tester, ids['a']!);
+    final gesture = await _take(tester, 'Note A');
+    await _moveTo(tester, gesture, tester.getCenter(crumb('Outer')));
+    expect(find.text('Let go to put it in “Outer”'), findsOneWidget);
+    await _moveTo(tester, gesture, tester.getCenter(crumb('Inner')));
+    expect(find.byKey(ParentEdgeZone.hereKey), findsNothing);
+    await tester.pump(ParentEdgeZone.hold * 2);
+    await settle(tester);
+    expect(manager.currentPath, ['Outer', 'Inner']);
+    await gesture.up();
+    await settle(tester);
+    expect(await _place(tester, ids['a']!), before);
     await closeApp(tester);
   });
 
