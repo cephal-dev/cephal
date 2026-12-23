@@ -12,7 +12,15 @@ enum AddButtonLongPress { folder, inbox, actions }
 
 /// The actions of the list, from the top of the screen to the button: the
 /// last ones are the nearest to the thumb.
-enum AddButtonAction { template, file, photo, voiceNote, inboxNote, folderNote }
+enum AddButtonAction {
+  template,
+  file,
+  choosePhoto,
+  photo,
+  voiceNote,
+  inboxNote,
+  folderNote,
+}
 
 /// What the add button of the home screen does (FR-4.5), chosen in the
 /// settings. Kept in `shared_preferences`, on this device only: a phone and
@@ -41,10 +49,14 @@ class AddButtonSettings extends ChangeNotifier {
   /// Whether the small microphone button is above the add button.
   bool get microphone => _microphone;
 
-  /// The actions this device can do: no camera on a computer.
+  /// The actions this device can do: no camera and no photo library on a
+  /// computer.
   static List<AddButtonAction> available() => [
     for (final action in AddButtonAction.values)
-      if (action != AddButtonAction.photo || PhotoCapture.available) action,
+      if (PhotoCapture.available ||
+          (action != AddButtonAction.photo &&
+              action != AddButtonAction.choosePhoto))
+        action,
   ];
 
   /// The actions of the list, in its order; never empty.

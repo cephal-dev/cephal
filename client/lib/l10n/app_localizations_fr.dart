@@ -2426,6 +2426,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get addButtonPhoto => 'Prendre une photo';
 
   @override
+  String get addButtonChoosePhoto => 'Choisir une photo';
+
+  @override
   String get addButtonMicrophone => 'Bouton du micro';
 
   @override
@@ -2453,7 +2456,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsKeywordsAddButton =>
-      'bouton d\'écriture, bouton flottant, crayon, nouvelle note, note rapide, Inbox, appui long, inverser, photo, appareil photo, vocale, micro, fichier, modèle';
+      'bouton d\'écriture, bouton flottant, crayon, nouvelle note, note rapide, Inbox, appui long, inverser, photo, appareil photo, photothèque, galerie, vocale, micro, fichier, modèle';
 
   @override
   String get queryHintKind => 'des tâches (task, open, done) ou des blocs';

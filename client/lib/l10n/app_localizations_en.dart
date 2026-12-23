@@ -2412,6 +2412,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addButtonPhoto => 'Take a photo';
 
   @override
+  String get addButtonChoosePhoto => 'Choose a photo';
+
+  @override
   String get addButtonMicrophone => 'Microphone button';
 
   @override
@@ -2439,7 +2442,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAddButton =>
-      'add button, floating button, pencil, new note, quick note, Inbox, long press, swap, photo, camera, voice, microphone, file, template';
+      'add button, floating button, pencil, new note, quick note, Inbox, long press, swap, photo, camera, photo library, gallery, voice, microphone, file, template';
 
   @override
   String get queryHintKind => 'tasks (task, open, done) or blocks';

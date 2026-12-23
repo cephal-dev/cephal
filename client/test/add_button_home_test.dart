@@ -20,6 +20,7 @@ import 'package:Cephal/theme/theme_provider.dart';
 import 'package:Cephal/voice/voice_note_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -38,6 +39,7 @@ class _Camera extends ImagePickerPlatform {
   String? photo;
   PlatformException? error;
   ImageSource? asked;
+  ImagePickerOptions? options;
 
   @override
   Future<XFile?> getImageFromSource({
@@ -45,6 +47,7 @@ class _Camera extends ImagePickerPlatform {
     ImagePickerOptions options = const ImagePickerOptions(),
   }) async {
     asked = source;
+    this.options = options;
     if (error case final e?) throw e;
     return photo == null ? null : XFile(photo!);
   }
@@ -54,6 +57,14 @@ class _Camera extends ImagePickerPlatform {
       photo == null
           ? LostDataResponse.empty()
           : LostDataResponse(file: XFile(photo!), type: RetrieveType.image);
+}
+
+class _AndroidPicker extends ImagePickerAndroid {
+  @override
+  Future<XFile?> getImageFromSource({
+    required ImageSource source,
+    ImagePickerOptions options = const ImagePickerOptions(),
+  }) async => null;
 }
 
 class _Files extends MediaPickerService {
@@ -183,6 +194,33 @@ void main() {
     expect(await tester.runAsync(() => _in(work)), isEmpty);
     expect(find.byType(SnackBar), findsNothing);
     await closeApp(tester);
+  });
+
+  testWidgets('a photo chosen in the library is an image of the folder shown', (
+    tester,
+  ) async {
+    camera.photo = shot();
+    final work = await _open(tester);
+    await _choose(tester, 'Choose a photo');
+
+    expect(camera.asked, ImageSource.gallery);
+    expect(
+      camera.options!.requestFullMetadata,
+      isFalse,
+      reason: 'iOS would ask for the whole library',
+    );
+    final (type, reference) = (await tester.runAsync(() => _in(work)))!.single;
+    expect(type, 'image');
+    expect(AttachmentStore.instance.has(reference), isTrue);
+    expect(find.text('Photo added to the folder shown'), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  test('Android opens its photo picker, not the file browser', () async {
+    final android = _AndroidPicker();
+    ImagePickerPlatform.instance = android;
+    expect(await PhotoCapture.choose(null), isNull);
+    expect(android.useAndroidPhotoPicker, isTrue);
   });
 
   testWidgets('the camera refused says where to allow it', (tester) async {

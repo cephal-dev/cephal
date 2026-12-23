@@ -128,6 +128,7 @@ void main() {
         ('Note in the Inbox', 'quick'),
         ('Voice note', 'voiceNote'),
         ('Take a photo', 'photo'),
+        ('Choose a photo', 'choosePhoto'),
         ('Choose a file', 'file'),
         ('Note from a template', 'template'),
       ]) {
@@ -196,6 +197,7 @@ void main() {
       await settings.setLongPress(AddButtonLongPress.actions);
       await settings.setMicrophone(false);
       expect(settings.actions, isNot(contains(AddButtonAction.photo)));
+      expect(settings.actions, isNot(contains(AddButtonAction.choosePhoto)));
       for (final action in AddButtonAction.values) {
         await settings.setAction(action, shown: false);
       }

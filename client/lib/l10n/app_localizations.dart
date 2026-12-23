@@ -3981,6 +3981,12 @@ abstract class AppLocalizations {
   /// **'Take a photo'**
   String get addButtonPhoto;
 
+  /// No description provided for @addButtonChoosePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo'**
+  String get addButtonChoosePhoto;
+
   /// No description provided for @addButtonMicrophone.
   ///
   /// In en, this message translates to:
@@ -4032,7 +4038,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsAddButton.
   ///
   /// In en, this message translates to:
-  /// **'add button, floating button, pencil, new note, quick note, Inbox, long press, swap, photo, camera, voice, microphone, file, template'**
+  /// **'add button, floating button, pencil, new note, quick note, Inbox, long press, swap, photo, camera, photo library, gallery, voice, microphone, file, template'**
   String get settingsKeywordsAddButton;
 
   /// No description provided for @queryHintKind.

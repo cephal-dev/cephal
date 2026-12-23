@@ -349,7 +349,8 @@ class _HomePageState extends State<HomePage> {
   /// An action of the add button's list (FR-4.5), for the folder shown.
   Future<void> _addAction(AddButtonAction action) => _adding.run(
     () => switch (action) {
-      AddButtonAction.photo => _takePhoto(),
+      AddButtonAction.photo => _addPhoto(PhotoCapture.take),
+      AddButtonAction.choosePhoto => _addPhoto(PhotoCapture.choose),
       AddButtonAction.voiceNote => _voiceNoteHere(),
       AddButtonAction.file => _addFile(),
       AddButtonAction.template => _newFromTemplate(),
@@ -373,17 +374,19 @@ class _HomePageState extends State<HomePage> {
     await navigationService.openNoteById(context, id);
   }
 
-  Future<void> _takePhoto() async {
+  /// Adds the photo [from] gives (the camera or the library) to the folder
+  /// shown.
+  Future<void> _addPhoto(Future<String?> Function(String?) from) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     String message;
     try {
-      final id = await PhotoCapture.take(stateManager.currentFolderId);
+      final id = await from(stateManager.currentFolderId);
       if (id == null) return;
       await stateManager.refreshCurrentView();
       message = l10n.photoAdded;
     } on PlatformException catch (e) {
-      debugPrint('The camera did not open: $e');
+      debugPrint('The camera or the photo library did not open: $e');
       message =
           e.code.startsWith('camera_access')
               ? l10n.photoRefused
@@ -395,7 +398,7 @@ class _HomePageState extends State<HomePage> {
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// The photo taken while Android had closed the app (FR-4.5).
+  /// The photo taken or chosen while Android had closed the app (FR-4.5).
   Future<void> _recoverPhoto() async {
     if (!Platform.isAndroid) return;
     try {

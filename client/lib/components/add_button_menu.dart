@@ -14,6 +14,7 @@ class AddButtonMenu {
   static IconData iconOf(AddButtonAction action) => switch (action) {
     AddButtonAction.template => Icons.description_outlined,
     AddButtonAction.file => Icons.attach_file,
+    AddButtonAction.choosePhoto => Icons.photo_library_outlined,
     AddButtonAction.photo => Icons.photo_camera_outlined,
     AddButtonAction.voiceNote => Icons.mic_none,
     AddButtonAction.inboxNote => Icons.inbox_outlined,
@@ -24,6 +25,7 @@ class AddButtonMenu {
       switch (action) {
         AddButtonAction.template => l10n.addButtonTemplate,
         AddButtonAction.file => l10n.addButtonFile,
+        AddButtonAction.choosePhoto => l10n.addButtonChoosePhoto,
         AddButtonAction.photo => l10n.addButtonPhoto,
         AddButtonAction.voiceNote => l10n.voiceNote,
         AddButtonAction.inboxNote => l10n.addButtonNoteInbox,

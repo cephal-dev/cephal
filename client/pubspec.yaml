@@ -84,7 +84,7 @@ dependencies:
     git:
       url: https://github.com/cephal-dev/parakeet_ggml.git
       ref: fb30d22fc0f0b4efa691d9ef845a24fc0d6788c9
-  # The camera of phones (FR-4.5). Not `image_picker` itself: it would bring
+  # The camera and the photo library of phones (FR-4.5). Not `image_picker` itself: it would bring
   # the desktop's file dialogs, which `file_picker` already gives.
   image_picker_platform_interface: ^2.11.2
   image_picker_android: ^0.8.13+25
