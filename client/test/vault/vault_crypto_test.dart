@@ -3,10 +3,13 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/vault/recovery_key.dart';
 import 'package:Cephal/vault/vault_crypto.dart';
 import 'package:Cephal/vault/vault_errors.dart';
+import 'package:Cephal/vault/vault_grant.dart';
 import 'package:Cephal/vault/vault_header.dart';
+import 'package:Cephal/vault/vault_kdf.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:cryptography/dart.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,9 +25,6 @@ void main() {
   final vault = vectors['vault'] as String;
   final vaultKey = b64(vectors['vaultKey']);
   final revisions = (vectors['revisions'] as List).cast<Map<String, Object?>>();
-
-  /// Fast, for the tests that do not look at the passphrase's strength.
-  const fast = VaultKdf(memory: 19 * 1024, iterations: 2);
 
   Matcher fails(VaultError error) =>
       throwsA(isA<VaultException>().having((e) => e.error, 'error', error));
@@ -164,95 +164,44 @@ void main() {
 
   group('the header', () {
     final text = vectors['header'] as String;
-    final passphrase = vectors['passphrase'] as String;
 
-    test('made elsewhere, it opens with the passphrase and with the recovery '
-        'key', () async {
+    test('made elsewhere, it opens with the recovery key', () async {
       final header = VaultHeader.decode(text);
       expect(header.vaultId, vault);
-      expect(await header.openWithPassphrase(passphrase), vaultKey);
       final recovery = RecoveryKey.parse(vectors['recoveryLetters'] as String);
       expect(recovery.bytes, b64(vectors['recoveryKey']));
       expect(await header.openWithRecoveryKey(recovery), vaultKey);
+      expect(await header.isKey(vaultKey), isTrue);
+      expect(await header.isKey(VaultCrypto.randomBytes(32)), isFalse);
       expect(jsonDecode(header.encode()), jsonDecode(text));
-    });
-
-    test('a passphrase typed on another keyboard is the same', () async {
-      // The accents apart from their letters, and more spaces.
-      const typed = '  fore\u0302t  lampe E\u0301te\u0301 cuivre\tnoe\u0308l ';
-      expect(typed, isNot(passphrase));
-      expect(VaultKdf.canonical(typed), passphrase);
-      expect(
-        await VaultHeader.decode(text).openWithPassphrase(typed),
-        vaultKey,
-      );
-    });
-
-    test('a wrong passphrase or recovery key is told as such', () async {
-      final header = VaultHeader.decode(text);
-      await expectLater(
-        header.openWithPassphrase('foret lampe ete cuivre noel'),
-        fails(VaultError.wrongKey),
-      );
       await expectLater(
         header.openWithRecoveryKey(RecoveryKey.random()),
         fails(VaultError.wrongKey),
       );
     });
 
-    test('a new passphrase keeps the key and the recovery key', () async {
-      final made = await VaultHeader.create(
-        vaultId: 'v',
-        passphrase: 'first one',
-        kdf: fast,
-      );
-      final changed = VaultHeader.decode(
-        (await made.header.withPassphrase(
-          made.key,
-          'second one',
-          kdf: fast,
-        )).encode(),
-      );
-      expect(await changed.openWithPassphrase('second one'), made.key);
-      expect(await changed.openWithRecoveryKey(made.recovery), made.key);
-      await expectLater(
-        changed.openWithPassphrase('first one'),
-        fails(VaultError.wrongKey),
-      );
-      // The one before, in an old backup, still opens with the old one.
-      expect(await made.header.openWithPassphrase('first one'), made.key);
-    });
-
     test('a new recovery key closes the old sheet', () async {
-      final made = await VaultHeader.create(
-        vaultId: 'v',
-        passphrase: 'a passphrase',
-        kdf: fast,
-      );
+      final made = await VaultHeader.create(vaultId: 'v');
       final next = await made.header.withNewRecoveryKey(made.key);
-      expect(await next.header.openWithRecoveryKey(next.recovery), made.key);
-      expect(await next.header.openWithPassphrase('a passphrase'), made.key);
+      final read = VaultHeader.decode(next.header.encode());
+      expect(await read.openWithRecoveryKey(next.recovery), made.key);
       await expectLater(
-        next.header.openWithRecoveryKey(made.recovery),
+        read.openWithRecoveryKey(made.recovery),
         fails(VaultError.wrongKey),
       );
+      // The one before, in an old backup, still opens with the old sheet.
+      expect(await made.header.openWithRecoveryKey(made.recovery), made.key);
     });
 
-    test('nothing of the key, the passphrase or the recovery key is in it', () {
-      final hex = vaultKey.map((b) => b.toRadixString(16).padLeft(2, '0'));
+    test('nothing of the key or of the recovery key is in it', () {
       expect(text, isNot(contains(base64Encode(vaultKey))));
-      expect(text, isNot(contains(hex.join())));
-      expect(text, isNot(contains('forêt')));
+      expect(text, isNot(contains(hexOf(vaultKey))));
       expect(text, isNot(contains(vectors['recoveryKey'] as String)));
     });
 
     test('what is not a sound header is refused', () {
       Map<String, Object?> json() => jsonDecode(text) as Map<String, Object?>;
-      Map<String, Object?> kdf(Map<String, Object?> change) => {
-        ...json(),
-        'kdf': {...json()['kdf'] as Map<String, Object?>, ...change},
-      };
-      for (final bad in <Object?>[
+      for (final bad in [
         '',
         '[]',
         '{}',
@@ -263,35 +212,110 @@ void main() {
         jsonEncode({...json(), 'recovery': null}),
         jsonEncode({
           ...json(),
-          'passphrase': {'nonce': 'AAAA', 'box': 'AAAA'},
+          'recovery': {'nonce': 'AAAA', 'box': 'AAAA'},
         }),
-        // Too weak, or all the memory of the phone.
-        jsonEncode(kdf({'m': 8})),
-        jsonEncode(kdf({'t': 1})),
-        jsonEncode(kdf({'m': 1 << 30})),
-        jsonEncode(kdf({'t': 1 << 30})),
-        jsonEncode(kdf({'p': 0})),
-        jsonEncode(kdf({'salt': 'AAAA'})),
       ]) {
         expect(
-          () => VaultHeader.decode(bad as String),
+          () => VaultHeader.decode(bad),
           fails(VaultError.damaged),
-          reason: '$bad',
+          reason: bad,
         );
       }
       expect(
         () => VaultHeader.decode(jsonEncode({...json(), 'format': 2})),
         fails(VaultError.newer),
       );
-      expect(
-        () => VaultHeader.decode(jsonEncode(kdf({'name': 'argon3'}))),
-        fails(VaultError.newer),
+    });
+  });
+
+  group('the key given to another device', () {
+    final header = VaultHeader.decode(vectors['header'] as String);
+    Map<String, Object?> grant() => {
+      ...vectors['grant'] as Map<String, Object?>,
+    };
+    Future<DeviceIdentity> theDevice() async {
+      final store = MemoryKeyStore();
+      await store.write(
+        'cephal_sync_private_key',
+        vectors['devicePrivateKey'] as String,
+      );
+      return DeviceIdentity.load(store);
+    }
+
+    test('made elsewhere, it opens on that device', () async {
+      final device = await theDevice();
+      expect(grant()['to'], device.id);
+      final read = VaultGrant.fromJson(grant());
+      expect(await read.open(header: header, device: device), vaultKey);
+      expect(read.toJson(), grant());
+    });
+
+    test('made here, only the device it is for opens it', () async {
+      final device = await DeviceIdentity.load(MemoryKeyStore());
+      final other = await DeviceIdentity.load(MemoryKeyStore());
+      final made = VaultGrant.fromJson(
+        jsonDecode(
+              jsonEncode(
+                (await VaultGrant.make(
+                  header: header,
+                  key: vaultKey,
+                  devicePublicKey: device.publicKey,
+                )).toJson(),
+              ),
+            )
+            as Map<String, Object?>,
+      );
+      expect(await made.open(header: header, device: device), vaultKey);
+      await expectLater(
+        made.open(header: header, device: other),
+        fails(VaultError.wrongKey),
+      );
+      // Even when it says it is for that one.
+      await expectLater(
+        VaultGrant.fromJson({
+          ...made.toJson(),
+          'to': other.id,
+        }).open(header: header, device: other),
+        fails(VaultError.wrongKey),
       );
     });
 
-    test('the settings given by default are sound', () {
-      expect(const VaultKdf().isSound, isTrue);
-      expect(const VaultKdf().memory, 64 * 1024);
+    test('changed, for another vault, or with another key: refused', () async {
+      final device = await theDevice();
+      for (final MapEntry(:key, :value)
+          in {
+            'ephemeral': base64Encode(List.filled(32, 0)),
+            'nonce': base64Encode(List.filled(12, 0)),
+            'box': base64Encode(List.filled(48, 0)),
+            'key': '0000000000000000',
+            'vault': 'x',
+          }.entries) {
+        await expectLater(
+          VaultGrant.fromJson({
+            ...grant(),
+            key: value,
+          }).open(header: header, device: device),
+          fails(VaultError.wrongKey),
+          reason: key,
+        );
+      }
+      // A key that is not the vault's, sealed as it should be.
+      final false_ = await VaultGrant.make(
+        header: header,
+        key: VaultCrypto.randomBytes(32),
+        devicePublicKey: device.publicKey,
+      );
+      await expectLater(
+        false_.open(header: header, device: device),
+        fails(VaultError.wrongKey),
+      );
+      for (final bad in [
+        <String, Object?>{},
+        {...grant(), 'ephemeral': 'AAAA'},
+        {...grant(), 'to': 3},
+      ]) {
+        expect(() => VaultGrant.fromJson(bad), fails(VaultError.damaged));
+      }
     });
   });
 

@@ -15,6 +15,8 @@ import json
 import struct
 
 from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric.x25519 import (
+    X25519PrivateKey, X25519PublicKey)
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
@@ -90,30 +92,41 @@ for i, text in enumerate([
     })
 
 # Header ----------------------------------------------------------------------
-passphrase = "forêt lampe Été cuivre noël"
-kdf = {"name": "argon2id", "m": 19 * 1024, "t": 2, "p": 1}
-kdf_salt = fixed("kdf salt", 16)
 recovery = fixed("recovery key", 16)
-from_passphrase = argon2id(
-    passphrase.encode(), kdf_salt, kdf["m"], kdf["t"], kdf["p"])
 
 
-def wrapped(by: str, key: bytes) -> dict:
-    nonce = fixed(f"wrap {by}", 12)
-    aad = f"cephal vault header v1|{vault}|{key_id.hex()}|{by}".encode()
+def wrapped(name: str, key: bytes, aad: str) -> dict:
+    nonce = fixed(f"wrap {name}", 12)
     return {"nonce": b64(nonce),
-            "box": b64(AESGCM(key).encrypt(nonce, vault_key, aad))}
+            "box": b64(AESGCM(key).encrypt(nonce, vault_key, aad.encode()))}
 
 
 header = {
     "format": 1,
     "vault": vault,
     "key": key_id.hex(),
-    "kdf": {**kdf, "salt": b64(kdf_salt)},
-    "passphrase": wrapped(
-        "passphrase", hkdf(from_passphrase, "cephal vault wrap passphrase v1")),
     "recovery": wrapped(
-        "recovery", hkdf(recovery, "cephal vault wrap recovery v1")),
+        "recovery", hkdf(recovery, "cephal vault wrap recovery v1"),
+        f"cephal vault header v1|{vault}|{key_id.hex()}|recovery"),
+}
+
+# The key given to another device ---------------------------------------------
+device_private = fixed("device", 32)
+device_public = X25519PrivateKey.from_private_bytes(
+    device_private).public_key().public_bytes_raw()
+device_id = hashlib.sha256(device_public).hexdigest()[:16]
+ephemeral = X25519PrivateKey.from_private_bytes(fixed("ephemeral", 32))
+ephemeral_public = ephemeral.public_key().public_bytes_raw()
+shared = ephemeral.exchange(X25519PublicKey.from_public_bytes(device_public))
+grant = {
+    "to": device_id,
+    "vault": vault,
+    "key": key_id.hex(),
+    "ephemeral": b64(ephemeral_public),
+    **wrapped(
+        "grant", hkdf(shared, "cephal vault grant v1",
+                      ephemeral_public + device_public),
+        f"cephal vault grant v1|{vault}|{key_id.hex()}|{device_id}"),
 }
 
 print(json.dumps({
@@ -122,7 +135,8 @@ print(json.dumps({
     "keyId": key_id.hex(),
     "revisions": revisions,
     "header": json.dumps(header, separators=(",", ":")),
-    "passphrase": passphrase,
+    "devicePrivateKey": b64(device_private),
+    "grant": grant,
     "recoveryKey": b64(recovery),
     "recoveryLetters": recovery_letters(recovery),
     "argon2id": [

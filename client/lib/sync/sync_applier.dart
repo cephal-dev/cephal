@@ -173,7 +173,7 @@ class SyncApplier {
           LEFT JOIN block p ON p.id = b.parent_id
           WHERE b.parent_id IS NOT NULL AND p.id IS NULL
             -- A version of an item erased meanwhile: never shown in a note.
-            AND b.type NOT IN ('vaultItem', 'vaultRevision')
+            AND b.type NOT IN ('vaultItem', 'vaultRevision', 'vaultAccess')
           ORDER BY b.parent_id, b."order", b.id
         ''');
         if (orphans.isEmpty) return 0;

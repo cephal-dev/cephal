@@ -664,7 +664,7 @@ All operations keep block IDs and links valid.
 
 **FR-11.17** **Vault** (planned for 0.8.0 on 2026-12-22, design in `docs/VAULT_DESIGN.md`): the user can keep passwords and other secrets in a vault that is encrypted on disk, in the backups and in the sync, unlike the notes. [ ]
 
-- It opens with a **passphrase of its own**, or the device's biometrics, and locks by itself. Making it gives a **recovery sheet** to print or save; with both the passphrase and the sheet lost, the vault is lost, and the app says so.
+- It opens with **Face ID, the fingerprint or the phone's code**; on a computer, with a short **code of its own**. There is no passphrase to remember (2026-12-23). It locks by itself. A paired device asks for it, and is let in from a device where it is open. Making it gives a **recovery sheet** to print or save; with every device and the sheet lost, the vault is lost, and the app says so.
 - It holds logins (with one-time codes) and secure notes, has a password generator, and keeps the older passwords of a login. "Copy" clears the clipboard after 30 seconds.
 - `/secret` puts a masked card in a note; the secret itself stays in the vault. Search, history and Markdown exports never hold a secret.
 - It syncs like the notes (FR-12.x), encrypted. Two devices changing the same login never lose a password.
@@ -807,7 +807,7 @@ Status: functional, not yet measured or hardened. [ ]
 | Comfort | Daily note, find and replace in a note, pinned items, aliases in v1 (FR-3.23, FR-4.10, FR-4.11, FR-6.8) |
 | Not planned | Recent-notes list, command palette, HTML or PDF export, printing: not in v1 and not in the vision for now |
 | Protection | App lock (code or biometrics) in v1; no encryption of the database (relies on device disk encryption); optional encrypted backup |
-| Passwords and secrets | An encrypted vault inside Cephal, with its own passphrase (FR-11.17, `docs/VAULT_DESIGN.md`), without filling at first; the notes stay unencrypted |
+| Passwords and secrets | An encrypted vault inside Cephal, opened by the device's biometrics or a code (FR-11.17, `docs/VAULT_DESIGN.md`), without filling at first; the notes stay unencrypted |
 | Richer blocks | Collapsible blocks (FR-3.29), tables (FR-3.24, a block per column, row and cell, `docs/TABLE_DESIGN.md`; databases kept in mind for later); callouts: Later |
 | Import from other apps | Notion (HTML export) and Evernote (`.enex`) first, from the export file only, into one new folder, all or nothing, with a report of what was approximated (FR-11.14 to FR-11.16); Apple Notes and Joplin later |
 | Web capture | A shared or chosen link keeps its page's readable text in a note (FR-9.8); the whole page archive is Later |

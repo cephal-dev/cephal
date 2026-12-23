@@ -44,7 +44,7 @@ The remaining work, in the order decided on 2026-11-23 (safety first):
     7. **Sync away from home** (FR-12.x): today devices sync only on the same local network. Design first (for instance an optional relay, self-hostable, that only sees encrypted data), in `docs/SYNC_DESIGN.md`.
     8. Then: math (FR-3.14), callouts and diagrams, printing or exporting a note as PDF, the widget and scanner on phones (FR-9.10, FR-9.11), accessibility (FR-14.3), startup and long notes on phones (FR-15.4, FR-15.6).
     9. **To decide, not a task yet:** Obsidian and Logseq users expect a folder of live Markdown files; Cephal keeps SQLite (blocks, word-level sync, speed) with Markdown export and backups. Say so plainly in the README and on a future website, or offer a live Markdown folder later.
-17. **0.8.0, decided on 2026-12-22: the vault** (FR-11.17, design in `docs/VAULT_DESIGN.md`), its step 1 only: encrypted logins and secure notes, passphrase and recovery sheet, biometrics, password generator, one-time codes, `/secret` in a note, sync, import and export in Bitwarden's format. It starts with a trial on a real phone (Argon2id speed, a key bound to the biometrics). Filling passwords in apps and browsers (steps 2 to 4) is decided after step 1 has been in use. Also in 0.8.0 (2026-12-23): taking a note out of its folder by dragging it to the left edge (FR-4.15).
+17. **0.8.0, decided on 2026-12-22: the vault** (FR-11.17, design in `docs/VAULT_DESIGN.md`), its step 1 only: encrypted logins and secure notes, biometrics or a code (no passphrase, 2026-12-23), recovery sheet, password generator, one-time codes, `/secret` in a note, sync, import and export in Bitwarden's format. Filling passwords in apps and browsers (steps 2 to 4) is decided after step 1 has been in use. Also in 0.8.0 (2026-12-23): taking a note out of its folder by dragging it to the left edge (FR-4.15).
 
 ---
 
@@ -253,11 +253,12 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 - [ ] Import from Apple Notes and Joplin: later, to specify after FR-11.15 and FR-11.16
 - [ ] FR-11.9 (out of **Later** on 2026-12-15, §0 point 16) Optional password-protected backup as a standard AES-256 ZIP (opens in 7-Zip, WinRAR, Keka; not in Windows Explorer or macOS Archive Utility, the app says so). Back to **Later** on 2026-12-18. Checked that day: `archive` 4.7.1 (the app pins 4.0.9) writes WinZip AES-256 (AE-2), streamed, and throws `ArchivePasswordException` on a wrong password. To decide when it comes back: a ZIP encrypts the files, not their names, so the backup's `notes/<title>.md` would show every note's title without the password; putting the whole backup as one inner zip inside the encrypted one hides them, at the cost of a second step to open it by hand. Check with 7-Zip in CI
 - [~] FR-11.17 Vault for passwords and secrets (**0.8.0**, step 1 of `docs/VAULT_DESIGN.md` §10; the later steps, filling and passkeys, not decided). In this order:
-  - [x] encryption, header, passphrase, recovery key (`client/lib/vault/`, checked against vectors of another implementation)
-  - [ ] trial on a real phone: the time of Argon2id, a key bound to the biometrics on Android and iOS
+  - [x] encryption, header, recovery key (`client/lib/vault/`, checked against vectors of another implementation)
+  - [x] opening it without a passphrase (decided on 2026-12-23): Face ID, the fingerprint or the phone's code, a code on a computer (`device_keys.dart`), the key given from one paired device to another (`vault_grant.dart`)
+  - [ ] trial on real phones: the key bound to the biometrics on Android and iOS (`SystemSecretStore`), the keyring on each computer
   - [x] items and their versions (`vault`, `vaultItem`, `vaultRevision` blocks), merge of two devices' changes, left out of everything else, sync (`SyncModel.level` 9)
   - [ ] two vaults made apart, each device's level before a vault can be made, the header after a restore
-  - [ ] making a vault (passphrase proposed, recovery sheet), opening and locking it, biometrics
+  - [ ] screens to make a vault (recovery sheet), open and lock it, let another device in
   - [ ] the vault page: logins, secure notes, password generator, one-time codes, history, its trash
   - [ ] `/secret` in a note
   - [ ] import (Bitwarden, Chrome, Firefox) and export

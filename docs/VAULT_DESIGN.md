@@ -1,14 +1,14 @@
 # Vault design (passwords and secrets)
 
-Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption (§4.4), the storage, the sync and the merge (§6.5) are written; there is no screen yet. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
+Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption (§4.4), the storage, the sync and the merge (§6.5) are written; there is no screen yet. **Without a passphrase since 2026-12-23** (§5): each device keeps the key behind Face ID, a fingerprint or a code, and gives it to the next. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
 
 The vault keeps passwords and other secrets, encrypted, inside Cephal, syncs them between the user's own devices like the notes, and later fills them in apps and web pages.
 
 ## 1. Goals and limits
 
 - A login saved on one device is on the others, with no account and no server, over the sync that exists (`docs/SYNC_DESIGN.md`).
-- The secrets are encrypted **at rest**, unlike the notes: in the database, the backups, the trash and the sync. Someone who takes a file of Cephal learns nothing from it without the passphrase.
-- Losing a device, or forgetting the passphrase, has a way out that was prepared beforehand and that the app insists on (§5).
+- The secrets are encrypted **at rest**, unlike the notes: in the database, the backups, the trash and the sync. Someone who takes a file of Cephal learns nothing from it: what opens it is not in any file of the app (§5).
+- Nothing to remember, but a sheet to keep (§5.3), which the app insists on: it is the way out when every device is lost.
 - Two devices changing the same login never lose a password (§6.3).
 - Filling is offered only on the site or app the login belongs to (§8).
 - The user can leave: import from and export to other managers (§9).
@@ -40,8 +40,10 @@ Read on Bitwarden's pages on 2026-12-22 ([plans](https://bitwarden.com/pricing/)
 | Threat | Protected? | How |
 |---|---|---|
 | A server is breached | yes | there is none |
-| A backup, or a copy of the database, is stolen | yes, as far as the passphrase is strong | encryption (§4). The thief can try passphrases offline, without limit: this is why the app proposes a generated one (§5.1) |
-| A phone or a computer is stolen, vault locked | yes, same condition | same |
+| A backup, or a copy of the database, is stolen | yes | encryption (§4). Only the recovery key opens it, 128 random bits: there is nothing to guess |
+| A phone is stolen, locked | yes, as far as its own code is | the key is in the phone's secure hardware (§5.1) |
+| A computer is stolen, its session closed | yes, as far as the session's password is | the key is in the keyring, behind the vault's code (§5.2) |
+| Someone uses a computer left open | partly | the vault's code, with a wait after wrong ones. Someone who copies the opened keyring can try codes on their own machine, slowly (Argon2id) |
 | Someone listens on the Wi-Fi | yes | Noise, already there; and what travels is ciphertext |
 | Someone picks up an unlocked phone | partly | the vault has its own lock, apart from the app lock, and locks by itself (§5.4) |
 | A fake site asks for a password | yes when filling, no when copying by hand | exact matching of the site (§8.1) |
@@ -49,9 +51,9 @@ Read on Bitwarden's pages on 2026-12-22 ([plans](https://bitwarden.com/pricing/)
 | Malware on the device while the vault is open | **no** | no password manager can |
 | A bug of ours, or a malicious dependency | reduced | standard primitives, few dependencies, an outside audit (§11) |
 
-Not having a server removes one threat. Bitwarden also encrypts on the device before anything reaches its server, so most of the remaining work is the same for both: the device, the passphrase and the filling.
+Not having a server removes one threat. Bitwarden also encrypts on the device before anything reaches its server, so most of the remaining work is the same for both: the device, how it opens, and the filling.
 
-**What stays visible without the passphrase:** that a vault exists, the number of items and versions, when they changed, and the size of each rounded up (§4.2). Not their names, sites or kinds.
+**What stays visible without the key:** that a vault exists, the number of items and versions, when they changed, and the size of each rounded up (§4.2). Not their names, sites or kinds.
 
 ## 3. Where the data lives
 
@@ -80,16 +82,18 @@ Standard constructions only, from the `cryptography` package the sync already us
 ### 4.1 Keys
 
 ```
-passphrase ── Argon2id ──► key A ─┐
-recovery key ── HKDF ────► key B ─┼─► each wraps the same vault key (random, 256 bits)
-device keystore ─────────► key C ─┘        │
-                                           └─ HKDF (salt of the revision) ─► key of one revision
+recovery key ── HKDF ──► key B ─► wraps the vault key (random, 256 bits), in the header
+Face ID, fingerprint ───► the system gives the vault key back          (a phone, §5.1)
+code ── Argon2id, HKDF ─► key C ─► wraps the vault key, in the keyring (a computer, §5.2)
+another device ── X25519 ► key G ─► wraps the vault key, for that device (§6.1)
+
+vault key ── HKDF (salt of the revision) ─► key of one revision
 ```
 
-- The **vault key** is random and made once. Changing the passphrase wraps it again; no item is touched.
-- A and B are in the header and sync. C is per device, in the platform's keystore, and never leaves it (§5.2).
-- **Argon2id**, 64 MiB, 3 passes, 1 lane, a random 16-byte salt; the settings are in the header, so they can be raised later. OWASP asks for at least 19 MiB and 2 passes; Bitwarden uses 32 MiB and 6. Measured on the development computer with the package's Dart code, compiled: 19 MiB × 2 passes 0.23 s, 32 MiB × 3 0.61 s, 64 MiB × 3 1.17 s. A phone is still to be measured; if it is over two seconds there, native code or 32 MiB.
-- Changing the passphrase does not close old backups: they open with the old one. To shut out someone who had it, the vault key itself must be replaced (**rotation**): a new key, every item encrypted again, the old key kept wrapped by the new one so that revisions written meanwhile by an offline device still open. Every envelope names its key from the first version, so rotation can come in a later step without a new format.
+- The **vault key** is random and made once. Changing a code or the recovery sheet wraps it again; no item is touched.
+- Only B is in the header, which syncs and is in the backups. What a device keeps stays on it.
+- **Argon2id** for the codes, 64 MiB, 3 passes, 1 lane, a random 16-byte salt; the settings are kept next to what they protect, so they can be raised later. OWASP asks for at least 19 MiB and 2 passes; Bitwarden uses 32 MiB and 6. On the development computer with the package's Dart code, compiled: 1.17 s.
+- A new recovery sheet does not close old backups: they open with the old one. To shut out someone who had it, or a lost device, the vault key itself must be replaced (**rotation**): a new key, every item encrypted again, the old key kept wrapped by the new one so that revisions written meanwhile by an offline device still open. Every envelope names its key from the first version, so rotation can come in a later step without a new format.
 
 ### 4.2 One revision
 
@@ -111,40 +115,40 @@ Opened items and the vault key stay in memory only while the vault is open. Dart
 
 ### 4.4 As written
 
-`client/lib/vault/`: `vault_crypto.dart` (one revision), `vault_header.dart` (the keys and the passphrase), `recovery_key.dart`. The vectors of `client/test/vault/vectors.json` are made by `client/tool/vault/vectors.py`, written apart from this document with OpenSSL and the reference Argon2: Dart gives the same bytes, and Kotlin and Swift will read the same file.
+`client/lib/vault/`: `vault_crypto.dart` (one revision), `vault_header.dart` (the header), `recovery_key.dart`, `vault_kdf.dart` (the codes), `device_keys.dart` (§5), `vault_grant.dart` (§6.1). The vectors of `client/test/vault/vectors.json` are made by `client/tool/vault/vectors.py`, written apart from this document with OpenSSL and the reference Argon2: Dart gives the same bytes, and Kotlin and Swift will read the same file.
 
-- **HKDF** is SHA-256; its `info` names the use: `cephal vault key id v1` (8 bytes, the key id of §4.2), `cephal vault revision v1` (with the revision's salt), `cephal vault wrap passphrase v1` (of the Argon2id output), `cephal vault wrap recovery v1` (of the 16 bytes).
+- **HKDF** is SHA-256; its `info` names the use: `cephal vault key id v1` (8 bytes, the key id of §4.2), `cephal vault revision v1` (with the revision's salt), `cephal vault wrap recovery v1` (of the 16 bytes), `cephal vault device code v1` (of the Argon2id output), `cephal vault grant v1` (of the X25519 secret, salted with the two public keys).
 - **Associated data of a revision:** `cephal vault revision v1`, the vault's id, the item's, the revision's, each after its length on 4 bytes, so that no two places give the same bytes.
-- **Associated data of a wrapped key:** `cephal vault header v1|<vault id>|<key id in hex>|passphrase` or `|recovery`.
+- **Associated data of a wrapped key:** `cephal vault header v1|<vault id>|<key id in hex>|recovery`; `cephal vault grant v1|<vault id>|<key id>|<device id>`; `cephal vault device code v1|<vault id>`.
 - **Padding:** the length of the text on 4 bytes, the text, zeros.
-- **The header** is JSON: `format`, `vault`, `key`, `kdf` (`name`, `m` in KiB, `t`, `p`, `salt`), `passphrase` and `recovery` (`nonce`, `box`). One with less work than OWASP's minimum, or that asks for more than 512 MiB, is refused.
-- **The passphrase** is taken without the spaces at its ends, several spaces as one, and an accent typed apart from its letter joined to it (Latin letters): two keyboards must not give two passphrases.
+- **The header** is JSON: `format`, `vault`, `key`, `recovery` (`nonce`, `box`).
+- **A code** is taken without the spaces at its ends, several spaces as one, and an accent typed apart from its letter joined to it (Latin letters): two keyboards must not give two codes. Settings of Argon2id under OWASP's minimum, or over 512 MiB, are refused.
 - **The recovery key** is 26 letters of Crockford's base 32 and 2 of check (10 bits of SHA-256), printed as 7 groups of 4; `O`, `I`, `L`, small letters and spaces are read as meant.
 
 ## 5. Opening it, and not losing it
 
-### 5.1 The passphrase
+There is **no passphrase**. The first draft had one, as managers that open from any computer with an account need. Cephal has no account and its devices already know each other: a sentence to type every day, and forgotten one day, brought more trouble than protection (decided on 2026-12-23). A stolen backup is safer for it, since nothing in it can be guessed.
 
-- Its own, apart from the app lock's code: four digits cannot resist offline guesses.
-- The app **proposes** one, five random words in the user's language, with a button for another. The user may type their own; a weak one is refused with the reason.
-- It is asked again after 1 day, 1 week, then each month even where biometrics are on, so that it is not forgotten.
+### 5.1 On a phone
 
-### 5.2 Biometrics
+The vault opens with Face ID, the fingerprint, or the phone's own code when they do not work, as Apple's Passwords app does. The question is not only asked: the key is kept by the system under that condition, in the Keychain or the Keystore, and a program that skips the question gets nothing.
 
-`local_auth` answers yes or no: a program that skips the question gets the key all the same. For the vault, the key C is bound to the biometrics in the keystore itself.
-
-| Platform | Key C |
+| Platform | How |
 |---|---|
-| Android | a Keystore key that needs an authentication, through `BiometricPrompt` |
-| iOS, macOS | a Keychain item with a biometric access control, in the group shared with the filling extension |
-| Windows | Windows Hello, to be studied |
-| Linux | none: the passphrase |
+| iOS | a Keychain item with `userPresence`, `whenPasscodeSetThisDeviceOnly`: never in a backup of the phone, erased if its code is removed |
+| Android | a Keystore key that needs a strong biometric or the phone's code |
 
-A new fingerprint or face enrolled on the device cancels C, and the passphrase is asked.
+A phone with no code of its own uses the vault's code (§5.2). A phone that lost the key (its code removed, a backup restored on a new phone) asks another device again.
+
+### 5.2 On a computer
+
+A **code** chosen by the user, 6 characters at least. It wraps the vault key in the keyring of the system (libsecret, the Keychain, Windows' own), which opens with the user's session: Cephal's files alone, even with the code, open nothing. After five wrong codes, a wait of 30 seconds, doubled each time up to 15 minutes, kept when the app is quit.
+
+On a Linux desktop without a keyring there is no safe place: the vault says so rather than put the key in a file. Touch ID and Windows Hello can come later.
 
 ### 5.3 The recovery sheet
 
-There is no server and nobody to reset anything. **A vault whose passphrase and recovery key are both lost is lost.** So creating a vault has a step that cannot be missed: a page to print or save, with the recovery key (128 random bits, as letters and a QR code), and what to do with it. The app asks for a few of its letters before going on. The sheet also serves as emergency access: it can be given to someone, or put in a safe.
+There is no server and nobody to reset anything. **With every device and the sheet lost, the vault is lost.** So creating a vault has a step that cannot be missed: a page to print or save, with the recovery key (128 random bits, as letters and a QR code), and what to do with it. The app asks for a few of its letters before going on. A new sheet can be made at any time, which closes the one before. The sheet also serves as emergency access: it can be given to someone, or put in a safe.
 
 The recovery key opens the vault, not the data: a device or a backup is needed too. While the vault is on one device only, with no other paired and no backup written outside the app's storage, the vault page says so: "This vault is only on this device. If you lose it, you lose your passwords." The default automatic backup (FR-11.8) stays on the same device and does not count.
 
@@ -156,7 +160,9 @@ The vault locks after 5 minutes without use (1, 5, 15 or 60), when the app lock 
 
 ### 6.1 New devices
 
-The vault reaches a paired device as ciphertext, like any block. The device opens it with the passphrase typed once, then its own biometrics.
+The vault reaches a paired device as ciphertext, like any block, and shows there as "on another device". It asks for the key; a device where the vault is open shows "*Phone* asks to open the vault", and its user allows it. Nothing is typed.
+
+The key is sealed for the **public key learnt at pairing**, checked then by the six digits on both screens, never for one that came with the request: a request made up by another device gives nothing. The request and the answer are a block (`vaultAccess`, one per device, under the vault), so they need no new message, and pass through a third device when the two never meet. The answer is erased once used; a request is forgotten after 7 days. The receiving device takes only a key that is the vault's (its key id).
 
 "Forget this device" stops the sync; it does not erase the copy the device holds. For a lost device the app says so and offers the rotation (§4.1), and the list of logins to change first.
 
@@ -175,11 +181,11 @@ The sync cannot merge what it cannot read, and "last change wins" would silently
 
 ### 6.4 Restoring a backup
 
-The restored vault merges with the peers' (sync design §8.3). Revisions add up. The header is one value, and the restored one may hold an older passphrase: to test that a peer's newer header wins, and that with no peer the old passphrase opens it.
+The restored vault merges with the peers' (sync design §8.3). Revisions add up. The header is one value, and the restored one may be of an older sheet: to test that a peer's newer header wins, and that with no peer the old sheet opens it. On the same device the key is still in its keyring, and nothing is asked.
 
 ### 6.5 As written
 
-`vault_store.dart` (the blocks, ciphertext only), `vault_item.dart` (an item made of its versions), `vault.dart` (`Vault`: made, opened, locked, changed). `SyncModel.level` 9.
+`vault_store.dart` (the blocks, ciphertext only), `vault_item.dart` (an item made of its versions), `vault.dart` (`Vault`: made, opened, locked, changed, given to another device). `SyncModel.level` 9.
 
 - **A version** is JSON: `after` (the ids it follows), `at`, `device`, `deleted`, `data`. `data` is a list of named fields; those a version of Cephal does not know are kept.
 - **The merge is never written by itself.** Two devices that both wrote it would each make a new version, and so on without end. It is computed at each opening, the same on every device, and settled by the next change the user makes, which follows all the versions there are.
@@ -221,7 +227,7 @@ This rule is the protection against fake sites, so it is one tested function, sh
 
 **Android** (8.0 and later). An `AutofillService` in Kotlin. Chrome uses it natively since version 135, once the user turns on "Autofill using another service" in Chrome's settings ([announcement](https://android-developers.googleblog.com/2025/02/chrome-3p-autofill-services-update.html)): a guided page takes the user through both settings. The site a browser announces is believed only from known browsers, recognised by their signing certificate. For an app, the link between the app and a login is confirmed by the user the first time, then kept with the app's certificate; checking the site's published link would need the network.
 
-**iOS and macOS.** A credential provider extension in Swift, a program apart from the app, with its own entitlement. It has about 120 MB in all by the [measure of KeePassium](https://support.keepassium.com/kb/autofill-memory/), Apple giving no figure: too little to start Flutter, and tight for Argon2 at 64 MiB. It therefore opens the vault with the biometric key, and sends to the app when the passphrase is needed. Suggestions above the keyboard mean giving iOS the sites and user names (never the passwords): the user is told when turning filling on.
+**iOS and macOS.** A credential provider extension in Swift, a program apart from the app, with its own entitlement. It has about 120 MB in all by the [measure of KeePassium](https://support.keepassium.com/kb/autofill-memory/), Apple giving no figure: too little to start Flutter. It opens the vault with the biometric key (§5.1), and sends to the app when this device does not have it. Suggestions above the keyboard mean giving iOS the sites and user names (never the passwords): the user is told when turning filling on.
 
 **What they read.** Not the database: a file, `vault.fill`, that the app writes at each change of the vault, with one encrypted entry holding only what filling needs. On iOS it is in the shared app group, which exists for the share extension. A new login saved by Android's service goes to a second encrypted file that the app takes in when it next opens.
 
@@ -243,21 +249,21 @@ Android 14 and later and iOS let a third-party app provide them, through the sam
 ## 9. Coming in and going out
 
 - **Import:** Bitwarden's `.json`, and the `.csv` of Bitwarden, Chrome and Firefox. A summary first (new, duplicates, what is not taken), then one step, all or nothing. These files hold every password in clear: once done, the app offers to delete the file and says that a synced or backed-up folder may keep a copy.
-- **Export:** the same `.json` as Bitwarden, readable elsewhere, after the passphrase and a warning. Backups already hold the encrypted vault.
+- **Export:** the same `.json` as Bitwarden, readable elsewhere, after opening the vault again and a warning. Backups already hold the encrypted vault.
 - `docs/FORMATS.md` describes the header, the revisions and how to open them without the app, and a small script in the repository does it. A vault that only Cephal can open would break FR-11.7.
 
 ## 10. Steps
 
 Each is useful alone, and each can be the last.
 
-1. **The vault.** Encryption, passphrase, recovery sheet, biometrics, logins and secure notes, generator, one-time codes, `/secret`, sync, import and export.
+1. **The vault.** Encryption, recovery sheet, biometrics or a code, the key given from device to device, logins and secure notes, generator, one-time codes, `/secret`, sync, import and export.
 2. **Android filling.** Then several weeks of real use before going on.
 3. **Browser extension,** Chrome first, on the systems where §8.3 works.
 4. **iOS and macOS filling.**
 5. **Passkeys, key rotation, cards, health report, attachments.** Rotation comes earlier if the audit asks for it.
 6. **Outside audit,** then the word "beta" goes.
 
-Step 1 starts with a trial of a few pieces: Argon2id on a real phone, the keystore bound to biometrics on Android and iOS, and AES-GCM read by Kotlin and Swift from the same test vectors.
+Step 1 starts with a trial of a few pieces: the keystore bound to biometrics on Android and iOS, and AES-GCM read by Kotlin and Swift from the same test vectors.
 
 ## 11. What it commits us to
 
@@ -272,7 +278,7 @@ Step 1 starts with a trial of a few pieces: Argon2id on a real phone, the keysto
 - Encryption against published vectors, and one shared set of vectors read by Dart, Kotlin, Swift and the script of §9.
 - A changed byte, a wrong key, a revision moved to another item: refused, never a crash or a half-read item.
 - **No leak:** after creating, editing, syncing, deleting, backing up and exporting, the plain secrets are looked for in every table, file and log.
-- Sync: three replicas with random saves, deletes, passphrase changes and restores; no password ever saved is missing from the history within its limits.
+- Sync: three replicas with random saves, deletes and restores; no password ever saved is missing from the history within its limits.
 - Site matching: one table of cases, run on every platform.
 - On real devices: Chrome and apps on Android, Safari and apps on iOS, each browser on each system.
 
@@ -282,8 +288,8 @@ Step 1 starts with a trial of a few pieces: Argon2id on a real phone, the keysto
 |---|---|---|
 | 1 | Is the vault wanted now? | **Decided on 2026-12-22:** step 1 in 0.8.0; filling is decided once it is in use |
 | 2 | Where does it live? | In Cephal, as encrypted blocks. A separate app would isolate it better but would need pairing and syncing twice |
-| 3 | One passphrase, or the app lock's code? | A passphrase of its own, with biometrics day to day |
-| 4 | Mix a device secret into the passphrase, as 1Password does with its Secret Key? | No for now. It would make a stolen backup useless even with a weak passphrase, but it is one more thing to lose, and there is no server to give anything back. The proposed passphrase covers most of it |
+| 3 | What opens it? | **Decided on 2026-12-23:** Face ID, the fingerprint or the phone's code; a code on a computer; the recovery sheet. No passphrase |
+| 4 | A passphrase, for those who want one? | Not now. The header could hold another way in without a new format |
 | 5 | One-time codes in the same vault as the passwords? | Yes. Both factors are then in one place, which the app says; it is still better than no second factor |
 | 6 | `/secret` in step 1? | Yes: it is what a dedicated manager does not offer |
 | 7 | Audit | Before removing "beta", not before trying it ourselves |

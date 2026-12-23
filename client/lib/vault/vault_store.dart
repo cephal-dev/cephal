@@ -144,6 +144,59 @@ class VaultStore {
         );
       });
 
+  /// The place where [device] asks for the key of [vault] and is given it:
+  /// one block per device, so that asking twice is asking once.
+  static String accessId(String vault, String device) =>
+      IdFactory.named('vault-access:$vault:$device');
+
+  /// What was written for each device that asks for the key of [vault].
+  Future<List<({String id, Map<String, Object?> content})>> access(
+    String vault,
+  ) async {
+    final out = <({String id, Map<String, Object?> content})>[];
+    for (final r in await db.rawQuery(
+      '''
+      SELECT b.id, c.content FROM block b
+      JOIN block_content c ON c.block_id = b.id
+      WHERE b.parent_id = ? AND b.type = ? ORDER BY b.id
+      ''',
+      [vault, BlockType.vaultAccess.name],
+    )) {
+      try {
+        final content = jsonDecode(r['content'] as String? ?? '');
+        if (content is Map<String, Object?>) {
+          out.add((id: r['id'] as String, content: content));
+        }
+      } on FormatException {
+        continue;
+      }
+    }
+    return out;
+  }
+
+  Future<void> writeAccess(
+    String vault,
+    String device,
+    Map<String, Object?> content,
+  ) => db.transaction((txn) async {
+    final id = accessId(vault, device);
+    final text = jsonEncode(content);
+    final changed = await txn.update(
+      'block_content',
+      {'content': text, 'updated_at': DateTime.now().millisecondsSinceEpoch},
+      where: 'block_id = ?',
+      whereArgs: [id],
+    );
+    if (changed > 0) return;
+    await _insert(
+      txn,
+      id: id,
+      parent: vault,
+      type: BlockType.vaultAccess,
+      content: text,
+    );
+  });
+
   /// Erases [ids], items or versions, with what is under them.
   Future<void> erase(Iterable<String> ids) => db.transaction((txn) async {
     for (final id in ids) {

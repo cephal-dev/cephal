@@ -36,8 +36,16 @@
    "envelope": "AW37YCMYtHzallok9lKyoYVrZc+QRaRsPHGV0P/hvN8ZtNMmStOTxK55bZ52drcBAERkfhmox6PoN6od1ykXCBi0+1FFePRpj14nmQt8l3nx8G0tdP0jMAtzpHkZnwhp+JYSMT4QJUGoeqFGEcF7TPNR7QCarfmZwBjrd15QtuxGkp14eJF2u23agcV5sE+l0GPOVkfr+AyxJD3AVCGpzD36O94nbnHJMgsafSGS+3II88h0NN/V9fqGv/ZYbCgzGCStjMMpT4sURJrj8XzmjvDuLkDmaQ1S2ORYT8Uzy1QiMo2CBkqdfJ+i/1pfdbne5QdiogJn/TQM4o95v6Mrrcy2J0UhiEM9qrGNcC5dBbg1rLA51x7Jlk8UceRjGOVZuyOJoNjQFoVW9mULua/l4H3IUi0l+YZGA3ojwbllVmdgI12MXpg2lUe1FDGp0mN6bgR7adPyPoENiaCn4CZie34Asrf4hfDcDGMonIRrTFLQ68b4HWzykf1aPOcqGRox/kwLDwTv4qu2L4py/9wUBW78AAY7Q4gzqu7T2J8q8kpbJv1+i+0XJwugxcWI/H0WOHhCeUnUs0JBBQwVTdsexBPwvgcbfTsbPcr69j0qgFwUXqY+fqxsLE7ANumbKF7ZOgXUKR5x9S0o4q2IbofBCbeQZizWw43ZLEuNlbeTIApBohy6wvk63NepAlBCzApsaiWfrOM+fCYl9xF84QUGyzG9tYqI8oCMKjjOmlHfj1gmvN/uJzKyqt5EBc7y4Vm0dY0d4Ac="
   }
  ],
- "header": "{\"format\":1,\"vault\":\"5b0c1f8e-1111-4222-8333-444455556666\",\"key\":\"6dfb602318b47cda\",\"kdf\":{\"name\":\"argon2id\",\"m\":19456,\"t\":2,\"p\":1,\"salt\":\"4NQXppDZbvizFaQjYb7oNQ==\"},\"passphrase\":{\"nonce\":\"Y5TG9fFjzSQFMNAr\",\"box\":\"mXh9ULDGeqBKg509dW7uM08Ejcx4rrt9CeKVZHZVbUYQT0UP67+mMmau64xOdfXi\"},\"recovery\":{\"nonce\":\"eDgHR6N9J6+wM6+Z\",\"box\":\"HwRXztr1zrcwxmLcNhbl2byhSbgEQtVXBdaMl2MBz1s0mlR3WZw698PVF6nzauUK\"}}",
- "passphrase": "forêt lampe Été cuivre noël",
+ "header": "{\"format\":1,\"vault\":\"5b0c1f8e-1111-4222-8333-444455556666\",\"key\":\"6dfb602318b47cda\",\"recovery\":{\"nonce\":\"eDgHR6N9J6+wM6+Z\",\"box\":\"HwRXztr1zrcwxmLcNhbl2byhSbgEQtVXBdaMl2MBz1s0mlR3WZw698PVF6nzauUK\"}}",
+ "devicePrivateKey": "LUHoGFrOsVszQuXJvO8FZp4w4ITxVtj5LG1KBn73afQ=",
+ "grant": {
+  "to": "11c91a2d270831c8",
+  "vault": "5b0c1f8e-1111-4222-8333-444455556666",
+  "key": "6dfb602318b47cda",
+  "ephemeral": "q/da0jo6HJY8Rw9Vw5uA0lIetmSm1JPP55s0c86kYDg=",
+  "nonce": "LXV9w1lrX5BqihpQ",
+  "box": "MRM18goLWsRDrCyKJP/qrJ5Ng47YDnc5sGp+g0/OaVumtnSNDeNB3psanHrgHrV5"
+ },
  "recoveryKey": "G9kAetz767r+GUlyoatNXQ==",
  "recoveryLetters": "3FCG-0YPW-ZFNV-NZGS-95SA-3ATD-BM08",
  "argon2id": [

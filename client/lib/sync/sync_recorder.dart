@@ -25,6 +25,7 @@ const valueTypes = {
   'vault',
   'vaultItem',
   'vaultRevision',
+  'vaultAccess',
   'tableRow',
 };
 

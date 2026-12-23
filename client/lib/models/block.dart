@@ -40,11 +40,13 @@ enum BlockType {
   // its column (`TableTree.cellId`).
   tableCell,
   // The vault (FR-11.17, `docs/VAULT_DESIGN.md` §3), read by `VaultStore`
-  // only: its header, its items, and the encrypted versions of each. Not in
+  // only: its header, its items, the encrypted versions of each. Not in
   // any list, search, index or export but as they are, unreadable.
   vault,
   vaultItem,
   vaultRevision,
+  // A device that asks for the key of the vault, or is given it (§6.1).
+  vaultAccess,
   // A type made by a newer version of Cephal, received by sync (FR-12.9,
   // sync design §7.7). Its real name stays in the database and is written
   // back as it was (`Block.rawType`); its note opens read-only. Never
@@ -96,6 +98,7 @@ const vaultTypes = {
   BlockType.vault,
   BlockType.vaultItem,
   BlockType.vaultRevision,
+  BlockType.vaultAccess,
 };
 
 extension BlockTypeVault on BlockType {

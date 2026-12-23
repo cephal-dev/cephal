@@ -1,10 +1,14 @@
 import 'dart:async';
 
 import 'package:Cephal/services/factories/id_factory.dart';
+import 'package:Cephal/sync/net/device_identity.dart';
+import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/sync_applier.dart';
+import 'package:Cephal/vault/device_keys.dart';
 import 'package:Cephal/vault/recovery_key.dart';
 import 'package:Cephal/vault/vault_crypto.dart';
 import 'package:Cephal/vault/vault_errors.dart';
+import 'package:Cephal/vault/vault_grant.dart';
 import 'package:Cephal/vault/vault_header.dart';
 import 'package:Cephal/vault/vault_item.dart';
 import 'package:Cephal/vault/vault_store.dart';
@@ -17,9 +21,35 @@ enum VaultState {
 
   /// There is none.
   none,
+
+  /// It came from another device, and this one does not have its key: it
+  /// asks the other for it, or takes the recovery sheet.
+  away,
   locked,
   open,
 }
+
+/// How a device is to keep the key of the vault.
+sealed class VaultKeep {
+  const VaultKeep();
+}
+
+/// Behind Face ID, the fingerprint or the phone's code. [reason] is what the
+/// phone says when it asks.
+class KeepWithDevice extends VaultKeep {
+  const KeepWithDevice({this.reason});
+
+  final String? reason;
+}
+
+class KeepWithCode extends VaultKeep {
+  const KeepWithCode(this.code);
+
+  final String code;
+}
+
+/// Another device of the user, that asks to open the vault too.
+typedef VaultRequest = ({String device, String name, DateTime at});
 
 /// The vault of this device (FR-11.17, `docs/VAULT_DESIGN.md`): made, opened
 /// and locked here, its items read and changed while it is open.
@@ -29,6 +59,8 @@ class Vault extends ChangeNotifier {
   Vault({
     required this.database,
     required this.deviceName,
+    required this.identity,
+    required this.keys,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now {
     _fromSync = SyncEvents.vault.listen((_) => unawaited(reload()));
@@ -38,11 +70,33 @@ class Vault extends ChangeNotifier {
 
   /// The name of this device, written in the versions made on it.
   final String Function() deviceName;
+
+  /// This device's key pair, the one of the sync.
+  final Future<DeviceIdentity> Function() identity;
+
+  /// Where the key of the vault stays on this device.
+  final DeviceKeys keys;
   final DateTime Function() _clock;
   late final StreamSubscription<void> _fromSync;
 
   VaultState get state => _state;
   var _state = VaultState.loading;
+
+  /// How the vault opens on this device; null when it cannot yet.
+  UnlockWay? get way => _way;
+  UnlockWay? _way;
+
+  /// The devices that ask for the key, while the vault is open here.
+  List<VaultRequest> get requests => _requests;
+  var _requests = const <VaultRequest>[];
+
+  /// Whether another device gave this one the key: [accept] ends it.
+  bool get isGiven => _grant != null;
+  VaultGrant? _grant;
+
+  /// Whether this device asked for the key.
+  bool get hasAsked => _asked;
+  var _asked = false;
 
   VaultHeader? _header;
   Uint8List? _key;
@@ -95,18 +149,73 @@ class Vault extends ChangeNotifier {
       return;
     }
     final header = await store.header(vaults.first);
+    if (header == null) return;
+    final same = header.vaultId == _header?.vaultId;
+    _header = header;
+    _way = await keys.wayOf(header.vaultId);
+    await _readAccess(store, header);
     final key = _key;
     // Another vault than the one that was open: its key opens nothing here.
-    if (key == null || header == null || header.vaultId != _header?.vaultId) {
+    if (key == null || !same) {
       _forget();
-      _header = header;
-      _become(VaultState.locked);
+      _become(_way == null ? VaultState.away : VaultState.locked);
       return;
     }
-    _header = header;
-    await _read(store, key);
-    _become(VaultState.open);
+    await _finish(store);
   });
+
+  /// Reads the items with [_key], and shows the vault open; locked meanwhile,
+  /// nothing of it stays.
+  Future<void> _finish(VaultStore store, {bool tidy = false}) async {
+    await _read(store, Uint8List.fromList(_key!));
+    if (tidy && _key != null) await _tidy(store);
+    if (_key != null) return _become(VaultState.open);
+    _forget();
+    _become(_way == null ? VaultState.away : VaultState.locked);
+  }
+
+  /// How long a request stays: one forgotten is not granted months later.
+  static const requestFor = Duration(days: 7);
+
+  Future<void> _readAccess(VaultStore store, VaultHeader header) async {
+    final me = (await identity()).id;
+    final peers = {
+      for (final p in await SyncPeers(store.db).all()) p.id: p.name,
+    };
+    final requests = <VaultRequest>[];
+    _grant = null;
+    _asked = false;
+    for (final (:id, :content) in await store.access(header.vaultId)) {
+      if (content['kind'] == 'grant') {
+        if (_way != null || content['to'] != me) continue;
+        try {
+          _grant = VaultGrant.fromJson(content);
+        } on VaultException {
+          continue;
+        }
+      }
+      final device = content['device'];
+      final at = content['at'];
+      // Each device writes in its own place only.
+      if (content['kind'] != 'request' ||
+          device is! String ||
+          at is! int ||
+          id != VaultStore.accessId(header.vaultId, device)) {
+        continue;
+      }
+      if (device == me) {
+        _asked = true;
+        continue;
+      }
+      // Only a device paired with this one, under the name it has here: a
+      // request says what it wants.
+      final name = peers[device];
+      final asked = DateTime.fromMillisecondsSinceEpoch(at);
+      if (name == null || _clock().difference(asked) > requestFor) continue;
+      requests.add((device: device, name: name, at: asked));
+    }
+    _requests = requests;
+  }
 
   void _become(VaultState state) {
     _state = state;
@@ -121,21 +230,27 @@ class Vault extends ChangeNotifier {
     return result;
   }
 
-  /// Makes the vault of this device, open, and gives the recovery key to
-  /// print: it is shown once, and kept nowhere.
-  Future<RecoveryKey> create(
-    String passphrase, {
-    VaultKdf kdf = const VaultKdf(),
-  }) => _serial(() async {
+  Future<void> _keep(String vault, Uint8List key, VaultKeep how) async {
+    switch (how) {
+      case KeepWithDevice(:final reason):
+        await keys.keepWithDevice(vault, key, reason: reason);
+        _way = UnlockWay.device;
+      case KeepWithCode(:final code):
+        await keys.keepWithCode(vault, key, code);
+        _way = UnlockWay.code;
+    }
+  }
+
+  /// Makes the vault, open, and gives the recovery key to print: it is shown
+  /// once, and kept nowhere.
+  Future<RecoveryKey> create(VaultKeep how) => _serial(() async {
     final store = await _store;
     if ((await store.vaults()).isNotEmpty) {
       throw StateError('there is a vault already');
     }
-    final made = await VaultHeader.create(
-      vaultId: IdFactory.generate(),
-      passphrase: passphrase,
-      kdf: kdf,
-    );
+    final made = await VaultHeader.create(vaultId: IdFactory.generate());
+    // First: with a phone that did not recognise its user, nothing is made.
+    await _keep(made.header.vaultId, made.key, how);
     await store.writeHeader(made.header);
     _header = made.header;
     _key = made.key;
@@ -144,27 +259,127 @@ class Vault extends ChangeNotifier {
     return made.recovery;
   });
 
-  /// Opens the vault, or throws [VaultError.wrongKey].
-  Future<void> unlock(String passphrase) =>
-      _open((header) => header.openWithPassphrase(passphrase));
+  /// Opens the vault with Face ID, the fingerprint or the phone's code; false
+  /// when the user gave up. [VaultError.keyLost] when the phone no longer
+  /// has the key.
+  Future<bool> unlockWithDevice({String? reason}) =>
+      _open((header) => keys.openWithDevice(header.vaultId, reason: reason));
 
-  Future<void> unlockWithRecoveryKey(RecoveryKey recovery) =>
+  /// Opens the vault, or throws [VaultError.wrongKey] or [VaultError.wait].
+  Future<bool> unlockWithCode(String code) =>
+      _open((header) => keys.openWithCode(header.vaultId, code));
+
+  /// Opens the vault with the sheet. When this device had not the key
+  /// ([way] null), [keep] is to be called next.
+  Future<bool> unlockWithRecoveryKey(RecoveryKey recovery) =>
       _open((header) => header.openWithRecoveryKey(recovery));
 
-  Future<void> _open(Future<Uint8List> Function(VaultHeader) open) =>
+  /// Takes the key another device gave this one, and keeps it as [how] says.
+  Future<void> accept(VaultKeep how) => _serial(() async {
+    final header = _header;
+    final grant = _grant;
+    if (header == null || grant == null) throw StateError('no key was given');
+    final device = await identity();
+    final key = await grant.open(header: header, device: device);
+    await _keep(header.vaultId, key, how);
+    final store = await _store;
+    await store.erase([VaultStore.accessId(header.vaultId, device.id)]);
+    _grant = null;
+    _key = key;
+    await _finish(store);
+  });
+
+  /// Changes how this device opens the vault, which is open: another code,
+  /// or Face ID instead of one.
+  Future<void> keep(VaultKeep how) => _serial(() async {
+    final (header, key) = _opened;
+    await _keep(header.vaultId, key, how);
+    notifyListeners();
+  });
+
+  /// Asks the other devices of the user for the key.
+  Future<void> ask() => _serial(() async {
+    final header = _header;
+    if (header == null || _way != null) return;
+    final device = (await identity()).id;
+    await (await _store).writeAccess(header.vaultId, device, {
+      'kind': 'request',
+      'device': device,
+      'at': _clock().millisecondsSinceEpoch,
+    });
+    _asked = true;
+    notifyListeners();
+  });
+
+  /// Gives the key to [device], paired with this one: sealed for the public
+  /// key it showed at pairing, which no request can change.
+  Future<void> grant(String device) => _serial(() async {
+    final (header, key) = _opened;
+    final store = await _store;
+    final peer = await SyncPeers(store.db).byId(device);
+    if (peer == null || deviceIdOf(peer.publicKey) != device) {
+      throw StateError('not a paired device');
+    }
+    final grant = await VaultGrant.make(
+      header: header,
+      key: key,
+      devicePublicKey: peer.publicKey,
+    );
+    await store.writeAccess(header.vaultId, device, {
+      'kind': 'grant',
+      ...grant.toJson(),
+    });
+    _requests = [
+      for (final r in _requests)
+        if (r.device != device) r,
+    ];
+    notifyListeners();
+  });
+
+  /// Refuses the key to [device].
+  Future<void> refuse(String device) => _serial(() async {
+    final header = _header;
+    if (header == null) return;
+    await (await _store).erase([VaultStore.accessId(header.vaultId, device)]);
+    _requests = [
+      for (final r in _requests)
+        if (r.device != device) r,
+    ];
+    notifyListeners();
+  });
+
+  Future<bool> _open(Future<Uint8List?> Function(VaultHeader) open) =>
       _serial(() async {
         final header = _header;
         if (header == null) throw StateError('there is no vault');
         final locks = _locks;
-        final key = await open(header);
-        // Locked while the passphrase was at work: it stays so.
-        if (locks != _locks) return;
+        final Uint8List? key;
+        try {
+          key = await open(header);
+        } on VaultException catch (e) {
+          if (e.error == VaultError.keyLost) await _lost(header.vaultId);
+          rethrow;
+        }
+        // Given up, or locked while it was at work: it stays so.
+        if (key == null || locks != _locks) return false;
+        // The storage of the device held something else.
+        if (!await header.isKey(key)) {
+          await _lost(header.vaultId);
+          throw const VaultException(VaultError.keyLost);
+        }
         _key = key;
         final store = await _store;
-        await _read(store, key);
-        await _tidy(store);
-        _become(VaultState.open);
+        await _readAccess(store, header);
+        await _finish(store, tidy: true);
+        return _state == VaultState.open;
       });
+
+  /// This device has the key no more: it is to be asked for again.
+  Future<void> _lost(String vault) async {
+    await keys.forget(vault);
+    _way = null;
+    _become(VaultState.away);
+  }
 
   /// How many times the vault was locked.
   var _locks = 0;
@@ -173,20 +388,8 @@ class Vault extends ChangeNotifier {
     _locks++;
     if (_key == null) return;
     _forget();
-    _become(VaultState.locked);
+    _become(_way == null ? VaultState.away : VaultState.locked);
   }
-
-  /// Changes the passphrase; the one before, or the recovery key, opened the
-  /// vault. Backups made before keep the old one.
-  Future<void> changePassphrase(
-    String passphrase, {
-    VaultKdf kdf = const VaultKdf(),
-  }) => _serial(() async {
-    final (header, key) = _opened;
-    final changed = await header.withPassphrase(key, passphrase, kdf: kdf);
-    await (await _store).writeHeader(changed);
-    _header = changed;
-  });
 
   /// A new recovery key, which closes the sheet printed before.
   Future<RecoveryKey> newRecoveryKey() => _serial(() async {
@@ -201,7 +404,9 @@ class Vault extends ChangeNotifier {
     final header = _header;
     final key = _key;
     if (header == null || key == null) throw StateError('the vault is locked');
-    return (header, key);
+    // A copy: locking erases the key in memory, and what is being encrypted
+    // at that moment must not be with zeros.
+    return (header, Uint8List.fromList(key));
   }
 
   /// Opens every version in [store] with [key].
