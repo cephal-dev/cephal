@@ -127,13 +127,15 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Create folder'));
     await settle(tester);
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
-      'Trips',
+    final name = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
     );
+    expect(
+      tester.widget<TextField>(name).textCapitalization,
+      TextCapitalization.sentences,
+    );
+    await tester.enterText(name, 'Trips');
     await tester.tap(find.text('Create'));
     await settle(tester, rounds: 20);
 

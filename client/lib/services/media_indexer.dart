@@ -128,6 +128,12 @@ class MediaIndexer {
 
   /// One extraction at a time: PDFium and OCR are heavy.
   static Future<void> _queue = Future.value();
+
+  /// Forgets what is being read, for tests: what a widget test leaves
+  /// unfinished never ends, and would hold every later file.
+  @visibleForTesting
+  static void resetQueue() => _queue = Future.value();
+
   static Future<T> _serial<T>(Future<T> Function() action) {
     final result = _queue.then((_) => action());
     _queue = result.then((_) {}, onError: (_) {});
