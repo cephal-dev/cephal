@@ -53,6 +53,9 @@ class SyncEvents {
   static Stream<void> get vault => _vault.stream;
   static final _vault = StreamController<void>.broadcast();
 
+  /// The vault changed under its reader: a sync, a backup restored.
+  static void vaultChanged() => _vault.add(null);
+
   static void emit(RemoteChanges event) {
     if (!event.isEmpty) _controller.add(event);
   }
@@ -154,7 +157,7 @@ class SyncApplier {
     _announce(result);
     if (changes.blocks.any((b) => BlockType.parse(b.type).isVault) ||
         changes.tombstones.any((t) => BlockType.parse(t.block?.type).isVault)) {
-      SyncEvents._vault.add(null);
+      SyncEvents.vaultChanged();
     }
     return result;
   }

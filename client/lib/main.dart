@@ -35,6 +35,9 @@ import 'package:Cephal/sync/net/discovery.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:Cephal/theme/theme_config.dart';
 import 'package:Cephal/theme/theme_provider.dart';
+import 'package:Cephal/vault/device_keys.dart';
+import 'package:Cephal/vault/vault.dart';
+import 'package:Cephal/vault/vault_auto_lock.dart';
 import 'package:Cephal/voice/background_voice_note.dart';
 import 'package:Cephal/voice/transcription_queue.dart';
 import 'package:Cephal/voice/transcriber.dart';
@@ -132,6 +135,19 @@ Future<void> main() async {
     deviceName: () => DeviceName.instance.value,
   );
   SyncService.instance = sync;
+  // The vault (FR-11.17): read when its page opens, locked with the app, and
+  // by itself when it is not used.
+  final vault = Vault(
+    database: () => BlockDatabase.instance.database,
+    deviceName: () => DeviceName.instance.value,
+    identity: sync.loadIdentity,
+    keys: DeviceKeys(),
+  );
+  VaultAutoLock(vault);
+  appLock.addListener(() {
+    if (appLock.locked) vault.lock();
+  });
+  Vault.current = vault;
   // Blocks received from a newer version before this update: those whose
   // type this version knows now get their search entries (FR-12.9).
   BlockDatabase.instance.database

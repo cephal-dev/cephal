@@ -5,6 +5,7 @@ import 'package:Cephal/components/sync_status.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
+import 'package:Cephal/components/vault/vault_page.dart';
 import 'package:Cephal/graph/global_graph_page.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/home_state_manager.dart';
@@ -163,6 +164,12 @@ class _HomeSidebarState extends State<HomeSidebar> {
                   icon: Icons.delete_outline,
                   label: l10n.trashTitle,
                   onTap: () => TrashPage.open(context, stateManager),
+                ),
+                _SidebarItem(
+                  key: const ValueKey('open-vault'),
+                  icon: Icons.lock_outline,
+                  label: l10n.vaultTitle,
+                  onTap: () => VaultPage.open(context),
                 ),
                 // When a device is paired: when the last sync was (FR-12.7).
                 SyncStatusBuilder(

@@ -11,7 +11,7 @@
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Cephal adds the audio files you pick to your notes. They stay on this device.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Face ID unlocks Cephal when the app lock is on.</string>
+	<string>Face ID unlocks Cephal when the app lock is on, and opens the vault.</string>
 	<!-- Cephal never asks for the location: flutter_timezone links CoreLocation (it reads only the
 	     time zone), and App Store Connect wants a purpose string for it all the same. -->
 	<key>NSLocationWhenInUseUsageDescription</key>

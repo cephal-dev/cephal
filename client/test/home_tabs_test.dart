@@ -120,6 +120,7 @@ void main() {
     // Today, the tasks and the settings are tabs, not bar buttons.
     expect(find.byKey(const ValueKey('open-tasks')), findsNothing);
     expect(find.byKey(const ValueKey('open-trash')), findsOneWidget);
+    expect(find.byKey(const ValueKey('open-vault')), findsOneWidget);
 
     await tap(tester, 'tab-tasks');
     expect(find.text('Tasks'), findsWidgets);

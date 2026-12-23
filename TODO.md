@@ -257,9 +257,11 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
   - [x] opening it without a passphrase (decided on 2026-12-23): Face ID, the fingerprint or the phone's code, a code on a computer (`device_keys.dart`), the key given from one paired device to another (`vault_grant.dart`)
   - [ ] trial on real phones: the key bound to the biometrics on Android and iOS (`SystemSecretStore`), the keyring on each computer
   - [x] items and their versions (`vault`, `vaultItem`, `vaultRevision` blocks), merge of two devices' changes, left out of everything else, sync (`SyncModel.level` 9)
-  - [ ] two vaults made apart, each device's level before a vault can be made, the header after a restore
-  - [ ] screens to make a vault (recovery sheet), open and lock it, let another device in
-  - [ ] the vault page: logins, secure notes, password generator, one-time codes, history, its trash
+  - [x] each device's level before a vault can be made (`SyncModel.peersUnder`)
+  - [ ] two vaults made apart, the header after a restore
+  - [x] screens to make a vault (recovery sheet), open and lock it, let another device in (`components/vault/`)
+  - [x] the vault page: logins, secure notes, password generator, one-time codes, history, its trash
+  - [ ] later: a setting for the time before it locks, the sheet's QR code, "Search in the vault" after the global results
   - [ ] `/secret` in a note
   - [ ] import (Bitwarden, Chrome, Firefox) and export
   - [ ] `docs/FORMATS.md` and the script that opens a vault without the app, `PRIVACY.md`, `SECURITY.md`

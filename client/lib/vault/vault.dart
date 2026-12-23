@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/sync_applier.dart';
+import 'package:Cephal/sync/sync_model.dart';
 import 'package:Cephal/vault/device_keys.dart';
 import 'package:Cephal/vault/recovery_key.dart';
 import 'package:Cephal/vault/vault_crypto.dart';
@@ -66,6 +68,12 @@ class Vault extends ChangeNotifier {
     _fromSync = SyncEvents.vault.listen((_) => unawaited(reload()));
   }
 
+  /// The vault of the running app, set in `main.dart`.
+  static Vault? current;
+
+  /// Called when the user does something in the vault (`VaultAutoLock`).
+  VoidCallback? onUse;
+
   final Future<Database> Function() database;
 
   /// The name of this device, written in the versions made on it.
@@ -116,9 +124,9 @@ class Vault extends ChangeNotifier {
 
   List<VaultItem> _sorted(bool Function(VaultItem) test) =>
       _items.values.where(test).toList()..sort((a, b) {
-        final byName = a.data.name.toLowerCase().compareTo(
-          b.data.name.toLowerCase(),
-        );
+        final byName = HomeSort.fold(
+          a.data.name,
+        ).compareTo(HomeSort.fold(b.data.name));
         return byName != 0 ? byName : a.id.compareTo(b.id);
       });
 
@@ -241,6 +249,23 @@ class Vault extends ChangeNotifier {
     }
   }
 
+  /// The data level that knows the vault ([SyncModel]).
+  static const level = 9;
+
+  /// The paired devices to update before a vault can be made: an older
+  /// Cephal would show it as something unknown, that can be deleted.
+  Future<List<String>> outdatedDevices() async =>
+      SyncModel.peersUnder(await database(), level);
+
+  /// Whether this device is alone to have the vault: lost, all is lost.
+  Future<bool> isOnlyHere() async => SyncPeers(await database()).isEmpty();
+
+  /// Until when no code is taken here, after too many wrong ones.
+  Future<DateTime?> waitUntil() async {
+    final header = _header;
+    return header == null ? null : keys.waitUntil(header.vaultId);
+  }
+
   /// Makes the vault, open, and gives the recovery key to print: it is shown
   /// once, and kept nowhere.
   Future<RecoveryKey> create(VaultKeep how) => _serial(() async {
@@ -273,6 +298,16 @@ class Vault extends ChangeNotifier {
   /// ([way] null), [keep] is to be called next.
   Future<bool> unlockWithRecoveryKey(RecoveryKey recovery) =>
       _open((header) => header.openWithRecoveryKey(recovery));
+
+  /// Whether [recovery] is the one of this vault's sheet.
+  Future<bool> takesRecoveryKey(RecoveryKey recovery) async {
+    try {
+      await _header?.openWithRecoveryKey(recovery);
+      return _header != null;
+    } on VaultException {
+      return false;
+    }
+  }
 
   /// Takes the key another device gave this one, and keeps it as [how] says.
   Future<void> accept(VaultKeep how) => _serial(() async {

@@ -4,6 +4,7 @@ import 'package:Cephal/components/backup_actions.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/sync_status.dart';
 import 'package:Cephal/components/trash_page.dart';
+import 'package:Cephal/components/vault/vault_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/graph/global_graph_page.dart';
@@ -157,6 +158,14 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       onPressed: () => TrashPage.open(context, stateManager),
       tooltip: l10n.trashTitle,
     ),
+    // At the root only: in a folder its name needs the room.
+    if (stateManager.currentFolderId == null)
+      IconButton(
+        key: const ValueKey('open-vault'),
+        icon: const Icon(Icons.lock_outline),
+        onPressed: () => VaultPage.open(context),
+        tooltip: l10n.vaultTitle,
+      ),
     // When a device is paired (FR-12.7).
     const SyncStatusButton(),
     const SizedBox(width: 4),

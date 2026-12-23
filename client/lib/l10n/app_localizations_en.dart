@@ -3091,4 +3091,433 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get propertyKeyReserved =>
       'Names starting with _ are kept for the app';
+
+  @override
+  String get vaultTitle => 'Vault';
+
+  @override
+  String get vaultIntroTitle => 'A vault for your passwords';
+
+  @override
+  String get vaultIntroBody =>
+      'Passwords and secrets, encrypted, on your devices only.';
+
+  @override
+  String get vaultIntroOpen =>
+      'It opens with Face ID, your fingerprint or your phone\'s code.';
+
+  @override
+  String get vaultIntroOpenCode => 'It opens with a code you choose.';
+
+  @override
+  String get vaultIntroSync =>
+      'Your paired devices can have it too, once you allow each of them.';
+
+  @override
+  String get vaultIntroSheet =>
+      'A recovery sheet to print opens it if you lose everything.';
+
+  @override
+  String get vaultBeta =>
+      'New in this version: keep a copy of your important passwords elsewhere for now.';
+
+  @override
+  String get vaultCreate => 'Create the vault';
+
+  @override
+  String vaultOutdated(String devices) {
+    return 'Update Cephal first on: $devices. Then sync them with this device.';
+  }
+
+  @override
+  String get vaultNoKeyring =>
+      'This computer has no open keyring, the place where the system keeps secrets. Cephal does not put the key of the vault anywhere else. Open or install one (GNOME Keyring, KWallet), then try again.';
+
+  @override
+  String get vaultReason => 'Open the vault of Cephal';
+
+  @override
+  String get vaultCodeTitle => 'Choose a code';
+
+  @override
+  String get vaultCodeHint =>
+      'At least 6 characters: digits, or a word. It opens the vault on this device only.';
+
+  @override
+  String get vaultCode => 'Code';
+
+  @override
+  String get vaultCodeAgain => 'The same code again';
+
+  @override
+  String get vaultCodeShort => 'At least 6 characters';
+
+  @override
+  String get vaultCodeDiffers => 'The two codes are not the same';
+
+  @override
+  String get vaultContinue => 'Continue';
+
+  @override
+  String get vaultSheetTitle => 'Your recovery sheet';
+
+  @override
+  String get vaultSheetBody =>
+      'If you lose all your devices, this key opens the vault from a backup. Nobody can give you another. Print it or copy it by hand, and put it away.';
+
+  @override
+  String get vaultSheetSave => 'Save the sheet to print it (PDF)';
+
+  @override
+  String get vaultSheetSaved => 'Sheet saved. Once printed, delete the file.';
+
+  @override
+  String get vaultSheetSaveFailed => 'The sheet could not be saved';
+
+  @override
+  String get vaultSheetFile => 'Cephal recovery sheet.pdf';
+
+  @override
+  String get vaultSheetDone => 'I have it';
+
+  @override
+  String get vaultSheetLater => 'Later';
+
+  @override
+  String get vaultSheetCheckTitle => 'Check your sheet';
+
+  @override
+  String vaultSheetCheck(int number) {
+    return 'Type group $number of the key.';
+  }
+
+  @override
+  String get vaultSheetCheckWrong => 'That is not what the sheet says';
+
+  @override
+  String get vaultSheetCheckBack => 'See the key again';
+
+  @override
+  String get vaultSheetReady => 'Your vault is ready';
+
+  @override
+  String get vaultSheetMissing =>
+      'You have not put a recovery sheet away yet. Without it, losing your devices is losing your passwords.';
+
+  @override
+  String get vaultSheetMake => 'Make the sheet';
+
+  @override
+  String get vaultSheetNew => 'New recovery sheet';
+
+  @override
+  String get vaultSheetNewHint => 'The one before no longer opens the vault';
+
+  @override
+  String get vaultSheetNewConfirm =>
+      'Make a new sheet? The one before will no longer open the vault. A backup made until now still opens with it.';
+
+  @override
+  String get vaultPdfTitle => 'Recovery sheet - Cephal vault';
+
+  @override
+  String get vaultPdfBody =>
+      'This key opens the vault of Cephal if every device that has it is lost. Keep it in a safe place, away from your devices.';
+
+  @override
+  String get vaultPdfHow =>
+      'To use it: install Cephal, restore a backup or pair a device, open the vault, choose \"I have the recovery sheet\" and type the key. Capitals, spaces and dashes do not matter.';
+
+  @override
+  String get vaultPdfAlone =>
+      'The key alone is not enough: a device or a backup is needed too. But whoever has both can read everything.';
+
+  @override
+  String vaultPdfDate(String date) {
+    return 'Made on $date.';
+  }
+
+  @override
+  String get vaultAwayTitle => 'Your vault is on another device';
+
+  @override
+  String get vaultAwayBody =>
+      'Ask for access: you allow it on a device where the vault is open.';
+
+  @override
+  String get vaultAsk => 'Ask for access';
+
+  @override
+  String get vaultAskedTitle => 'Waiting for your other device';
+
+  @override
+  String get vaultAskedBody =>
+      'Open the vault there, both devices on the same network, and tap “Allow”.';
+
+  @override
+  String get vaultGivenTitle => 'Access allowed';
+
+  @override
+  String get vaultGivenBody => 'Your other device let this one in.';
+
+  @override
+  String get vaultAccept => 'Open on this device';
+
+  @override
+  String get vaultHaveSheet => 'I have the recovery sheet';
+
+  @override
+  String get vaultSheetEnter => 'Type the key of the sheet';
+
+  @override
+  String get vaultLockedTitle => 'The vault is locked';
+
+  @override
+  String get vaultUnlock => 'Open';
+
+  @override
+  String get vaultLock => 'Lock';
+
+  @override
+  String get vaultWrongCode => 'Wrong code';
+
+  @override
+  String vaultWait(String time) {
+    return 'Too many wrong codes. Try again in $time.';
+  }
+
+  @override
+  String get vaultWrongSheet => 'This key does not open this vault';
+
+  @override
+  String get vaultBadSheet => 'A letter is wrong or missing';
+
+  @override
+  String get vaultKeyLost =>
+      'This device no longer has the key of the vault. Ask another device for access, or use the recovery sheet.';
+
+  @override
+  String get vaultDamaged => 'The vault cannot be read';
+
+  @override
+  String get vaultNewer =>
+      'This vault was made by a newer version of Cephal: update this device.';
+
+  @override
+  String get vaultFailed => 'It did not work';
+
+  @override
+  String vaultRequest(String name) {
+    return '$name asks to open the vault';
+  }
+
+  @override
+  String get vaultRequestHint =>
+      'Allow it only if you have it at hand and just asked.';
+
+  @override
+  String get vaultAllow => 'Allow';
+
+  @override
+  String get vaultRefuse => 'Refuse';
+
+  @override
+  String vaultAllowed(String name) {
+    return '$name can open the vault at the next sync';
+  }
+
+  @override
+  String get vaultOnlyHere => 'This vault is only on this device.';
+
+  @override
+  String vaultUnreadable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count versions of items cannot be read',
+      one: '1 version of an item cannot be read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultSearch => 'Search in the vault…';
+
+  @override
+  String get vaultEmpty => 'Nothing in the vault yet';
+
+  @override
+  String get vaultEmptyHint =>
+      'Add your first password with the button at the bottom right.';
+
+  @override
+  String get vaultNoResult => 'Nothing found';
+
+  @override
+  String get vaultAdd => 'Add';
+
+  @override
+  String get vaultLogin => 'Password';
+
+  @override
+  String get vaultLoginHint => 'A site or an app: name, user, password';
+
+  @override
+  String get vaultNote => 'Secure note';
+
+  @override
+  String get vaultNoteHint => 'A code, a licence key, anything secret';
+
+  @override
+  String get vaultFieldName => 'Name';
+
+  @override
+  String get vaultFieldNameMissing => 'Give it a name';
+
+  @override
+  String get vaultFieldNameHint => 'Example: the electricity company';
+
+  @override
+  String get vaultFieldUser => 'User name or e-mail';
+
+  @override
+  String get vaultFieldPassword => 'Password';
+
+  @override
+  String get vaultFieldSite => 'Site';
+
+  @override
+  String get vaultFieldTotp => 'One-time code secret';
+
+  @override
+  String get vaultFieldTotpHint =>
+      'The letters the site shows under its QR code';
+
+  @override
+  String get vaultFieldTotpBad => 'This is not such a secret';
+
+  @override
+  String get vaultFieldNote => 'Note';
+
+  @override
+  String get vaultFieldSecret => 'Secret text';
+
+  @override
+  String get vaultTotp => 'One-time code';
+
+  @override
+  String vaultTotpLeft(int seconds) {
+    return '$seconds s left';
+  }
+
+  @override
+  String get vaultCopy => 'Copy';
+
+  @override
+  String get vaultCopied => 'Copied';
+
+  @override
+  String get vaultCopiedSecret => 'Copied, for 30 seconds';
+
+  @override
+  String get vaultShow => 'Show';
+
+  @override
+  String get vaultHide => 'Hide';
+
+  @override
+  String get vaultOpenSite => 'Open';
+
+  @override
+  String get vaultCopyPassword => 'Copy the password';
+
+  @override
+  String get vaultEdit => 'Edit';
+
+  @override
+  String get vaultSave => 'Save';
+
+  @override
+  String get vaultDelete => 'Put in the vault\'s trash';
+
+  @override
+  String get vaultDeleted => 'In the vault\'s trash for 30 days';
+
+  @override
+  String get vaultRestore => 'Restore';
+
+  @override
+  String get vaultTrash => 'Vault\'s trash';
+
+  @override
+  String get vaultTrashEmpty => 'The vault\'s trash is empty';
+
+  @override
+  String get vaultTrashHint =>
+      'Items are erased 30 days after they were deleted.';
+
+  @override
+  String get vaultHistory => 'Older passwords';
+
+  @override
+  String vaultSince(String date) {
+    return 'since $date';
+  }
+
+  @override
+  String vaultOther(String device, String date) {
+    return 'Another password was saved on $device on $date';
+  }
+
+  @override
+  String get vaultOtherUse => 'Use it';
+
+  @override
+  String get vaultOtherKeep => 'Keep the current one';
+
+  @override
+  String get vaultGenerate => 'Make a password';
+
+  @override
+  String vaultGenerateLength(int count) {
+    return '$count characters';
+  }
+
+  @override
+  String get vaultGenerateSymbols => 'With symbols';
+
+  @override
+  String get vaultGenerateAnother => 'Another one';
+
+  @override
+  String get vaultGenerateUse => 'Use this one';
+
+  @override
+  String get vaultLeave => 'Leave without saving?';
+
+  @override
+  String get vaultLeaveYes => 'Leave';
+
+  @override
+  String get vaultSettings => 'Vault settings';
+
+  @override
+  String get vaultChangeCode => 'Change the code of this device';
+
+  @override
+  String get vaultUseDevice => 'Open with Face ID or the fingerprint';
+
+  @override
+  String get vaultWayDevice =>
+      'This device opens the vault with Face ID, the fingerprint or its own code.';
+
+  @override
+  String get vaultWayCode => 'This device opens the vault with a code.';
+
+  @override
+  String get vaultAutoLockHint =>
+      'The vault locks by itself after 5 minutes without use.';
+
+  @override
+  String get vaultChanged => 'Done';
 }

@@ -1,6 +1,6 @@
 # Vault design (passwords and secrets)
 
-Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption (§4.4), the storage, the sync and the merge (§6.5) are written; there is no screen yet. **Without a passphrase since 2026-12-23** (§5): each device keeps the key behind Face ID, a fingerprint or a code, and gives it to the next. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
+Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption (§4.4), the storage, the sync and the merge (§6.5) are written, and so are its screens (§7.3); `/secret`, the import and the export are not. **Without a passphrase since 2026-12-23** (§5): each device keeps the key behind Face ID, a fingerprint or a code, and gives it to the next. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
 
 The vault keeps passwords and other secrets, encrypted, inside Cephal, syncs them between the user's own devices like the notes, and later fills them in apps and web pages.
 
@@ -202,7 +202,7 @@ Not done yet: merging two vaults made apart (§3), keeping each device's level (
 
 ### 7.1 The vault page
 
-Reached from the side menu and the "More" menu, with a lock icon and the word "Vault" ("Coffre"). A search field, the list of items (name, user name, a letter as icon: a site's real icon would be fetched from the network and tell which accounts exist), and an add button.
+Reached from the side menu on wide windows, and from a lock icon in the bar of the home screen on phones (at the root only: in a folder its name needs the room). A search field, the list of items (name, user name, a letter as icon: a site's real icon would be fetched from the network and tell which accounts exist), and an add button.
 
 An item shows its fields with labelled buttons, "Copy" and "Show", all reachable by touch and laid out for 390 × 844. A one-time code shows its seconds left. Adding a login starts with a generated password already filled in.
 
@@ -211,6 +211,15 @@ Global search finds nothing from the vault. It shows "Search in the vault" at th
 ### 7.2 A secret in a note
 
 `/secret` puts a card in a note: a Wi-Fi code, a licence key. The block (`vaultRef`) holds **only the id** of a vault item; the secret itself is in the vault. One mechanism, one encryption, and the note's text, history and exports hold nothing. The card shows `••••••` with "Show" and "Copy", and opens the vault when it is locked. Deleting the card leaves the item in the vault, and says so.
+
+### 7.3 As written
+
+`client/lib/components/vault/`: `vault_page.dart` (made, asked for, opened, the list), `vault_sheet_page.dart` (the sheet, then one of its groups typed back; put off, the page asks for it until it is done), `vault_item_page.dart`, `vault_editor_page.dart` (with the generator), `vault_settings_page.dart` (the code, a new sheet, the vault's trash), `vault_widgets.dart` (`VaultFrame`, around each page: leaves when the vault locks, hides it from the recent apps and screenshots). In `client/lib/vault/`: `one_time_code.dart` (RFC 6238), `password_generator.dart`, `recovery_sheet.dart` (the PDF, written by hand: no library sees the key), `vault_clipboard.dart`, `vault_auto_lock.dart`.
+
+- A vault can be made only once every paired device was seen with a data level that knows it (`SyncModel.peersUnder`); the page names those to update.
+- The clipboard is cleared by Cephal after 30 seconds if it still holds the secret; on iOS by the system itself, which also keeps it from the user's other devices. An app closed meanwhile does not clear it on the other systems.
+- The vault locks after 5 minutes, not yet a setting. It does not lock when a computer sleeps, but the time counts.
+- Not done: the QR code of the sheet, "Search in the vault" after the results of the global search.
 
 ## 8. Filling
 

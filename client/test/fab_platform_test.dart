@@ -154,6 +154,8 @@ void main() {
   testWidgets('the strip makes folders when the add button does not', (
     tester,
   ) async {
+    // In a folder, the bar leaves its room to the name.
+    expect(find.byKey(const ValueKey('open-vault')), findsNothing);
     final settings = AddButtonSettings.instance;
     final folder = find.byKey(const ValueKey('bar-folder'));
     final template = find.byKey(const ValueKey('bar-template'));

@@ -196,6 +196,21 @@ void main() {
     expect(item.heads, hasLength(1));
   });
 
+  test('the items are in the order of their names, accents left out', () async {
+    final d = await device('a');
+    await d.vault.create(_keep);
+    for (final name in ['Impôts', 'Électricité', 'banque', 'Zoo', 'eau']) {
+      await d.vault.add(VaultData.login(name: name));
+    }
+    expect(d.vault.items.map((i) => i.data.name), [
+      'banque',
+      'eau',
+      'Électricité',
+      'Impôts',
+      'Zoo',
+    ]);
+  });
+
   test('deleted, it is in the trash for 30 days, then nowhere', () async {
     final d = await device('a');
     await d.vault.create(_keep);

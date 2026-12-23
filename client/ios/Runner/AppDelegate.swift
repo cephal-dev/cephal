@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UniformTypeIdentifiers
 import UserNotifications
 import workmanager_apple
 
@@ -43,6 +44,25 @@ import workmanager_apple
         return
       }
       UIApplication.shared.isIdleTimerDisabled = (call.arguments as? Bool) ?? false
+      result(nil)
+    }
+    // A password copied from the vault (FR-11.17): it leaves the clipboard by
+    // itself, also once the app is left, and does not go to the user's other
+    // devices.
+    FlutterMethodChannel(
+      name: "cephal/clipboard",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      let args = call.arguments as? [String: Any]
+      guard call.method == "copySecret", let text = args?["text"] as? String else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let seconds = args?["seconds"] as? Double ?? 30
+      UIPasteboard.general.setItems(
+        [[UTType.utf8PlainText.identifier: text]],
+        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(seconds)]
+      )
       result(nil)
     }
     // The text of an image (FR-9.3), read away from the main thread.

@@ -5162,6 +5162,762 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Names starting with _ are kept for the app'**
   String get propertyKeyReserved;
+
+  /// No description provided for @vaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get vaultTitle;
+
+  /// No description provided for @vaultIntroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A vault for your passwords'**
+  String get vaultIntroTitle;
+
+  /// No description provided for @vaultIntroBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords and secrets, encrypted, on your devices only.'**
+  String get vaultIntroBody;
+
+  /// No description provided for @vaultIntroOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'It opens with Face ID, your fingerprint or your phone\'s code.'**
+  String get vaultIntroOpen;
+
+  /// No description provided for @vaultIntroOpenCode.
+  ///
+  /// In en, this message translates to:
+  /// **'It opens with a code you choose.'**
+  String get vaultIntroOpenCode;
+
+  /// No description provided for @vaultIntroSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Your paired devices can have it too, once you allow each of them.'**
+  String get vaultIntroSync;
+
+  /// No description provided for @vaultIntroSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'A recovery sheet to print opens it if you lose everything.'**
+  String get vaultIntroSheet;
+
+  /// No description provided for @vaultBeta.
+  ///
+  /// In en, this message translates to:
+  /// **'New in this version: keep a copy of your important passwords elsewhere for now.'**
+  String get vaultBeta;
+
+  /// No description provided for @vaultCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create the vault'**
+  String get vaultCreate;
+
+  /// No description provided for @vaultOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Cephal first on: {devices}. Then sync them with this device.'**
+  String vaultOutdated(String devices);
+
+  /// No description provided for @vaultNoKeyring.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has no open keyring, the place where the system keeps secrets. Cephal does not put the key of the vault anywhere else. Open or install one (GNOME Keyring, KWallet), then try again.'**
+  String get vaultNoKeyring;
+
+  /// No description provided for @vaultReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the vault of Cephal'**
+  String get vaultReason;
+
+  /// No description provided for @vaultCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a code'**
+  String get vaultCodeTitle;
+
+  /// No description provided for @vaultCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 6 characters: digits, or a word. It opens the vault on this device only.'**
+  String get vaultCodeHint;
+
+  /// No description provided for @vaultCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get vaultCode;
+
+  /// No description provided for @vaultCodeAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'The same code again'**
+  String get vaultCodeAgain;
+
+  /// No description provided for @vaultCodeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 6 characters'**
+  String get vaultCodeShort;
+
+  /// No description provided for @vaultCodeDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'The two codes are not the same'**
+  String get vaultCodeDiffers;
+
+  /// No description provided for @vaultContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get vaultContinue;
+
+  /// No description provided for @vaultSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recovery sheet'**
+  String get vaultSheetTitle;
+
+  /// No description provided for @vaultSheetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If you lose all your devices, this key opens the vault from a backup. Nobody can give you another. Print it or copy it by hand, and put it away.'**
+  String get vaultSheetBody;
+
+  /// No description provided for @vaultSheetSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the sheet to print it (PDF)'**
+  String get vaultSheetSave;
+
+  /// No description provided for @vaultSheetSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheet saved. Once printed, delete the file.'**
+  String get vaultSheetSaved;
+
+  /// No description provided for @vaultSheetSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sheet could not be saved'**
+  String get vaultSheetSaveFailed;
+
+  /// No description provided for @vaultSheetFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal recovery sheet.pdf'**
+  String get vaultSheetFile;
+
+  /// No description provided for @vaultSheetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'I have it'**
+  String get vaultSheetDone;
+
+  /// No description provided for @vaultSheetLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get vaultSheetLater;
+
+  /// No description provided for @vaultSheetCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your sheet'**
+  String get vaultSheetCheckTitle;
+
+  /// No description provided for @vaultSheetCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Type group {number} of the key.'**
+  String vaultSheetCheck(int number);
+
+  /// No description provided for @vaultSheetCheckWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not what the sheet says'**
+  String get vaultSheetCheckWrong;
+
+  /// No description provided for @vaultSheetCheckBack.
+  ///
+  /// In en, this message translates to:
+  /// **'See the key again'**
+  String get vaultSheetCheckBack;
+
+  /// No description provided for @vaultSheetReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault is ready'**
+  String get vaultSheetReady;
+
+  /// No description provided for @vaultSheetMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not put a recovery sheet away yet. Without it, losing your devices is losing your passwords.'**
+  String get vaultSheetMissing;
+
+  /// No description provided for @vaultSheetMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the sheet'**
+  String get vaultSheetMake;
+
+  /// No description provided for @vaultSheetNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New recovery sheet'**
+  String get vaultSheetNew;
+
+  /// No description provided for @vaultSheetNewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The one before no longer opens the vault'**
+  String get vaultSheetNewHint;
+
+  /// No description provided for @vaultSheetNewConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a new sheet? The one before will no longer open the vault. A backup made until now still opens with it.'**
+  String get vaultSheetNewConfirm;
+
+  /// No description provided for @vaultPdfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery sheet - Cephal vault'**
+  String get vaultPdfTitle;
+
+  /// No description provided for @vaultPdfBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This key opens the vault of Cephal if every device that has it is lost. Keep it in a safe place, away from your devices.'**
+  String get vaultPdfBody;
+
+  /// No description provided for @vaultPdfHow.
+  ///
+  /// In en, this message translates to:
+  /// **'To use it: install Cephal, restore a backup or pair a device, open the vault, choose \"I have the recovery sheet\" and type the key. Capitals, spaces and dashes do not matter.'**
+  String get vaultPdfHow;
+
+  /// No description provided for @vaultPdfAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'The key alone is not enough: a device or a backup is needed too. But whoever has both can read everything.'**
+  String get vaultPdfAlone;
+
+  /// No description provided for @vaultPdfDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Made on {date}.'**
+  String vaultPdfDate(String date);
+
+  /// No description provided for @vaultAwayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault is on another device'**
+  String get vaultAwayTitle;
+
+  /// No description provided for @vaultAwayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for access: you allow it on a device where the vault is open.'**
+  String get vaultAwayBody;
+
+  /// No description provided for @vaultAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for access'**
+  String get vaultAsk;
+
+  /// No description provided for @vaultAskedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your other device'**
+  String get vaultAskedTitle;
+
+  /// No description provided for @vaultAskedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the vault there, both devices on the same network, and tap “Allow”.'**
+  String get vaultAskedBody;
+
+  /// No description provided for @vaultGivenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Access allowed'**
+  String get vaultGivenTitle;
+
+  /// No description provided for @vaultGivenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your other device let this one in.'**
+  String get vaultGivenBody;
+
+  /// No description provided for @vaultAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Open on this device'**
+  String get vaultAccept;
+
+  /// No description provided for @vaultHaveSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'I have the recovery sheet'**
+  String get vaultHaveSheet;
+
+  /// No description provided for @vaultSheetEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the key of the sheet'**
+  String get vaultSheetEnter;
+
+  /// No description provided for @vaultLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault is locked'**
+  String get vaultLockedTitle;
+
+  /// No description provided for @vaultUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get vaultUnlock;
+
+  /// No description provided for @vaultLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get vaultLock;
+
+  /// No description provided for @vaultWrongCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong code'**
+  String get vaultWrongCode;
+
+  /// No description provided for @vaultWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong codes. Try again in {time}.'**
+  String vaultWait(String time);
+
+  /// No description provided for @vaultWrongSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'This key does not open this vault'**
+  String get vaultWrongSheet;
+
+  /// No description provided for @vaultBadSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'A letter is wrong or missing'**
+  String get vaultBadSheet;
+
+  /// No description provided for @vaultKeyLost.
+  ///
+  /// In en, this message translates to:
+  /// **'This device no longer has the key of the vault. Ask another device for access, or use the recovery sheet.'**
+  String get vaultKeyLost;
+
+  /// No description provided for @vaultDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault cannot be read'**
+  String get vaultDamaged;
+
+  /// No description provided for @vaultNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault was made by a newer version of Cephal: update this device.'**
+  String get vaultNewer;
+
+  /// No description provided for @vaultFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'It did not work'**
+  String get vaultFailed;
+
+  /// No description provided for @vaultRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} asks to open the vault'**
+  String vaultRequest(String name);
+
+  /// No description provided for @vaultRequestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow it only if you have it at hand and just asked.'**
+  String get vaultRequestHint;
+
+  /// No description provided for @vaultAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get vaultAllow;
+
+  /// No description provided for @vaultRefuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse'**
+  String get vaultRefuse;
+
+  /// No description provided for @vaultAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can open the vault at the next sync'**
+  String vaultAllowed(String name);
+
+  /// No description provided for @vaultOnlyHere.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is only on this device.'**
+  String get vaultOnlyHere;
+
+  /// No description provided for @vaultUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 version of an item cannot be read} other{{count} versions of items cannot be read}}'**
+  String vaultUnreadable(int count);
+
+  /// No description provided for @vaultSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in the vault…'**
+  String get vaultSearch;
+
+  /// No description provided for @vaultEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the vault yet'**
+  String get vaultEmpty;
+
+  /// No description provided for @vaultEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your first password with the button at the bottom right.'**
+  String get vaultEmptyHint;
+
+  /// No description provided for @vaultNoResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found'**
+  String get vaultNoResult;
+
+  /// No description provided for @vaultAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get vaultAdd;
+
+  /// No description provided for @vaultLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get vaultLogin;
+
+  /// No description provided for @vaultLoginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A site or an app: name, user, password'**
+  String get vaultLoginHint;
+
+  /// No description provided for @vaultNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure note'**
+  String get vaultNote;
+
+  /// No description provided for @vaultNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A code, a licence key, anything secret'**
+  String get vaultNoteHint;
+
+  /// No description provided for @vaultFieldName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get vaultFieldName;
+
+  /// No description provided for @vaultFieldNameMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it a name'**
+  String get vaultFieldNameMissing;
+
+  /// No description provided for @vaultFieldNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: the electricity company'**
+  String get vaultFieldNameHint;
+
+  /// No description provided for @vaultFieldUser.
+  ///
+  /// In en, this message translates to:
+  /// **'User name or e-mail'**
+  String get vaultFieldUser;
+
+  /// No description provided for @vaultFieldPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get vaultFieldPassword;
+
+  /// No description provided for @vaultFieldSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Site'**
+  String get vaultFieldSite;
+
+  /// No description provided for @vaultFieldTotp.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code secret'**
+  String get vaultFieldTotp;
+
+  /// No description provided for @vaultFieldTotpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The letters the site shows under its QR code'**
+  String get vaultFieldTotpHint;
+
+  /// No description provided for @vaultFieldTotpBad.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not such a secret'**
+  String get vaultFieldTotpBad;
+
+  /// No description provided for @vaultFieldNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get vaultFieldNote;
+
+  /// No description provided for @vaultFieldSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret text'**
+  String get vaultFieldSecret;
+
+  /// No description provided for @vaultTotp.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code'**
+  String get vaultTotp;
+
+  /// No description provided for @vaultTotpLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s left'**
+  String vaultTotpLeft(int seconds);
+
+  /// No description provided for @vaultCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get vaultCopy;
+
+  /// No description provided for @vaultCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get vaultCopied;
+
+  /// No description provided for @vaultCopiedSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied, for 30 seconds'**
+  String get vaultCopiedSecret;
+
+  /// No description provided for @vaultShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get vaultShow;
+
+  /// No description provided for @vaultHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get vaultHide;
+
+  /// No description provided for @vaultOpenSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get vaultOpenSite;
+
+  /// No description provided for @vaultCopyPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the password'**
+  String get vaultCopyPassword;
+
+  /// No description provided for @vaultEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get vaultEdit;
+
+  /// No description provided for @vaultSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get vaultSave;
+
+  /// No description provided for @vaultDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Put in the vault\'s trash'**
+  String get vaultDelete;
+
+  /// No description provided for @vaultDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'In the vault\'s trash for 30 days'**
+  String get vaultDeleted;
+
+  /// No description provided for @vaultRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get vaultRestore;
+
+  /// No description provided for @vaultTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault\'s trash'**
+  String get vaultTrash;
+
+  /// No description provided for @vaultTrashEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault\'s trash is empty'**
+  String get vaultTrashEmpty;
+
+  /// No description provided for @vaultTrashHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Items are erased 30 days after they were deleted.'**
+  String get vaultTrashHint;
+
+  /// No description provided for @vaultHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Older passwords'**
+  String get vaultHistory;
+
+  /// No description provided for @vaultSince.
+  ///
+  /// In en, this message translates to:
+  /// **'since {date}'**
+  String vaultSince(String date);
+
+  /// No description provided for @vaultOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Another password was saved on {device} on {date}'**
+  String vaultOther(String device, String date);
+
+  /// No description provided for @vaultOtherUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use it'**
+  String get vaultOtherUse;
+
+  /// No description provided for @vaultOtherKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the current one'**
+  String get vaultOtherKeep;
+
+  /// No description provided for @vaultGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a password'**
+  String get vaultGenerate;
+
+  /// No description provided for @vaultGenerateLength.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} characters'**
+  String vaultGenerateLength(int count);
+
+  /// No description provided for @vaultGenerateSymbols.
+  ///
+  /// In en, this message translates to:
+  /// **'With symbols'**
+  String get vaultGenerateSymbols;
+
+  /// No description provided for @vaultGenerateAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Another one'**
+  String get vaultGenerateAnother;
+
+  /// No description provided for @vaultGenerateUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this one'**
+  String get vaultGenerateUse;
+
+  /// No description provided for @vaultLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave without saving?'**
+  String get vaultLeave;
+
+  /// No description provided for @vaultLeaveYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get vaultLeaveYes;
+
+  /// No description provided for @vaultSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault settings'**
+  String get vaultSettings;
+
+  /// No description provided for @vaultChangeCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the code of this device'**
+  String get vaultChangeCode;
+
+  /// No description provided for @vaultUseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with Face ID or the fingerprint'**
+  String get vaultUseDevice;
+
+  /// No description provided for @vaultWayDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This device opens the vault with Face ID, the fingerprint or its own code.'**
+  String get vaultWayDevice;
+
+  /// No description provided for @vaultWayCode.
+  ///
+  /// In en, this message translates to:
+  /// **'This device opens the vault with a code.'**
+  String get vaultWayCode;
+
+  /// No description provided for @vaultAutoLockHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault locks by itself after 5 minutes without use.'**
+  String get vaultAutoLockHint;
+
+  /// No description provided for @vaultChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get vaultChanged;
 }
 
 class _AppLocalizationsDelegate
