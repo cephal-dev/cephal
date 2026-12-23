@@ -255,7 +255,8 @@ The tree button in the editor's bar (`_refactorMenu` in `editor.dart`) acts on t
 - [~] FR-11.17 Vault for passwords and secrets (**0.8.0**, step 1 of `docs/VAULT_DESIGN.md` §10; the later steps, filling and passkeys, not decided). In this order:
   - [x] encryption, header, passphrase, recovery key (`client/lib/vault/`, checked against vectors of another implementation)
   - [ ] trial on a real phone: the time of Argon2id, a key bound to the biometrics on Android and iOS
-  - [ ] items and their versions (`vault`, `vault_item`, `vault_revision` blocks), merge of two devices' changes, left out of everything else, sync
+  - [x] items and their versions (`vault`, `vaultItem`, `vaultRevision` blocks), merge of two devices' changes, left out of everything else, sync (`SyncModel.level` 9)
+  - [ ] two vaults made apart, each device's level before a vault can be made, the header after a restore
   - [ ] making a vault (passphrase proposed, recovery sheet), opening and locking it, biometrics
   - [ ] the vault page: logins, secure notes, password generator, one-time codes, history, its trash
   - [ ] `/secret` in a note

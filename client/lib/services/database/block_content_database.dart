@@ -48,12 +48,13 @@ class BlockContentDatabase {
     String? content,
   ) async {
     // A table, its columns (their settings) and rows hold no text; cells
-    // do (FR-3.24).
+    // do (FR-3.24). The vault is unreadable, and stays out (FR-11.17).
     // A block of a newer version neither: its text may not mean what it
     // seems (sync design §7.7).
     if (block.type == BlockType.table ||
         block.type == BlockType.tableColumn ||
         block.type == BlockType.tableRow ||
+        block.type.isVault ||
         block.type == BlockType.unknown) {
       return '';
     }

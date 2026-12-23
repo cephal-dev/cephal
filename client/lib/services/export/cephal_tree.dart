@@ -129,7 +129,7 @@ class CephalTree {
         String? property(String key) =>
             props is Map ? props[key]?.toString() : null;
         searchable[id] =
-            type == BlockType.unknown
+            type == BlockType.unknown || type.isVault
                 ? ''
                 : type.isAttachment
                 ? SearchIndex.attachmentText(

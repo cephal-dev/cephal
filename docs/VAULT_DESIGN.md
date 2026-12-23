@@ -1,6 +1,6 @@
 # Vault design (passwords and secrets)
 
-Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption, the header and the recovery key are written (§4.4), nothing in the app uses them yet. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
+Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption (§4.4), the storage, the sync and the merge (§6.5) are written; there is no screen yet. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
 
 The vault keeps passwords and other secrets, encrypted, inside Cephal, syncs them between the user's own devices like the notes, and later fills them in apps and web pages.
 
@@ -60,10 +60,10 @@ Sync design §7.7 asks later features to store data only in blocks, properties a
 | Type | Parent | Content (`ContentKind.value`) |
 |---|---|---|
 | `vault` | none | the vault header: format version, KDF settings, the wrapped keys (§4.1) |
-| `vault_item` | the vault | empty. Its id is the item's identity |
-| `vault_revision` | its item | one encrypted version of the item, never modified (§6.3) |
+| `vaultItem` | the vault | empty. Its id is the item's identity |
+| `vaultRevision` | its item | one encrypted version of the item, never modified (§6.3) |
 
-A fourth, `vault_ref`, goes in notes (§7.2).
+A fourth, `vaultRef`, goes in notes (§7.2).
 
 `SyncModel.level` goes up by one. The message format does not change.
 
@@ -166,7 +166,7 @@ A password saved at the office reaches the home computer when both are on the sa
 
 ### 6.3 Two devices change the same item
 
-The sync cannot merge what it cannot read, and "last change wins" would silently drop a new password. So **a revision is never modified**: saving an item adds a `vault_revision` that names the ones it follows.
+The sync cannot merge what it cannot read, and "last change wins" would silently drop a new password. So **a revision is never modified**: saving an item adds a `vaultRevision` that names the ones it follows.
 
 - One revision that no other follows: it is the item.
 - Two: they were made apart. Once the vault is open, the app merges them field by field from their common ancestor. If both changed the **password**, the later one is shown, and the item says "Another password was saved on *Phone* on 3 January", with both until the user chooses.
@@ -176,6 +176,21 @@ The sync cannot merge what it cannot read, and "last change wins" would silently
 ### 6.4 Restoring a backup
 
 The restored vault merges with the peers' (sync design §8.3). Revisions add up. The header is one value, and the restored one may hold an older passphrase: to test that a peer's newer header wins, and that with no peer the old passphrase opens it.
+
+### 6.5 As written
+
+`vault_store.dart` (the blocks, ciphertext only), `vault_item.dart` (an item made of its versions), `vault.dart` (`Vault`: made, opened, locked, changed). `SyncModel.level` 9.
+
+- **A version** is JSON: `after` (the ids it follows), `at`, `device`, `deleted`, `data`. `data` is a list of named fields; those a version of Cephal does not know are kept.
+- **The merge is never written by itself.** Two devices that both wrote it would each make a new version, and so on without end. It is computed at each opening, the same on every device, and settled by the next change the user makes, which follows all the versions there are.
+- **Without a common version** (erased with the old ones), every field takes the latest value that is not empty, and the other passwords are shown.
+- **`at` is never earlier than what the version follows,** also on a device whose clock is late.
+- **A version that does not open** (damaged, or of a newer Cephal) is left out and counted; nothing is erased because of it.
+- Vault blocks are not taken for lost blocks (`repairOrphans`): a version whose item is gone stays hidden.
+
+Tests (`client/test/vault/`): three devices with changes, deletions and syncs at random end with the same vault and every password ever set (`CEPHAL_VAULT_FUZZ_ROUNDS` for more rounds); the secrets are looked for in every table and file of two devices, a backup and an export, next to a plain text that must be found there.
+
+Not done yet: merging two vaults made apart (§3), keeping each device's level (§3), the header after a restore (§6.4).
 
 ## 7. Using it
 
@@ -189,7 +204,7 @@ Global search finds nothing from the vault. It shows "Search in the vault" at th
 
 ### 7.2 A secret in a note
 
-`/secret` puts a card in a note: a Wi-Fi code, a licence key. The block (`vault_ref`) holds **only the id** of a vault item; the secret itself is in the vault. One mechanism, one encryption, and the note's text, history and exports hold nothing. The card shows `••••••` with "Show" and "Copy", and opens the vault when it is locked. Deleting the card leaves the item in the vault, and says so.
+`/secret` puts a card in a note: a Wi-Fi code, a licence key. The block (`vaultRef`) holds **only the id** of a vault item; the secret itself is in the vault. One mechanism, one encryption, and the note's text, history and exports hold nothing. The card shows `••••••` with "Show" and "Copy", and opens the vault when it is locked. Deleting the card leaves the item in the vault, and says so.
 
 ## 8. Filling
 

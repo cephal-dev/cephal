@@ -39,6 +39,12 @@ enum BlockType {
   // A cell, under its row: one line of text. Its id comes from its row and
   // its column (`TableTree.cellId`).
   tableCell,
+  // The vault (FR-11.17, `docs/VAULT_DESIGN.md` §3), read by `VaultStore`
+  // only: its header, its items, and the encrypted versions of each. Not in
+  // any list, search, index or export but as they are, unreadable.
+  vault,
+  vaultItem,
+  vaultRevision,
   // A type made by a newer version of Cephal, received by sync (FR-12.9,
   // sync design §7.7). Its real name stays in the database and is written
   // back as it was (`Block.rawType`); its note opens read-only. Never
@@ -83,6 +89,18 @@ const tablePartTypesSql = "('tableColumn', 'tableRow', 'tableCell')";
 extension BlockTypeTable on BlockType {
   /// Whether a block of this type is a column, a row or a cell of a table.
   bool get isTablePart => tablePartTypes.contains(this);
+}
+
+/// The blocks of the vault (FR-11.17): nothing but `lib/vault/` reads them.
+const vaultTypes = {
+  BlockType.vault,
+  BlockType.vaultItem,
+  BlockType.vaultRevision,
+};
+
+extension BlockTypeVault on BlockType {
+  /// Whether a block of this type is part of the vault.
+  bool get isVault => vaultTypes.contains(this);
 }
 
 /// The block types whose content is an attachment reference

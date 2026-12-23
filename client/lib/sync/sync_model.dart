@@ -19,7 +19,8 @@ class SyncModel {
   ///
   /// 7: the first level that syncs with other levels.
   /// 8: an image in a note holds its text (derived text design §5).
-  static const current = 8;
+  /// 9: the vault (vault design §3).
+  static const current = 9;
 
   /// The level a test plays.
   @visibleForTesting

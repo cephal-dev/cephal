@@ -49,6 +49,10 @@ class SyncEvents {
 
   static Stream<RemoteChanges> get stream => _controller.stream;
 
+  /// Something of the vault came (FR-11.17): it is in no note.
+  static Stream<void> get vault => _vault.stream;
+  static final _vault = StreamController<void>.broadcast();
+
   static void emit(RemoteChanges event) {
     if (!event.isEmpty) _controller.add(event);
   }
@@ -148,6 +152,10 @@ class SyncApplier {
       rethrow;
     }
     _announce(result);
+    if (changes.blocks.any((b) => BlockType.parse(b.type).isVault) ||
+        changes.tombstones.any((t) => BlockType.parse(t.block?.type).isVault)) {
+      SyncEvents._vault.add(null);
+    }
     return result;
   }
 
@@ -164,6 +172,8 @@ class SyncApplier {
           SELECT b.id, b.type, b.parent_id FROM block b
           LEFT JOIN block p ON p.id = b.parent_id
           WHERE b.parent_id IS NOT NULL AND p.id IS NULL
+            -- A version of an item erased meanwhile: never shown in a note.
+            AND b.type NOT IN ('vaultItem', 'vaultRevision')
           ORDER BY b.parent_id, b."order", b.id
         ''');
         if (orphans.isEmpty) return 0;
@@ -1636,15 +1646,16 @@ class _Merge {
         // device that made or edited the cell, which keeps the column
         // (§8.4); it comes back with that device's next batch.
         final table = r['grandparent_id'] as String?;
-        final dead = deadColumnsOf[table] ??= [
-          for (final c in await txn.query(
-            'block_clock',
-            columns: ['block_id'],
-            where: "parent_id = ? AND type = 'tableColumn' AND dead = 1",
-            whereArgs: [table],
-          ))
-            c['block_id'] as String,
-        ];
+        final dead =
+            deadColumnsOf[table] ??= [
+              for (final c in await txn.query(
+                'block_clock',
+                columns: ['block_id'],
+                where: "parent_id = ? AND type = 'tableColumn' AND dead = 1",
+                whereArgs: [table],
+              ))
+                c['block_id'] as String,
+            ];
         if (dead.any((c) => TableTree.cellId(row, c) == r['id'])) continue;
         await _deleteRows(r['id'] as String);
         touched = true;
@@ -1894,9 +1905,11 @@ class _Merge {
   }
 
   /// Whether a block of [type] gets search entries, tags, links and
-  /// references: not one of a newer version (§7.7).
-  static bool _indexed(String? type) =>
-      BlockType.parse(type) != BlockType.unknown;
+  /// references: not one of a newer version (§7.7), nor of the vault.
+  static bool _indexed(String? type) {
+    final known = BlockType.parse(type);
+    return known != BlockType.unknown && !known.isVault;
+  }
 
   /// The `links` rows of one block from its [text], in the batch, as
   /// `LinkDatabase.resyncLinks` writes them.

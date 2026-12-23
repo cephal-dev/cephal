@@ -21,6 +21,10 @@ const valueTypes = {
   // cells are text (FR-3.24).
   'table',
   'tableColumn',
+  // The vault: a header and encrypted versions, never merged (FR-11.17).
+  'vault',
+  'vaultItem',
+  'vaultRevision',
   'tableRow',
 };
 
