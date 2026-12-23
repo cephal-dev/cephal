@@ -531,12 +531,15 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'The Sort menu of the home bar orders notes and folders by hand, by '
+          'The strip under the home bar orders notes and folders by hand, by '
               'title, by creation or by last change; folders come first. The '
-              'choice is kept.',
-          'Le menu Trier de la barre d\'accueil range les notes et les dossiers '
+              'choice is kept. The button at its end shows the list as a grid '
+              'or as rows. On a wide window, both are in the menu at the left.',
+          'Le bandeau sous la barre d\'accueil range les notes et les dossiers '
               'à la main, par titre, par création ou par dernière modification ; '
-              'les dossiers viennent en premier. Le choix est conservé.',
+              'les dossiers viennent en premier. Le choix est conservé. Le '
+              'bouton au bout montre la liste en grille ou en lignes. Sur une '
+              'fenêtre large, les deux sont dans le menu à gauche.',
         ),
       ),
       (BlockType.heading2, t('Select and copy', 'Sélectionner et copier')),
@@ -631,15 +634,15 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'A template is a note of the Templates folder. The page button of '
-              'the + menu (on a phone, "New note from a template" in the More '
-              'menu) makes a new note from one: its blocks and properties '
+          'A template is a note of the Templates folder. Hold the + '
+              'button and choose "Note from a template" to make a new note '
+              'from one: its blocks and properties '
               'are copied, and {{date}}, {{time}} and {{title}} are filled in. '
               'The settings menu can also choose the template of the daily '
               'note.',
-          'Un modèle est une note du dossier Templates. Le bouton page du menu '
-              '+ (sur téléphone, « Nouvelle note depuis un modèle » dans le '
-              'menu Plus) crée une note à partir d\'un modèle : ses blocs et ses '
+          'Un modèle est une note du dossier Templates. Garde le doigt '
+              'sur le bouton + et choisis « Note depuis un modèle » pour créer '
+              'une note à partir d\'un modèle : ses blocs et ses '
               'propriétés sont copiés, et {{date}}, {{time}} et {{title}} sont '
               'remplis. Le menu des réglages peut aussi choisir le modèle de la '
               'note du jour.',

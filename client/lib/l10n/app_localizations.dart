@@ -1899,6 +1899,30 @@ abstract class AppLocalizations {
   /// **'Last modified'**
   String get sortModified;
 
+  /// No description provided for @sortManualShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get sortManualShort;
+
+  /// No description provided for @sortTitleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get sortTitleShort;
+
+  /// No description provided for @sortCreatedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get sortCreatedShort;
+
+  /// No description provided for @sortModifiedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get sortModifiedShort;
+
   /// No description provided for @viewAsList.
   ///
   /// In en, this message translates to:

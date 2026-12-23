@@ -1175,6 +1175,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sortModified => 'Dernière modification';
 
   @override
+  String get sortManualShort => 'Manuel';
+
+  @override
+  String get sortTitleShort => 'Titre';
+
+  @override
+  String get sortCreatedShort => 'Création';
+
+  @override
+  String get sortModifiedShort => 'Modification';
+
+  @override
   String get viewAsList => 'Affichage en liste';
 
   @override

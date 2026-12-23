@@ -22,6 +22,7 @@ import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/components/move_dialog.dart';
 import 'package:Cephal/components/folder_creation_dialog.dart';
 import 'package:Cephal/components/home_app_bar.dart';
+import 'package:Cephal/components/home_list_bar.dart';
 import 'package:Cephal/components/home_sidebar.dart';
 import 'package:Cephal/components/home_tabs.dart';
 import 'package:Cephal/components/settings_page.dart';
@@ -1006,12 +1007,7 @@ class _HomePageState extends State<HomePage> {
           final notesPage = Scaffold(
             appBar: CephalAppBar(
               stateManager: stateManager,
-              onCreateFolder: () => _showCreateFolderDialog(context),
-              onOpenToday: () => navigationService.openDailyNote(context),
-              onOpenCalendar: _calendarAction,
-              onNewFromTemplate: _newFromTemplate,
               showActions: !wide,
-              tabs: !wide,
             ),
             // The add buttons are in the body, not the scaffold's own: it would
             // put the message bars (undo a deletion) above them.
@@ -1019,7 +1015,14 @@ class _HomePageState extends State<HomePage> {
               children: [
                 Column(
                   children: [
-                    if (wide) _searchBar(stateManager),
+                    if (wide)
+                      _searchBar(stateManager)
+                    else if (!stateManager.isTextSearch)
+                      HomeListBar(
+                        stateManager: stateManager,
+                        onCreateFolder: () => _showCreateFolderDialog(context),
+                        onNewFromTemplate: _newFromTemplate,
+                      ),
                     const AutoBackupBanner(),
                     if (wide) _suggestions(stateManager),
                     Expanded(child: _notesContent(stateManager)),

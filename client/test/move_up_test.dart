@@ -158,7 +158,7 @@ void main() {
 
       expect(await _parentOf(tester, 'Note 0'), outer);
       expect(manager.isDragging, isFalse);
-      expect(find.byKey(const ValueKey('more-actions')), findsOneWidget);
+      expect(find.byKey(const ValueKey('open-trash')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await closeApp(tester);
     });

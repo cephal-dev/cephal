@@ -123,17 +123,6 @@ void main() {
     tester,
   ) async {
     final manager = await _open(tester);
-    await tester.tap(find.byKey(const ValueKey('more-actions')));
-    await settle(tester);
-    expect(find.byKey(const ValueKey('menu-template')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('menu-folder')),
-      findsNothing,
-      reason: 'the add button makes them',
-    );
-    await tester.tap(find.byKey(const ValueKey('more-actions')));
-    await settle(tester);
-
     await tester.longPress(find.byKey(const ValueKey('fab-add')));
     await settle(tester);
     await tester.tap(find.text('Create folder'));
@@ -160,27 +149,33 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('the menu makes folders when the add button does not', (
+  testWidgets('the strip makes folders when the add button does not', (
     tester,
   ) async {
     final settings = AddButtonSettings.instance;
+    final folder = find.byKey(const ValueKey('bar-folder'));
+    final template = find.byKey(const ValueKey('bar-template'));
     await _open(tester);
-    Future<void> expectInMenu(Matcher matcher) async {
-      await tester.tap(find.byKey(const ValueKey('more-actions')));
-      await settle(tester);
-      expect(find.byKey(const ValueKey('menu-folder')), matcher);
-      await tester.tap(find.byKey(const ValueKey('more-actions')));
-      await settle(tester);
-    }
+    expect(folder, findsNothing, reason: 'the add button makes them');
+    expect(template, findsNothing);
 
-    await expectInMenu(findsNothing);
     await settings.setAction(AddButtonAction.folder, shown: false);
+    await settings.setAction(AddButtonAction.template, shown: false);
     await settle(tester);
-    await expectInMenu(findsOneWidget);
+    expect(folder, findsOneWidget);
+    expect(template, findsNothing, reason: 'taken out: not wanted');
+
     await settings.setAction(AddButtonAction.folder, shown: true);
+    await settle(tester);
+    expect(folder, findsNothing);
+
     await settings.setLongPress(AddButtonLongPress.inbox);
     await settle(tester);
-    await expectInMenu(findsOneWidget);
+    expect(template, findsOneWidget);
+    await tester.tap(folder);
+    await settle(tester);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await closeApp(tester);
   });
 
@@ -228,29 +223,16 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('a phone makes a note from a template from the menu', (
-    tester,
-  ) async {
+  testWidgets('a note from a template, from the add button', (tester) async {
     await _open(tester);
 
-    await tester.tap(find.byKey(const ValueKey('more-actions')));
+    await tester.longPress(find.byKey(const ValueKey('fab-add')));
     await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('menu-template')));
+    await tester.tap(find.text('Note from a template'));
     await settle(tester);
 
     expect(find.byType(Dialog), findsOneWidget);
     expect(tester.takeException(), isNull);
     await closeApp(tester);
   });
-
-  testWidgets('a computer makes a note from a template from the menu too', (
-    tester,
-  ) async {
-    await _open(tester);
-
-    await tester.tap(find.byKey(const ValueKey('more-actions')));
-    await settle(tester);
-    expect(find.byKey(const ValueKey('menu-template')), findsOneWidget);
-    await closeApp(tester);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

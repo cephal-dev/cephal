@@ -69,11 +69,14 @@ class AddButtonSettings extends ChangeNotifier {
     return shown.isEmpty ? const [AddButtonAction.folderNote] : shown;
   }
 
+  /// Whether the long press opens the list.
+  bool get opensList => _longPress == AddButtonLongPress.actions;
+
   /// Whether the button makes folders. When it does not, "Create folder" is
-  /// in the home bar's menu instead: there is always one place for it.
+  /// in the strip under the home bar (`HomeListBar`) instead: there is always
+  /// one place for it.
   bool get makesFolders =>
-      _longPress == AddButtonLongPress.actions &&
-      actions.contains(AddButtonAction.folder);
+      opensList && actions.contains(AddButtonAction.folder);
 
   Future<void> load() async {
     try {
