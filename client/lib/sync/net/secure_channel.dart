@@ -45,26 +45,20 @@ const maxMessageLength = 256 * 1024 * 1024;
 class _ByteQueue {
   _ByteQueue(Socket input) {
     // A write that fails (the other side has gone) ends the reads too.
-    input.done.then(
-      (_) {},
-      onError: (Object e) {
-        _error ??= e;
-        _wake();
-      },
-    );
+    input.done.then((_) {}, onError: _fail);
     _subscription = input.listen(
       (chunk) {
         _chunks.add(chunk);
         _length += chunk.length;
         _wake();
       },
-      onError: (Object e) {
-        _error = e;
-        _wake();
-      },
+      onError: _fail,
       onDone: () {
         _closed = true;
         _wake();
+        // The other device closes once it has all it waits for: what is
+        // being written may be there already.
+        _grace = Timer(closedGrace, _break);
       },
       cancelOnError: true,
     );
@@ -77,6 +71,36 @@ class _ByteQueue {
   bool _closed = false;
   Object? _error;
   Completer<void>? _waiting;
+
+  final _broken = Completer<void>();
+
+  /// How long what is being written may still take once the other device has
+  /// closed the connection.
+  static const closedGrace = Duration(seconds: 2);
+  Timer? _grace;
+
+  /// Ends when the other device is gone. What is written to the socket after
+  /// that never ends, well or not.
+  Future<void> get broken => _broken.future;
+
+  /// Throws once the other device is gone.
+  void check() {
+    if (_broken.isCompleted) throw _gone;
+  }
+
+  ChannelException get _gone => ChannelException(
+    _error == null ? 'connection closed' : 'connection error: $_error',
+  );
+
+  void _break() {
+    if (!_broken.isCompleted) _broken.complete();
+  }
+
+  void _fail(Object e) {
+    _error ??= e;
+    _break();
+    _wake();
+  }
 
   void _wake() {
     final w = _waiting;
@@ -108,7 +132,10 @@ class _ByteQueue {
     return out;
   }
 
-  Future<void> cancel() => _subscription.cancel();
+  Future<void> cancel() {
+    _grace?.cancel();
+    return _subscription.cancel();
+  }
 }
 
 /// An encrypted, authenticated connection to another device (§7.3): Noise
@@ -199,13 +226,26 @@ class SecureChannel {
             Uint8List(end - at + 1)
               ..[0] = last ? 1 : 0
               ..setRange(1, end - at + 1, message, at);
-        await _writeFrame(_socket, await _send.encrypt(plain));
+        final frame = await _send.encrypt(plain);
+        _input.check();
+        await _writeFrame(_socket, frame);
         at = end;
       } while (at < message.length);
-      await _socket.flush();
+      await _flush();
     });
     _sending = next.catchError((_) {});
     return next;
+  }
+
+  /// Waits for what was written to leave, unless the other device is gone.
+  Future<void> _flush() async {
+    await Future.any([
+      _socket.flush(),
+      _input.broken.then((_) => _input.check()),
+    ]).timeout(
+      timeout,
+      onTimeout: () => throw const ChannelException('timeout'),
+    );
   }
 
   /// The next message.
@@ -224,16 +264,25 @@ class SecureChannel {
     }
   }
 
+  /// How long [close] waits for what is still being sent.
+  static const closeTimeout = Duration(seconds: 3);
+
+  /// Closes the connection, in a short time whatever the state of the other
+  /// device: one that left while something was sent to it would be waited
+  /// for until the app is quit.
   Future<void> close() async {
     if (_closed) return;
     try {
-      await _sending;
+      await Future.any([
+        _sending.whenComplete(() => _closed = true).then((_) async {
+          await _input.cancel();
+          await _socket.close();
+        }),
+        _input.broken,
+      ]).timeout(closeTimeout);
     } catch (_) {}
     _closed = true;
-    await _input.cancel();
-    try {
-      await _socket.close();
-    } catch (_) {}
+    unawaited(_input.cancel());
     _socket.destroy();
   }
 
@@ -280,7 +329,7 @@ class SecureChannel {
         await _writeFrame(socket, await handshake.writeMessage());
         await handshake.readMessage(await _readFrame(input, handshakeTimeout));
       }
-      await socket.flush();
+      await socket.flush().timeout(handshakeTimeout);
       final r = handshake.result;
       return SecureChannel._(
         socket,
@@ -342,7 +391,7 @@ class SecureChannel {
           socket,
           await handshake.writeMessage(pairingInfo.encode()),
         );
-        await socket.flush();
+        await socket.flush().timeout(handshakeTimeout);
         remoteInfo = DeviceInfo.decode(
           await handshake.readMessage(
             await _readFrame(input, handshakeTimeout),
@@ -365,7 +414,7 @@ class SecureChannel {
         );
         await handshake.readMessage(await _readFrame(input, handshakeTimeout));
         await _writeFrame(socket, await handshake.writeMessage());
-        await socket.flush();
+        await socket.flush().timeout(handshakeTimeout);
       }
       final r = handshake.result;
       return SecureChannel._(

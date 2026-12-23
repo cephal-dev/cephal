@@ -431,6 +431,7 @@ class SyncService extends ChangeNotifier {
     }
     _answerTimers.clear();
     _busyTimers.clear();
+    _busyWait.clear();
     for (final s in _subscriptions) {
       await s.cancel();
     }
@@ -890,6 +891,7 @@ class SyncService extends ChangeNotifier {
     _retryDelay = firstRetry;
     _absentNext.remove(id);
     _absentWait.remove(id);
+    _busyWait.remove(id);
     await _remember(id, channel, outgoing: outgoing);
     _synced.add(id);
   }
@@ -934,6 +936,7 @@ class SyncService extends ChangeNotifier {
       _afterBusy(id);
       return;
     }
+    _busyWait.remove(id);
     debugPrint('sync with $id failed: $e');
     await SyncPeers(await database()).recordError(id, '$e');
     // Found but not answering: its announcement is stale (it was closed, or
@@ -954,7 +957,12 @@ class SyncService extends ChangeNotifier {
     final me = _identity?.id;
     if (me == null) return;
     final at = DateTime.now();
-    final wait = me.compareTo(id) < 0 ? answerWait ~/ 8 : answerWait;
+    final first = me.compareTo(id) < 0 ? answerWait ~/ 8 : answerWait;
+    // Longer each time: the other may be busy for long, or stuck (a version
+    // before 0.7.6), and was then asked twice a second, for hours.
+    final wait = _busyWait[id] ?? first;
+    final doubled = wait * 2;
+    _busyWait[id] = doubled > lastRetry ? lastRetry : doubled;
     _busyTimers.remove(id)?.cancel();
     _busyTimers[id] = Timer(wait, () {
       _busyTimers.remove(id);
@@ -970,6 +978,7 @@ class SyncService extends ChangeNotifier {
   }
 
   final _busyTimers = <String, Timer>{};
+  final _busyWait = <String, Duration>{};
 
   void _onSocket(Socket socket) => unawaited(_track(_answer(socket)));
 
