@@ -112,11 +112,20 @@ Future<String> _open(WidgetTester tester, {String? file}) async {
   return work;
 }
 
-Future<void> _choose(WidgetTester tester, String label) async {
+/// Chooses [label] in the list and waits for the message at its end; none
+/// comes when [silent].
+Future<void> _choose(
+  WidgetTester tester,
+  String label, {
+  bool silent = false,
+}) async {
   await tester.longPress(find.byKey(const ValueKey('fab-add')));
   await settle(tester);
   await tester.tap(find.text(label));
-  await settle(tester, rounds: 30);
+  await settle(tester);
+  if (silent) return settle(tester, rounds: 30);
+  // Files are copied: how long it takes depends on the machine.
+  await settleUntil(tester, () => find.byType(SnackBar).evaluate().isNotEmpty);
 }
 
 /// The type and content of what is in [folder] (null = root).
@@ -190,7 +199,7 @@ void main() {
 
   testWidgets('no photo taken: nothing added, nothing said', (tester) async {
     final work = await _open(tester);
-    await _choose(tester, 'Take a photo');
+    await _choose(tester, 'Take a photo', silent: true);
     expect(await tester.runAsync(() => _in(work)), isEmpty);
     expect(find.byType(SnackBar), findsNothing);
     await closeApp(tester);
