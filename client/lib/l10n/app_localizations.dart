@@ -2736,8 +2736,86 @@ abstract class AppLocalizations {
   /// No description provided for @syncCannotStart.
   ///
   /// In en, this message translates to:
-  /// **'Sync could not start: {error}'**
-  String syncCannotStart(String error);
+  /// **'The sync could not start'**
+  String get syncCannotStart;
+
+  /// No description provided for @syncNoAvahi.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal finds your other devices through Avahi, a service of Linux that is missing or stopped on this computer. To install it, type this in a terminal, then try again:'**
+  String get syncNoAvahi;
+
+  /// No description provided for @syncRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get syncRetry;
+
+  /// No description provided for @syncDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal may not use the local network'**
+  String get syncDeniedTitle;
+
+  /// No description provided for @syncDeniedIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Without it, this device finds no other, and none finds it. Allow “Local Network” in Cephal\'s settings, then come back here.'**
+  String get syncDeniedIos;
+
+  /// No description provided for @syncDeniedMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Without it, this Mac finds no other device, and none finds it. Allow Cephal in System Settings › Privacy & Security › Local Network.'**
+  String get syncDeniedMac;
+
+  /// No description provided for @syncOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the settings'**
+  String get syncOpenSettings;
+
+  /// No description provided for @syncHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found yet?'**
+  String get syncHelpTitle;
+
+  /// No description provided for @syncHelpPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this same page in Cephal on the other device, and keep both open.'**
+  String get syncHelpPage;
+
+  /// No description provided for @syncHelpNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Put both on the same Wi-Fi or network. A guest network often keeps devices from seeing each other.'**
+  String get syncHelpNetwork;
+
+  /// No description provided for @syncHelpVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off the VPN, if one of them uses one.'**
+  String get syncHelpVpn;
+
+  /// No description provided for @syncHelpThisIphone.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that “Local Network” is on in Cephal\'s settings.'**
+  String get syncHelpThisIphone;
+
+  /// No description provided for @syncHelpOtherIphone.
+  ///
+  /// In en, this message translates to:
+  /// **'On an iPhone or iPad: Settings › Privacy & Security › Local Network, turn on Cephal.'**
+  String get syncHelpOtherIphone;
+
+  /// No description provided for @syncHelpFirewall.
+  ///
+  /// In en, this message translates to:
+  /// **'If this computer has a firewall, let Cephal through.'**
+  String get syncHelpFirewall;
 
   /// No description provided for @syncRecovered.
   ///

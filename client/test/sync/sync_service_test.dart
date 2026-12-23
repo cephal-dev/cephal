@@ -67,6 +67,9 @@ class _DeadPortDiscovery implements Discovery {
   Stream<String> get lost => inner.lost;
 
   @override
+  Stream<bool> get denied => inner.denied;
+
+  @override
   Future<void> start({
     required String id,
     required String platform,

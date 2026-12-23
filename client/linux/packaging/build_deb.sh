@@ -65,7 +65,7 @@ Architecture: $ARCH
 Maintainer: Cephal <noreply@github.com>
 Installed-Size: $size
 Depends: $depends
-Recommends: libhunspell-1.7-0, pulseaudio-utils, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, curl
+Recommends: libhunspell-1.7-0, pulseaudio-utils, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, avahi-daemon, curl
 Section: editors
 Priority: optional
 Homepage: https://github.com/cephal-dev/cephal
@@ -76,7 +76,8 @@ Description: Personal notes, kept on this device
  across updates.
  .
  Recommended packages: Hunspell for spell check, pulseaudio-utils to
- record voice notes, GStreamer plugins to play them, curl for cephal-update.
+ record voice notes, GStreamer plugins to play them, Avahi to find your
+ other devices for the sync, curl for cephal-update.
 EOF
 
 chmod -R u+rwX,go+rX,go-w "$ROOT"

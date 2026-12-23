@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bonsoir/bonsoir.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 /// A Cephal device seen on the local network (sync design §7.1).
 class FoundDevice {
@@ -25,6 +26,10 @@ abstract class Discovery {
   Stream<FoundDevice> get found;
   Stream<String> get lost;
 
+  /// True when the system keeps the app from the local network (iOS, macOS:
+  /// a permission of the user's), false once this device is announced.
+  Stream<bool> get denied;
+
   Future<void> start({
     required String id,
     required String platform,
@@ -46,7 +51,9 @@ const cephalServiceType = '_cephal._tcp';
 class BonsoirNetworkDiscovery implements Discovery {
   final _found = StreamController<FoundDevice>.broadcast();
   final _lost = StreamController<String>.broadcast();
+  final _denied = StreamController<bool>.broadcast();
   BonsoirBroadcast? _broadcast;
+  StreamSubscription<BonsoirBroadcastEvent>? _announced;
   BonsoirDiscovery? _discovery;
   StreamSubscription<BonsoirDiscoveryEvent>? _events;
   String? _me;
@@ -58,6 +65,21 @@ class BonsoirNetworkDiscovery implements Discovery {
 
   @override
   Stream<String> get lost => _lost.stream;
+
+  @override
+  Stream<bool> get denied => _denied.stream;
+
+  /// Whether [error] is Apple's refusal of the local network
+  /// (`kDNSServiceErr_PolicyDenied`, TN3179).
+  @visibleForTesting
+  static bool isDenial(Object error) =>
+      error is PlatformException &&
+      '${error.details} ${error.message}'.contains('-65570');
+
+  void _onError(Object error) {
+    debugPrint('mDNS: $error');
+    if (isDenial(error)) _denied.add(true);
+  }
 
   static String _nameOf(String id) => 'cephal-$id';
 
@@ -81,6 +103,9 @@ class BonsoirNetworkDiscovery implements Discovery {
     );
     final broadcast = BonsoirBroadcast(service: service);
     await broadcast.initialize();
+    _announced = broadcast.eventStream?.listen((event) {
+      if (event is BonsoirBroadcastStartedEvent) _denied.add(false);
+    }, onError: _onError);
     await broadcast.start();
     _broadcast = broadcast;
     await _browse();
@@ -121,7 +146,7 @@ class BonsoirNetworkDiscovery implements Discovery {
           _lost.add(id);
         default:
       }
-    });
+    }, onError: _onError);
     await discovery.start();
     _discovery = discovery;
   }
@@ -129,6 +154,8 @@ class BonsoirNetworkDiscovery implements Discovery {
   @override
   Future<void> stop() async {
     await _stopBrowsing();
+    await _announced?.cancel();
+    _announced = null;
     try {
       await _broadcast?.stop();
     } catch (e) {
@@ -167,7 +194,11 @@ class LocalDiscovery implements Discovery {
   final LocalNetwork network;
   final _found = StreamController<FoundDevice>.broadcast();
   final _lost = StreamController<String>.broadcast();
+  final _denied = StreamController<bool>.broadcast();
   String? _me;
+
+  /// Whether this device is kept from the network, as iOS does.
+  bool isDenied = false;
 
   @override
   Stream<FoundDevice> get found => _found.stream;
@@ -176,11 +207,16 @@ class LocalDiscovery implements Discovery {
   Stream<String> get lost => _lost.stream;
 
   @override
+  Stream<bool> get denied => _denied.stream;
+
+  @override
   Future<void> start({
     required String id,
     required String platform,
     required int port,
   }) async {
+    _denied.add(isDenied);
+    if (isDenied) return;
     _me = id;
     final me = FoundDevice(
       id: id,

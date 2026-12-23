@@ -224,6 +224,29 @@ class SyncService extends ChangeNotifier {
   /// The last error of the service itself (the port, the network).
   String? error;
 
+  /// Whether the system keeps this device from the local network: it finds
+  /// no other and none finds it, until the user allows it.
+  bool networkDenied = false;
+
+  /// The user may allow it at any moment, and nothing tells: this device is
+  /// announced again now and then until it goes through.
+  void _onDenied(bool denied) {
+    _deniedTimer?.cancel();
+    _deniedTimer =
+        denied && running
+            ? Timer(
+              pairingOpen ? deniedRetry : interval,
+              () => unawaited(refreshDiscovery()),
+            )
+            : null;
+    if (denied == networkDenied) return;
+    networkDenied = denied;
+    notifyListeners();
+  }
+
+  Timer? _deniedTimer;
+  static const deniedRetry = Duration(seconds: 3);
+
   bool get running => _server != null;
 
   /// The port the other devices connect to.
@@ -272,7 +295,8 @@ class SyncService extends ChangeNotifier {
             found.remove(id);
             notifyListeners();
           }),
-        );
+        )
+        ..add(discovery.denied.listen(_onDenied));
       await discovery.start(
         id: identity.id,
         platform: DeviceIdentity.platform,
@@ -426,16 +450,21 @@ class SyncService extends ChangeNotifier {
     _retryTimer = null;
     _networkTimer?.cancel();
     _networkTimer = null;
+    _deniedTimer?.cancel();
+    _deniedTimer = null;
+    networkDenied = false;
     for (final t in [..._answerTimers.values, ..._busyTimers.values]) {
       t.cancel();
     }
     _answerTimers.clear();
     _busyTimers.clear();
     _busyWait.clear();
-    for (final s in _subscriptions) {
+    // Emptied first: leaving the pairing screen may stop at the same time.
+    final subscriptions = [..._subscriptions];
+    _subscriptions.clear();
+    for (final s in subscriptions) {
       await s.cancel();
     }
-    _subscriptions.clear();
     await discovery.stop();
     // Cleared first, so that its closing is not taken for a loss.
     final server = _server;
@@ -450,6 +479,8 @@ class SyncService extends ChangeNotifier {
   Future<void> openPairing() async {
     await start();
     pairingOpen = running;
+    // Refused while it started: tried again sooner now that it is watched.
+    if (networkDenied) _onDenied(true);
     notifyListeners();
   }
 

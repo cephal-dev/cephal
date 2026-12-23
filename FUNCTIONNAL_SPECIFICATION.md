@@ -675,7 +675,7 @@ All operations keep block IDs and links valid.
 
 ### 12.1 Local peer-to-peer sync (v1)
 
-**FR-12.1** Two or more of the user's devices on the same local network can synchronise directly, with no server. [ ] *(unmerged work on branch `local-p2p-sync`)*
+**FR-12.1** Two or more of the user's devices on the same local network can synchronise directly, with no server. When no device is found, the "Devices and sync" page says why (2026-12-23): the system refuses the local network (iOS, macOS), with a button to the settings on iPhone; Avahi is missing on Linux, with the command that installs it; else, after 10 seconds, what to check (the page open on both devices, the same network and not a guest one, no VPN, the iPhone's permission, the firewall). [ ] *(unmerged work on branch `local-p2p-sync`)*
 
 **FR-12.2** Pairing is explicit (for example a code or QR scan) and traffic is encrypted. [ ]
 
