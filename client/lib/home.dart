@@ -28,6 +28,7 @@ import 'package:Cephal/components/home_tabs.dart';
 import 'package:Cephal/components/settings_page.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/import_drop_region.dart';
+import 'package:Cephal/components/parent_edge_zone.dart';
 import 'package:Cephal/components/pinned_section.dart';
 import 'package:Cephal/components/note_switcher.dart';
 import 'package:Cephal/components/search_bar.dart';
@@ -690,6 +691,29 @@ class _HomePageState extends State<HomePage> {
     await stateManager.moveNodeToParent(node, target.folderId);
   }
 
+  /// A tile let go on the folder above, or in a folder opened during the drag
+  /// (FR-4.15).
+  Future<void> _moveByEdge(
+    BlockNode node,
+    String? folderId,
+    String name,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    final undo = await stateManager.moveWithUndo(node, folderId);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.movedToFolder(name)),
+          duration: const Duration(seconds: 8),
+          // With an action a bar would stay until dismissed, hours later.
+          persist: false,
+          action: SnackBarAction(label: l10n.undo, onPressed: undo),
+        ),
+      );
+  }
+
   // ---------------------------------------------------------------------------
   // Pinned items (FR-4.10)
   // ---------------------------------------------------------------------------
@@ -807,58 +831,63 @@ class _HomePageState extends State<HomePage> {
                       onReorder: stateManager.reorderPins,
                     ),
                     Expanded(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 280),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder:
-                            (child, animation) => FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: const Offset(0.04, 0),
-                                  end: Offset.zero,
-                                ).animate(animation),
-                                child: child,
+                      child: ParentEdgeZone(
+                        manager: stateManager,
+                        onMoved: _moveByEdge,
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 280),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder:
+                              (child, animation) => FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: const Offset(0.04, 0),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
                               ),
-                            ),
-                        child: BlockListView(
-                          key: ValueKey(stateManager.currentFolderId),
-                          nodes: stateManager.nodes,
-                          isGridView: stateManager.isGridView,
-                          onDelete: _deleteNode,
-                          onTap:
-                              (context, order, {node}) =>
-                                  _openTile(context, order, node),
-                          onOpenBeside:
-                              (node) => navigationService.openBeside(
-                                context,
-                                node.id,
-                              ),
-                          onDroppedOntoFolder: stateManager.onDroppedOntoFolder,
-                          onDroppedToRoot: stateManager.onDroppedToRoot,
-                          onFolderTap:
-                              (folder) =>
-                                  navigationService.navigateToFolder(folder),
-                          pinnedIds: {
-                            for (final p in stateManager.pinned) p.id,
-                          },
-                          onMove: _moveNode,
-                          onCreateNote:
-                              (item) => CreateNoteDropZone.create(
-                                context,
-                                item,
-                                onCreated:
-                                    (id) => navigationService.openNoteById(
-                                      context,
-                                      id,
-                                    ),
-                              ),
-                          onTogglePin:
-                              (node) => stateManager.togglePin(node.id),
-                          onExport:
-                              (node) =>
-                                  ExportActions.exportBlock(context, node.id),
+                          child: BlockListView(
+                            key: ValueKey(stateManager.currentFolderId),
+                            nodes: stateManager.nodes,
+                            isGridView: stateManager.isGridView,
+                            onDelete: _deleteNode,
+                            onTap:
+                                (context, order, {node}) =>
+                                    _openTile(context, order, node),
+                            onOpenBeside:
+                                (node) => navigationService.openBeside(
+                                  context,
+                                  node.id,
+                                ),
+                            onDroppedOntoFolder:
+                                stateManager.onDroppedOntoFolder,
+                            onDroppedToRoot: stateManager.onDroppedToRoot,
+                            onFolderTap:
+                                (folder) =>
+                                    navigationService.navigateToFolder(folder),
+                            pinnedIds: {
+                              for (final p in stateManager.pinned) p.id,
+                            },
+                            onMove: _moveNode,
+                            onCreateNote:
+                                (item) => CreateNoteDropZone.create(
+                                  context,
+                                  item,
+                                  onCreated:
+                                      (id) => navigationService.openNoteById(
+                                        context,
+                                        id,
+                                      ),
+                                ),
+                            onTogglePin:
+                                (node) => stateManager.togglePin(node.id),
+                            onExport:
+                                (node) =>
+                                    ExportActions.exportBlock(context, node.id),
+                          ),
                         ),
                       ),
                     ),

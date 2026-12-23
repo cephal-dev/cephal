@@ -11,6 +11,7 @@ import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/components/open_beside_menu.dart';
 import 'package:Cephal/components/move_dialog.dart';
+import 'package:Cephal/components/parent_edge_zone.dart';
 import 'package:Cephal/components/scaled_file_image.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/models/block.dart';
@@ -171,9 +172,6 @@ class BlockNodeTile extends StatelessWidget {
     }
     return false;
   }
-
-  void _setDragging(BuildContext context, bool value) =>
-      context.read<HomeStateManager>().setDragging(value, node: node);
 
   // ---------------------------------------------------------------------------
   // Actions: pin (notes and folders) and delete. They show when the pointer
@@ -492,15 +490,23 @@ class BlockNodeTile extends StatelessWidget {
     final phone =
         defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS;
+    // Not the tile's context: it may be gone when the drag ends, in another
+    // folder (FR-4.15).
+    final manager = Provider.of<HomeStateManager>(context, listen: false);
+    Offset anchor(Draggable<Object> draggable, BuildContext c, Offset at) {
+      ParentEdgeZone.dragStart = at;
+      return pointerDragAnchorStrategy(draggable, c, at);
+    }
+
     if (longPress || phone) {
       return LongPressDraggable<BlockNode>(
         delay: delay,
         data: node,
         feedback: feedback,
-        dragAnchorStrategy: pointerDragAnchorStrategy,
-        onDragStarted: () => _setDragging(context, true),
-        onDragEnd: (_) => _setDragging(context, false),
-        onDraggableCanceled: (_, __) => _setDragging(context, false),
+        dragAnchorStrategy: anchor,
+        onDragStarted: () => manager.setDragging(true, node: node),
+        onDragCompleted: () => manager.setDragging(false),
+        onDraggableCanceled: (_, __) => manager.setDragging(false),
         childWhenDragging: Opacity(opacity: 0.3, child: dragging),
         child: child,
       );
@@ -508,10 +514,10 @@ class BlockNodeTile extends StatelessWidget {
     return Draggable<BlockNode>(
       data: node,
       feedback: feedback,
-      dragAnchorStrategy: pointerDragAnchorStrategy,
-      onDragStarted: () => _setDragging(context, true),
-      onDragEnd: (_) => _setDragging(context, false),
-      onDraggableCanceled: (_, __) => _setDragging(context, false),
+      dragAnchorStrategy: anchor,
+      onDragStarted: () => manager.setDragging(true, node: node),
+      onDragCompleted: () => manager.setDragging(false),
+      onDraggableCanceled: (_, __) => manager.setDragging(false),
       childWhenDragging: Opacity(opacity: 0.3, child: dragging),
       child: child,
     );

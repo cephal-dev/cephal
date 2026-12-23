@@ -89,6 +89,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get moveTo => 'Déplacer vers…';
 
   @override
+  String movedToFolder(String folder) {
+    return 'Déplacé dans « $folder »';
+  }
+
+  @override
+  String get edgeZoneHint => 'Lâche pour ranger ici, ou attends pour ouvrir';
+
+  @override
+  String edgeDropHere(String folder) {
+    return 'Lâche pour ranger dans « $folder »';
+  }
+
+  @override
   String get moveToTitle => 'Déplacer dans un dossier';
 
   @override

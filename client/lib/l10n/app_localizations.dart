@@ -243,6 +243,24 @@ abstract class AppLocalizations {
   /// **'Move to…'**
   String get moveTo;
 
+  /// No description provided for @movedToFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to “{folder}”'**
+  String movedToFolder(String folder);
+
+  /// No description provided for @edgeZoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Let go to put it here, or hold to open'**
+  String get edgeZoneHint;
+
+  /// No description provided for @edgeDropHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Let go to put it in “{folder}”'**
+  String edgeDropHere(String folder);
+
   /// No description provided for @moveToTitle.
   ///
   /// In en, this message translates to:

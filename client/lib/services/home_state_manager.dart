@@ -550,6 +550,26 @@ class HomeStateManager with ChangeNotifier {
     await refreshCurrentView();
   }
 
+  /// Moves [node] to the end of folder [parentId] (null for the root) and
+  /// returns what puts it back where it was.
+  Future<Future<void> Function()> moveWithUndo(
+    BlockNode node,
+    String? parentId,
+  ) async {
+    final database = BlockDatabase.instance;
+    final before = await database.getBlockById(node.id);
+    await moveNodeToParent(node, parentId);
+    return () async {
+      if (before == null) return;
+      await database.updateBlockParent(
+        node.id,
+        before.parentId,
+        order: before.order,
+      );
+      await refreshCurrentView();
+    };
+  }
+
   void onSearchChanged(String query) {
     // `OR` right after a chip: the chip goes back into the text, so that
     // the two sides of the `OR` are both there (FR-8.6).
