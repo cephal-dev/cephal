@@ -16,6 +16,19 @@ class MediaPickerService {
     }
   }
 
+  /// Picks one or several image files; empty if cancelled.
+  Future<List<String>> pickImages() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.image,
+        allowMultiple: true,
+      );
+      return result?.paths.nonNulls.toList() ?? const [];
+    } catch (e) {
+      return const [];
+    }
+  }
+
   /// Picks a PDF file from the device.
   /// Returns the path to the selected PDF, or null if cancelled.
   Future<String?> pickPdf() async {

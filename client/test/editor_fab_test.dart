@@ -33,8 +33,8 @@ BlockNode _node(String id, BlockType type, String text, double order) {
   );
 }
 
-/// The voice button of a note stays while the keyboard is up, above the
-/// backlinks, whose chevron sits just above the keyboard (#152, #184).
+/// The buttons of a note that add a photo or a dictation stay right above the
+/// keyboard, and never over the backlinks (#152, #184, #224).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -49,8 +49,8 @@ void main() {
     await db.close();
   });
 
-  testWidgets('the voice button stays above the backlinks while the '
-      'keyboard is up', (tester) async {
+  testWidgets('the voice button stays right above the keyboard, clear of the '
+      'backlinks', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -108,10 +108,8 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await settle(tester);
     expect(voice, findsOneWidget);
-    // Above the panel, clear of its row and chevron, and above the keyboard.
-    final panelTop = tester.getTopLeft(backlinks).dy;
-    expect(tester.getRect(voice).bottom, lessThanOrEqualTo(panelTop));
-    expect(tester.getRect(voice).bottom, lessThan(844 - 300));
+    expect(tester.getRect(voice).overlaps(tester.getRect(backlinks)), isFalse);
+    expect(tester.getRect(voice).bottom, inInclusiveRange(530, 544));
 
     tester.view.viewInsets = FakeViewPadding.zero;
     await settle(tester);
@@ -169,11 +167,6 @@ void main() {
     await settle(tester, rounds: 20);
     final link = find.widgetWithText(TextButton, 'Link');
     expect(link, findsOneWidget);
-    // Keyboard down: the button floats above the open panel, not over it.
     expect(tester.getRect(voice).overlaps(tester.getRect(link)), isFalse);
-    expect(
-      tester.getRect(voice).bottom,
-      lessThanOrEqualTo(tester.getTopLeft(mentions).dy),
-    );
   });
 }

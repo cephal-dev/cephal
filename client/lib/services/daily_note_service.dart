@@ -1,12 +1,15 @@
+import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
+import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/template_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
@@ -72,11 +75,103 @@ class DailyNoteService {
     }
   }
 
-  /// Used for the notes of the days to come; a note already made keeps its
-  /// title.
+  /// Used for the notes of the days to come; [retitle] gives it to those
+  /// already made.
   Future<void> setFormat(DailyTitleFormat format) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_formatKey, format.name);
+  }
+
+  /// The languages a title may have been written in.
+  static const _locales = ['en', 'fr'];
+
+  /// [title], of the note of [day], with its date written in [format]; null
+  /// when it does not start with that date in one of the formats: the user
+  /// gave the note a title of their own. What follows the date stays, but
+  /// the `(2)` of a title that was taken.
+  @visibleForTesting
+  static String? retitled(
+    String title,
+    DateTime day,
+    DailyTitleFormat format,
+    String locale,
+  ) {
+    final trimmed = title.trim();
+    for (final old in DailyTitleFormat.values) {
+      for (final language in _locales) {
+        final date = old.title(day, language);
+        if (!trimmed.toLowerCase().startsWith(date.toLowerCase())) continue;
+        final rest = trimmed.substring(date.length);
+        // "2026-11-241" is not a date.
+        if (rest.startsWith(RegExp(r'[\p{L}\p{N}]', unicode: true))) continue;
+        final own = RegExp(r'^ \(\d+\)$').hasMatch(rest) ? '' : rest;
+        return '${format.title(day, locale)}$own';
+      }
+    }
+    return null;
+  }
+
+  /// Writes the date of every daily note already made in [format], in their
+  /// titles and in the links to them (FR-4.11). A title of the user's own
+  /// stays. Returns how many notes were renamed.
+  Future<int> retitle(DailyTitleFormat format, {String locale = 'en'}) async {
+    // What is being written must be in the database, and not come back over
+    // the new titles.
+    await OpenEditors.saveAll();
+    final db = await BlockDatabase.instance.database;
+    final changed = <String>{};
+    var count = 0;
+    await db.transaction((txn) async {
+      final renamed = <String, String>{};
+      for (final row in await txn.rawQuery(
+        '''
+        SELECT b.id, p.value AS day, c.content AS title
+        FROM block_property p
+        JOIN block b ON b.id = p.block_id AND b.type = 'note'
+        JOIN block_content c ON c.block_id = b.id
+        WHERE p.key = ? ORDER BY p.value, b.created_at
+        ''',
+        [BlockPropertyDatabase.keyDaily],
+      )) {
+        final day = DateTime.tryParse(row['day'] as String? ?? '');
+        final before = row['title'] as String? ?? '';
+        if (day == null) continue;
+        final wanted = retitled(before, day, format, locale);
+        if (wanted == null || wanted == before.trim()) continue;
+        final id = row['id'] as String;
+        final title = await NoteTitles.uniqueTitle(txn, wanted, excludeId: id);
+        if (title == before.trim()) continue;
+        await NoteTitles.setTitle(txn, id, before, title);
+        renamed[before.trim()] = title;
+        changed.add(id);
+        count++;
+      }
+      if (renamed.isEmpty) return;
+      for (final block in await LinkDatabase.rewriteLinkTexts(txn, renamed)) {
+        final note = await BlockDatabase.noteIdOf(txn, block);
+        if (note != null) changed.add(note);
+      }
+    });
+    // A day opened and still empty (#219), like today's in its tab.
+    for (final draft in List.of(_drafts.values)) {
+      final title = await NoteTitles.uniqueTitle(
+        db,
+        format.title(DateTime.parse(draft.key), locale),
+        excludeId: draft.noteId,
+      );
+      if (title == draft.title || !_drafts.containsKey(draft.noteId)) continue;
+      _drafts[draft.noteId] = DailyDraft._(
+        draft.noteId,
+        draft.key,
+        title,
+        draft.journalId,
+      );
+      changed.add(draft.noteId);
+    }
+    if (changed.isNotEmpty) {
+      RefactoringEvents.emit(NotesRefactored(changed: changed));
+    }
+    return count;
   }
 
   /// The id of the Journal folder, created at the root if there is none. It is
