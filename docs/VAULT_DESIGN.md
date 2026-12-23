@@ -1,6 +1,6 @@
 # Vault design (passwords and secrets)
 
-Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22; nothing is implemented. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
+Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption, the header and the recovery key are written (§4.4), nothing in the app uses them yet. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
 
 The vault keeps passwords and other secrets, encrypted, inside Cephal, syncs them between the user's own devices like the notes, and later fills them in apps and web pages.
 
@@ -108,6 +108,18 @@ A person who can write to the files can still put an older copy of the whole vau
 ### 4.3 In memory
 
 Opened items and the vault key stay in memory only while the vault is open. Dart cannot erase a string for certain, so locking drops the references and no more; this is a stated limit. Secrets never go to logs, error messages, `shared_preferences` or the state restored by the system.
+
+### 4.4 As written
+
+`client/lib/vault/`: `vault_crypto.dart` (one revision), `vault_header.dart` (the keys and the passphrase), `recovery_key.dart`. The vectors of `client/test/vault/vectors.json` are made by `client/tool/vault/vectors.py`, written apart from this document with OpenSSL and the reference Argon2: Dart gives the same bytes, and Kotlin and Swift will read the same file.
+
+- **HKDF** is SHA-256; its `info` names the use: `cephal vault key id v1` (8 bytes, the key id of §4.2), `cephal vault revision v1` (with the revision's salt), `cephal vault wrap passphrase v1` (of the Argon2id output), `cephal vault wrap recovery v1` (of the 16 bytes).
+- **Associated data of a revision:** `cephal vault revision v1`, the vault's id, the item's, the revision's, each after its length on 4 bytes, so that no two places give the same bytes.
+- **Associated data of a wrapped key:** `cephal vault header v1|<vault id>|<key id in hex>|passphrase` or `|recovery`.
+- **Padding:** the length of the text on 4 bytes, the text, zeros.
+- **The header** is JSON: `format`, `vault`, `key`, `kdf` (`name`, `m` in KiB, `t`, `p`, `salt`), `passphrase` and `recovery` (`nonce`, `box`). One with less work than OWASP's minimum, or that asks for more than 512 MiB, is refused.
+- **The passphrase** is taken without the spaces at its ends, several spaces as one, and an accent typed apart from its letter joined to it (Latin letters): two keyboards must not give two passphrases.
+- **The recovery key** is 26 letters of Crockford's base 32 and 2 of check (10 bits of SHA-256), printed as 7 groups of 4; `O`, `I`, `L`, small letters and spaces are read as meant.
 
 ## 5. Opening it, and not losing it
 
