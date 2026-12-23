@@ -99,6 +99,9 @@ file of each package is the reference; this table only summarizes it.
 | [http](https://pub.dev/packages/http) | 1.6.0 | direct | BSD-3-Clause | yes |
 | [http_parser](https://pub.dev/packages/http_parser) | 4.1.2 | transitive | BSD-3-Clause | yes |
 | [image](https://pub.dev/packages/image) | 4.13.1 | transitive | MIT | yes |
+| [image_picker_android](https://pub.dev/packages/image_picker_android) | 0.8.13+25 | direct | Apache-2.0 | yes |
+| [image_picker_ios](https://pub.dev/packages/image_picker_ios) | 0.8.13+16 | direct | Apache-2.0 | yes |
+| [image_picker_platform_interface](https://pub.dev/packages/image_picker_platform_interface) | 2.11.2 | direct | BSD-3-Clause | yes |
 | [intl](https://pub.dev/packages/intl) | 0.20.3 | direct | BSD-3-Clause | yes |
 | [jni](https://pub.dev/packages/jni) | 1.2.1 | transitive | BSD-3-Clause | yes |
 | [jni_flutter](https://pub.dev/packages/jni_flutter) | 1.1.0 | transitive | BSD-3-Clause | yes |

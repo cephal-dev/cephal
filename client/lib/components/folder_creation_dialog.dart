@@ -35,6 +35,8 @@ class _FolderCreationDialogState extends State<FolderCreationDialog> {
           hintText: AppLocalizations.of(context).enterFolderName,
         ),
         autofocus: true,
+        // The keyboard of a phone starts with a capital.
+        textCapitalization: TextCapitalization.sentences,
       ),
       actions: [
         TextButton(

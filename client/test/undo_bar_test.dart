@@ -1,3 +1,4 @@
+import 'package:Cephal/components/block_list_view.dart';
 import 'package:Cephal/home.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
@@ -140,6 +141,36 @@ void main() {
       moreOrLessEquals(bar.center.dy, epsilon: 2),
       reason: '"Undo" is beside the text, not on a line under it',
     );
+    await closeApp(tester);
+  });
+
+  testWidgets('the keyboard of the search leaves the notes their room', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(top: 59, bottom: 34);
+    addTearDown(tester.view.reset);
+    await _open(tester, notes: 8);
+
+    await tester.tap(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+    tester.view.padding = const FakeViewPadding(top: 59);
+    await settle(tester);
+
+    final search = tester.getRect(find.byType(TextField));
+    expect(search.bottom, lessThanOrEqualTo(852 - 336));
+    final notes = tester.getRect(find.byType(BlockListView));
+    expect(
+      search.top - notes.bottom,
+      lessThan(40),
+      reason: 'the notes go down to the search bar',
+    );
+    // The add buttons stay whole, above the search bar.
+    final add = tester.getRect(find.byKey(const ValueKey('fab-add')));
+    expect(add.bottom, lessThan(search.top));
+    expect(search.top - add.bottom, lessThan(40));
     await closeApp(tester);
   });
 }

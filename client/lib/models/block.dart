@@ -103,10 +103,13 @@ extension BlockTypeAttachment on BlockType {
   bool get isAttachment => attachmentTypes.contains(this);
 
   /// Whether a block of this type, inside a note, holds the text that comes
-  /// from it as its children: a recording its transcript, a link its page
+  /// from it as its children: a recording its transcript, a link its page,
+  /// an image the text read in it
   /// (`docs/DERIVED_TEXT_DESIGN.md`).
   bool get holdsDerivedText =>
-      this == BlockType.audio || this == BlockType.webbookmark;
+      this == BlockType.audio ||
+      this == BlockType.webbookmark ||
+      this == BlockType.image;
 
   /// Whether the text of a block of this type is kept as typed (FR-3.11,
   /// FR-8.6): no tag, link or reference is read in it, no Markdown shortcut

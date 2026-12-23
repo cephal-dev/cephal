@@ -1,4 +1,5 @@
 import 'package:Cephal/components/calendar_page.dart';
+import 'package:Cephal/components/home_list_bar.dart';
 import 'package:Cephal/components/home_tabs.dart';
 import 'package:Cephal/components/search_bar.dart';
 import 'package:Cephal/editor/editor.dart';
@@ -7,6 +8,7 @@ import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
 import 'package:Cephal/services/calendar_settings.dart';
@@ -259,6 +261,39 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('a phone sorts the list and changes its view in one tap', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final manager = await _open(tester, atRoot: true);
+    expect(find.byKey(const ValueKey('more-actions')), findsNothing);
+    final toggle = find.byKey(const ValueKey('toggle-view'));
+    for (final sort in HomeSort.values.reversed) {
+      final button = find.byKey(ValueKey('sort-${sort.name}'));
+      // The font of the tests is much wider than a real one.
+      await tester.ensureVisible(button);
+      await settle(tester);
+      await tester.tap(button);
+      await settle(tester, rounds: 20);
+      expect(manager.sort, sort);
+    }
+
+    final grid = manager.isGridView;
+    await tap(tester, 'toggle-view');
+    expect(manager.isGridView, !grid);
+
+    // The results of a search have an order of their own.
+    await tester.runAsync(() async {
+      manager.onSearchChanged('Outer');
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await settle(tester);
+    expect(toggle, findsNothing);
+    await closeApp(tester);
+  });
+
   testWidgets('a wide window keeps the side menu, without tabs', (
     tester,
   ) async {
@@ -268,6 +303,7 @@ void main() {
     await _open(tester, atRoot: true);
     expect(find.byType(HomeTabBar), findsNothing);
     expect(find.byKey(const ValueKey('settings-menu')), findsOneWidget);
+    expect(find.byType(HomeListBar), findsNothing);
     await closeApp(tester);
   });
 }

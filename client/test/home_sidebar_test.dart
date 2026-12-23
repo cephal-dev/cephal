@@ -33,8 +33,6 @@ Widget _home(HomeStateManager stateManager, {required void Function() today}) {
           final page = Scaffold(
             appBar: CephalAppBar(
               stateManager: stateManager,
-              onCreateFolder: () {},
-              onOpenToday: today,
               showActions: !wide,
             ),
             body: const SizedBox.expand(),
@@ -151,7 +149,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(AppBar),
-        matching: find.byKey(const ValueKey('open-today')),
+        matching: find.byKey(const ValueKey('open-tags')),
       ),
       findsOneWidget,
     );

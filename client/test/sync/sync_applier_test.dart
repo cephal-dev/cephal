@@ -443,17 +443,17 @@ void main() {
       () async {
         await a.note('n', 'Plan', ['x']);
         await a.block(
-          'img',
-          'image',
-          'attachments/i/a.png',
+          'pdf',
+          'document',
+          'attachments/i/a.pdf',
           parentId: 'n',
           order: 2,
         );
         await _start();
         // Something a device never makes: blocks nested under the title and
-        // under an image.
+        // under a PDF.
         await a.move('n-1', 'n-t', 0);
-        await b.block('k', 'paragraph', 'kid', parentId: 'img', order: 0);
+        await b.block('k', 'paragraph', 'kid', parentId: 'pdf', order: 0);
         await sync(a, b);
         await expectConverged([a, b]);
         expect(await a.parentOf('n-1'), 'n');
@@ -461,25 +461,34 @@ void main() {
       },
     );
 
-    test('a recording keeps its transcript, a link its page, in a note; '
-        'a link of the home screen holds nothing (derived text §5)', () async {
-      await a.note('n', 'Plan', ['x']);
-      await a.block('rec', 'audio', 'attachments/r/a.wav', parentId: 'n');
-      await a.block('web', 'webbookmark', 'https://x.example', parentId: 'n');
-      await a.block('home', 'webbookmark', 'https://y.example');
-      await _start();
-      await b.block('t', 'paragraph', 'transcript', parentId: 'rec');
-      await b.block('p', 'paragraph', 'page', parentId: 'web');
-      await a.block('h', 'paragraph', 'stray', parentId: 'home');
-      await sync(a, b);
-      await expectConverged([a, b]);
-      for (final r in [a, b]) {
-        expect(await r.parentOf('t'), 'rec');
-        expect(await r.parentOf('p'), 'web');
-        expect(await r.parentOf('h'), isNot('home'));
-        expect(await r.text('h'), 'stray');
-      }
-    });
+    test(
+      'a recording keeps its transcript, a link its page, an image its '
+      'text, in a note; on the home screen they hold nothing (derived text §5)',
+      () async {
+        await a.note('n', 'Plan', ['x']);
+        await a.block('rec', 'audio', 'attachments/r/a.wav', parentId: 'n');
+        await a.block('web', 'webbookmark', 'https://x.example', parentId: 'n');
+        await a.block('pic', 'image', 'attachments/i/a.png', parentId: 'n');
+        await a.block('home', 'webbookmark', 'https://y.example');
+        await a.block('photo', 'image', 'attachments/j/b.png');
+        await _start();
+        await b.block('t', 'paragraph', 'transcript', parentId: 'rec');
+        await b.block('p', 'paragraph', 'page', parentId: 'web');
+        await b.block('s', 'paragraph', 'sign', parentId: 'pic');
+        await a.block('h', 'paragraph', 'stray', parentId: 'home');
+        await a.block('j', 'paragraph', 'stray too', parentId: 'photo');
+        await sync(a, b);
+        await expectConverged([a, b]);
+        for (final r in [a, b]) {
+          expect(await r.parentOf('t'), 'rec');
+          expect(await r.parentOf('p'), 'web');
+          expect(await r.parentOf('s'), 'pic');
+          expect(await r.parentOf('j'), isNot('photo'));
+          expect(await r.parentOf('h'), isNot('home'));
+          expect(await r.text('h'), 'stray');
+        }
+      },
+    );
   });
 
   test(

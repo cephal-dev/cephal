@@ -71,7 +71,11 @@ class _MlKitOcrService implements OcrService {
         .map((line) => OcrBlock(text: line.text, boundingBox: line.boundingBox))
         .toList();
 
-    return OcrResult(text: recognized.text, blocks: blocks);
+    // A block is a paragraph.
+    return OcrResult(
+      text: recognized.blocks.map((b) => b.text).join('\n\n'),
+      blocks: blocks,
+    );
   }
 
   @override

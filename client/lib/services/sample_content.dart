@@ -273,23 +273,27 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'The folder button creates a folder. Drag a note onto a folder to '
+          'Drag a note onto a folder to '
               'move it in. In a folder, drag it onto a parent folder in the '
               'path at the top to move it up, or, on a computer, right-click it '
               'and choose "Move to…". Swipe right (two fingers on a trackpad) to go back up. '
               'A tap on the + button opens a new note in this folder; holding '
-              'it (or a right click) opens a quick note in the Inbox; the '
-              'microphone above it records a voice note. What you delete is not lost: it '
+              'it (or a right click) lists what else you can add: a folder, a '
+              'photo, a file, a quick note in the Inbox…; the '
+              'microphone above it records a voice note. Settings › Capture '
+              'button changes what each does. What you delete is not lost: it '
               'waits 30 days in the trash (the bin button), from where you '
               'can restore it.',
-          'Le bouton dossier crée un dossier. Glisse une note sur un dossier '
+          'Glisse une note sur un dossier '
               'pour l\'y ranger. Dans un dossier, glisse-la sur un dossier '
               'parent du chemin, en haut, pour la remonter, ou, sur ordinateur, '
               'fais un clic droit et choisis « Déplacer vers… ». Balaie vers la droite (à '
               'deux doigts sur le pavé tactile) pour remonter. Un appui sur le '
               'bouton + ouvre une nouvelle note dans ce dossier ; un '
-              'appui long (ou un clic droit) ouvre une note rapide dans '
-              'l\'Inbox ; le micro au-dessus enregistre une note vocale. Ce que tu '
+              'appui long (ou un clic droit) montre ce que tu peux ajouter '
+              'd\'autre : un dossier, une photo, un fichier, une note rapide '
+              'dans l\'Inbox… ; le micro au-dessus enregistre une note vocale. '
+              'Réglages › Bouton de capture change ce que fait chacun. Ce que tu '
               'supprimes n\'est pas perdu : il attend 30 jours dans la '
               'corbeille (le bouton poubelle), d\'où tu peux le restaurer.',
         ),
@@ -341,8 +345,9 @@ class SampleContent {
           'Paste a web address alone in a block and it becomes a bookmark with '
               'a preview; "Add the page text" under it puts the page\'s text '
               'under the link, and "Page text" folds it. On the home screen, '
-              'drag a link or a PDF onto "Create a note" to give it a note of '
-              'its own. Images and PDFs are copied into the app, and the text '
+              'drag a link, a PDF or an image onto "Create a note" to give it a '
+              'note of its own. "Add the image text" puts the text of an image '
+              'under it. Images and PDFs are copied into the app, and the text '
               'they contain is read in the background so that search can find '
               'it. Any other file can be attached too, with "File" in the slash '
               'menu or by dropping it on the note on a computer: a tap opens it '
@@ -350,8 +355,10 @@ class SampleContent {
           'Colle une adresse web seule dans un bloc et elle devient un '
               'favori avec un aperçu ; « Ajouter le texte de la page » en '
               'dessous range le texte de la page sous le lien, et « Texte de '
-              'la page » le replie. Sur l\'écran d\'accueil, glisse un lien ou '
-              'un PDF sur « Créer une note » pour lui donner sa propre note. '
+              'la page » le replie. Sur l\'écran d\'accueil, glisse un lien, '
+              'un PDF ou une image sur « Créer une note » pour lui donner sa '
+              'propre note. « Ajouter le texte de l\'image » range le texte '
+              'd\'une image en dessous. '
               'Les images et les PDF sont copiés dans '
               'l\'application, et le texte qu\'ils contiennent est lu en '
               'arrière-plan pour que la recherche le trouve. Tu peux aussi '
@@ -524,12 +531,15 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'The Sort menu of the home bar orders notes and folders by hand, by '
+          'The strip under the home bar orders notes and folders by hand, by '
               'title, by creation or by last change; folders come first. The '
-              'choice is kept.',
-          'Le menu Trier de la barre d\'accueil range les notes et les dossiers '
+              'choice is kept. The button at its end shows the list as a grid '
+              'or as rows. On a wide window, both are in the menu at the left.',
+          'Le bandeau sous la barre d\'accueil range les notes et les dossiers '
               'à la main, par titre, par création ou par dernière modification ; '
-              'les dossiers viennent en premier. Le choix est conservé.',
+              'les dossiers viennent en premier. Le choix est conservé. Le '
+              'bouton au bout montre la liste en grille ou en lignes. Sur une '
+              'fenêtre large, les deux sont dans le menu à gauche.',
         ),
       ),
       (BlockType.heading2, t('Select and copy', 'Sélectionner et copier')),
@@ -624,15 +634,15 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'A template is a note of the Templates folder. The page button of '
-              'the + menu (on a phone, "New note from a template" in the More '
-              'menu) makes a new note from one: its blocks and properties '
+          'A template is a note of the Templates folder. Hold the + '
+              'button and choose "Note from a template" to make a new note '
+              'from one: its blocks and properties '
               'are copied, and {{date}}, {{time}} and {{title}} are filled in. '
               'The settings menu can also choose the template of the daily '
               'note.',
-          'Un modèle est une note du dossier Templates. Le bouton page du menu '
-              '+ (sur téléphone, « Nouvelle note depuis un modèle » dans le '
-              'menu Plus) crée une note à partir d\'un modèle : ses blocs et ses '
+          'Un modèle est une note du dossier Templates. Garde le doigt '
+              'sur le bouton + et choisis « Note depuis un modèle » pour créer '
+              'une note à partir d\'un modèle : ses blocs et ses '
               'propriétés sont copiés, et {{date}}, {{time}} et {{title}} sont '
               'remplis. Le menu des réglages peut aussi choisir le modèle de la '
               'note du jour.',

@@ -1,5 +1,10 @@
 import 'package:Cephal/components/calendar_page.dart';
+import 'package:Cephal/components/file_attachment.dart';
+import 'package:Cephal/services/add_button_settings.dart';
 import 'package:Cephal/services/calendar_settings.dart';
+import 'package:Cephal/services/media_picker_service.dart';
+import 'package:Cephal/services/photo_capture.dart';
+import 'package:Cephal/utils/file_kinds.dart';
 import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/components/template_picker.dart';
 import 'package:Cephal/services/global_capture.dart';
@@ -17,6 +22,7 @@ import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/components/move_dialog.dart';
 import 'package:Cephal/components/folder_creation_dialog.dart';
 import 'package:Cephal/components/home_app_bar.dart';
+import 'package:Cephal/components/home_list_bar.dart';
 import 'package:Cephal/components/home_sidebar.dart';
 import 'package:Cephal/components/home_tabs.dart';
 import 'package:Cephal/components/settings_page.dart';
@@ -109,6 +115,7 @@ class _HomePageState extends State<HomePage> {
     // What changed in this version, once after an update (FR-14.8).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) WhatsNew.showIfDue(context);
+      _recoverPhoto();
     });
 
     // A voice note recorded from the tray appears in the list shown.
@@ -340,6 +347,97 @@ class _HomePageState extends State<HomePage> {
     await navigationService.openNoteById(context, id);
   }
 
+  /// An action of the add button's list (FR-4.5), for the folder shown.
+  Future<void> _addAction(AddButtonAction action) => _adding.run(
+    () => switch (action) {
+      AddButtonAction.photo => _addPhoto(PhotoCapture.take),
+      AddButtonAction.choosePhoto => _addPhoto(PhotoCapture.choose),
+      AddButtonAction.voiceNote => _voiceNoteHere(),
+      AddButtonAction.file => _addFile(),
+      AddButtonAction.template => _newFromTemplate(),
+      AddButtonAction.folder => _showCreateFolderDialog(context),
+      // The two notes are the button's own.
+      AddButtonAction.inboxNote ||
+      AddButtonAction.folderNote => Future<void>.value(),
+    },
+  );
+
+  final _adding = OneAtATime();
+
+  Future<void> _voiceNoteHere() async {
+    final id = await VoiceNoteSheet.record(
+      context,
+      parentId: stateManager.currentFolderId,
+      inbox: false,
+    );
+    if (id == null || !mounted) return;
+    await stateManager.refreshCurrentView();
+    if (!mounted) return;
+    await navigationService.openNoteById(context, id);
+  }
+
+  /// Adds the photo [from] gives (the camera or the library) to the folder
+  /// shown.
+  Future<void> _addPhoto(Future<String?> Function(String?) from) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    String message;
+    try {
+      final id = await from(stateManager.currentFolderId);
+      if (id == null) return;
+      await stateManager.refreshCurrentView();
+      message = l10n.photoAdded;
+    } on PlatformException catch (e) {
+      debugPrint('The camera or the photo library did not open: $e');
+      message =
+          e.code.startsWith('camera_access')
+              ? l10n.photoRefused
+              : l10n.photoFailed;
+    } catch (e) {
+      debugPrint('Adding a photo failed: $e');
+      message = l10n.photoFailed;
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// The photo taken or chosen while Android had closed the app (FR-4.5).
+  Future<void> _recoverPhoto() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final id = await PhotoCapture.recover();
+      if (id == null || !mounted) return;
+      await stateManager.refreshCurrentView();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).photoRecovered)),
+      );
+    } catch (e) {
+      debugPrint('Recovering a photo failed: $e');
+    }
+  }
+
+  Future<void> _addFile() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    final folder = stateManager.currentFolderId;
+    final path = await context.read<MediaPickerService>().pickFile();
+    if (path == null || !mounted) return;
+    if ((await FileAttachment.confirmLarge(context, [path])).isEmpty) return;
+    var message = l10n.fileAdded;
+    try {
+      await CaptureService().addMedia(
+        path,
+        FileKinds.blockTypeFor(path),
+        parentId: folder,
+      );
+      await stateManager.refreshCurrentView();
+    } catch (e) {
+      debugPrint('Adding a file failed: $e');
+      message = l10n.fileAddFailed;
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   /// Ctrl/Cmd+D: the note of today (FR-4.11), only from the home screen's
   /// route so that a dialog or an open note keeps the key. On a phone it is
   /// the Today tab (FR-14.5).
@@ -478,6 +576,8 @@ class _HomePageState extends State<HomePage> {
             file == null
                 ? const Duration(seconds: 4)
                 : const Duration(seconds: 10),
+        // With an action a bar would stay until dismissed, hours later.
+        persist: false,
         action:
             file == null
                 ? null
@@ -627,8 +727,8 @@ class _HomePageState extends State<HomePage> {
   // Folder creation
   // ---------------------------------------------------------------------------
 
-  void _showCreateFolderDialog(BuildContext context) {
-    showDialog(
+  Future<void> _showCreateFolderDialog(BuildContext context) {
+    return showDialog<void>(
       context: context,
       builder: (BuildContext context) {
         return FolderCreationDialog(
@@ -764,7 +864,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ],
                 ),
-                // A PDF or a link being dragged can become a note.
+                // A PDF, an image or a link being dragged can become a note.
                 if (stateManager.dragged case final dragged?
                     when RefactoringService.canBecomeNote(dragged.type))
                   Positioned(
@@ -833,10 +933,15 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         // The tabs under it already leave the phone's home
                         // bar its room: not twice, under the add buttons.
-                        MediaQuery.removePadding(
-                          context: context,
-                          removeBottom: true,
-                          child: notes,
+                        // The builder: this page's own context still counts
+                        // the keyboard, left out above.
+                        Builder(
+                          builder:
+                              (context) => MediaQuery.removePadding(
+                                context: context,
+                                removeBottom: true,
+                                child: notes,
+                              ),
                         ),
                         other,
                       ],
@@ -902,12 +1007,7 @@ class _HomePageState extends State<HomePage> {
           final notesPage = Scaffold(
             appBar: CephalAppBar(
               stateManager: stateManager,
-              onCreateFolder: () => _showCreateFolderDialog(context),
-              onOpenToday: () => navigationService.openDailyNote(context),
-              onOpenCalendar: _calendarAction,
-              onNewFromTemplate: _newFromTemplate,
               showActions: !wide,
-              tabs: !wide,
             ),
             // The add buttons are in the body, not the scaffold's own: it would
             // put the message bars (undo a deletion) above them.
@@ -915,7 +1015,14 @@ class _HomePageState extends State<HomePage> {
               children: [
                 Column(
                   children: [
-                    if (wide) _searchBar(stateManager),
+                    if (wide)
+                      _searchBar(stateManager)
+                    else if (!stateManager.isTextSearch)
+                      HomeListBar(
+                        stateManager: stateManager,
+                        onCreateFolder: () => _showCreateFolderDialog(context),
+                        onNewFromTemplate: _newFromTemplate,
+                      ),
                     const AutoBackupBanner(),
                     if (wide) _suggestions(stateManager),
                     Expanded(child: _notesContent(stateManager)),
@@ -935,6 +1042,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                         onQuickNote: _quickNote,
                         onVoiceNote: _voiceNote,
+                        onAction: _addAction,
                       ),
                     ),
                   ),

@@ -5,6 +5,7 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/file_names.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/web/page_fetcher.dart';
@@ -12,9 +13,9 @@ import 'package:Cephal/web/page_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// "Create a note" (FR-4.3): while a PDF or a link of the home screen is
-/// dragged, a zone at the bottom of the list. Dropped there, the item goes
-/// into a new note named after the page or the PDF, which opens.
+/// "Create a note" (FR-4.3): while a PDF, an image or a link of the home
+/// screen is dragged, a zone at the bottom of the list. Dropped there, the
+/// item goes into a new note named after the page or the file, which opens.
 class CreateNoteDropZone extends StatelessWidget {
   const CreateNoteDropZone({super.key, required this.onCreated});
 
@@ -118,6 +119,8 @@ class CreateNoteDropZone extends StatelessWidget {
       SnackBar(
         content: Text(l10n.createNoteDone),
         duration: const Duration(seconds: 10),
+        // With an action a bar would stay until dismissed, hours later.
+        persist: false,
         action: SnackBarAction(
           label: l10n.refactorUndo,
           onPressed: () async {
@@ -131,8 +134,8 @@ class CreateNoteDropZone extends StatelessWidget {
   }
 
   /// The note's title: the page's title for a link (its site's name when
-  /// the page cannot be read), the first line of its text for a PDF (its
-  /// file name when it has none).
+  /// the page cannot be read); for a PDF or an image, the name the user gave
+  /// it (FR-9.13), else the first line of its text, else its file name.
   static Future<String> titleFor(BlockNode item, {PageFetcher? fetcher}) async =>
       (await contentFor(item, fetcher: fetcher)).title;
 
@@ -160,19 +163,30 @@ class CreateNoteDropZone extends StatelessWidget {
       return (title: BookmarkCard.hostOf(content), pageText: null);
     }
     final db = await BlockDatabase.instance.database;
+    final chosen = await BlockPropertyDatabase.getValue(
+      db,
+      item.id,
+      BlockPropertyDatabase.keyFileName,
+    );
+    if (chosen != null && chosen.trim().isNotEmpty) {
+      return (title: FileNames.baseOf(chosen.trim()), pageText: null);
+    }
     final text = await BlockPropertyDatabase.getValue(
       db,
       item.id,
       BlockPropertyDatabase.keyExtractedText,
     );
     final line = pdfTitleFrom(text);
-    if (line != null) return (title: line, pageText: null);
-    final name = content.split('/').last;
-    final dot = name.lastIndexOf('.');
-    return (
-      title: dot > 0 ? name.substring(0, dot) : name,
-      pageText: null,
-    );
+    // A picture often holds more than a title.
+    final long = item.type == BlockType.image && (line?.length ?? 0) > 60;
+    if (line != null && !long) return (title: line, pageText: null);
+    final name = FileNames.baseOf(FileNames.storedName(content));
+    // What iOS calls a picture shared without a file: an id says nothing.
+    final isId = RegExp(
+      r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$',
+      caseSensitive: false,
+    ).hasMatch(name);
+    return (title: isId ? 'Image' : name, pageText: null);
   }
 
   /// The first line of a PDF's [text] that reads as a title: some letters,

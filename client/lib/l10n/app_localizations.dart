@@ -1899,6 +1899,30 @@ abstract class AppLocalizations {
   /// **'Last modified'**
   String get sortModified;
 
+  /// No description provided for @sortManualShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get sortManualShort;
+
+  /// No description provided for @sortTitleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get sortTitleShort;
+
+  /// No description provided for @sortCreatedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get sortCreatedShort;
+
+  /// No description provided for @sortModifiedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get sortModifiedShort;
+
   /// No description provided for @viewAsList.
   ///
   /// In en, this message translates to:
@@ -1946,6 +1970,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create a note with the button at the bottom right, or drag notes and folders here.'**
   String get emptyFolderHint;
+
+  /// No description provided for @emptyFolderHintList.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note with the button at the bottom right. Hold it (or right-click it) for a folder, a file and more. You can also drag notes and folders here.'**
+  String get emptyFolderHintList;
 
   /// No description provided for @removePropertyFilter.
   ///
@@ -3900,8 +3930,146 @@ abstract class AppLocalizations {
   /// No description provided for @addButtonTooltip.
   ///
   /// In en, this message translates to:
-  /// **'New note in this folder · long press: quick note in the Inbox'**
-  String get addButtonTooltip;
+  /// **'{tap} · long press: {longPress}'**
+  String addButtonTooltip(String tap, String longPress);
+
+  /// No description provided for @addButtonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture button'**
+  String get addButtonTitle;
+
+  /// No description provided for @addButtonNoteHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Note in the folder shown'**
+  String get addButtonNoteHere;
+
+  /// No description provided for @addButtonNoteInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Note in the Inbox'**
+  String get addButtonNoteInbox;
+
+  /// No description provided for @addButtonTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap'**
+  String get addButtonTap;
+
+  /// No description provided for @addButtonLongPress.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press'**
+  String get addButtonLongPress;
+
+  /// No description provided for @addButtonLongPressMouse.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press or right click'**
+  String get addButtonLongPressMouse;
+
+  /// No description provided for @addButtonList.
+  ///
+  /// In en, this message translates to:
+  /// **'List of actions'**
+  String get addButtonList;
+
+  /// No description provided for @addButtonListHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens above the button'**
+  String get addButtonListHint;
+
+  /// No description provided for @addButtonInList.
+  ///
+  /// In en, this message translates to:
+  /// **'In the list'**
+  String get addButtonInList;
+
+  /// No description provided for @addButtonInListHint.
+  ///
+  /// In en, this message translates to:
+  /// **'New folders, photos, voice notes, files and notes from a template go into the folder shown.'**
+  String get addButtonInListHint;
+
+  /// No description provided for @addButtonTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Note from a template'**
+  String get addButtonTemplate;
+
+  /// No description provided for @addButtonFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file'**
+  String get addButtonFile;
+
+  /// No description provided for @addButtonPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get addButtonPhoto;
+
+  /// No description provided for @addButtonChoosePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo'**
+  String get addButtonChoosePhoto;
+
+  /// No description provided for @addButtonMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone button'**
+  String get addButtonMicrophone;
+
+  /// No description provided for @addButtonMicrophoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Above the capture button: a voice note in one tap, in the Inbox'**
+  String get addButtonMicrophoneHint;
+
+  /// No description provided for @photoAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo added to the folder shown'**
+  String get photoAdded;
+
+  /// No description provided for @photoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo could not be added'**
+  String get photoFailed;
+
+  /// No description provided for @photoRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal may not use the camera. Allow it in the system settings.'**
+  String get photoRefused;
+
+  /// No description provided for @photoRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo added'**
+  String get photoRecovered;
+
+  /// No description provided for @fileAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'File added to the folder shown'**
+  String get fileAdded;
+
+  /// No description provided for @fileAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be added'**
+  String get fileAddFailed;
+
+  /// No description provided for @settingsKeywordsAddButton.
+  ///
+  /// In en, this message translates to:
+  /// **'add button, floating button, pencil, new note, new folder, create folder, quick note, Inbox, long press, swap, photo, camera, photo library, gallery, voice, microphone, file, template'**
+  String get settingsKeywordsAddButton;
 
   /// No description provided for @queryHintKind.
   ///
@@ -4809,6 +4977,12 @@ abstract class AppLocalizations {
   /// **'Page text'**
   String get derivedPageText;
 
+  /// No description provided for @derivedImageText.
+  ///
+  /// In en, this message translates to:
+  /// **'Image text'**
+  String get derivedImageText;
+
   /// No description provided for @transcribe.
   ///
   /// In en, this message translates to:
@@ -4832,6 +5006,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add the page text'**
   String get pageTextAdd;
+
+  /// No description provided for @imageTextAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the image text'**
+  String get imageTextAdd;
 
   /// No description provided for @takeOutOfNote.
   ///

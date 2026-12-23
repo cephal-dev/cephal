@@ -34,10 +34,17 @@ enum _Step {
 /// [into], a dictation: the sheet stays until the text is there, since the
 /// user waits for it at the caret.
 class VoiceNoteSheet extends StatefulWidget {
-  const VoiceNoteSheet({super.key, this.parentId, this.block, this.into});
+  const VoiceNoteSheet({
+    super.key,
+    this.parentId,
+    this.inbox = true,
+    this.block,
+    this.into,
+  });
 
-  /// Where the note goes; the Inbox when null.
+  /// Where the note goes; when null, the Inbox, or the root without [inbox].
   final String? parentId;
+  final bool inbox;
 
   /// Puts the WAV in a note that is open and returns its audio block and
   /// file, null when it could not; the WAV is deleted once it returns.
@@ -79,13 +86,17 @@ class VoiceNoteSheet extends StatefulWidget {
 
   /// Shows the recorder; returns the id of the note made, null when the user
   /// called it off or the microphone is refused.
-  static Future<String?> record(BuildContext context, {String? parentId}) =>
+  static Future<String?> record(
+    BuildContext context, {
+    String? parentId,
+    bool inbox = true,
+  }) =>
       showModalBottomSheet<String>(
         context: context,
         isDismissible: false,
         enableDrag: false,
         showDragHandle: true,
-        builder: (_) => VoiceNoteSheet(parentId: parentId),
+        builder: (_) => VoiceNoteSheet(parentId: parentId, inbox: inbox),
       );
 
   @override
@@ -348,6 +359,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
         wavPath: _path!,
         title: title,
         parentId: widget.parentId,
+        inbox: widget.inbox,
       );
       await _deleteRecording();
       write(made.audioId);

@@ -26,7 +26,8 @@ class VoiceNoteService {
     BlockType.todoDone,
   };
 
-  /// Makes a note in [parentId] (the Inbox by default) titled [title] (made
+  /// Makes a note in [parentId] (when null, the Inbox, or the root without
+  /// [inbox]) titled [title] (made
   /// unique), holding an audio block for the WAV at [wavPath], copied into
   /// the attachments, and one empty paragraph after it, to write in. The
   /// text comes later ([TranscriptionQueue]).
@@ -34,10 +35,12 @@ class VoiceNoteService {
     required String wavPath,
     required String title,
     String? parentId,
+    bool inbox = true,
   }) async {
     final capture = CaptureService();
     final db = await BlockDatabase.instance.database;
-    final parent = parentId ?? await capture.ensureInbox();
+    final parent =
+        parentId ?? (inbox ? await capture.ensureInbox() : null);
     final unique = await NoteTitles.uniqueTitle(db, title);
     final reference = await AttachmentStore.instance.import(wavPath);
     final note = BlockFactory.create(

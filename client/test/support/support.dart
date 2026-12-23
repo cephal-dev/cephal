@@ -6,6 +6,7 @@ import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
+import 'package:Cephal/services/media_indexer.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -17,14 +18,18 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// Its queries run in the test's own isolate: they are over as soon as the
 /// code that waits for them runs, where a second isolate made each test wait
 /// for messages in real time.
-Future<Database> openTestDatabase() => databaseFactoryFfiNoIsolate.openDatabase(
-  inMemoryDatabasePath,
-  options: OpenDatabaseOptions(
-    version: BlockDatabase.schemaVersion,
-    onCreate: BlockDatabase.onCreate,
-    onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-  ),
-);
+Future<Database> openTestDatabase() {
+  // What an earlier test was still reading would hold this one's files.
+  MediaIndexer.resetQueue();
+  return databaseFactoryFfiNoIsolate.openDatabase(
+    inMemoryDatabasePath,
+    options: OpenDatabaseOptions(
+      version: BlockDatabase.schemaVersion,
+      onCreate: BlockDatabase.onCreate,
+      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+    ),
+  );
+}
 
 /// Writes a block, its text and its search entry in [db].
 Future<void> insertBlock(

@@ -55,7 +55,7 @@ The schema stays at version 14. The existing index on `block(parent_id)` serves 
 3. **I3.** The **title** is the note's direct child with the smallest `order`.
    - It holds no children: Tab on the block after the title does nothing.
    - The title cannot be indented.
-4. **I4.** A media block (`attachmentTypes`, `webbookmark`) is never a parent, except, since 2026-12-19, a **recording** (`audio`) or a **link** (`webbookmark`) inside a note, which holds the text that comes from it: its transcript, its page (`docs/DERIVED_TEXT_DESIGN.md`, sync protocol 6).
+4. **I4.** A media block (`attachmentTypes`, `webbookmark`) is never a parent, except, since 2026-12-19, a **recording** (`audio`) or a **link** (`webbookmark`) inside a note, which holds the text that comes from it: its transcript, its page (`docs/DERIVED_TEXT_DESIGN.md`, sync protocol 6), and, since 2026-12-22, an **image**, which holds the text read in it (data level 8).
 
 The editor keeps these invariants on every change. Sync can break I1 and I2 by merging, and §8.3 repairs them after each batch, deterministically.
 
@@ -273,7 +273,7 @@ These are §5's rule family. They depend only on the merged state, so every devi
 3. **Reaches a folder or the root (I1).** Possible only through a bug or an old peer. The block moves to the top level of a recovered note, as in rule 2.
 4. **Parent missing** (never seen): the existing `repairOrphans`, which already handles "the blocks of a missing note". It is extended to a missing parent block: walk up the dead rows as in rule 1, else a recovered note.
 5. **Title with children** (I3). They move to top level right after the title, in their order.
-6. **Media block as parent** (I4). Its children move to its own level, right after it. A recording or a link inside a note keeps them (since protocol 6); a link of the home screen does not. Since protocol 7 this repair, like the ones of tables, is skipped while a newer version of the app was heard of: what a type may hold is the newest version's to say (`docs/SYNC_DESIGN.md` §7.7).
+6. **Media block as parent** (I4). Its children move to its own level, right after it. A recording, a link (since protocol 6) or an image (since data level 8) inside a note keeps them; a link of the home screen does not. Since protocol 7 this repair, like the ones of tables, is skipped while a newer version of the app was heard of: what a type may hold is the newest version's to say (`docs/SYNC_DESIGN.md` §7.7).
 
 The existing folder cycle search (`_breakCycles`, notes and folders only) gets a sibling for content blocks, limited to the blocks moved in the batch.
 

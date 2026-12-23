@@ -185,7 +185,7 @@ class EditorBlock {
 
   /// Puts the text of this image, PDF or text file in the note, as
   /// paragraphs after it.
-  final void Function(EditorBlock self)? onInsertText;
+  final Future<void> Function(EditorBlock self)? onInsertText;
 
   /// Gives the editor first refusal on a key press, so that note-wide
   /// shortcuts (select all blocks, copy as Markdown) can take over from the

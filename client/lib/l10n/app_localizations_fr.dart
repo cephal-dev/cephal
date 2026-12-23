@@ -1175,6 +1175,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sortModified => 'Dernière modification';
 
   @override
+  String get sortManualShort => 'Manuel';
+
+  @override
+  String get sortTitleShort => 'Titre';
+
+  @override
+  String get sortCreatedShort => 'Création';
+
+  @override
+  String get sortModifiedShort => 'Modification';
+
+  @override
   String get viewAsList => 'Affichage en liste';
 
   @override
@@ -1198,6 +1210,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get emptyFolderHint =>
       'Crée une note avec le bouton en bas à droite, ou glisse ici des notes et des dossiers.';
+
+  @override
+  String get emptyFolderHintList =>
+      'Écris une note avec le bouton en bas à droite. Garde le doigt dessus (ou fais un clic droit) pour un dossier, un fichier et le reste. Tu peux aussi glisser ici des notes et des dossiers.';
 
   @override
   String removePropertyFilter(String filter) {
@@ -2381,8 +2397,82 @@ class AppLocalizationsFr extends AppLocalizations {
       'is:block a besoin d\'un mot, d\'une expression ou d\'un #tag à chercher.';
 
   @override
-  String get addButtonTooltip =>
-      'Nouvelle note dans ce dossier · appui long : note rapide dans l\'Inbox';
+  String addButtonTooltip(String tap, String longPress) {
+    return '$tap · appui long : $longPress';
+  }
+
+  @override
+  String get addButtonTitle => 'Bouton de capture';
+
+  @override
+  String get addButtonNoteHere => 'Note dans le dossier affiché';
+
+  @override
+  String get addButtonNoteInbox => 'Note dans l\'Inbox';
+
+  @override
+  String get addButtonTap => 'Appui court';
+
+  @override
+  String get addButtonLongPress => 'Appui long';
+
+  @override
+  String get addButtonLongPressMouse => 'Appui long ou clic droit';
+
+  @override
+  String get addButtonList => 'Liste d\'actions';
+
+  @override
+  String get addButtonListHint => 'S\'ouvre au-dessus du bouton';
+
+  @override
+  String get addButtonInList => 'Dans la liste';
+
+  @override
+  String get addButtonInListHint =>
+      'Les nouveaux dossiers, photos, notes vocales, fichiers et notes depuis un modèle vont dans le dossier affiché.';
+
+  @override
+  String get addButtonTemplate => 'Note depuis un modèle';
+
+  @override
+  String get addButtonFile => 'Choisir un fichier';
+
+  @override
+  String get addButtonPhoto => 'Prendre une photo';
+
+  @override
+  String get addButtonChoosePhoto => 'Choisir une photo';
+
+  @override
+  String get addButtonMicrophone => 'Bouton du micro';
+
+  @override
+  String get addButtonMicrophoneHint =>
+      'Au-dessus du bouton de capture : une note vocale en un appui, dans l\'Inbox';
+
+  @override
+  String get photoAdded => 'Photo ajoutée au dossier affiché';
+
+  @override
+  String get photoFailed => 'La photo n\'a pas pu être ajoutée';
+
+  @override
+  String get photoRefused =>
+      'Cephal n\'a pas accès à l\'appareil photo. Autorise-le dans les réglages du système.';
+
+  @override
+  String get photoRecovered => 'Photo ajoutée';
+
+  @override
+  String get fileAdded => 'Fichier ajouté au dossier affiché';
+
+  @override
+  String get fileAddFailed => 'Le fichier n\'a pas pu être ajouté';
+
+  @override
+  String get settingsKeywordsAddButton =>
+      'bouton d\'écriture, bouton flottant, crayon, nouvelle note, nouveau dossier, créer un dossier, note rapide, Inbox, appui long, inverser, photo, appareil photo, photothèque, galerie, vocale, micro, fichier, modèle';
 
   @override
   String get queryHintKind => 'des tâches (task, open, done) ou des blocs';
@@ -2916,6 +3006,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get derivedPageText => 'Texte de la page';
 
   @override
+  String get derivedImageText => 'Texte de l\'image';
+
+  @override
   String get transcribe => 'Transcrire';
 
   @override
@@ -2927,6 +3020,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get pageTextAdd => 'Ajouter le texte de la page';
+
+  @override
+  String get imageTextAdd => 'Ajouter le texte de l\'image';
 
   @override
   String get takeOutOfNote => 'Sortir de la note';

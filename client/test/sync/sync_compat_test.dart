@@ -310,28 +310,28 @@ void main() {
   });
 
   group('repairs', () {
-    /// A paragraph nested under an image in a note: this version's rules
+    /// A paragraph nested under a PDF in a note: this version's rules
     /// move it out (I4), a newer one may allow it.
-    Future<void> nestedUnderImage(Replica r) async {
+    Future<void> nestedUnderPdf(Replica r) async {
       await r.note('n', 'Photos', ['Intro']);
       await r.block(
-        'img',
-        'image',
-        'attachments/x/a.png',
+        'pdf',
+        'document',
+        'attachments/x/a.pdf',
         parentId: 'n',
         order: 2,
       );
-      await r.block('cap', 'paragraph', 'Caption', parentId: 'img', order: 0);
+      await r.block('cap', 'paragraph', 'Caption', parentId: 'pdf', order: 0);
     }
 
     test('are left to a newer version heard of', () async {
-      await nestedUnderImage(a);
+      await nestedUnderPdf(a);
       await SyncModel.hear(
         b.db,
         ModelSeen(SyncModel.current + 1, DateTime.now().millisecondsSinceEpoch),
       );
       await _send(a, b, receiverKnows: true);
-      expect(await b.parentOf('cap'), 'img');
+      expect(await b.parentOf('cap'), 'pdf');
 
       // A device that heard of none repairs.
       await _send(a, c, receiverKnows: true);
@@ -341,7 +341,7 @@ void main() {
     test(
       'come back once the newer version was not heard of for 30 days',
       () async {
-        await nestedUnderImage(a);
+        await nestedUnderPdf(a);
         final old = DateTime.now().subtract(
           SyncModel.newerFor + const Duration(days: 1),
         );

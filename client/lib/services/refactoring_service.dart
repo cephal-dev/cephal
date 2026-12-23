@@ -311,13 +311,15 @@ class RefactoringService {
     );
   }
 
-  /// Whether a note can be made around an item of the home screen: a PDF or
-  /// a link to a web page (FR-4.3).
+  /// Whether a note can be made around an item of the home screen: a PDF, an
+  /// image or a link to a web page (FR-4.3).
   static bool canBecomeNote(BlockType type) =>
-      type == BlockType.document || type == BlockType.webbookmark;
+      type == BlockType.document ||
+      type == BlockType.image ||
+      type == BlockType.webbookmark;
 
   /// Makes a note called [title] (`title (2)` when taken, FR-2.6) holding
-  /// [blockId], a PDF or a link of the home screen. The note takes the
+  /// [blockId], a PDF, an image or a link of the home screen. The note takes the
   /// item's place in its folder.
   Future<RefactoringResult> noteFromItem(
     String blockId,
