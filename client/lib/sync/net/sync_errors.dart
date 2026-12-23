@@ -48,3 +48,14 @@ enum SyncErrorKind {
   /// Whether it is worth showing as a failure (in red, on the home screen).
   bool get isFailure => this != unreachable;
 }
+
+/// Why the sync itself could not start, read from the error caught.
+enum SyncStartError {
+  /// Linux finds the other devices through Avahi, a service of the system,
+  /// which is not installed or not running.
+  noAvahi,
+  other;
+
+  static SyncStartError of(String error) =>
+      error.contains('org.freedesktop.Avahi') ? noAvahi : other;
+}

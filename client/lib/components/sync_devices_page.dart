@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:Cephal/components/sync_help.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/device_name.dart';
@@ -48,10 +49,16 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
     super.initState();
     _incoming = _service.incomingPairings.listen(_showPairing);
     unawaited(_service.openPairing());
+    _long = Timer(SyncHelp.after, () => setState(() => _lookedLong = true));
   }
+
+  /// Whether the page has looked for devices long enough to help.
+  var _lookedLong = false;
+  Timer? _long;
 
   @override
   void dispose() {
+    _long?.cancel();
     _incoming?.cancel();
     unawaited(_service.closePairing());
     super.dispose();
@@ -169,6 +176,7 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
       listenable: _service,
       builder: (context, _) {
         final identity = _service.identity;
+        final canFind = _service.error == null && !_service.networkDenied;
         final nearby = [
           for (final d in _service.found.values)
             if (!_service.isPaired(d.id)) d,
@@ -199,13 +207,13 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
                 ),
               ),
             if (_service.error case final error?)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  l10n.syncCannotStart(error),
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ),
+              SyncHelp.cannotStart(
+                context,
+                error,
+                onRetry: () => unawaited(_service.openPairing()),
+              )
+            else if (_service.networkDenied)
+              SyncHelp.denied(context),
             _Header(l10n.syncThisDevice),
             ListTile(
               key: const ValueKey('sync-this-device'),
@@ -304,8 +312,9 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
                   ),
                 ),
               ),
-            _Header(l10n.syncNearby),
-            if (nearby.isEmpty)
+            // Nothing can be found: the card at the top says why.
+            if (nearby.isNotEmpty || canFind) _Header(l10n.syncNearby),
+            if (nearby.isEmpty && canFind) ...[
               ListTile(
                 leading: const SizedBox(
                   width: 20,
@@ -317,6 +326,10 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
                   style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ),
+              // Not when a paired device is there: the network works.
+              if (_lookedLong && _service.found.isEmpty)
+                SyncHelp.usualCauses(context),
+            ],
             for (final device in nearby)
               ListTile(
                 key: ValueKey('sync-nearby-${device.id}'),
@@ -569,9 +582,9 @@ class SyncErrorLine extends StatelessWidget {
                   SelectableText(
                     error,
                     key: const ValueKey('sync-error-text'),
-                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                      fontFamily: 'monospace',
-                    ),
+                    style: Theme.of(
+                      ctx,
+                    ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
                   ),
                 ],
               ),

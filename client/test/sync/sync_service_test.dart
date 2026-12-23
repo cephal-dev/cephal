@@ -67,6 +67,9 @@ class _DeadPortDiscovery implements Discovery {
   Stream<String> get lost => inner.lost;
 
   @override
+  Stream<bool> get denied => inner.denied;
+
+  @override
   Future<void> start({
     required String id,
     required String platform,
@@ -473,6 +476,32 @@ void main() {
           await text(a, 'n-2') == 'late on b',
       timeout: const Duration(seconds: 5),
     );
+  });
+
+  test('a device that stays busy is asked less and less, and syncs once it '
+      'is free', () async {
+    await _pairBoth();
+    await _until(() => sa.syncing.isEmpty && sb.syncing.isEmpty);
+    final (ida, idb) = (sa.identity!.id, sb.identity!.id);
+    // As if a session with b had never ended on a.
+    sa.syncing.add(idb);
+    var asked = 0;
+    var running = false;
+    void count() {
+      final now = sb.syncing.contains(ida);
+      if (now && !running) asked++;
+      running = now;
+    }
+
+    sb.addListener(count);
+    addTearDown(() => sb.removeListener(count));
+    unawaited(sb.syncWith(ida));
+    await Future<void>.delayed(const Duration(seconds: 3));
+    expect(asked, inInclusiveRange(2, 8));
+
+    sa.syncing.remove(idb);
+    await b.note('n', 'Written meanwhile', ['one']);
+    await _until(() async => await a.exists('n'));
   });
 
   test('stopping does not open the socket again', () async {

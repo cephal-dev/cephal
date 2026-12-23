@@ -229,6 +229,48 @@ void main() {
     await cb.close();
   });
 
+  // A device that leaves while something is sent to it (a phone put away)
+  // must not keep this one busy: nothing would sync until it is quit.
+  for (final reset in [false, true]) {
+    test('a channel whose other end is gone ends what it sends, and closes '
+        '(${reset ? 'reset' : 'closed'})', () async {
+      final (phone, computer) = await _pair();
+      final accepted = SecureChannel.accept(
+        computer,
+        staticKey: idB.keyPair,
+        knownKey: (_) async => true,
+      );
+      await SecureChannel.connect(
+        phone,
+        mode: ChannelMode.sync,
+        staticKey: idA.keyPair,
+        remoteStatic: idB.publicKey,
+      );
+      final channel = await accepted;
+      if (reset && Platform.isLinux) {
+        // SO_LINGER, on for 0 seconds: closing resets the connection.
+        phone.setRawOption(
+          RawSocketOption(1, 13, Uint8List.fromList([1, 0, 0, 0, 0, 0, 0, 0])),
+        );
+      }
+      phone.destroy();
+
+      const soon = Duration(seconds: 10);
+      final sent = <Future<Object?>>[];
+      for (var i = 0; i < 3; i++) {
+        sent.add(
+          channel
+              .send(Uint8List(200000))
+              .then<Object?>((_) => null, onError: (Object e) => e)
+              .timeout(soon),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect((await Future.wait(sent)).last, isA<ChannelException>());
+      await channel.close().timeout(soon);
+    });
+  }
+
   test('changes survive the wire format', () async {
     await a.note('n', 'Plan', ['one', 'two']);
     await a.block('f', 'folder', 'Projects');

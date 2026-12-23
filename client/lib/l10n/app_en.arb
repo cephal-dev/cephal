@@ -656,12 +656,20 @@
     }
   },
   "syncPairFailed": "Pairing did not complete.",
-  "syncCannotStart": "Sync could not start: {error}",
-  "@syncCannotStart": {
-    "placeholders": {
-      "error": {"type": "String"}
-    }
-  },
+  "syncCannotStart": "The sync could not start",
+  "syncNoAvahi": "Cephal finds your other devices through Avahi, a service of Linux that is missing or stopped on this computer. To install it, type this in a terminal, then try again:",
+  "syncRetry": "Try again",
+  "syncDeniedTitle": "Cephal may not use the local network",
+  "syncDeniedIos": "Without it, this device finds no other, and none finds it. Allow “Local Network” in Cephal's settings, then come back here.",
+  "syncDeniedMac": "Without it, this Mac finds no other device, and none finds it. Allow Cephal in System Settings › Privacy & Security › Local Network.",
+  "syncOpenSettings": "Open the settings",
+  "syncHelpTitle": "Nothing found yet?",
+  "syncHelpPage": "Open this same page in Cephal on the other device, and keep both open.",
+  "syncHelpNetwork": "Put both on the same Wi-Fi or network. A guest network often keeps devices from seeing each other.",
+  "syncHelpVpn": "Turn off the VPN, if one of them uses one.",
+  "syncHelpThisIphone": "Check that “Local Network” is on in Cephal's settings.",
+  "syncHelpOtherIphone": "On an iPhone or iPad: Settings › Privacy & Security › Local Network, turn on Cephal.",
+  "syncHelpFirewall": "If this computer has a firewall, let Cephal through.",
   "syncRecovered": "Recovered blocks",
   "attachmentWaitingForSync": "Waiting for sync",
   "lockTitle": "Cephal is locked",

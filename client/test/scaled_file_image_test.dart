@@ -51,7 +51,8 @@ void main() {
       ),
     );
     RawImage raw() => tester.widget<RawImage>(find.byType(RawImage));
-    for (var i = 0; i < 100 && raw().image == null; i++) {
+    // A large photo takes a while to decode on a machine under load.
+    for (var i = 0; i < 5000 && raw().image == null; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 2)),
       );

@@ -224,6 +224,29 @@ class SyncService extends ChangeNotifier {
   /// The last error of the service itself (the port, the network).
   String? error;
 
+  /// Whether the system keeps this device from the local network: it finds
+  /// no other and none finds it, until the user allows it.
+  bool networkDenied = false;
+
+  /// The user may allow it at any moment, and nothing tells: this device is
+  /// announced again now and then until it goes through.
+  void _onDenied(bool denied) {
+    _deniedTimer?.cancel();
+    _deniedTimer =
+        denied && running
+            ? Timer(
+              pairingOpen ? deniedRetry : interval,
+              () => unawaited(refreshDiscovery()),
+            )
+            : null;
+    if (denied == networkDenied) return;
+    networkDenied = denied;
+    notifyListeners();
+  }
+
+  Timer? _deniedTimer;
+  static const deniedRetry = Duration(seconds: 3);
+
   bool get running => _server != null;
 
   /// The port the other devices connect to.
@@ -272,7 +295,8 @@ class SyncService extends ChangeNotifier {
             found.remove(id);
             notifyListeners();
           }),
-        );
+        )
+        ..add(discovery.denied.listen(_onDenied));
       await discovery.start(
         id: identity.id,
         platform: DeviceIdentity.platform,
@@ -426,15 +450,21 @@ class SyncService extends ChangeNotifier {
     _retryTimer = null;
     _networkTimer?.cancel();
     _networkTimer = null;
+    _deniedTimer?.cancel();
+    _deniedTimer = null;
+    networkDenied = false;
     for (final t in [..._answerTimers.values, ..._busyTimers.values]) {
       t.cancel();
     }
     _answerTimers.clear();
     _busyTimers.clear();
-    for (final s in _subscriptions) {
+    _busyWait.clear();
+    // Emptied first: leaving the pairing screen may stop at the same time.
+    final subscriptions = [..._subscriptions];
+    _subscriptions.clear();
+    for (final s in subscriptions) {
       await s.cancel();
     }
-    _subscriptions.clear();
     await discovery.stop();
     // Cleared first, so that its closing is not taken for a loss.
     final server = _server;
@@ -449,6 +479,8 @@ class SyncService extends ChangeNotifier {
   Future<void> openPairing() async {
     await start();
     pairingOpen = running;
+    // Refused while it started: tried again sooner now that it is watched.
+    if (networkDenied) _onDenied(true);
     notifyListeners();
   }
 
@@ -890,6 +922,7 @@ class SyncService extends ChangeNotifier {
     _retryDelay = firstRetry;
     _absentNext.remove(id);
     _absentWait.remove(id);
+    _busyWait.remove(id);
     await _remember(id, channel, outgoing: outgoing);
     _synced.add(id);
   }
@@ -934,6 +967,7 @@ class SyncService extends ChangeNotifier {
       _afterBusy(id);
       return;
     }
+    _busyWait.remove(id);
     debugPrint('sync with $id failed: $e');
     await SyncPeers(await database()).recordError(id, '$e');
     // Found but not answering: its announcement is stale (it was closed, or
@@ -954,7 +988,12 @@ class SyncService extends ChangeNotifier {
     final me = _identity?.id;
     if (me == null) return;
     final at = DateTime.now();
-    final wait = me.compareTo(id) < 0 ? answerWait ~/ 8 : answerWait;
+    final first = me.compareTo(id) < 0 ? answerWait ~/ 8 : answerWait;
+    // Longer each time: the other may be busy for long, or stuck (a version
+    // before 0.7.6), and was then asked twice a second, for hours.
+    final wait = _busyWait[id] ?? first;
+    final doubled = wait * 2;
+    _busyWait[id] = doubled > lastRetry ? lastRetry : doubled;
     _busyTimers.remove(id)?.cancel();
     _busyTimers[id] = Timer(wait, () {
       _busyTimers.remove(id);
@@ -970,6 +1009,7 @@ class SyncService extends ChangeNotifier {
   }
 
   final _busyTimers = <String, Timer>{};
+  final _busyWait = <String, Duration>{};
 
   void _onSocket(Socket socket) => unawaited(_track(_answer(socket)));
 

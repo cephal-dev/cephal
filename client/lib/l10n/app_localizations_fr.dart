@@ -1690,9 +1690,54 @@ class AppLocalizationsFr extends AppLocalizations {
   String get syncPairFailed => 'L\'appairage n\'a pas abouti.';
 
   @override
-  String syncCannotStart(String error) {
-    return 'La synchronisation n\'a pas pu démarrer : $error';
-  }
+  String get syncCannotStart => 'La synchronisation n\'a pas pu démarrer';
+
+  @override
+  String get syncNoAvahi =>
+      'Cephal trouve tes autres appareils grâce à Avahi, un service de Linux absent ou arrêté sur cet ordinateur. Pour l\'installer, tape ceci dans un terminal, puis réessaie :';
+
+  @override
+  String get syncRetry => 'Réessayer';
+
+  @override
+  String get syncDeniedTitle => 'Cephal n\'a pas accès au réseau local';
+
+  @override
+  String get syncDeniedIos =>
+      'Sans cet accès, cet appareil ne trouve pas les autres, et les autres ne le trouvent pas. Active « Réseau local » dans les réglages de Cephal, puis reviens ici.';
+
+  @override
+  String get syncDeniedMac =>
+      'Sans cet accès, ce Mac ne trouve pas les autres appareils, et les autres ne le trouvent pas. Autorise Cephal dans Réglages Système › Confidentialité et sécurité › Réseau local.';
+
+  @override
+  String get syncOpenSettings => 'Ouvrir les réglages';
+
+  @override
+  String get syncHelpTitle => 'Toujours rien ?';
+
+  @override
+  String get syncHelpPage =>
+      'Ouvre cette même page dans Cephal sur l\'autre appareil, et laisse-la ouverte sur les deux.';
+
+  @override
+  String get syncHelpNetwork =>
+      'Mets les deux sur le même Wi-Fi ou réseau. Un réseau invité empêche souvent les appareils de se voir.';
+
+  @override
+  String get syncHelpVpn => 'Coupe le VPN, si l\'un des deux en utilise un.';
+
+  @override
+  String get syncHelpThisIphone =>
+      'Vérifie que « Réseau local » est activé dans les réglages de Cephal.';
+
+  @override
+  String get syncHelpOtherIphone =>
+      'Sur un iPhone ou un iPad : Réglages › Confidentialité et sécurité › Réseau local, active Cephal.';
+
+  @override
+  String get syncHelpFirewall =>
+      'Si cet ordinateur a un pare-feu, autorise Cephal.';
 
   @override
   String get syncRecovered => 'Blocs récupérés';

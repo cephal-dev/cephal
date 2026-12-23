@@ -270,6 +270,8 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.14** **Links from outside the app:** every note and block has an address, `cephal://note/<id>` and `cephal://block/<id>`, copied from its menu ("Copy link"). Opening one from another app (a calendar event, a mail, a document, a browser) starts Cephal or brings it forward and opens the note, scrolled to the block. An unknown id shows "not found", nothing else. The address holds only the id, never the title or the text. Pasting such an address into a note inserts `[[Title]]` (or the block reference) instead. The `cephal://` scheme is registered on every platform: Android intent filter, `CFBundleURLTypes` on iOS and macOS, the registry on Windows, a `.desktop` file on Linux (both need an installed build). [ ] **Later** (postponed on 2026-12-01: `[[links]]` and Ctrl/Cmd+K cover the need of a single user, and five platform registrations cost more than they bring)
 
+**FR-4.15** **Out of a folder by the left edge** (planned for 0.8.0 on 2026-12-23): in a folder, dragging a tile of the home list to the **left edge** of the screen brings the parent folder in from that edge, with its name ("Notes" for the root). Dropped on it, the item goes into the parent folder, with an Undo in the message. **Held there** for a moment, the parent folder opens under the finger while the drag goes on, so that the item can be put into one of its folders, or taken up one more level the same way. Moving away from the edge puts the parent folder away and changes nothing. It comes on top of the breadcrumb (FR-4.3), which stays, and does nothing at the root. Same gesture with the mouse on desktop. The left is where the way back already is (FR-4.4: a swipe from left to right goes up one folder). [ ]
+
 ---
 
 ## 5. Linking
@@ -673,7 +675,7 @@ All operations keep block IDs and links valid.
 
 ### 12.1 Local peer-to-peer sync (v1)
 
-**FR-12.1** Two or more of the user's devices on the same local network can synchronise directly, with no server. [ ] *(unmerged work on branch `local-p2p-sync`)*
+**FR-12.1** Two or more of the user's devices on the same local network can synchronise directly, with no server. When no device is found, the "Devices and sync" page says why (2026-12-23): the system refuses the local network (iOS, macOS), with a button to the settings on iPhone; Avahi is missing on Linux, with the command that installs it; else, after 10 seconds, what to check (the page open on both devices, the same network and not a guest one, no VPN, the iPhone's permission, the firewall). [ ] *(unmerged work on branch `local-p2p-sync`)*
 
 **FR-12.2** Pairing is explicit (for example a code or QR scan) and traffic is encrypted. [ ]
 

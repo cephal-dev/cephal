@@ -1681,9 +1681,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncPairFailed => 'Pairing did not complete.';
 
   @override
-  String syncCannotStart(String error) {
-    return 'Sync could not start: $error';
-  }
+  String get syncCannotStart => 'The sync could not start';
+
+  @override
+  String get syncNoAvahi =>
+      'Cephal finds your other devices through Avahi, a service of Linux that is missing or stopped on this computer. To install it, type this in a terminal, then try again:';
+
+  @override
+  String get syncRetry => 'Try again';
+
+  @override
+  String get syncDeniedTitle => 'Cephal may not use the local network';
+
+  @override
+  String get syncDeniedIos =>
+      'Without it, this device finds no other, and none finds it. Allow “Local Network” in Cephal\'s settings, then come back here.';
+
+  @override
+  String get syncDeniedMac =>
+      'Without it, this Mac finds no other device, and none finds it. Allow Cephal in System Settings › Privacy & Security › Local Network.';
+
+  @override
+  String get syncOpenSettings => 'Open the settings';
+
+  @override
+  String get syncHelpTitle => 'Nothing found yet?';
+
+  @override
+  String get syncHelpPage =>
+      'Open this same page in Cephal on the other device, and keep both open.';
+
+  @override
+  String get syncHelpNetwork =>
+      'Put both on the same Wi-Fi or network. A guest network often keeps devices from seeing each other.';
+
+  @override
+  String get syncHelpVpn => 'Turn off the VPN, if one of them uses one.';
+
+  @override
+  String get syncHelpThisIphone =>
+      'Check that “Local Network” is on in Cephal\'s settings.';
+
+  @override
+  String get syncHelpOtherIphone =>
+      'On an iPhone or iPad: Settings › Privacy & Security › Local Network, turn on Cephal.';
+
+  @override
+  String get syncHelpFirewall =>
+      'If this computer has a firewall, let Cephal through.';
 
   @override
   String get syncRecovered => 'Recovered blocks';
