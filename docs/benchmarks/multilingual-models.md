@@ -87,6 +87,8 @@ Twice the time, as twice the layers. Both spend it in the matrix products of `be
 
 **Similarity.** granite's cosines sit lower: on Syntec and XPQA FR, unrelated pairs have a median of 0.55 (bge-micro 0.63) and relevant ones 0.71 (0.74). The least similarity of a match goes from 0.6 to 0.53, which lets through the same share of unrelated pairs.
 
+Replaced on 2026-12-24 by granite-97m-r2, with its inner loops in C: [`docs/semantic/MODELS.md`](../semantic/MODELS.md).
+
 ## Bigger models (2026-12-13)
 
 granite-embedding-278m-multilingual, multilingual-e5-base, bge-m3 and Qwen3-Embedding-0.6B were measured with the same script (`--models`), and their results added to `multilingual-models.json`. Qwen3 is the best (0.61 of mean nDCG@10 against 0.50 for granite-107m), but 40 times slower. The summary and the conclusion are in [`docs/semantic/MODELS.md`](../semantic/MODELS.md).
