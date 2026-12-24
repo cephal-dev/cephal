@@ -39,6 +39,17 @@ enum BlockType {
   // A cell, under its row: one line of text. Its id comes from its row and
   // its column (`TableTree.cellId`).
   tableCell,
+  // The vault (FR-11.17, `docs/VAULT_DESIGN.md` §3), read by `VaultStore`
+  // only: its header, its items, the encrypted versions of each. Not in
+  // any list, search, index or export but as they are, unreadable.
+  vault,
+  vaultItem,
+  vaultRevision,
+  // A device that asks for the key of the vault, or is given it (§6.1).
+  vaultAccess,
+  // A secret of the vault shown in a note (FR-11.17, §7.2): its content is
+  // the id of a vault item, nothing else. An ordinary block of its note.
+  vaultRef,
   // A type made by a newer version of Cephal, received by sync (FR-12.9,
   // sync design §7.7). Its real name stays in the database and is written
   // back as it was (`Block.rawType`); its note opens read-only. Never
@@ -85,6 +96,19 @@ extension BlockTypeTable on BlockType {
   bool get isTablePart => tablePartTypes.contains(this);
 }
 
+/// The blocks of the vault (FR-11.17): nothing but `lib/vault/` reads them.
+const vaultTypes = {
+  BlockType.vault,
+  BlockType.vaultItem,
+  BlockType.vaultRevision,
+  BlockType.vaultAccess,
+};
+
+extension BlockTypeVault on BlockType {
+  /// Whether a block of this type is part of the vault.
+  bool get isVault => vaultTypes.contains(this);
+}
+
 /// The block types whose content is an attachment reference
 /// (`attachments/<id>/<name>`, FR-2.11): images, PDFs, other files and
 /// recordings.
@@ -110,6 +134,15 @@ extension BlockTypeAttachment on BlockType {
       this == BlockType.audio ||
       this == BlockType.webbookmark ||
       this == BlockType.image;
+
+  /// Whether a block of this type is a card of its own, whose content is an
+  /// address and no text to search, edit or read tags in: a link, a file, a
+  /// secret of the vault.
+  bool get isCard =>
+      isAttachment || this == BlockType.webbookmark || isSecret;
+
+  /// Whether a block of this type stands for an item of the vault.
+  bool get isSecret => this == BlockType.vaultRef;
 
   /// Whether the text of a block of this type is kept as typed (FR-3.11,
   /// FR-8.6): no tag, link or reference is read in it, no Markdown shortcut

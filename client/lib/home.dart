@@ -1,3 +1,5 @@
+import 'package:Cephal/components/vault/vault_page.dart';
+import 'package:Cephal/vault/vault.dart';
 import 'package:Cephal/components/calendar_page.dart';
 import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/services/add_button_settings.dart';
@@ -28,6 +30,7 @@ import 'package:Cephal/components/home_tabs.dart';
 import 'package:Cephal/components/settings_page.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/import_drop_region.dart';
+import 'package:Cephal/components/parent_edge_zone.dart';
 import 'package:Cephal/components/pinned_section.dart';
 import 'package:Cephal/components/note_switcher.dart';
 import 'package:Cephal/components/search_bar.dart';
@@ -516,6 +519,21 @@ class _HomePageState extends State<HomePage> {
     if (mounted) setState(() {});
   }
 
+  /// The search finds nothing of the vault (FR-11.17): a line opens it on
+  /// the same words, where there is one.
+  List<Widget> _vaultHit(HomeStateManager stateManager) {
+    final query = stateManager.searchText.trim();
+    if (query.isEmpty || !(Vault.current?.exists ?? false)) return const [];
+    return [
+      ListTile(
+        key: const ValueKey('search-vault'),
+        leading: const Icon(Icons.lock_outline),
+        title: Text(AppLocalizations.of(context).vaultSearchFor(query)),
+        onTap: () => VaultPage.open(context, search: query),
+      ),
+    ];
+  }
+
   /// The settings named like the words searched (FR-14.6), after the notes.
   List<Widget> _settingsHits(HomeStateManager stateManager) {
     final query = stateManager.searchText;
@@ -699,6 +717,29 @@ class _HomePageState extends State<HomePage> {
     await stateManager.moveNodeToParent(node, target.folderId);
   }
 
+  /// A tile let go on the folder above, on a folder of the path, or in one
+  /// opened during the drag (FR-4.15).
+  Future<void> _moveDragged(
+    BlockNode node,
+    String? folderId,
+    String name,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    final undo = await stateManager.moveWithUndo(node, folderId);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.movedToFolder(name)),
+          duration: const Duration(seconds: 8),
+          // With an action a bar would stay until dismissed, hours later.
+          persist: false,
+          action: SnackBarAction(label: l10n.undo, onPressed: undo),
+        ),
+      );
+  }
+
   // ---------------------------------------------------------------------------
   // Pinned items (FR-4.10)
   // ---------------------------------------------------------------------------
@@ -795,7 +836,10 @@ class _HomePageState extends State<HomePage> {
             isSemanticSearching: stateManager.isSemanticSearching,
             onTap: (result) => _openResult(result),
             onOpenBeside: (result) => _openResult(result, beside: true),
-            footer: _settingsHits(stateManager),
+            footer: [
+              ..._vaultHit(stateManager),
+              ..._settingsHits(stateManager),
+            ],
           )
           : SwipeBack(
             // Not under a filter: the list then shows notes
@@ -816,58 +860,63 @@ class _HomePageState extends State<HomePage> {
                       onReorder: stateManager.reorderPins,
                     ),
                     Expanded(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 280),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder:
-                            (child, animation) => FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: const Offset(0.04, 0),
-                                  end: Offset.zero,
-                                ).animate(animation),
-                                child: child,
+                      child: ParentEdgeZone(
+                        manager: stateManager,
+                        onMoved: _moveDragged,
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 280),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder:
+                              (child, animation) => FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: const Offset(0.04, 0),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
                               ),
-                            ),
-                        child: BlockListView(
-                          key: ValueKey(stateManager.currentFolderId),
-                          nodes: stateManager.nodes,
-                          isGridView: stateManager.isGridView,
-                          onDelete: _deleteNode,
-                          onTap:
-                              (context, order, {node}) =>
-                                  _openTile(context, order, node),
-                          onOpenBeside:
-                              (node) => navigationService.openBeside(
-                                context,
-                                node.id,
-                              ),
-                          onDroppedOntoFolder: stateManager.onDroppedOntoFolder,
-                          onDroppedToRoot: stateManager.onDroppedToRoot,
-                          onFolderTap:
-                              (folder) =>
-                                  navigationService.navigateToFolder(folder),
-                          pinnedIds: {
-                            for (final p in stateManager.pinned) p.id,
-                          },
-                          onMove: _moveNode,
-                          onCreateNote:
-                              (item) => CreateNoteDropZone.create(
-                                context,
-                                item,
-                                onCreated:
-                                    (id) => navigationService.openNoteById(
-                                      context,
-                                      id,
-                                    ),
-                              ),
-                          onTogglePin:
-                              (node) => stateManager.togglePin(node.id),
-                          onExport:
-                              (node) =>
-                                  ExportActions.exportBlock(context, node.id),
+                          child: BlockListView(
+                            key: ValueKey(stateManager.currentFolderId),
+                            nodes: stateManager.nodes,
+                            isGridView: stateManager.isGridView,
+                            onDelete: _deleteNode,
+                            onTap:
+                                (context, order, {node}) =>
+                                    _openTile(context, order, node),
+                            onOpenBeside:
+                                (node) => navigationService.openBeside(
+                                  context,
+                                  node.id,
+                                ),
+                            onDroppedOntoFolder:
+                                stateManager.onDroppedOntoFolder,
+                            onDroppedToRoot: stateManager.onDroppedToRoot,
+                            onFolderTap:
+                                (folder) =>
+                                    navigationService.navigateToFolder(folder),
+                            pinnedIds: {
+                              for (final p in stateManager.pinned) p.id,
+                            },
+                            onMove: _moveNode,
+                            onCreateNote:
+                                (item) => CreateNoteDropZone.create(
+                                  context,
+                                  item,
+                                  onCreated:
+                                      (id) => navigationService.openNoteById(
+                                        context,
+                                        id,
+                                      ),
+                                ),
+                            onTogglePin:
+                                (node) => stateManager.togglePin(node.id),
+                            onExport:
+                                (node) =>
+                                    ExportActions.exportBlock(context, node.id),
+                          ),
                         ),
                       ),
                     ),
@@ -1017,6 +1066,7 @@ class _HomePageState extends State<HomePage> {
             appBar: CephalAppBar(
               stateManager: stateManager,
               showActions: !wide,
+              onDropped: _moveDragged,
             ),
             // The add buttons are in the body, not the scaffold's own: it would
             // put the message bars (undo a deletion) above them.

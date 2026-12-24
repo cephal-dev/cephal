@@ -5,6 +5,7 @@ import 'package:Cephal/editor/blocks/document.dart';
 import 'package:Cephal/editor/blocks/file.dart';
 import 'package:Cephal/editor/blocks/image.dart';
 import 'package:Cephal/editor/blocks/query.dart';
+import 'package:Cephal/editor/blocks/secret.dart';
 import 'package:Cephal/editor/blocks/table.dart';
 import 'package:Cephal/editor/blocks/text.dart';
 import 'package:Cephal/editor/editor_block.dart';
@@ -287,6 +288,15 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
     return AudioCard(
       key: ValueKey('audio-${editorBlock.node.id}'),
       reference: editorBlock.node.blockContent.content ?? '',
+      onRemove: remove == null ? null : () => remove(editorBlock),
+    );
+  }
+
+  if (editorBlock.node.type.isSecret) {
+    final remove = editorBlock.onRemove;
+    return SecretCard(
+      key: ValueKey('secret-${editorBlock.node.id}'),
+      item: editorBlock.node.blockContent.content ?? '',
       onRemove: remove == null ? null : () => remove(editorBlock),
     );
   }

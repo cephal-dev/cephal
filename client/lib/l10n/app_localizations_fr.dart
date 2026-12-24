@@ -89,6 +89,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get moveTo => 'Déplacer vers…';
 
   @override
+  String movedToFolder(String folder) {
+    return 'Déplacé dans « $folder »';
+  }
+
+  @override
+  String get edgeZoneHint => 'Lâche pour ranger ici, ou attends pour ouvrir';
+
+  @override
+  String edgeDropHere(String folder) {
+    return 'Lâche pour ranger dans « $folder »';
+  }
+
+  @override
   String get moveToTitle => 'Déplacer dans un dossier';
 
   @override
@@ -3133,6 +3146,526 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get propertyKeyReserved =>
       'Les noms qui commencent par _ sont réservés à l\'app';
+
+  @override
+  String get vaultTitle => 'Coffre';
+
+  @override
+  String get vaultIntroTitle => 'Un coffre pour tes mots de passe';
+
+  @override
+  String get vaultIntroBody =>
+      'Tes mots de passe et tes secrets, chiffrés, sur tes appareils seulement.';
+
+  @override
+  String get vaultIntroOpen =>
+      'Il s\'ouvre avec Face ID, ton empreinte ou le code de ton téléphone.';
+
+  @override
+  String get vaultIntroOpenCode => 'Il s\'ouvre avec un code que tu choisis.';
+
+  @override
+  String get vaultIntroSync =>
+      'Tes appareils appairés peuvent l\'avoir aussi, une fois que tu les autorises.';
+
+  @override
+  String get vaultIntroSheet =>
+      'Une feuille de secours à imprimer l\'ouvre si tu perds tout.';
+
+  @override
+  String get vaultBeta =>
+      'Nouveau dans cette version : garde pour l\'instant une copie de tes mots de passe importants ailleurs.';
+
+  @override
+  String get vaultCreate => 'Créer le coffre';
+
+  @override
+  String vaultOutdated(String devices) {
+    return 'Mets d\'abord Cephal à jour sur : $devices. Puis synchronise-les avec cet appareil.';
+  }
+
+  @override
+  String get vaultNoKeyring =>
+      'Cet ordinateur n\'a pas de trousseau ouvert, l\'endroit où le système garde les secrets. Cephal ne met la clé du coffre nulle part ailleurs. Ouvre ou installe un trousseau (GNOME Keyring, KWallet), puis réessaie.';
+
+  @override
+  String get vaultReason => 'Ouvrir le coffre de Cephal';
+
+  @override
+  String get vaultCodeTitle => 'Choisis un code';
+
+  @override
+  String get vaultCodeHint =>
+      'Au moins 6 caractères : des chiffres, ou un mot. Il n\'ouvre le coffre que sur cet appareil.';
+
+  @override
+  String get vaultCode => 'Code';
+
+  @override
+  String get vaultCodeAgain => 'Le même code encore une fois';
+
+  @override
+  String get vaultCodeShort => 'Au moins 6 caractères';
+
+  @override
+  String get vaultCodeDiffers => 'Les deux codes ne sont pas les mêmes';
+
+  @override
+  String get vaultContinue => 'Continuer';
+
+  @override
+  String get vaultSheetTitle => 'Ta feuille de secours';
+
+  @override
+  String get vaultSheetBody =>
+      'Si tu perds tous tes appareils, cette clé ouvre le coffre depuis une sauvegarde. Personne ne peut t\'en donner une autre. Imprime-la ou recopie-la à la main, puis range-la.';
+
+  @override
+  String get vaultSheetSave => 'Enregistrer la feuille pour l\'imprimer (PDF)';
+
+  @override
+  String get vaultSheetSaved =>
+      'Feuille enregistrée. Une fois imprimée, supprime le fichier.';
+
+  @override
+  String get vaultSheetSaveFailed => 'La feuille n\'a pas pu être enregistrée';
+
+  @override
+  String get vaultSheetFile => 'Feuille de secours Cephal.pdf';
+
+  @override
+  String get vaultSheetDone => 'Je l\'ai';
+
+  @override
+  String get vaultSheetLater => 'Plus tard';
+
+  @override
+  String get vaultSheetCheckTitle => 'Vérifie ta feuille';
+
+  @override
+  String vaultSheetCheck(int number) {
+    return 'Tape le groupe $number de la clé.';
+  }
+
+  @override
+  String get vaultSheetCheckWrong => 'Ce n\'est pas ce que dit la feuille';
+
+  @override
+  String get vaultSheetCheckBack => 'Revoir la clé';
+
+  @override
+  String get vaultSheetReady => 'Ton coffre est prêt';
+
+  @override
+  String get vaultSheetMissing =>
+      'Tu n\'as pas encore rangé de feuille de secours. Sans elle, perdre tes appareils, c\'est perdre tes mots de passe.';
+
+  @override
+  String get vaultSheetMake => 'Faire la feuille';
+
+  @override
+  String get vaultSheetNew => 'Nouvelle feuille de secours';
+
+  @override
+  String get vaultSheetNewHint => 'L\'ancienne n\'ouvrira plus le coffre';
+
+  @override
+  String get vaultSheetNewConfirm =>
+      'Faire une nouvelle feuille ? L\'ancienne n\'ouvrira plus le coffre. Une sauvegarde faite jusqu\'ici s\'ouvre encore avec elle.';
+
+  @override
+  String get vaultPdfTitle => 'Feuille de secours - coffre Cephal';
+
+  @override
+  String get vaultPdfBody =>
+      'Cette clé ouvre le coffre de Cephal si tous les appareils qui l\'ont sont perdus. Garde-la en lieu sûr, loin de tes appareils.';
+
+  @override
+  String get vaultPdfHow =>
+      'Pour t\'en servir : installe Cephal, restaure une sauvegarde ou appaire un appareil, ouvre le coffre, choisis « J\'ai la feuille de secours », puis tape la clé ou photographie cette feuille. Les majuscules, les espaces et les tirets ne comptent pas.';
+
+  @override
+  String get vaultPdfAlone =>
+      'La clé seule ne suffit pas : il faut aussi un appareil ou une sauvegarde. Mais qui a les deux peut tout lire.';
+
+  @override
+  String vaultPdfDate(String date) {
+    return 'Faite le $date.';
+  }
+
+  @override
+  String get vaultAwayTitle => 'Ton coffre est sur un autre appareil';
+
+  @override
+  String get vaultAwayBody =>
+      'Demande l\'accès : tu l\'autorises sur un appareil où le coffre est ouvert.';
+
+  @override
+  String get vaultAsk => 'Demander l\'accès';
+
+  @override
+  String get vaultAskedTitle => 'En attente de ton autre appareil';
+
+  @override
+  String get vaultAskedBody =>
+      'Ouvre le coffre dessus, les deux appareils sur le même réseau, et touche « Autoriser ».';
+
+  @override
+  String get vaultGivenTitle => 'Accès autorisé';
+
+  @override
+  String get vaultGivenBody => 'Ton autre appareil a autorisé celui-ci.';
+
+  @override
+  String get vaultAccept => 'Ouvrir sur cet appareil';
+
+  @override
+  String get vaultHaveSheet => 'J\'ai la feuille de secours';
+
+  @override
+  String get vaultSheetEnter => 'Tape la clé de la feuille';
+
+  @override
+  String get vaultLockedTitle => 'Le coffre est verrouillé';
+
+  @override
+  String get vaultUnlock => 'Ouvrir';
+
+  @override
+  String get vaultLock => 'Verrouiller';
+
+  @override
+  String get vaultWrongCode => 'Mauvais code';
+
+  @override
+  String vaultWait(String time) {
+    return 'Trop de mauvais codes. Réessaie dans $time.';
+  }
+
+  @override
+  String get vaultWrongSheet => 'Cette clé n\'ouvre pas ce coffre';
+
+  @override
+  String get vaultBadSheet => 'Une lettre est fausse ou manquante';
+
+  @override
+  String get vaultKeyLost =>
+      'Cet appareil n\'a plus la clé du coffre. Demande l\'accès à un autre appareil, ou utilise la feuille de secours.';
+
+  @override
+  String get vaultDamaged => 'Le coffre est illisible';
+
+  @override
+  String get vaultNewer =>
+      'Ce coffre vient d\'une version plus récente de Cephal : mets cet appareil à jour.';
+
+  @override
+  String get vaultFailed => 'Ça n\'a pas marché';
+
+  @override
+  String vaultRequest(String name) {
+    return '$name demande à ouvrir le coffre';
+  }
+
+  @override
+  String get vaultRequestHint =>
+      'N\'autorise que si tu as cet appareil sous la main et que tu viens de le demander.';
+
+  @override
+  String get vaultAllow => 'Autoriser';
+
+  @override
+  String get vaultRefuse => 'Refuser';
+
+  @override
+  String vaultAllowed(String name) {
+    return '$name pourra ouvrir le coffre à la prochaine synchronisation';
+  }
+
+  @override
+  String get vaultOnlyHere => 'Ce coffre n\'est que sur cet appareil.';
+
+  @override
+  String vaultUnreadable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count versions d\'éléments sont illisibles',
+      one: '1 version d\'un élément est illisible',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultSearch => 'Rechercher dans le coffre…';
+
+  @override
+  String get vaultEmpty => 'Rien dans le coffre pour l\'instant';
+
+  @override
+  String get vaultEmptyHint =>
+      'Ajoute ton premier mot de passe avec le bouton en bas à droite.';
+
+  @override
+  String get vaultNoResult => 'Aucun résultat';
+
+  @override
+  String get vaultAdd => 'Ajouter';
+
+  @override
+  String get vaultLogin => 'Mot de passe';
+
+  @override
+  String get vaultLoginHint =>
+      'Un site ou une app : nom, identifiant, mot de passe';
+
+  @override
+  String get vaultNote => 'Note sécurisée';
+
+  @override
+  String get vaultNoteHint =>
+      'Un code, une clé de licence, tout ce qui est secret';
+
+  @override
+  String get vaultFieldName => 'Nom';
+
+  @override
+  String get vaultFieldNameMissing => 'Donne-lui un nom';
+
+  @override
+  String get vaultFieldNameHint => 'Exemple : le fournisseur d\'électricité';
+
+  @override
+  String get vaultFieldUser => 'Identifiant ou e-mail';
+
+  @override
+  String get vaultFieldPassword => 'Mot de passe';
+
+  @override
+  String get vaultFieldSite => 'Site';
+
+  @override
+  String get vaultFieldTotp => 'Secret du code à usage unique';
+
+  @override
+  String get vaultFieldTotpHint =>
+      'Les lettres que le site affiche sous son QR code';
+
+  @override
+  String get vaultFieldTotpBad => 'Ce n\'est pas un secret de ce type';
+
+  @override
+  String get vaultFieldNote => 'Note';
+
+  @override
+  String get vaultFieldSecret => 'Texte secret';
+
+  @override
+  String get vaultTotp => 'Code à usage unique';
+
+  @override
+  String vaultTotpLeft(int seconds) {
+    return 'encore $seconds s';
+  }
+
+  @override
+  String get vaultCopy => 'Copier';
+
+  @override
+  String get vaultCopied => 'Copié';
+
+  @override
+  String get vaultCopiedSecret => 'Copié, pour 30 secondes';
+
+  @override
+  String get vaultShow => 'Afficher';
+
+  @override
+  String get vaultHide => 'Masquer';
+
+  @override
+  String get vaultOpenSite => 'Ouvrir';
+
+  @override
+  String get vaultCopyPassword => 'Copier le mot de passe';
+
+  @override
+  String get vaultEdit => 'Modifier';
+
+  @override
+  String get vaultSave => 'Enregistrer';
+
+  @override
+  String get vaultDelete => 'Mettre dans la corbeille du coffre';
+
+  @override
+  String get vaultDeleted => 'Dans la corbeille du coffre pour 30 jours';
+
+  @override
+  String get vaultRestore => 'Restaurer';
+
+  @override
+  String get vaultTrash => 'Corbeille du coffre';
+
+  @override
+  String get vaultTrashEmpty => 'La corbeille du coffre est vide';
+
+  @override
+  String get vaultTrashHint =>
+      'Les éléments sont effacés 30 jours après leur suppression.';
+
+  @override
+  String get vaultHistory => 'Anciens mots de passe';
+
+  @override
+  String vaultSince(String date) {
+    return 'depuis le $date';
+  }
+
+  @override
+  String vaultOther(String device, String date) {
+    return 'Un autre mot de passe a été enregistré sur $device le $date';
+  }
+
+  @override
+  String get vaultOtherUse => 'L\'utiliser';
+
+  @override
+  String get vaultOtherKeep => 'Garder l\'actuel';
+
+  @override
+  String get vaultGenerate => 'Créer un mot de passe';
+
+  @override
+  String vaultGenerateLength(int count) {
+    return '$count caractères';
+  }
+
+  @override
+  String get vaultGenerateSymbols => 'Avec des symboles';
+
+  @override
+  String get vaultGenerateAnother => 'Un autre';
+
+  @override
+  String get vaultGenerateUse => 'Utiliser celui-ci';
+
+  @override
+  String get vaultLeave => 'Quitter sans enregistrer ?';
+
+  @override
+  String get vaultLeaveYes => 'Quitter';
+
+  @override
+  String get vaultSettings => 'Réglages du coffre';
+
+  @override
+  String get vaultChangeCode => 'Changer le code de cet appareil';
+
+  @override
+  String get vaultUseDevice => 'Ouvrir avec Face ID ou l\'empreinte';
+
+  @override
+  String get vaultWayDevice =>
+      'Cet appareil ouvre le coffre avec Face ID, l\'empreinte ou son propre code.';
+
+  @override
+  String get vaultWayCode => 'Cet appareil ouvre le coffre avec un code.';
+
+  @override
+  String get vaultChanged => 'C\'est fait';
+
+  @override
+  String get vaultTwo =>
+      'Il y a deux coffres : celui-ci, et un plus ancien créé sur un autre appareil.';
+
+  @override
+  String get vaultTwoHint =>
+      'Si tu as bien créé les deux, réunis-les pour tout avoir au même endroit.';
+
+  @override
+  String get vaultJoin => 'Réunir les coffres';
+
+  @override
+  String get vaultJoinAsked =>
+      'Pour réunir les deux coffres, ouvre le coffre sur l\'autre appareil et touche « Autoriser ».';
+
+  @override
+  String get vaultJoinGiven =>
+      'L\'autre appareil est d\'accord : les deux coffres peuvent être réunis.';
+
+  @override
+  String get vaultOtherApart =>
+      'Un autre coffre a été créé sur un autre appareil. Ouvre-le là-bas : il te proposera de les réunir.';
+
+  @override
+  String get vaultJoinedTitle => 'Tes coffres sont réunis';
+
+  @override
+  String get vaultJoinedBody =>
+      'La feuille de secours faite sur cet appareil n\'ouvre plus tout. Garde celle de l\'autre appareil, ou fais-en une nouvelle.';
+
+  @override
+  String get vaultJoinedKeep => 'J\'ai l\'autre feuille';
+
+  @override
+  String get vaultSheetPhoto => 'Photographier la feuille';
+
+  @override
+  String get vaultSheetPhotoUnread =>
+      'La clé n\'a pas pu être lue. Prends la photo de plus près, ou tape-la.';
+
+  @override
+  String get vaultSheetPhotoCheck =>
+      'Vérifie les lettres lues : l\'une d\'elles est fausse';
+
+  @override
+  String get vaultAutoLockHour => 'Après 1 heure';
+
+  @override
+  String get vaultAutoLock => 'Verrouiller quand je ne l\'utilise pas';
+
+  @override
+  String vaultAutoLockAfter(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Après $minutes minutes',
+      one: 'Après 1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultSearchFor(String query) {
+    return 'Chercher « $query » dans le coffre';
+  }
+
+  @override
+  String get slashSecret => 'Secret';
+
+  @override
+  String get slashSecretHint =>
+      'Un mot de passe ou un code, gardé dans le coffre';
+
+  @override
+  String get secretPick => 'Choisir dans le coffre';
+
+  @override
+  String get secretNew => 'Nouveau secret';
+
+  @override
+  String get secretCard => 'Secret du coffre';
+
+  @override
+  String get secretGone => 'Ce secret n\'est plus dans le coffre';
+
+  @override
+  String get secretOpen => 'Détails';
+
+  @override
+  String get secretRemoved =>
+      'Retiré de la note. Le secret reste dans le coffre.';
 
   @override
   String get imageResize => 'Glisse pour redimensionner';

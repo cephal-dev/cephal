@@ -1,3 +1,7 @@
+import 'package:Cephal/sync/net/device_identity.dart';
+import 'package:Cephal/vault/device_keys.dart';
+import 'package:Cephal/vault/vault.dart';
+import 'package:Cephal/vault/vault_item.dart';
 import 'package:Cephal/components/calendar_page.dart';
 import 'package:Cephal/components/home_list_bar.dart';
 import 'package:Cephal/components/home_tabs.dart';
@@ -26,6 +30,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/support.dart';
+import 'vault/memory_secret_store.dart';
 
 /// The tabs of a phone and the search bar above them (FR-14.5).
 late Database db;
@@ -120,6 +125,7 @@ void main() {
     // Today, the tasks and the settings are tabs, not bar buttons.
     expect(find.byKey(const ValueKey('open-tasks')), findsNothing);
     expect(find.byKey(const ValueKey('open-trash')), findsOneWidget);
+    expect(find.byKey(const ValueKey('open-vault')), findsOneWidget);
 
     await tap(tester, 'tab-tasks');
     expect(find.text('Tasks'), findsWidgets);
@@ -259,6 +265,40 @@ void main() {
       findsOneWidget,
     );
     await closeApp(tester);
+  });
+
+  testWidgets('the notes\' search offers to look in the vault, once there is '
+      'one', (tester) async {
+    await _open(tester, atRoot: true);
+    await _type(tester, 'bank');
+    expect(find.byKey(const ValueKey('search-vault')), findsNothing);
+    await _type(tester, '');
+
+    late Vault vault;
+    await tester.runAsync(() async {
+      final db = await BlockDatabase.instance.database;
+      final identity = await DeviceIdentity.load(MemoryKeyStore());
+      vault = Vault(
+        database: () async => db,
+        deviceName: () => 'Phone',
+        identity: () async => identity,
+        keys: DeviceKeys(store: MemorySecretStore(guards: true)),
+      );
+      await vault.create(const KeepWithDevice());
+      await vault.add(VaultData.login(name: 'Bank', password: 'p'));
+      await vault.add(VaultData.login(name: 'Train', password: 'q'));
+      vault.lock();
+    });
+    Vault.current = vault;
+    addTearDown(() => Vault.current = null);
+    await _type(tester, 'bank');
+    expect(find.text('Bank'), findsNothing);
+    await tap(tester, 'search-vault');
+    await settle(tester);
+    expect(find.text('Bank'), findsOneWidget);
+    expect(find.text('Train'), findsNothing);
+    await closeApp(tester);
+    vault.dispose();
   });
 
   testWidgets('a phone sorts the list and changes its view in one tap', (

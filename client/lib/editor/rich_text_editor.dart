@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:Cephal/components/bookmark_card.dart';
+import 'package:Cephal/components/vault/vault_pick_page.dart';
 import 'package:Cephal/components/voice_note_sheet.dart';
 import 'package:Cephal/components/voice_settings.dart';
 import 'package:Cephal/voice/transcriber.dart';
@@ -227,7 +228,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _history.reset(_snapshot());
 
     _textEvents = BlockTextEvents.stream.listen(_onBlockTextChanged);
-    _scroll.addListener(_updateCurrentHeading);
+    _scroll.addListener(_updateHeadingSoon);
     SpellChecker.instance.addListener(_recheckSpelling);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -269,7 +270,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _preview?.dispose();
     _spellTimer?.cancel();
     SpellChecker.instance.removeListener(_recheckSpelling);
-    _scroll.removeListener(_updateCurrentHeading);
+    _scroll.removeListener(_updateHeadingSoon);
     _scroll.dispose();
     _closeLinkOverlay();
     _closeTagOverlay();
@@ -559,6 +560,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     BlockType.file ||
     BlockType.audio ||
     BlockType.webbookmark ||
+    BlockType.vaultRef ||
     BlockType.note ||
     BlockType.folder ||
     // A table's words are its cells' (FR-3.24).
@@ -585,6 +587,19 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (outline == null || !mounted) return;
     outline.update(headings);
     _updateCurrentHeading();
+  }
+
+  bool _headingScheduled = false;
+
+  /// [_updateCurrentHeading] once the list has moved: while it is told to
+  /// scroll, its blocks are still where they were.
+  void _updateHeadingSoon() {
+    if (_headingScheduled) return;
+    _headingScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _headingScheduled = false;
+      _updateCurrentHeading();
+    });
   }
 
   /// Marks the heading the reader is under: the last one above a reading
@@ -1387,6 +1402,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   Future<void> _insertMedia(EditorBlock after, BlockType type) async {
+    if (type.isSecret) return _insertSecret(after);
     if (type == BlockType.audio) {
       await VoiceNoteSheet.recordBlock(
         context,
@@ -1401,6 +1417,28 @@ class RichTextEditorState extends State<RichTextEditor> {
       [path],
       after: after,
       type: type == BlockType.file ? null : type,
+    );
+  }
+
+  /// Puts an item of the vault, chosen or made now, in the note (FR-11.17):
+  /// the block holds its id only.
+  Future<void> _insertSecret(EditorBlock after) async {
+    final item = await VaultPickPage.pick(context);
+    if (item == null || !mounted) return;
+    final id = IdFactory.generate();
+    final now = DateTime.now();
+    _insertBlock(
+      after,
+      BlockNode(
+        id: id,
+        parentId: widget.node.id,
+        type: BlockType.vaultRef,
+        order: 0,
+        blockContent: BlockContentFactory.create(blockId: id, content: item),
+        children: [],
+        createdAt: now,
+        updatedAt: now,
+      ),
     );
   }
 
@@ -2222,7 +2260,13 @@ class RichTextEditorState extends State<RichTextEditor> {
     });
     // A file added and removed before any save has no block in the database:
     // it goes when the editor closes, unless an undo brings the block back.
-    if (reference != null) _filesToCheck.add(reference);
+    if (block.node.type.isSecret) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).secretRemoved)),
+      );
+    } else if (reference != null) {
+      _filesToCheck.add(reference);
+    }
     _observeSoon();
     widget.onContentChanged?.call();
     widget.onNodesUpdated?.call(List.from(widget.node.children!));
@@ -2742,8 +2786,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// text is only an id). Code blocks are searched.
   bool _isSearchable(EditorBlock block) {
     final type = block.node.type;
-    return !type.isAttachment &&
-        type != BlockType.webbookmark &&
+    return !type.isCard &&
         // Cells are searched; a table, a column or a row has no text.
         type != BlockType.table &&
         type != BlockType.tableColumn &&
@@ -3171,6 +3214,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     final prevType = prev.node.type;
     return prevType == BlockType.webbookmark ||
         prevType == BlockType.image ||
+        prevType.isSecret ||
         prevType == BlockType.table ||
         prevType.isTablePart ||
         prev.referenceId != null;
@@ -3183,8 +3227,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// Blocks that hold no text field: the cursor cannot go into them.
   bool _isProtectedBlock(EditorBlock block) =>
-      block.node.type == BlockType.webbookmark ||
-      block.node.type.isAttachment ||
+      block.node.type.isCard ||
       _isTodoList(block) ||
       block.referenceId != null;
 
@@ -3445,8 +3488,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   bool _canHoldChildren(EditorBlock block) =>
       !isTitleBlock(block.node) &&
       (block.node.type.holdsDerivedText ||
-          (!block.node.type.isAttachment &&
-              block.node.type != BlockType.webbookmark)) &&
+          !block.node.type.isCard) &&
       block.node.type != BlockType.table &&
       !block.isTablePart;
 

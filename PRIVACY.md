@@ -1,10 +1,12 @@
 # Privacy policy
 
-*Last updated: 22 December 2026.* [Version française plus bas.](#politique-de-confidentialité)
+*Last updated: 24 December 2026.* [Version française plus bas.](#politique-de-confidentialité)
 
 Cephal is a note-taking app that works on your devices only. It has no account, no server, no advertising and no analytics. The developer receives none of your data.
 
 **Where your data is.** Your notes, attachments, voice recordings, settings and backups are stored on your device, in the app's own storage, and in the backup files you choose to make. Cephal turns off Android's automatic backup to your Google account: your notes are not copied to Google Drive. On a phone, uninstalling the app deletes that storage; on a computer, the notes folder stays until you delete it.
+
+**The vault.** If you make one, the passwords and secrets you put in it are encrypted on your devices before they are stored, backed up or synced between them. The key stays in the secure storage of each device's system. The developer has no copy of it and cannot give it back to you.
 
 **When the app uses the network.** Only for these, each started by you:
 
@@ -14,7 +16,7 @@ Cephal is a note-taking app that works on your devices only. It has no account, 
 - **Sync.** Sync goes only between your own devices, paired with a code, directly over your local network, encrypted. No third party receives your notes.
 - **Links you open** open in your browser.
 
-**Permissions.** The microphone is used only while you record a voice note; the recording is transcribed on the device. On a phone, "Take a photo" opens the system's camera; only the photo you keep is added to your notes, on the device. "Choose photos" opens the system's photo picker: the app receives the photos you choose and never sees the others. Notifications are used for the task reminders you set. Biometrics, if you turn the app lock on, are checked by the system: the app never sees them.
+**Permissions.** The microphone is used only while you record a voice note; the recording is transcribed on the device. On a phone, "Take a photo" opens the system's camera; only the photo you keep is added to your notes, on the device. A photo of the vault's recovery sheet is read on the device, then deleted. "Choose photos" opens the system's photo picker: the app receives the photos you choose and never sees the others. Notifications are used for the task reminders you set. Biometrics, if you turn the app lock on or make a vault, are checked by the system: the app never sees them.
 
 **Text recognition.** The text of your images is read on the device: by the system itself on iOS, by Google's ML Kit on Android. Your images and their text do not leave the device; on Android, ML Kit may send Google technical information about its own operation, under Google's privacy policy.
 
@@ -26,11 +28,13 @@ Cephal is a note-taking app that works on your devices only. It has no account, 
 
 ## Politique de confidentialité
 
-*Dernière mise à jour : 22 décembre 2026.*
+*Dernière mise à jour : 23 décembre 2026.*
 
 Cephal est une application de prise de notes qui fonctionne uniquement sur vos appareils. Elle n'a ni compte, ni serveur, ni publicité, ni mesure d'audience. Le développeur ne reçoit aucune de vos données.
 
 **Où sont vos données.** Vos notes, pièces jointes, enregistrements vocaux, réglages et sauvegardes sont stockés sur votre appareil, dans l'espace propre de l'application, et dans les fichiers de sauvegarde que vous choisissez de créer. Cephal désactive la sauvegarde automatique d'Android vers votre compte Google : vos notes ne sont pas copiées sur Google Drive. Sur un téléphone, désinstaller l'application supprime cet espace ; sur un ordinateur, le dossier des notes reste jusqu'à ce que vous le supprimiez.
+
+**Le coffre.** Si vous en créez un, les mots de passe et secrets que vous y mettez sont chiffrés sur vos appareils avant d'être enregistrés, sauvegardés ou synchronisés entre eux. La clé reste dans le stockage sécurisé du système de chaque appareil. Le développeur n'en a aucune copie et ne peut pas vous la rendre.
 
 **Quand l'application utilise le réseau.** Seulement dans ces cas, chacun déclenché par vous :
 
@@ -40,7 +44,7 @@ Cephal est une application de prise de notes qui fonctionne uniquement sur vos a
 - **Synchronisation.** Elle se fait uniquement entre vos propres appareils, appairés par un code, directement sur votre réseau local, chiffrée. Aucun tiers ne reçoit vos notes.
 - **Les liens que vous ouvrez** s'ouvrent dans votre navigateur.
 
-**Autorisations.** Le micro n'est utilisé que pendant l'enregistrement d'une note vocale, transcrite sur l'appareil. Sur téléphone, « Prendre une photo » ouvre l'appareil photo du système ; seule la photo que vous gardez est ajoutée à vos notes, sur l'appareil. « Choisir des photos » ouvre le sélecteur de photos du système : l'application reçoit les photos choisies et ne voit jamais les autres. Les notifications servent aux rappels de tâches que vous programmez. La biométrie, si vous activez le verrouillage, est vérifiée par le système : l'application n'y a jamais accès.
+**Autorisations.** Le micro n'est utilisé que pendant l'enregistrement d'une note vocale, transcrite sur l'appareil. Sur téléphone, « Prendre une photo » ouvre l'appareil photo du système ; seule la photo que vous gardez est ajoutée à vos notes, sur l'appareil. Une photo de la feuille de secours du coffre est lue sur l'appareil, puis supprimée. « Choisir des photos » ouvre le sélecteur de photos du système : l'application reçoit les photos choisies et ne voit jamais les autres. Les notifications servent aux rappels de tâches que vous programmez. La biométrie, si vous activez le verrouillage ou créez un coffre, est vérifiée par le système : l'application n'y a jamais accès.
 
 **Reconnaissance de texte.** Le texte de vos images est lu sur l'appareil : par le système lui-même sur iOS, par ML Kit de Google sur Android. Vos images et leur texte ne quittent pas l'appareil ; sur Android, ML Kit peut envoyer à Google des informations techniques sur son propre fonctionnement, selon la politique de confidentialité de Google.
 

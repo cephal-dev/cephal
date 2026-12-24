@@ -6,7 +6,7 @@ Cephal is a note-taking app for your phone and your computer. You write notes, l
 
 It runs on Android, iOS, Linux, macOS and Windows, in English and in French. It is free and open source.
 
-> **Early version.** Cephal is at version 0.5, and its author uses it every day. Some features have not yet been tried on every kind of device: keep a backup (one click in the app), and tell us what goes wrong in the [issues](https://github.com/cephal-dev/cephal/issues).
+> **Early version.** Cephal is at version 0.8, and its author uses it every day. Some features have not yet been tried on every kind of device: keep a backup (one click in the app), and tell us what goes wrong in the [issues](https://github.com/cephal-dev/cephal/issues).
 
 ## What you can do with it
 
@@ -16,6 +16,7 @@ It runs on Android, iOS, Linux, macOS and Windows, in English and in French. It 
 - **Keep track of tasks.** Check boxes, due dates, reminders, a list of everything still open across your notes, a calendar and boards (columns you drag cards between).
 - **Capture quickly.** Photos, PDFs, any file, web links, content shared from other apps, a keyboard shortcut on computers that opens a quick note from anywhere.
 - **Speak instead of typing.** Record a voice note, or dictate into a note: the recording is turned into text on your device.
+- **Keep your passwords.** An encrypted vault holds passwords, one-time codes and secret notes, opened with Face ID, a fingerprint or a code. It is new: keep another copy of the important ones for now.
 - **Use it on all your devices.** Pair your phone and your computer once with a 6-digit code, and they keep each other up to date.
 
 ## Our choices

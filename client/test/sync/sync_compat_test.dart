@@ -358,11 +358,12 @@ void main() {
     test(
       'the highest level heard of is kept, and the latest news of it',
       () async {
-        await SyncModel.hear(a.db, const ModelSeen(9, 100));
-        await SyncModel.hear(a.db, const ModelSeen(8, 500));
-        expect(await SyncModel.seen(a.db), const ModelSeen(9, 100));
-        await SyncModel.hear(a.db, const ModelSeen(9, 300));
-        expect(await SyncModel.seen(a.db), const ModelSeen(9, 300));
+        const newer = SyncModel.current + 2;
+        await SyncModel.hear(a.db, const ModelSeen(newer, 100));
+        await SyncModel.hear(a.db, const ModelSeen(newer - 1, 500));
+        expect(await SyncModel.seen(a.db), const ModelSeen(newer, 100));
+        await SyncModel.hear(a.db, const ModelSeen(newer, 300));
+        expect(await SyncModel.seen(a.db), const ModelSeen(newer, 300));
         // Its own level or lower is not news.
         await SyncModel.hear(b.db, ModelSeen(SyncModel.current, 1));
         expect((await SyncModel.seen(b.db)).level, SyncModel.current);

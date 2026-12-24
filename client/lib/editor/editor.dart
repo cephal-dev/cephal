@@ -660,6 +660,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
   /// is not: `#include` or `[[1, 2]]` in it are not a tag or a link.
   String _indexedText(BlockNode child) =>
       child.type.isVerbatim ||
+              child.type.isSecret ||
               child.type == BlockType.table ||
               child.type == BlockType.tableColumn ||
               child.type == BlockType.tableRow

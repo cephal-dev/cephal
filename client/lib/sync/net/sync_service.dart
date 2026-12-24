@@ -266,6 +266,21 @@ class SyncService extends ChangeNotifier {
 
   DeviceIdentity? get identity => _identity;
 
+  /// This device's key pair, read once: the sync and the vault asking for it
+  /// at the same time, the first time, must not make two.
+  Future<DeviceIdentity> loadIdentity() async {
+    final loading = _loading ??= DeviceIdentity.load(keys, create: createKey);
+    try {
+      return await loading;
+    } catch (_) {
+      // The keyring may open later.
+      if (identical(_loading, loading)) _loading = null;
+      rethrow;
+    }
+  }
+
+  Future<DeviceIdentity>? _loading;
+
   /// Pairings another device asks for while [pairingOpen].
   Stream<Pairing> get incomingPairings => _incoming.stream;
 
@@ -281,8 +296,7 @@ class SyncService extends ChangeNotifier {
   Future<void> start() async {
     if (running) return;
     try {
-      final identity =
-          _identity ??= await DeviceIdentity.load(keys, create: createKey);
+      final identity = _identity = await loadIdentity();
       final server = await _bind();
       _serve(server);
       _retryDelay = firstRetry;
@@ -919,6 +933,7 @@ class SyncService extends ChangeNotifier {
           attachments: attachments,
         ).run();
     await SyncPeers(db).recordSession(id, result.peerVector, DateTime.now());
+    await SyncModel.recordPeer(db, id, result.peerLevel);
     _retryDelay = firstRetry;
     _absentNext.remove(id);
     _absentWait.remove(id);

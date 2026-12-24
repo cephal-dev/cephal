@@ -270,6 +270,26 @@ class SampleContent {
       ),
       (
         BlockType.heading2,
+        t('Passwords and secrets', 'Mots de passe et secrets'),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'Your notes are not encrypted on the device. The vault (the padlock '
+              'at the top, or in the side menu) is: it keeps passwords, '
+              'one-time codes and secret notes, and opens with Face ID, a '
+              'fingerprint or a code. "Secret" in the slash menu puts one in a '
+              'note, hidden until you ask to see it.',
+          'Tes notes ne sont pas chiffrées sur l\'appareil. Le coffre (le '
+              'cadenas en haut, ou dans le menu de gauche) l\'est : il garde '
+              'mots de passe, codes à usage unique et notes secrètes, et '
+              's\'ouvre avec Face ID, une empreinte ou un code. « Secret » dans '
+              'le menu slash en met un dans une note, masqué tant que tu ne '
+              'demandes pas à le voir.',
+        ),
+      ),
+      (
+        BlockType.heading2,
         t('Folders and the home screen', 'Dossiers et écran d\'accueil'),
       ),
       (
@@ -277,7 +297,7 @@ class SampleContent {
         t(
           'Drag a note onto a folder to '
               'move it in. In a folder, drag it onto a parent folder in the '
-              'path at the top to move it up, or, on a computer, right-click it '
+              'path at the top, or to the left edge, to move it up, or, on a computer, right-click it '
               'and choose "Move to…". Swipe right (two fingers on a trackpad) to go back up. '
               'A tap on the + button opens a new note in this folder; holding '
               'it (or a right click) lists what else you can add: a folder, a '
@@ -289,7 +309,8 @@ class SampleContent {
               'can restore it.',
           'Glisse une note sur un dossier '
               'pour l\'y ranger. Dans un dossier, glisse-la sur un dossier '
-              'parent du chemin, en haut, pour la remonter, ou, sur ordinateur, '
+              'parent du chemin, en haut, ou vers le bord gauche, pour la '
+              'remonter, ou, sur ordinateur, '
               'fais un clic droit et choisis « Déplacer vers… ». Balaie vers la droite (à '
               'deux doigts sur le pavé tactile) pour remonter. Un appui sur le '
               'bouton + ouvre une nouvelle note dans ce dossier ; un '

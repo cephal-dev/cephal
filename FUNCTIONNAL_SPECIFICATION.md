@@ -272,7 +272,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.14** **Links from outside the app:** every note and block has an address, `cephal://note/<id>` and `cephal://block/<id>`, copied from its menu ("Copy link"). Opening one from another app (a calendar event, a mail, a document, a browser) starts Cephal or brings it forward and opens the note, scrolled to the block. An unknown id shows "not found", nothing else. The address holds only the id, never the title or the text. Pasting such an address into a note inserts `[[Title]]` (or the block reference) instead. The `cephal://` scheme is registered on every platform: Android intent filter, `CFBundleURLTypes` on iOS and macOS, the registry on Windows, a `.desktop` file on Linux (both need an installed build). [ ] **Later** (postponed on 2026-12-01: `[[links]]` and Ctrl/Cmd+K cover the need of a single user, and five platform registrations cost more than they bring)
 
-**FR-4.15** **Out of a folder by the left edge** (planned for 0.8.0 on 2026-12-23): in a folder, dragging a tile of the home list to the **left edge** of the screen brings the parent folder in from that edge, with its name ("Notes" for the root). Dropped on it, the item goes into the parent folder, with an Undo in the message. **Held there** for a moment, the parent folder opens under the finger while the drag goes on, so that the item can be put into one of its folders, or taken up one more level the same way. Moving away from the edge puts the parent folder away and changes nothing. It comes on top of the breadcrumb (FR-4.3), which stays, and does nothing at the root. Same gesture with the mouse on desktop. The left is where the way back already is (FR-4.4: a swipe from left to right goes up one folder). [ ]
+**FR-4.15** **Out of a folder by the left edge** (2026-12-23): in a folder, dragging a tile of the home list to the **left edge** of the screen brings the parent folder in from that edge, with its name ("Notes" for the root). Dropped on it, the item goes into the parent folder, with an Undo in the message. **Held there** for a moment, the parent folder opens under the finger while the drag goes on, so that the item can be put into one of its folders, or taken up one more level the same way. Moving away from the edge puts the parent folder away and changes nothing. It comes on top of the breadcrumb (FR-4.3), which stays, and does nothing at the root. Same gesture with the mouse on desktop. The left is where the way back already is (FR-4.4: a swipe from left to right goes up one folder). Once a folder opened this way, the item let go anywhere in its list goes into it, which a message says; each step up needs the edge to be left first. **The path at the top works the same way:** let go on a folder of the path, the item goes into it; held there, the folder opens and the drag goes on. The two mix freely in one drag, and one folder of the path can go up several levels at once. [x] *(28 px of edge, 0.9 s to open; not tried on a phone)*
 
 ---
 
@@ -358,11 +358,11 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-7.9** Search can be switched to include semantic results, merged with keyword results; each semantic result says it is a semantic match. [x] *(hybrid: one list of notes merging keyword (bm25) and semantic results by reciprocal rank fusion, each labelled "Words", "Meaning · %" or "Words + meaning"; tag and property filters kept; measured on 30 queries at 50 000 notes in `docs/benchmarks/50k-notes.md`: first result right for 80 % of queries, against 53 % for words alone and 70 % for meaning alone)*
 
-**FR-7.10** Each note shows a **"Related notes"** panel ranked by similarity. [x] *(a folded panel under the backlinks of each note, the notes whose mean vector is closest)*
+**FR-7.10** Each note shows a **"Related notes"** panel ranked by similarity. [x] *(a folded panel under the backlinks of each note, the notes whose mean vector is closest, from a cosine of 0.65 up)*
 
 **FR-7.11** While typing a link or searching, semantic suggestions are offered but never inserted automatically. [x] *(in the search, and in the `[[` menu: notes close to the note being written while nothing is typed, close to the typed words after; a link is inserted only when one is chosen)*
 
-**FR-7.12** Every suggestion carries a short explanation (e.g. the most similar block and a similarity indicator). [x] *(each match shows the block of its closest passage that shares most words with the query, and the similarity as a percent with a small bar)*
+**FR-7.12** Every suggestion carries a short explanation (e.g. the most similar block and a similarity indicator). [x] *(each match shows the block of its closest passage that shares most words with the query, and the similarity as a percent with a small bar; the percent is near 0 for texts with nothing in common, 100 for the same text)*
 
 **FR-7.13** All semantic features can be switched off in settings; when off, no embeddings are computed or stored. [x] *(Settings → Semantic search, off by default; turned off, every vector is deleted and nothing is computed; the downloaded model can be deleted too)*
 
@@ -666,11 +666,13 @@ All operations keep block IDs and links valid.
 
 **FR-11.17** **Vault** (planned for 0.8.0 on 2026-12-22, design in `docs/VAULT_DESIGN.md`): the user can keep passwords and other secrets in a vault that is encrypted on disk, in the backups and in the sync, unlike the notes. [ ]
 
-- It opens with a **passphrase of its own**, or the device's biometrics, and locks by itself. Making it gives a **recovery sheet** to print or save; with both the passphrase and the sheet lost, the vault is lost, and the app says so.
+- It opens with **Face ID, the fingerprint or the phone's code**; on a computer, with a short **code of its own**. There is no passphrase to remember (2026-12-23). It locks by itself, after a time that can be set. A paired device asks for it, and is let in from a device where it is open. Making it gives a **recovery sheet** to print or save; with every device and the sheet lost, the vault is lost, and the app says so.
 - It holds logins (with one-time codes) and secure notes, has a password generator, and keeps the older passwords of a login. "Copy" clears the clipboard after 30 seconds.
-- `/secret` puts a masked card in a note; the secret itself stays in the vault. Search, history and Markdown exports never hold a secret.
+- `/secret` puts a masked card in a note, chosen in the vault or made then; the secret itself stays in the vault. Search, history and Markdown exports never hold a secret. The search of the notes offers to look for the same words in the vault.
+- Two vaults made on two devices before they met are joined into the older one, once the user says so.
+- On a phone, the key of the recovery sheet can be read by the camera.
 - It syncs like the notes (FR-12.x), encrypted. Two devices changing the same login never lose a password.
-- It imports from Bitwarden, Chrome and Firefox, and exports in Bitwarden's format.
+- It imports from Bitwarden, Chrome and Firefox, and exports in Bitwarden's format (put off on 2026-12-23).
 - Filling passwords in apps and browsers, and passkeys, are **not decided**: after this has been in use.
 
 ## 12. Synchronisation
@@ -809,7 +811,7 @@ Status: functional, not yet measured or hardened. [ ]
 | Comfort | Daily note, find and replace in a note, pinned items, aliases in v1 (FR-3.23, FR-4.10, FR-4.11, FR-6.8) |
 | Not planned | Recent-notes list, command palette, HTML or PDF export, printing: not in v1 and not in the vision for now |
 | Protection | App lock (code or biometrics) in v1; no encryption of the database (relies on device disk encryption); optional encrypted backup |
-| Passwords and secrets | An encrypted vault inside Cephal, with its own passphrase (FR-11.17, `docs/VAULT_DESIGN.md`), without filling at first; the notes stay unencrypted |
+| Passwords and secrets | An encrypted vault inside Cephal, opened by the device's biometrics or a code (FR-11.17, `docs/VAULT_DESIGN.md`), without filling at first; the notes stay unencrypted |
 | Richer blocks | Collapsible blocks (FR-3.29), tables (FR-3.24, a block per column, row and cell, `docs/TABLE_DESIGN.md`; databases kept in mind for later); callouts: Later |
 | Import from other apps | Notion (HTML export) and Evernote (`.enex`) first, from the export file only, into one new folder, all or nothing, with a report of what was approximated (FR-11.14 to FR-11.16); Apple Notes and Joplin later |
 | Web capture | A shared or chosen link keeps its page's readable text in a note (FR-9.8); the whole page archive is Later |

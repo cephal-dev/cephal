@@ -19,6 +19,10 @@ class SessionResult {
 
   /// What the other device knows now: its vector at `hello`, and all this
   /// device sent.
+  /// The data level of the other device (sync design §7.7); null when it
+  /// did not say.
+  int? peerLevel;
+
   VersionVector peerVector;
   int sent = 0;
   int received = 0;
@@ -157,7 +161,8 @@ class SyncSession {
       await _refuse('same replica');
     }
 
-    final result = SessionResult(peerVector: first.vector);
+    final result = SessionResult(peerVector: first.vector)
+      ..peerLevel = first.level;
     final sending = _send(first.vector, result);
     var batches = 0;
     try {

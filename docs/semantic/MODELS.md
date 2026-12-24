@@ -59,4 +59,4 @@ Part of the weak ranking comes from how notes are cut rather than from the model
 - **Licence.** Open source and AGPL-compatible: Apache 2.0 or MIT. No "terms of use" licences.
 - **No query prefix**, or one known and fixed. The app embeds queries and blocks alike, except for the prefix.
 - **Reference vectors.** The Dart output must equal PyTorch: cosine above 0.99999 on reference texts, as checked by `test/semantic_granite_test.dart`.
-- **Shipping.** A new `ModelStore.modelName` retires the old folder, and every vector is computed again. The least similarity of a match (`defaultMinSimilarity`) is calibrated again for the new model, so that the same share of unrelated pairs gets through.
+- **Shipping.** A new `ModelStore.modelName` retires the old folder, and every vector is computed again. The least similarity of a match (`defaultMinSimilarity`, `relatedMinSimilarity`) and the points of the percentage shown (`SimilarityScale`) is calibrated again for the new model, so that the same share of unrelated pairs gets through.

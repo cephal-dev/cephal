@@ -472,7 +472,11 @@ class BlockDatabase {
 
   /// Moves [blockId] under [newParentId] (null = root) and places it at the
   /// end of the destination's children by assigning a new order value.
-  Future<void> updateBlockParent(String blockId, String? newParentId) async {
+  Future<void> updateBlockParent(
+    String blockId,
+    String? newParentId, {
+    double? order,
+  }) async {
     final db = await database;
 
     // Compute order so the block lands at the end of the destination.
@@ -491,7 +495,7 @@ class BlockDatabase {
       'block',
       {
         'parent_id': newParentId,
-        'order': maxOrder + 1.0,
+        'order': order ?? maxOrder + 1.0,
         'updated_at': DateTime.now().millisecondsSinceEpoch,
       },
       where: 'id = ?',

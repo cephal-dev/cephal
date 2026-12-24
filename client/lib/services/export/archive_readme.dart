@@ -50,7 +50,7 @@ cephal.json
       "id": "<uuid>",
       "type": "note | folder | paragraph | heading1 | heading2 | heading3 |
                listItem | numberedItem | todoItem | todoDone | quote | code | image | webbookmark |
-               document",
+               document | file | audio | ... (docs/FORMATS.md lists them all)",
       "order": 1.5,                  position among the siblings
       "createdAt": "<ISO 8601 UTC>", "updatedAt": "<ISO 8601 UTC>",
       "content": "<text>",          title of a note or folder, URL of a

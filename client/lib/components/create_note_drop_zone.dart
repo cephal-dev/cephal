@@ -25,6 +25,11 @@ class CreateNoteDropZone extends StatelessWidget {
 
   static const zoneKey = ValueKey('create-note-drop-zone');
 
+  /// Its height, and the room it takes at the bottom of the list.
+  static const height = 72.0;
+  static const margin = 16.0;
+  static const room = height + margin;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -39,7 +44,7 @@ class CreateNoteDropZone extends StatelessWidget {
         return AnimatedContainer(
           key: zoneKey,
           duration: const Duration(milliseconds: 150),
-          height: 72,
+          height: height,
           decoration: BoxDecoration(
             color:
                 over

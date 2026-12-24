@@ -1,5 +1,8 @@
 package fr.cephal.cephal
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.PersistableBundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -20,6 +23,22 @@ class MainActivity : FlutterFragmentActivity() {
                         } else {
                             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        // A password copied from the vault (FR-11.17): Android does not show
+        // it in its preview of the clipboard. Dart erases it later.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cephal/clipboard")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "copySecret" -> {
+                        val clip = ClipData.newPlainText("", call.argument<String>("text") ?: "")
+                        clip.description.extras = PersistableBundle().apply {
+                            putBoolean("android.content.extra.IS_SENSITIVE", true)
+                        }
+                        getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
                         result.success(null)
                     }
                     else -> result.notImplemented()

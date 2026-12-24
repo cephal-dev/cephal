@@ -4,9 +4,11 @@ import 'package:Cephal/components/backup_actions.dart';
 import 'package:Cephal/components/export_actions.dart';
 import 'package:Cephal/components/sync_status.dart';
 import 'package:Cephal/components/trash_page.dart';
+import 'package:Cephal/components/vault/vault_page.dart';
 import 'package:Cephal/components/breadcrumb.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/graph/global_graph_page.dart';
+import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/home_state_manager.dart';
@@ -22,7 +24,13 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     required this.stateManager,
     this.showActions = true,
+    this.onDropped,
   });
+
+  /// Moves what is let go on a folder of the path into it (null = root),
+  /// named [name].
+  final Future<void> Function(BlockNode node, String? folderId, String name)?
+  onDropped;
 
   /// False when the sidebar holds the actions (wide windows): the bar then
   /// shows the breadcrumb only.
@@ -161,6 +169,14 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       onPressed: () => TrashPage.open(context, stateManager),
       tooltip: l10n.trashTitle,
     ),
+    // At the root only: in a folder its name needs the room.
+    if (stateManager.currentFolderId == null)
+      IconButton(
+        key: const ValueKey('open-vault'),
+        icon: const Icon(Icons.lock_outline),
+        onPressed: () => VaultPage.open(context),
+        tooltip: l10n.vaultTitle,
+      ),
     // When a device is paired (FR-12.7).
     const SyncStatusButton(),
     const SizedBox(width: 4),
@@ -172,7 +188,10 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
     final path = stateManager.currentPath;
     // While something is dragged inside a folder, the bar gives its whole width
     // to the path: the parent folders are where to drop it (FR-4.3).
-    final moving = stateManager.isDragging && path.isNotEmpty;
+    // It keeps it when the drag opens the root.
+    final moving =
+        stateManager.isDragging &&
+        (path.isNotEmpty || stateManager.dragged?.parentId != null);
     return AppBar(
       automaticallyImplyLeading: false,
       titleSpacing:
@@ -184,13 +203,13 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: Breadcrumb(
         expanded: moving,
         items: [l10n.notes, ...path],
-        onTap: (index) {
-          // index 0 = Notes (root)
-          final stepsToGoBack = path.length - index;
-          for (int i = 0; i < stepsToGoBack; i++) {
-            stateManager.navigateBack();
-          }
-        },
+        // index 0 = Notes (root)
+        onTap: (index) => stateManager.navigateUp(path.length - index),
+        // Not under a filter: the list shows notes of every folder.
+        onHold:
+            stateManager.hasSearchInput
+                ? null
+                : (index) => stateManager.navigateUp(path.length - index),
         folderIdAt:
             (index) =>
                 index == 0 ? null : stateManager.currentPathIds[index - 1],
@@ -199,7 +218,9 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
           // index N > 0 → folder at currentPathIds[N - 1]
           final targetId =
               index == 0 ? null : stateManager.currentPathIds[index - 1];
-          return stateManager.moveNodeToParent(node, targetId);
+          final name = index == 0 ? l10n.notes : path[index - 1];
+          return onDropped?.call(node, targetId, name) ??
+              stateManager.moveNodeToParent(node, targetId);
         },
       ),
       leading:

@@ -39,7 +39,20 @@ The scripts are in [`ia/embeddings/`](../../ia/embeddings/): `multilingual_bench
 
    A match must reach a similarity of at least 0.53 (`defaultMinSimilarity`). Each result shows the block of its passage that shares most words with the query, and a percentage (FR-7.12).
 6. **Hybrid search.** The home search merges keyword results (FTS5, bm25) and meaning results by reciprocal rank fusion (`HybridSearch.fuse`, k = 60). The words never wait for the meaning.
-7. **Related notes.** Notes are compared by their mean vectors (`SemanticIndex.related`, FR-7.10).
+7. **Related notes.** Notes are compared by their mean vectors (`SemanticIndex.related`, FR-7.10). A related note must reach 0.65 (`relatedMinSimilarity`, 2026-12-24), more than a search match: nothing was asked, so nothing is better than a note that has nothing to do with it.
+
+8. **The percentage shown** (`SimilarityScale`, FR-7.12) is not the cosine. Every vector of the model has a large part in common with all the others, so two texts with nothing to share have a cosine around 0.55, not 0. The cosine goes through a curve that never changes the order: 5 % for the median of unrelated texts, 65 % for the median of related ones, 100 % for the same text, straight lines between.
+
+   Measured on 2026-12-24 with the app's model, on 300 articles of the French Wikipedia with three paragraphs each; "related" is a paragraph of the same article, "unrelated" one of another (3 600 pairs):
+
+   | Compared | Unrelated: median, 95th centile | Related: 5th centile, median | Right order (AUC) |
+   |---|---|---|---|
+   | Two paragraphs against a third (related notes) | 0.57, 0.67 | 0.66, 0.76 | 0.979 |
+   | A title against a paragraph (search) | 0.50, 0.59 | 0.52, 0.65 | 0.938 |
+
+   A related note at 0.53 let 77 % of the unrelated pairs through, at 0.65 it lets 10 % and keeps 97 % of the related ones, at 0.70 2 % and 83 %.
+
+   Taking the common part out of the vectors (subtracting their mean) puts unrelated texts at 0 too, but hardly orders better (AUC 0.983 and 0.941), and the mean would have to be kept up to date with the notes. Calibrating on human ratings of similarity would be the next step ([Tacheny 2026](https://arxiv.org/abs/2601.16907)); Wikipedia's paragraphs are longer and cleaner than notes.
 
 ## Decisions so far
 

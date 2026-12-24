@@ -289,7 +289,7 @@ Until protocol 6, every new block type or repair rule raised the protocol, and t
 **Two numbers instead of one.**
 
 - The **wire protocol** (`SyncSession.protocol`, 7) is the format of the messages. `hello` says the newest and the oldest format a device speaks (`Hello.protocol`, `Hello.oldest`), and the session uses the newest both speak; devices refuse each other only when they share none. A later version that needs a new format keeps speaking the older ones. `hello` stays readable by every version: its fields after the version vector travel as entries of the vector whose key starts with `~` (never a replica id), which an older reader keeps out of the vector and otherwise ignores. Protocol 6 and older read a `hello` of 7 as "protocol 7" and say to update: that is the last time every device must be updated together.
-- The **data level** (`SyncModel.level`, 7 in 0.7.0, 8 since images hold their text) is what the app knows of the data: its block types, their rules, its internal properties. It goes up with each such change instead of the protocol. Devices of different levels sync.
+- The **data level** (`SyncModel.level`, 7 in 0.7.0, 8 since images hold their text, 9 since the vault) is what the app knows of the data: its block types, their rules, its internal properties. It goes up with each such change instead of the protocol. Devices of different levels sync.
 
 **What makes it safe.**
 

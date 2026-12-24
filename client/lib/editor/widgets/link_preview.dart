@@ -296,6 +296,11 @@ class PreviewBlock extends StatelessWidget {
       BlockType.file => line('📎  ', block.text.split('/').last, body),
       BlockType.audio => line('🎙  ', block.text.split('/').last, body),
       BlockType.webbookmark => line('🔗  ', block.text, body),
+      BlockType.vaultRef => line(
+        '🔒  ',
+        AppLocalizations.of(context).secretCard,
+        body,
+      ),
       // Sync design §7.7: its text may not mean what it seems.
       BlockType.unknown => NewerBlockCard(key: ValueKey('newer-${block.id}')),
       _ => line('', text, body),

@@ -19,7 +19,8 @@ class SyncModel {
   ///
   /// 7: the first level that syncs with other levels.
   /// 8: an image in a note holds its text (derived text design §5).
-  static const current = 8;
+  /// 9: the vault (vault design §3).
+  static const current = 9;
 
   /// The level a test plays.
   @visibleForTesting
@@ -73,6 +74,41 @@ class SyncModel {
       'key': _seenKey,
       'value': heard.encode(),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static const _peerPrefix = 'peer_level:';
+
+  /// Keeps the data level paired device [id] said it has.
+  static Future<void> recordPeer(
+    DatabaseExecutor db,
+    String id,
+    int? level,
+  ) async {
+    if (level == null) return;
+    await db.insert('sync_meta', {
+      'key': '$_peerPrefix$id',
+      'value': '$level',
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// The names of the paired devices last seen with a data level under
+  /// [level], or not seen since they are asked: something new would show on
+  /// them as a thing they do not know.
+  static Future<List<String>> peersUnder(DatabaseExecutor db, int level) async {
+    final known = {
+      for (final r in await db.query(
+        'sync_meta',
+        where: 'key LIKE ?',
+        whereArgs: ['$_peerPrefix%'],
+      ))
+        (r['key'] as String).substring(_peerPrefix.length): int.tryParse(
+          r['value'] as String,
+        ),
+    };
+    return [
+      for (final r in await db.query('sync_peer', orderBy: 'name, peer_id'))
+        if ((known[r['peer_id']] ?? 0) < level) r['name'] as String,
+    ];
   }
 
   /// Whether a version newer than this one was heard of in the last
