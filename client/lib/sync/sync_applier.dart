@@ -1512,7 +1512,7 @@ class _Merge {
         if (t.holdsDerivedText) t.name,
     ];
     final mediaTypes = [
-      for (final t in [..._attachmentTypeNames, 'webbookmark'])
+      for (final t in [..._attachmentTypeNames, 'webbookmark', 'vaultRef'])
         if (!holders.contains(t)) t,
     ];
     if (!_newerAround) {

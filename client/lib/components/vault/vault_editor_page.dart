@@ -100,7 +100,9 @@ class _VaultEditorPageState extends State<VaultEditorPage> {
           for (final key in _fields.keys)
             if (_login || key == 'name' || key == 'note') key: _value(key),
         });
-        await widget.vault.add(data);
+        final id = await widget.vault.add(data);
+        if (mounted) Navigator.pop(context, id);
+        return;
       } else {
         // Only what was changed here: another device may have changed the
         // rest meanwhile.

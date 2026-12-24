@@ -41,8 +41,16 @@ class VaultFrame extends StatefulWidget {
   /// The name of the route of the vault's first page.
   static const route = 'vault';
 
+  /// The name of the others.
+  static const _page = 'vault-page';
+
   static Future<T?> push<T>(BuildContext context, Widget page) =>
-      Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
+      Navigator.of(context).push<T>(
+        MaterialPageRoute(
+          settings: const RouteSettings(name: _page),
+          builder: (_) => page,
+        ),
+      );
 
   @override
   State<VaultFrame> createState() => _VaultFrameState();
@@ -78,8 +86,12 @@ class _VaultFrameState extends State<VaultFrame> with WidgetsBindingObserver {
     if (!widget.open || widget.vault.state == VaultState.open) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Down to the vault's first page, or to the note one of its pages was
+      // opened from; with the dialogs above them.
       Navigator.of(context).popUntil(
-        (route) => route.settings.name == VaultFrame.route || route.isFirst,
+        (route) =>
+            route.isFirst ||
+            (route is PageRoute && route.settings.name != VaultFrame._page),
       );
     });
   }

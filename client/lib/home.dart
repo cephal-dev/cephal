@@ -1,3 +1,5 @@
+import 'package:Cephal/components/vault/vault_page.dart';
+import 'package:Cephal/vault/vault.dart';
 import 'package:Cephal/components/calendar_page.dart';
 import 'package:Cephal/components/file_attachment.dart';
 import 'package:Cephal/services/add_button_settings.dart';
@@ -517,6 +519,21 @@ class _HomePageState extends State<HomePage> {
     if (mounted) setState(() {});
   }
 
+  /// The search finds nothing of the vault (FR-11.17): a line opens it on
+  /// the same words, where there is one.
+  List<Widget> _vaultHit(HomeStateManager stateManager) {
+    final query = stateManager.searchText.trim();
+    if (query.isEmpty || !(Vault.current?.exists ?? false)) return const [];
+    return [
+      ListTile(
+        key: const ValueKey('search-vault'),
+        leading: const Icon(Icons.lock_outline),
+        title: Text(AppLocalizations.of(context).vaultSearchFor(query)),
+        onTap: () => VaultPage.open(context, search: query),
+      ),
+    ];
+  }
+
   /// The settings named like the words searched (FR-14.6), after the notes.
   List<Widget> _settingsHits(HomeStateManager stateManager) {
     final query = stateManager.searchText;
@@ -819,7 +836,10 @@ class _HomePageState extends State<HomePage> {
             isSemanticSearching: stateManager.isSemanticSearching,
             onTap: (result) => _openResult(result),
             onOpenBeside: (result) => _openResult(result, beside: true),
-            footer: _settingsHits(stateManager),
+            footer: [
+              ..._vaultHit(stateManager),
+              ..._settingsHits(stateManager),
+            ],
           )
           : SwipeBack(
             // Not under a filter: the list then shows notes

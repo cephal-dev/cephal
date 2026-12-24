@@ -26,6 +26,8 @@ const valueTypes = {
   'vaultItem',
   'vaultRevision',
   'vaultAccess',
+  // The id of an item of the vault, in a note.
+  'vaultRef',
   'tableRow',
 };
 

@@ -1,11 +1,16 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:Cephal/vault/vault_errors.dart';
 
 /// What an item of the vault is.
 enum VaultItemKind {
   login,
-  note;
+  note,
+
+  /// Another vault joined to this one, with its key (vault design §3): never
+  /// shown.
+  vault;
 
   static VaultItemKind parse(Object? name) =>
       values.asNameMap()[name] ?? VaultItemKind.note;
@@ -42,7 +47,26 @@ class VaultData {
         _clean({'kind': VaultItemKind.note.name, 'name': name, 'note': note}),
       );
 
+  /// The key of [vault], for whoever opens the vault this is in.
+  factory VaultData.joined({required String vault, required List<int> key}) =>
+      VaultData({
+        'kind': VaultItemKind.vault.name,
+        'vault': vault,
+        'key': base64Encode(key),
+      });
+
   final Map<String, Object?> fields;
+
+  /// The vault a [VaultItemKind.vault] opens; null when it is not sound.
+  ({String vault, Uint8List key})? get joinedVault {
+    final vault = _text('vault');
+    try {
+      final key = base64Decode(_text('key'));
+      return vault.isEmpty || key.isEmpty ? null : (vault: vault, key: key);
+    } on FormatException {
+      return null;
+    }
+  }
 
   /// An empty field and a missing one are the same.
   static Map<String, Object?> _clean(Map<String, Object?> fields) => {

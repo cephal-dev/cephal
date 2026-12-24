@@ -19,6 +19,9 @@ class MarkdownExporter {
   /// What a reference to a deleted block turns into.
   static const deletedBlock = 'deleted block';
 
+  /// What a secret of the vault is in a file: nothing of it (FR-11.17).
+  static const secret = '(secret in the Cephal vault)';
+
   /// [refs] maps a referenced block id to its text, or to null when that block
   /// no longer exists.
   ///
@@ -143,6 +146,9 @@ class MarkdownExporter {
           // A table is written as a Markdown table (FR-3.24).
           case BlockType.table:
             line = raw;
+          // Only the vault says which: an export holds no secret.
+          case BlockType.vaultRef:
+            line = '$item$secret';
           case BlockType.webbookmark:
             line = '$item<$raw>';
           case BlockType.image:

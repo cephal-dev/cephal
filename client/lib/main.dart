@@ -143,11 +143,15 @@ Future<void> main() async {
     identity: sync.loadIdentity,
     keys: DeviceKeys(),
   );
+  await VaultAutoLock.load();
   VaultAutoLock(vault);
   appLock.addListener(() {
     if (appLock.locked) vault.lock();
   });
   Vault.current = vault;
+  unawaited(
+    vault.look().catchError((Object e) => debugPrint('No vault read: $e')),
+  );
   // Blocks received from a newer version before this update: those whose
   // type this version knows now get their search entries (FR-12.9).
   BlockDatabase.instance.database

@@ -543,6 +543,162 @@ void main() {
     expect(await back.replica.count('block_content_fts', "content != ''"), 0);
   });
 
+  /// Two devices that each made a vault, with one item in it, then met: the
+  /// vault of [_Device] `b` is the newer.
+  Future<(_Device, _Device, RecoveryKey, RecoveryKey)> apart() async {
+    final a = await device('Computer');
+    final b = await device('Phone');
+    final sheetA = await a.vault.create(_keep);
+    await a.vault.add(VaultData.login(name: 'Old', password: 'old'));
+    // The blocks keep the milliseconds of the clock.
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    final sheetB = await b.vault.create(_keep);
+    await b.vault.add(VaultData.login(name: 'New', password: 'new'));
+    await a.pair(b);
+    return (a, b, sheetA, sheetB);
+  }
+
+  List<String> names(_Device d) => [for (final i in d.vault.items) i.data.name];
+
+  test('two vaults made apart: each device keeps its own open, then the newer '
+      'joins the older, and a change made on a third is not lost', () async {
+    final (a, b, _, sheetB) = await apart();
+    // It opens the vault of the phone only.
+    final c = await device('Tablet');
+    await b.pair(c);
+    await b.letIn(c);
+    await b.take(a);
+    await a.take(b);
+    expect(names(a), ['Old']);
+    expect(names(b), ['New']);
+    expect((a.vault.canJoin, a.vault.isOtherApart), (false, true));
+    expect((b.vault.canJoin, b.vault.isOtherApart), (true, false));
+    b.vault.lock();
+    await b.vault.reload();
+    expect(b.vault.state, VaultState.locked);
+    expect(b.vault.canJoin, isFalse, reason: 'locked');
+    await b.vault.unlockWithCode(_code);
+
+    await b.vault.ask();
+    expect(b.vault.hasAsked, isTrue);
+    await a.take(b);
+    expect(a.vault.requests.single.name, 'Phone');
+    await a.vault.grant(b.identity.id);
+    await b.take(a);
+    expect(b.vault.isGiven, isTrue);
+    await b.vault.accept(const KeepWithCode('another code'));
+    expect(names(b), ['New', 'Old']);
+    expect((b.vault.canJoin, b.vault.isGiven), (false, false));
+    b.vault.lock();
+    await b.vault.unlockWithCode('another code');
+    expect(names(b), ['New', 'Old']);
+
+    // The tablet, not told yet, changes an item of the newer vault.
+    await c.vault.change(c.vault.items.single.id, {'password': 'newer'});
+    await b.take(c);
+    await a.take(b);
+    expect(a.vault.isOtherApart, isFalse);
+    expect(a.vault.unreadable, 0);
+    expect(names(a), ['New', 'Old']);
+    expect(a.vault.items.first.data.password, 'newer');
+    // Changed where it came, and there it is.
+    await a.vault.change(a.vault.items.first.id, {'username': 'me'});
+    await b.take(a);
+    await c.take(b);
+    expect(b.vault.items.first.data.username, 'me');
+    expect(names(c), ['New'], reason: 'its own, until it joins too');
+    expect(c.vault.items.single.data.username, 'me');
+    expect(c.vault.canJoin, isTrue);
+
+    // One new sheet closes both the old ones.
+    final sheet = await a.vault.newRecoveryKey();
+    final store = VaultStore(a.replica.db);
+    for (final id in await store.vaults()) {
+      final header = (await store.header(id))!;
+      await expectLater(
+        header.openWithRecoveryKey(sheetB),
+        _fails(VaultError.wrongKey),
+      );
+    }
+    a.vault.lock();
+    await a.vault.unlockWithRecoveryKey(sheet);
+    expect(names(a), ['New', 'Old']);
+  });
+
+  test('two vaults made apart, joined with the sheet of the older', () async {
+    final (a, b, sheetA, sheetB) = await apart();
+    await b.take(a);
+    expect(await b.vault.takesRecoveryKey(sheetB, join: true), isFalse);
+    expect(await b.vault.takesRecoveryKey(sheetA, join: true), isTrue);
+    await expectLater(
+      b.vault.joinWithRecoveryKey(sheetB, _keep),
+      _fails(VaultError.wrongKey),
+    );
+    expect(names(b), ['New']);
+    // A phone that does not recognise its user: nothing is lost, and it can
+    // be tried again.
+    b.store
+      ..guards = true
+      ..recognised = false;
+    await expectLater(
+      b.vault.joinWithRecoveryKey(sheetA, const KeepWithDevice()),
+      throwsA(anything),
+    );
+    expect(b.vault.way, UnlockWay.code);
+    b.store.recognised = true;
+    await b.vault.joinWithRecoveryKey(sheetA, const KeepWithDevice());
+    expect(names(b), ['New', 'Old']);
+    await a.take(b);
+    expect(names(a), ['New', 'Old']);
+    // A device that had none asks for the older, and gets all.
+    final c = await device('Tablet');
+    await a.pair(c);
+    await a.letIn(c);
+    expect(names(c), ['New', 'Old']);
+  });
+
+  test('a backup restored: the newer sheet of a peer wins; with no peer, the '
+      'sheet of the backup opens it', () async {
+    final a = await device('Computer');
+    final b = await device('Phone');
+    await a.pair(b);
+    final first = await a.vault.create(_keep);
+    await a.vault.add(VaultData.login(name: 'Before', password: 'p'));
+    await a.letIn(b);
+    await a.take(b);
+    await a.replica.recorder.flush();
+    final copy = p.join(tmp.path, 'restored.db');
+    await a.replica.db.execute('VACUUM INTO ?', [copy]);
+
+    final second = await a.vault.newRecoveryKey();
+    await a.vault.add(VaultData.login(name: 'After', password: 'q'));
+    await b.take(a);
+
+    // The backup, on the same computer: its keyring still has the key.
+    final back = _Device(
+      await Replica.open(tmp, 'restored'),
+      a.identity,
+      store: a.store,
+    );
+    devices.add(back);
+    await back.replica.recorder.afterRestore();
+    await back.vault.reload();
+    expect(await back.vault.takesRecoveryKey(first), isTrue);
+    expect(await back.vault.takesRecoveryKey(second), isFalse);
+    await back.vault.unlockWithCode(_code);
+    expect(names(back), ['Before']);
+    final made = await back.vault.add(VaultData.note(name: 'Since', note: 'n'));
+
+    await back.take(b);
+    await b.take(back);
+    for (final d in [back, b]) {
+      expect(names(d), ['After', 'Before', 'Since']);
+      expect(d.vault.item(made)!.data.note, 'n');
+      expect(await d.vault.takesRecoveryKey(first), isFalse);
+      expect(await d.vault.takesRecoveryKey(second), isTrue);
+    }
+  });
+
   test('no secret, name or site anywhere but in the open vault: tables, '
       'files, backup, export', () async {
     final d = await device('leak');

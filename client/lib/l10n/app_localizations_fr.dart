@@ -3282,7 +3282,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get vaultPdfHow =>
-      'Pour t\'en servir : installe Cephal, restaure une sauvegarde ou appaire un appareil, ouvre le coffre, choisis « J\'ai la feuille de secours » et tape la clé. Les majuscules, les espaces et les tirets ne comptent pas.';
+      'Pour t\'en servir : installe Cephal, restaure une sauvegarde ou appaire un appareil, ouvre le coffre, choisis « J\'ai la feuille de secours », puis tape la clé ou photographie cette feuille. Les majuscules, les espaces et les tirets ne comptent pas.';
 
   @override
   String get vaultPdfAlone =>
@@ -3573,9 +3573,97 @@ class AppLocalizationsFr extends AppLocalizations {
   String get vaultWayCode => 'Cet appareil ouvre le coffre avec un code.';
 
   @override
-  String get vaultAutoLockHint =>
-      'Le coffre se verrouille tout seul après 5 minutes sans l\'utiliser.';
+  String get vaultChanged => 'C\'est fait';
 
   @override
-  String get vaultChanged => 'C\'est fait';
+  String get vaultTwo =>
+      'Il y a deux coffres : celui-ci, et un plus ancien créé sur un autre appareil.';
+
+  @override
+  String get vaultTwoHint =>
+      'Réunis-les pour tout avoir au même endroit, sur tous tes appareils.';
+
+  @override
+  String get vaultJoin => 'Réunir les coffres';
+
+  @override
+  String get vaultJoinAsked =>
+      'Pour réunir les deux coffres, ouvre le coffre sur l\'autre appareil et touche « Autoriser ».';
+
+  @override
+  String get vaultJoinGiven =>
+      'L\'autre appareil est d\'accord : les deux coffres peuvent être réunis.';
+
+  @override
+  String get vaultOtherApart =>
+      'Un autre coffre a été créé sur un autre appareil. Ouvre-le là-bas : il te proposera de les réunir.';
+
+  @override
+  String get vaultJoinedTitle => 'Tes coffres sont réunis';
+
+  @override
+  String get vaultJoinedBody =>
+      'La feuille de secours faite sur cet appareil n\'ouvre plus tout. Garde celle de l\'autre appareil, ou fais-en une nouvelle.';
+
+  @override
+  String get vaultJoinedKeep => 'J\'ai l\'autre feuille';
+
+  @override
+  String get vaultSheetPhoto => 'Photographier la feuille';
+
+  @override
+  String get vaultSheetPhotoUnread =>
+      'La clé n\'a pas pu être lue. Prends la photo de plus près, ou tape-la.';
+
+  @override
+  String get vaultSheetPhotoCheck =>
+      'Vérifie les lettres lues : l\'une d\'elles est fausse';
+
+  @override
+  String get vaultAutoLockHour => 'Après 1 heure';
+
+  @override
+  String get vaultAutoLock => 'Verrouiller quand je ne l\'utilise pas';
+
+  @override
+  String vaultAutoLockAfter(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Après $minutes minutes',
+      one: 'Après 1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultSearchFor(String query) {
+    return 'Chercher « $query » dans le coffre';
+  }
+
+  @override
+  String get slashSecret => 'Secret';
+
+  @override
+  String get slashSecretHint =>
+      'Un mot de passe ou un code, gardé dans le coffre';
+
+  @override
+  String get secretPick => 'Choisir dans le coffre';
+
+  @override
+  String get secretNew => 'Nouveau secret';
+
+  @override
+  String get secretCard => 'Secret du coffre';
+
+  @override
+  String get secretGone => 'Ce secret n\'est plus dans le coffre';
+
+  @override
+  String get secretOpen => 'Détails';
+
+  @override
+  String get secretRemoved =>
+      'Retiré de la note. Le secret reste dans le coffre.';
 }

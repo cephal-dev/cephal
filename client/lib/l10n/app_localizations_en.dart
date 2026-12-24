@@ -3259,7 +3259,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultPdfHow =>
-      'To use it: install Cephal, restore a backup or pair a device, open the vault, choose \"I have the recovery sheet\" and type the key. Capitals, spaces and dashes do not matter.';
+      'To use it: install Cephal, restore a backup or pair a device, open the vault, choose \"I have the recovery sheet\", then type the key or take a photo of this sheet. Capitals, spaces and dashes do not matter.';
 
   @override
   String get vaultPdfAlone =>
@@ -3548,9 +3548,96 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultWayCode => 'This device opens the vault with a code.';
 
   @override
-  String get vaultAutoLockHint =>
-      'The vault locks by itself after 5 minutes without use.';
+  String get vaultChanged => 'Done';
 
   @override
-  String get vaultChanged => 'Done';
+  String get vaultTwo =>
+      'There are two vaults: this one, and an older one made on another device.';
+
+  @override
+  String get vaultTwoHint =>
+      'Join them to have everything in one place, on all your devices.';
+
+  @override
+  String get vaultJoin => 'Join the vaults';
+
+  @override
+  String get vaultJoinAsked =>
+      'To join the two vaults, open the vault on the other device and tap \"Allow\".';
+
+  @override
+  String get vaultJoinGiven =>
+      'The other device agreed: the two vaults can be joined.';
+
+  @override
+  String get vaultOtherApart =>
+      'Another vault was made on another device. Open it there: it will offer to join them.';
+
+  @override
+  String get vaultJoinedTitle => 'Your vaults are joined';
+
+  @override
+  String get vaultJoinedBody =>
+      'The recovery sheet made on this device no longer opens everything. Keep the other device\'s, or make a new one.';
+
+  @override
+  String get vaultJoinedKeep => 'I have the other one';
+
+  @override
+  String get vaultSheetPhoto => 'Take a photo of the sheet';
+
+  @override
+  String get vaultSheetPhotoUnread =>
+      'The key could not be read. Take the photo closer, or type it.';
+
+  @override
+  String get vaultSheetPhotoCheck =>
+      'Check the letters read: one of them is wrong';
+
+  @override
+  String get vaultAutoLockHour => 'After 1 hour';
+
+  @override
+  String get vaultAutoLock => 'Lock when not used';
+
+  @override
+  String vaultAutoLockAfter(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'After $minutes minutes',
+      one: 'After 1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultSearchFor(String query) {
+    return 'Search \"$query\" in the vault';
+  }
+
+  @override
+  String get slashSecret => 'Secret';
+
+  @override
+  String get slashSecretHint => 'A password or a code, kept in the vault';
+
+  @override
+  String get secretPick => 'Choose in the vault';
+
+  @override
+  String get secretNew => 'New secret';
+
+  @override
+  String get secretCard => 'Secret in the vault';
+
+  @override
+  String get secretGone => 'This secret is no longer in the vault';
+
+  @override
+  String get secretOpen => 'Details';
+
+  @override
+  String get secretRemoved =>
+      'Taken out of the note. The secret stays in the vault.';
 }

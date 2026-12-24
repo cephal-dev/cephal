@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:Cephal/vault/vault.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Locks the vault after [after] without use (vault design §5.4): told by
 /// [touch] when the user does something in it. A phone stops the timers of an
@@ -12,13 +13,29 @@ class VaultAutoLock with WidgetsBindingObserver {
     vault
       ..addListener(_follow)
       ..onUse = touch;
+    after.addListener(_restart);
     WidgetsBinding.instance.addObserver(this);
   }
 
   final Vault vault;
   final DateTime Function() _clock;
 
-  static const after = Duration(minutes: 5);
+  /// How long without use, as set on this device.
+  static final after = ValueNotifier(const Duration(minutes: 5));
+
+  /// What can be chosen, in minutes.
+  static const choices = [1, 5, 15, 60];
+  static const _key = 'vault.auto_lock_minutes';
+
+  static Future<void> load() async {
+    final minutes = (await SharedPreferences.getInstance()).getInt(_key);
+    if (choices.contains(minutes)) after.value = Duration(minutes: minutes!);
+  }
+
+  static Future<void> set(int minutes) async {
+    after.value = Duration(minutes: minutes);
+    await (await SharedPreferences.getInstance()).setInt(_key, minutes);
+  }
 
   Timer? _timer;
   DateTime? _lastUse;
@@ -28,6 +45,7 @@ class VaultAutoLock with WidgetsBindingObserver {
     vault
       ..removeListener(_follow)
       ..onUse = null;
+    after.removeListener(_restart);
     WidgetsBinding.instance.removeObserver(this);
   }
 
@@ -45,14 +63,14 @@ class VaultAutoLock with WidgetsBindingObserver {
   void touch() {
     if (vault.state != VaultState.open) return;
     _lastUse = _clock();
-    _timer ??= Timer(after, _check);
+    _timer ??= Timer(after.value, _check);
   }
 
   void _check() {
     _timer = null;
     final since = _lastUse;
     if (since == null) return;
-    final left = after - _clock().difference(since);
+    final left = after.value - _clock().difference(since);
     if (left <= Duration.zero) {
       vault.lock();
     } else {
@@ -62,7 +80,10 @@ class VaultAutoLock with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
+    if (state == AppLifecycleState.resumed) _restart();
+  }
+
+  void _restart() {
     _timer?.cancel();
     _check();
   }

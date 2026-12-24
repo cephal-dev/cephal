@@ -55,6 +55,7 @@ class BlockContentDatabase {
         block.type == BlockType.tableColumn ||
         block.type == BlockType.tableRow ||
         block.type.isVault ||
+        block.type.isSecret ||
         block.type == BlockType.unknown) {
       return '';
     }

@@ -90,6 +90,16 @@ class Vault extends ChangeNotifier {
   VaultState get state => _state;
   var _state = VaultState.loading;
 
+  /// Whether there is a vault, open or not, known without reading it
+  /// ([look]).
+  bool get exists => _exists;
+  var _exists = false;
+
+  /// Looks whether there is a vault, at the start of the app: its key is not
+  /// asked for until its page opens.
+  Future<void> look() async =>
+      _exists = (await (await _store).vaults()).isNotEmpty;
+
   /// How the vault opens on this device; null when it cannot yet.
   UnlockWay? get way => _way;
   UnlockWay? _way;
@@ -106,9 +116,40 @@ class Vault extends ChangeNotifier {
   bool get hasAsked => _asked;
   var _asked = false;
 
+  /// The vault this device opens.
   VaultHeader? _header;
   Uint8List? _key;
+
+  /// An older vault, made on another device before they met: the two are to
+  /// be joined, in that one (vault design §3).
+  VaultHeader? _older;
+
+  /// The keys of the vaults joined to this one, by their id.
+  final _joined = <String, Uint8List>{};
+
+  /// Whether there is a vault that this one does not open.
+  var _apart = false;
+
   var _items = <String, VaultItem>{};
+
+  /// The vault each item is in: the one of this device, or one joined to it.
+  final _homes = <String, String>{};
+
+  /// Whether another vault, older, waits for this one to be joined to it:
+  /// [ask] then [accept], or [joinWithRecoveryKey].
+  bool get canJoin =>
+      _state == VaultState.open &&
+      _way != null &&
+      _older != null &&
+      !_joined.containsKey(_older!.vaultId);
+
+  /// Whether a newer vault is to be joined to this one, from the device that
+  /// opens it.
+  bool get isOtherApart => _state == VaultState.open && _apart && !canJoin;
+
+  /// The vault this device asks the key of: the one it has, when it does not
+  /// open it, else the one to join.
+  VaultHeader? get _wanted => _way == null ? _header : _older;
 
   /// How many versions did not open: damaged, or of a newer Cephal.
   int get unreadable => _unreadable;
@@ -142,6 +183,11 @@ class Vault extends ChangeNotifier {
   void _forget() {
     _key?.fillRange(0, _key!.length, 0);
     _key = null;
+    for (final key in _joined.values) {
+      key.fillRange(0, key.length, 0);
+    }
+    _joined.clear();
+    _homes.clear();
     _items = {};
     _unreadable = 0;
   }
@@ -150,17 +196,29 @@ class Vault extends ChangeNotifier {
   Future<void> reload() => _serial(() async {
     final store = await _store;
     final vaults = await store.vaults();
+    _exists = vaults.isNotEmpty;
     if (vaults.isEmpty) {
       _forget();
-      _header = null;
+      _header = _older = null;
       _become(VaultState.none);
       return;
     }
-    final header = await store.header(vaults.first);
+    // Of two vaults made apart, the one this device opens; else the oldest.
+    var mine = vaults.first;
+    UnlockWay? way;
+    final open = _key == null ? null : _header?.vaultId;
+    for (final id in [if (vaults.contains(open)) open!, ...vaults]) {
+      way = await keys.wayOf(id);
+      if (way == null && id != open) continue;
+      mine = id;
+      break;
+    }
+    final header = await store.header(mine);
     if (header == null) return;
     final same = header.vaultId == _header?.vaultId;
     _header = header;
-    _way = await keys.wayOf(header.vaultId);
+    _way = way;
+    _older = mine == vaults.first ? null : await _headerOf(store, vaults.first);
     await _readAccess(store, header);
     final key = _key;
     // Another vault than the one that was open: its key opens nothing here.
@@ -171,6 +229,15 @@ class Vault extends ChangeNotifier {
     }
     await _finish(store);
   });
+
+  /// The header of another vault; null when it cannot be read.
+  Future<VaultHeader?> _headerOf(VaultStore store, String vault) async {
+    try {
+      return await store.header(vault);
+    } on VaultException {
+      return null;
+    }
+  }
 
   /// Reads the items with [_key], and shows the vault open; locked meanwhile,
   /// nothing of it stays.
@@ -193,26 +260,28 @@ class Vault extends ChangeNotifier {
     final requests = <VaultRequest>[];
     _grant = null;
     _asked = false;
-    for (final (:id, :content) in await store.access(header.vaultId)) {
-      if (content['kind'] == 'grant') {
-        if (_way != null || content['to'] != me) continue;
-        try {
-          _grant = VaultGrant.fromJson(content);
-        } on VaultException {
-          continue;
-        }
+    final wanted = _wanted?.vaultId;
+    for (final (:id, :content) in [
+      if (wanted != null) ...await store.access(wanted),
+    ]) {
+      if (id != VaultStore.accessId(wanted!, me)) continue;
+      if (content['kind'] == 'request') _asked = true;
+      if (content['kind'] != 'grant' || content['to'] != me) continue;
+      try {
+        _grant = VaultGrant.fromJson(content);
+      } on VaultException {
+        continue;
       }
+    }
+    for (final (:id, :content) in await store.access(header.vaultId)) {
       final device = content['device'];
       final at = content['at'];
       // Each device writes in its own place only.
       if (content['kind'] != 'request' ||
           device is! String ||
           at is! int ||
-          id != VaultStore.accessId(header.vaultId, device)) {
-        continue;
-      }
-      if (device == me) {
-        _asked = true;
+          id != VaultStore.accessId(header.vaultId, device) ||
+          device == me) {
         continue;
       }
       // Only a device paired with this one, under the name it has here: a
@@ -277,6 +346,7 @@ class Vault extends ChangeNotifier {
     // First: with a phone that did not recognise its user, nothing is made.
     await _keep(made.header.vaultId, made.key, how);
     await store.writeHeader(made.header);
+    _exists = true;
     _header = made.header;
     _key = made.key;
     _items = {};
@@ -299,23 +369,30 @@ class Vault extends ChangeNotifier {
   Future<bool> unlockWithRecoveryKey(RecoveryKey recovery) =>
       _open((header) => header.openWithRecoveryKey(recovery));
 
-  /// Whether [recovery] is the one of this vault's sheet.
-  Future<bool> takesRecoveryKey(RecoveryKey recovery) async {
+  /// Whether [recovery] is the one of this vault's sheet, or of the one it
+  /// is to [join].
+  Future<bool> takesRecoveryKey(
+    RecoveryKey recovery, {
+    bool join = false,
+  }) async {
+    final header = join ? _older : _header;
     try {
-      await _header?.openWithRecoveryKey(recovery);
-      return _header != null;
+      await header?.openWithRecoveryKey(recovery);
+      return header != null;
     } on VaultException {
       return false;
     }
   }
 
-  /// Takes the key another device gave this one, and keeps it as [how] says.
+  /// Takes the key another device gave this one, and keeps it as [how] says:
+  /// this device opens the vault, or joins its own to it ([canJoin]).
   Future<void> accept(VaultKeep how) => _serial(() async {
-    final header = _header;
+    final header = _wanted;
     final grant = _grant;
     if (header == null || grant == null) throw StateError('no key was given');
     final device = await identity();
     final key = await grant.open(header: header, device: device);
+    if (_way != null) return _join(header, key, how);
     await _keep(header.vaultId, key, how);
     final store = await _store;
     await store.erase([VaultStore.accessId(header.vaultId, device.id)]);
@@ -323,6 +400,44 @@ class Vault extends ChangeNotifier {
     _key = key;
     await _finish(store);
   });
+
+  /// Joins this vault to the older one, opened with its sheet.
+  Future<void> joinWithRecoveryKey(RecoveryKey recovery, VaultKeep how) =>
+      _serial(() async {
+        final header = _older;
+        if (header == null) throw StateError('there is no other vault');
+        await _join(header, await header.openWithRecoveryKey(recovery), how);
+      });
+
+  /// Joins the vault of this device, which is open, to [older], whose key is
+  /// [key]. Its key goes in [older] and nothing else is written: the items
+  /// stay where they are, so a change made meanwhile on a device that has
+  /// only the newer vault is not lost.
+  Future<void> _join(VaultHeader older, Uint8List key, VaultKeep how) async {
+    final (mine, mineKey) = _opened;
+    final locks = _locks;
+    final store = await _store;
+    // First: from there, whoever opens the older one opens both.
+    await _writeVersion(
+      store,
+      vault: older.vaultId,
+      key: key,
+      item: IdFactory.named('vault-join:${older.vaultId}:${mine.vaultId}'),
+      data: VaultData.joined(vault: mine.vaultId, key: mineKey),
+      at: _clock().millisecondsSinceEpoch,
+    );
+    await _keep(older.vaultId, key, how);
+    _header = older;
+    _older = _grant = null;
+    _asked = false;
+    await keys.forget(mine.vaultId);
+    await store.erase([
+      VaultStore.accessId(older.vaultId, (await identity()).id),
+    ]);
+    if (locks != _locks) return _become(VaultState.locked);
+    _key = key;
+    await _finish(store);
+  }
 
   /// Changes how this device opens the vault, which is open: another code,
   /// or Face ID instead of one.
@@ -332,10 +447,11 @@ class Vault extends ChangeNotifier {
     notifyListeners();
   });
 
-  /// Asks the other devices of the user for the key.
+  /// Asks the other devices of the user for the key, of the vault or of the
+  /// one to join.
   Future<void> ask() => _serial(() async {
-    final header = _header;
-    if (header == null || _way != null) return;
+    final header = _wanted;
+    if (header == null) return;
     final device = (await identity()).id;
     await (await _store).writeAccess(header.vaultId, device, {
       'kind': 'request',
@@ -426,11 +542,21 @@ class Vault extends ChangeNotifier {
     _become(_way == null ? VaultState.away : VaultState.locked);
   }
 
-  /// A new recovery key, which closes the sheet printed before.
+  /// A new recovery key, which closes the sheet printed before, and those of
+  /// the vaults joined to this one: theirs is told to nobody.
   Future<RecoveryKey> newRecoveryKey() => _serial(() async {
     final (header, key) = _opened;
+    final joined = {
+      for (final e in _joined.entries) e.key: Uint8List.fromList(e.value),
+    };
     final next = await header.withNewRecoveryKey(key);
-    await (await _store).writeHeader(next.header);
+    final store = await _store;
+    await store.writeHeader(next.header);
+    for (final MapEntry(key: vault, value: key) in joined.entries) {
+      final other = await _headerOf(store, vault);
+      if (other == null) continue;
+      await store.writeHeader((await other.withNewRecoveryKey(key)).header);
+    }
     _header = next.header;
     return next.recovery;
   });
@@ -444,39 +570,68 @@ class Vault extends ChangeNotifier {
     return (header, Uint8List.fromList(key));
   }
 
-  /// Opens every version in [store] with [key].
+  /// Opens every version in [store] with [key], then those of the vaults
+  /// joined to this one, whose keys it holds.
   Future<void> _read(VaultStore store, Uint8List key) async {
-    final vault = _header!.vaultId;
-    final versions = <String, List<VaultRevision>>{};
     final known = {
       for (final item in _items.values)
         for (final r in item.revisions) r.id: r,
     };
+    final items = <String, VaultItem>{};
+    final homes = <String, String>{};
+    final keysOf = {_header!.vaultId: key};
     var unreadable = 0;
-    for (final r in await store.revisions(vault)) {
-      try {
-        // A version never changes: what was opened once is not again.
-        final version =
-            known[r.id] ??
-            VaultRevision.decode(
-              r.id,
-              await VaultCrypto.open(
-                r.envelope,
-                vaultKey: key,
-                place: VaultPlace(vault: vault, item: r.item, id: r.id),
-              ),
-            );
-        (versions[r.item] ??= []).add(version);
-      } on VaultException catch (e) {
-        unreadable++;
-        debugPrint('Vault: a version does not open: ${e.error.name}');
+    final todo = [_header!.vaultId];
+    while (todo.isNotEmpty) {
+      final vault = todo.removeLast();
+      final versions = <String, List<VaultRevision>>{};
+      for (final r in await store.revisions(vault)) {
+        try {
+          // A version never changes: what was opened once is not again.
+          final version =
+              known[r.id] ??
+              VaultRevision.decode(
+                r.id,
+                await VaultCrypto.open(
+                  r.envelope,
+                  vaultKey: keysOf[vault]!,
+                  place: VaultPlace(vault: vault, item: r.item, id: r.id),
+                ),
+              );
+          (versions[r.item] ??= []).add(version);
+        } on VaultException catch (e) {
+          unreadable++;
+          debugPrint('Vault: a version does not open: ${e.error.name}');
+        }
+      }
+      for (final MapEntry(key: id, value: list) in versions.entries) {
+        final item = VaultItem.of(id, list);
+        if (item.data.kind != VaultItemKind.vault) {
+          items[id] = item;
+          homes[id] = vault;
+          continue;
+        }
+        final joined = item.data.joinedVault;
+        if (joined == null || keysOf.containsKey(joined.vault)) continue;
+        // Not here yet, or not what it says: read again at the next change.
+        final header = await _headerOf(store, joined.vault);
+        if (header == null || !await header.isKey(joined.key)) continue;
+        keysOf[joined.vault] = joined.key;
+        todo.add(joined.vault);
       }
     }
+    final apart = (await store.vaults()).any((v) => !keysOf.containsKey(v));
+    // Locked meanwhile: nothing of it stays.
+    if (_key == null) return;
+    _apart = apart;
     _unreadable = unreadable;
-    _items = {
-      for (final MapEntry(key: id, value: list) in versions.entries)
-        id: VaultItem.of(id, list),
-    };
+    _items = items;
+    _homes
+      ..clear()
+      ..addAll(homes);
+    _joined
+      ..clear()
+      ..addAll(keysOf..remove(_header!.vaultId));
   }
 
   /// Erases the old versions, and the items deleted long ago.
@@ -532,26 +687,24 @@ class Vault extends ChangeNotifier {
     for (final r in item?.revisions ?? const <VaultRevision>[]) {
       if (r.at >= at) at = r.at + 1;
     }
-    final version = VaultRevision(
-      id: IdFactory.generate(),
+    // An item stays in the vault it was made in, joined to this one or not.
+    final home = _homes[id];
+    final joined = _joined[home];
+    final vault = joined == null ? header.vaultId : home!;
+    final store = await _store;
+    final version = await _writeVersion(
+      store,
+      vault: vault,
+      key: joined == null ? key : Uint8List.fromList(joined),
+      item: id,
+      data: data(item),
       after: item?.heads ?? const [],
       at: at,
-      device: deviceName(),
-      data: data(item),
       deleted: deleted,
     );
-    final store = await _store;
-    await store.addRevision(header.vaultId, (
-      item: id,
-      id: version.id,
-      envelope: await VaultCrypto.seal(
-        version.encode(),
-        vaultKey: key,
-        place: VaultPlace(vault: header.vaultId, item: id, id: version.id),
-      ),
-    ));
     // Locked meanwhile: the change is written, and nothing is kept.
     if (_key == null) return;
+    _homes[id] = vault;
     _items = {
       ..._items,
       id: VaultItem.of(id, [version, ...?item?.revisions]),
@@ -559,4 +712,35 @@ class Vault extends ChangeNotifier {
     await _tidy(store);
     notifyListeners();
   });
+
+  /// Encrypts one version of [item] with the [key] of [vault], and stores it.
+  Future<VaultRevision> _writeVersion(
+    VaultStore store, {
+    required String vault,
+    required Uint8List key,
+    required String item,
+    required VaultData data,
+    required int at,
+    List<String> after = const [],
+    bool deleted = false,
+  }) async {
+    final version = VaultRevision(
+      id: IdFactory.generate(),
+      after: after,
+      at: at,
+      device: deviceName(),
+      data: data,
+      deleted: deleted,
+    );
+    await store.addRevision(vault, (
+      item: item,
+      id: version.id,
+      envelope: await VaultCrypto.seal(
+        version.encode(),
+        vaultKey: key,
+        place: VaultPlace(vault: vault, item: item, id: version.id),
+      ),
+    ));
+    return version;
+  }
 }

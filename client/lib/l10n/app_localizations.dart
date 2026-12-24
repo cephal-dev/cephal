@@ -5412,7 +5412,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultPdfHow.
   ///
   /// In en, this message translates to:
-  /// **'To use it: install Cephal, restore a backup or pair a device, open the vault, choose \"I have the recovery sheet\" and type the key. Capitals, spaces and dashes do not matter.'**
+  /// **'To use it: install Cephal, restore a backup or pair a device, open the vault, choose \"I have the recovery sheet\", then type the key or take a photo of this sheet. Capitals, spaces and dashes do not matter.'**
   String get vaultPdfHow;
 
   /// No description provided for @vaultPdfAlone.
@@ -5919,17 +5919,155 @@ abstract class AppLocalizations {
   /// **'This device opens the vault with a code.'**
   String get vaultWayCode;
 
-  /// No description provided for @vaultAutoLockHint.
-  ///
-  /// In en, this message translates to:
-  /// **'The vault locks by itself after 5 minutes without use.'**
-  String get vaultAutoLockHint;
-
   /// No description provided for @vaultChanged.
   ///
   /// In en, this message translates to:
   /// **'Done'**
   String get vaultChanged;
+
+  /// No description provided for @vaultTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'There are two vaults: this one, and an older one made on another device.'**
+  String get vaultTwo;
+
+  /// No description provided for @vaultTwoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Join them to have everything in one place, on all your devices.'**
+  String get vaultTwoHint;
+
+  /// No description provided for @vaultJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join the vaults'**
+  String get vaultJoin;
+
+  /// No description provided for @vaultJoinAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'To join the two vaults, open the vault on the other device and tap \"Allow\".'**
+  String get vaultJoinAsked;
+
+  /// No description provided for @vaultJoinGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device agreed: the two vaults can be joined.'**
+  String get vaultJoinGiven;
+
+  /// No description provided for @vaultOtherApart.
+  ///
+  /// In en, this message translates to:
+  /// **'Another vault was made on another device. Open it there: it will offer to join them.'**
+  String get vaultOtherApart;
+
+  /// No description provided for @vaultJoinedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults are joined'**
+  String get vaultJoinedTitle;
+
+  /// No description provided for @vaultJoinedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The recovery sheet made on this device no longer opens everything. Keep the other device\'s, or make a new one.'**
+  String get vaultJoinedBody;
+
+  /// No description provided for @vaultJoinedKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'I have the other one'**
+  String get vaultJoinedKeep;
+
+  /// No description provided for @vaultSheetPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the sheet'**
+  String get vaultSheetPhoto;
+
+  /// No description provided for @vaultSheetPhotoUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'The key could not be read. Take the photo closer, or type it.'**
+  String get vaultSheetPhotoUnread;
+
+  /// No description provided for @vaultSheetPhotoCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the letters read: one of them is wrong'**
+  String get vaultSheetPhotoCheck;
+
+  /// No description provided for @vaultAutoLockHour.
+  ///
+  /// In en, this message translates to:
+  /// **'After 1 hour'**
+  String get vaultAutoLockHour;
+
+  /// No description provided for @vaultAutoLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock when not used'**
+  String get vaultAutoLock;
+
+  /// No description provided for @vaultAutoLockAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{After 1 minute} other{After {minutes} minutes}}'**
+  String vaultAutoLockAfter(int minutes);
+
+  /// No description provided for @vaultSearchFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Search \"{query}\" in the vault'**
+  String vaultSearchFor(String query);
+
+  /// No description provided for @slashSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret'**
+  String get slashSecret;
+
+  /// No description provided for @slashSecretHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A password or a code, kept in the vault'**
+  String get slashSecretHint;
+
+  /// No description provided for @secretPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose in the vault'**
+  String get secretPick;
+
+  /// No description provided for @secretNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New secret'**
+  String get secretNew;
+
+  /// No description provided for @secretCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret in the vault'**
+  String get secretCard;
+
+  /// No description provided for @secretGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This secret is no longer in the vault'**
+  String get secretGone;
+
+  /// No description provided for @secretOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get secretOpen;
+
+  /// No description provided for @secretRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken out of the note. The secret stays in the vault.'**
+  String get secretRemoved;
 }
 
 class _AppLocalizationsDelegate

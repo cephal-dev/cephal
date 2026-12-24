@@ -1,10 +1,11 @@
 import 'package:Cephal/components/vault/vault_item_page.dart';
-import 'package:Cephal/components/vault/vault_page.dart';
+import 'package:Cephal/components/vault/vault_open.dart';
 import 'package:Cephal/components/vault/vault_sheet_page.dart';
 import 'package:Cephal/components/vault/vault_widgets.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/vault/device_keys.dart';
 import 'package:Cephal/vault/vault.dart';
+import 'package:Cephal/vault/vault_auto_lock.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +14,9 @@ class VaultSettingsPage extends StatelessWidget {
   const VaultSettingsPage({super.key, required this.vault});
 
   final Vault vault;
+
+  static String _after(AppLocalizations l10n, int minutes) =>
+      minutes == 60 ? l10n.vaultAutoLockHour : l10n.vaultAutoLockAfter(minutes);
 
   Future<void> _keep(BuildContext context, VaultKeep how) async {
     final l10n = AppLocalizations.of(context);
@@ -79,10 +83,33 @@ class VaultSettingsPage extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                   child: Text(
-                    '${code ? l10n.vaultWayCode : l10n.vaultWayDevice} '
-                    '${l10n.vaultAutoLockHint}',
+                    code ? l10n.vaultWayCode : l10n.vaultWayDevice,
                     style: small,
                   ),
+                ),
+                ValueListenableBuilder(
+                  valueListenable: VaultAutoLock.after,
+                  builder:
+                      (context, after, _) => PopupMenuButton<int>(
+                        key: const ValueKey('vault-auto-lock'),
+                        tooltip: '',
+                        initialValue: after.inMinutes,
+                        onSelected: VaultAutoLock.set,
+                        itemBuilder:
+                            (_) => [
+                              for (final minutes in VaultAutoLock.choices)
+                                PopupMenuItem(
+                                  value: minutes,
+                                  child: Text(_after(l10n, minutes)),
+                                ),
+                            ],
+                        child: ListTile(
+                          leading: const Icon(Icons.timer_outlined),
+                          title: Text(l10n.vaultAutoLock),
+                          subtitle: Text(_after(l10n, after.inMinutes)),
+                          trailing: const Icon(Icons.arrow_drop_down),
+                        ),
+                      ),
                 ),
                 if (code)
                   ListTile(

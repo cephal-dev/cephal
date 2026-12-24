@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:Cephal/components/vault/vault_editor_page.dart';
 import 'package:Cephal/components/vault/vault_item_page.dart';
+import 'package:Cephal/components/vault/vault_open.dart';
 import 'package:Cephal/components/vault/vault_settings_page.dart';
 import 'package:Cephal/components/vault/vault_sheet_page.dart';
 import 'package:Cephal/components/vault/vault_widgets.dart';
@@ -9,6 +9,7 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:Cephal/vault/device_keys.dart';
 import 'package:Cephal/vault/recovery_key.dart';
+import 'package:Cephal/vault/sheet_photo.dart';
 import 'package:Cephal/vault/vault.dart';
 import 'package:Cephal/vault/vault_errors.dart';
 import 'package:Cephal/vault/vault_item.dart';
@@ -18,18 +19,22 @@ import 'package:material_ui/material_ui.dart';
 /// The vault (FR-11.17, vault design §7.1): made, opened, then the list of
 /// what it holds. One page, that shows what the state of the vault allows.
 class VaultPage extends StatefulWidget {
-  const VaultPage({super.key, required this.vault});
+  const VaultPage({super.key, required this.vault, this.search = ''});
 
   final Vault vault;
 
-  /// Opens the vault of the app; nothing where there is none (tests).
-  static Future<void> open(BuildContext context) async {
+  /// The words to look for once it is open.
+  final String search;
+
+  /// Opens the vault of the app, on what [search] finds; nothing where there
+  /// is none (tests).
+  static Future<void> open(BuildContext context, {String search = ''}) async {
     final vault = Vault.current;
     if (vault == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: VaultFrame.route),
-        builder: (_) => VaultPage(vault: vault),
+        builder: (_) => VaultPage(vault: vault, search: search),
       ),
     );
   }
@@ -44,7 +49,8 @@ class _VaultPageState extends State<VaultPage> {
   var _outdated = const <String>[];
   var _onlyHere = false;
   var _sheetDone = true;
-  final _search = TextEditingController();
+  late final _search = TextEditingController(text: widget.search);
+  late var _wasOpen = _vault.state == VaultState.open;
 
   /// The phone is asked once by itself, not again after a refusal.
   var _askedDevice = false;
@@ -66,7 +72,9 @@ class _VaultPageState extends State<VaultPage> {
   }
 
   void _follow() {
-    if (_vault.state != VaultState.open) _search.clear();
+    final open = _vault.state == VaultState.open;
+    if (_wasOpen && !open) _search.clear();
+    _wasOpen = open;
     unawaited(_readAround());
   }
 
@@ -154,6 +162,55 @@ class _VaultPageState extends State<VaultPage> {
     if (how != null) await _run(() => _vault.keep(how));
   }
 
+  /// Joins this vault to the older one, with its sheet or the key the other
+  /// device gave, then says which sheet to keep.
+  Future<void> _join({bool withSheet = false}) async {
+    final l10n = AppLocalizations.of(context);
+    RecoveryKey? recovery;
+    if (withSheet) {
+      recovery = await showDialog<RecoveryKey>(
+        context: context,
+        builder: (_) => _SheetDialog(vault: _vault, join: true),
+      );
+      if (recovery == null || !mounted) return;
+    }
+    final how = await askHowToKeep(context, _vault);
+    if (how == null || !mounted) return;
+    await _run(
+      () =>
+          recovery == null
+              ? _vault.accept(how)
+              : _vault.joinWithRecoveryKey(recovery, how),
+    );
+    if (_error != null || !mounted) return;
+    unawaited(SyncService.instance?.syncNow());
+    final make = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (context) => AlertDialog(
+            title: Text(l10n.vaultJoinedTitle),
+            content: Text(l10n.vaultJoinedBody),
+            actions: [
+              TextButton(
+                key: const ValueKey('vault-joined-keep'),
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(l10n.vaultJoinedKeep),
+              ),
+              FilledButton(
+                key: const ValueKey('vault-joined-new'),
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(l10n.vaultSheetNew),
+              ),
+            ],
+          ),
+    );
+    // Neither: the page asks for a sheet until there is one.
+    await VaultSheetPage.setDone(make == false);
+    if (make == true && mounted) return _makeSheet();
+    await _readAround();
+  }
+
   Future<void> _makeSheet() async {
     final recovery = await _run(_vault.newRecoveryKey);
     if (recovery == null || !mounted) return;
@@ -170,43 +227,6 @@ class _VaultPageState extends State<VaultPage> {
       SnackBar(content: Text(l10n.vaultAllowed(request.name))),
     );
     unawaited(SyncService.instance?.syncNow());
-  }
-
-  Future<void> _add() async {
-    final kind = await showModalBottomSheet<VaultItemKind>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        final l10n = AppLocalizations.of(context);
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                key: const ValueKey('vault-add-login'),
-                leading: const Icon(Icons.key_outlined),
-                title: Text(l10n.vaultLogin),
-                subtitle: Text(l10n.vaultLoginHint),
-                onTap: () => Navigator.pop(context, VaultItemKind.login),
-              ),
-              ListTile(
-                key: const ValueKey('vault-add-note'),
-                leading: const Icon(Icons.sticky_note_2_outlined),
-                title: Text(l10n.vaultNote),
-                subtitle: Text(l10n.vaultNoteHint),
-                onTap: () => Navigator.pop(context, VaultItemKind.note),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
-    );
-    if (kind == null || !mounted) return;
-    await VaultFrame.push<void>(
-      context,
-      VaultEditorPage(vault: _vault, kind: kind),
-    );
   }
 
   @override
@@ -252,7 +272,7 @@ class _VaultPageState extends State<VaultPage> {
                       key: const ValueKey('vault-add'),
                       icon: const Icon(Icons.add),
                       label: Text(l10n.vaultAdd),
-                      onPressed: _add,
+                      onPressed: () => addToVault(context, _vault),
                     )
                     : null,
             body: switch (_vault.state) {
@@ -400,7 +420,7 @@ class _VaultPageState extends State<VaultPage> {
     title: l10n.vaultLockedTitle,
     children: [
       if (_vault.way == UnlockWay.code)
-        _CodeField(vault: _vault)
+        VaultCodeField(vault: _vault)
       else ...[
         VaultButton(
           key: const ValueKey('vault-unlock'),
@@ -421,21 +441,7 @@ class _VaultPageState extends State<VaultPage> {
 
   Widget _list(AppLocalizations l10n) {
     final all = _vault.items;
-    final words = _search.text
-        .toLowerCase()
-        .split(' ')
-        .where((w) => w.isNotEmpty);
-    final shown = [
-      for (final item in all)
-        if (words.every(
-          (w) => [
-            item.data.name,
-            item.data.username,
-            ...item.data.urls,
-          ].any((text) => text.toLowerCase().contains(w)),
-        ))
-          item,
-    ];
+    final shown = searchVault(all, _search.text);
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
       children: [
@@ -460,6 +466,13 @@ class _VaultPageState extends State<VaultPage> {
                 child: Text(l10n.vaultAllow),
               ),
             ],
+          ),
+        if (_vault.canJoin) _joinNotice(l10n),
+        if (_vault.isOtherApart)
+          VaultNotice(
+            key: const ValueKey('vault-apart'),
+            icon: Icons.call_merge,
+            text: l10n.vaultOtherApart,
           ),
         if (!_sheetDone)
           VaultNotice(
@@ -501,20 +514,9 @@ class _VaultPageState extends State<VaultPage> {
         else ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              key: const ValueKey('vault-search'),
+            child: VaultSearchField(
               controller: _search,
-              autocorrect: false,
-              decoration: InputDecoration(
-                hintText: l10n.vaultSearch,
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-              onChanged: (_) => setState(() {}),
+              onChanged: () => setState(() {}),
             ),
           ),
           if (shown.isEmpty)
@@ -534,6 +536,38 @@ class _VaultPageState extends State<VaultPage> {
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
+          ),
+      ],
+    );
+  }
+
+  /// Two vaults made apart (vault design §3): this device's is the newer.
+  Widget _joinNotice(AppLocalizations l10n) {
+    final given = _vault.isGiven;
+    final asked = !given && _vault.hasAsked;
+    return VaultNotice(
+      key: const ValueKey('vault-two'),
+      icon: Icons.call_merge,
+      text:
+          given
+              ? l10n.vaultJoinGiven
+              : asked
+              ? l10n.vaultJoinAsked
+              : l10n.vaultTwo,
+      hint: given || asked ? null : l10n.vaultTwoHint,
+      strong: true,
+      actions: [
+        if (!given)
+          TextButton(
+            key: const ValueKey('vault-join-sheet'),
+            onPressed: _busy ? null : () => _join(withSheet: true),
+            child: Text(l10n.vaultHaveSheet),
+          ),
+        if (!asked)
+          FilledButton(
+            key: const ValueKey('vault-join'),
+            onPressed: _busy ? null : (given ? _join : _ask),
+            child: Text(l10n.vaultJoin),
           ),
       ],
     );
@@ -573,164 +607,14 @@ class _VaultPageState extends State<VaultPage> {
   }
 }
 
-/// The first letter of an item: a site's own icon would be asked on the
-/// network, and tell which accounts there are.
-class VaultLetter extends StatelessWidget {
-  const VaultLetter({super.key, required this.item});
-
-  final VaultItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final login = item.data.kind == VaultItemKind.login;
-    final name = item.data.name.trim();
-    return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: login ? scheme.primaryContainer : scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child:
-          login && name.isNotEmpty
-              ? Text(
-                name.characters.first.toUpperCase(),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: scheme.onPrimaryContainer,
-                ),
-              )
-              : Icon(
-                login ? Icons.key_outlined : Icons.sticky_note_2_outlined,
-                size: 20,
-                color:
-                    login
-                        ? scheme.onPrimaryContainer
-                        : scheme.onSecondaryContainer,
-              ),
-    );
-  }
-}
-
-/// The code that opens the vault on this device, with the wait after wrong
-/// ones.
-class _CodeField extends StatefulWidget {
-  const _CodeField({required this.vault});
-
-  final Vault vault;
-
-  @override
-  State<_CodeField> createState() => _CodeFieldState();
-}
-
-class _CodeFieldState extends State<_CodeField> {
-  final _code = TextEditingController();
-  final _focus = FocusNode();
-  Object? _error;
-  var _busy = false;
-  DateTime? _until;
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_readWait());
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    _code.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  Future<void> _readWait() async {
-    final until = await widget.vault.waitUntil();
-    if (!mounted) return;
-    setState(() => _until = until);
-    _tick?.cancel();
-    if (until == null) return;
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (DateTime.now().isBefore(until)) return setState(() {});
-      _tick?.cancel();
-      setState(() {
-        _until = null;
-        _error = null;
-      });
-    });
-  }
-
-  Future<void> _submit() async {
-    if (_busy || _code.text.isEmpty) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await widget.vault.unlockWithCode(_code.text);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e);
-      _code.clear();
-      await _readWait();
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-        _focus.requestFocus();
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final until = _until;
-    String? message;
-    if (until != null) {
-      final left = until.difference(DateTime.now()).inSeconds + 1;
-      message = l10n.vaultWait(
-        '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}',
-      );
-    } else if (_error case final error?) {
-      message = vaultErrorText(l10n, error);
-    }
-    return Column(
-      children: [
-        TextField(
-          key: const ValueKey('vault-code'),
-          controller: _code,
-          focusNode: _focus,
-          autofocus: true,
-          enabled: until == null && !_busy,
-          obscureText: true,
-          textAlign: TextAlign.center,
-          decoration: InputDecoration(
-            hintText: l10n.vaultCode,
-            errorText: message,
-            errorMaxLines: 3,
-            filled: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-          onSubmitted: (_) => _submit(),
-        ),
-        const SizedBox(height: 16),
-        VaultButton(
-          key: const ValueKey('vault-unlock'),
-          label: l10n.vaultUnlock,
-          onPressed: until != null || _busy ? null : _submit,
-        ),
-      ],
-    );
-  }
-}
-
 /// The key of the sheet, read as people copy it, and tried.
 class _SheetDialog extends StatefulWidget {
-  const _SheetDialog({required this.vault});
+  const _SheetDialog({required this.vault, this.join = false});
 
   final Vault vault;
+
+  /// The sheet of the vault to join, not of this one.
+  final bool join;
 
   @override
   State<_SheetDialog> createState() => _SheetDialogState();
@@ -739,6 +623,37 @@ class _SheetDialog extends StatefulWidget {
 class _SheetDialogState extends State<_SheetDialog> {
   final _key = TextEditingController();
   String? _error;
+  var _reading = false;
+
+  /// Reads the key on a photo of the sheet, taken now; what is not sure is
+  /// left to be corrected.
+  Future<void> _photo() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _reading = true;
+      _error = null;
+    });
+    String? seen;
+    try {
+      final text = await SheetPhoto.take();
+      if (text == null) return;
+      seen = RecoveryKey.lettersIn(text);
+      if (mounted && seen == null) {
+        setState(() => _error = l10n.vaultSheetPhotoUnread);
+      }
+    } catch (e) {
+      debugPrint('Reading the sheet failed: ${e.runtimeType}');
+      if (mounted) setState(() => _error = l10n.vaultSheetPhotoUnread);
+    } finally {
+      if (mounted) setState(() => _reading = false);
+    }
+    if (seen == null || !mounted) return;
+    _key.text = seen;
+    await _submit();
+    if (mounted && _error == l10n.vaultBadSheet) {
+      setState(() => _error = l10n.vaultSheetPhotoCheck);
+    }
+  }
 
   @override
   void dispose() {
@@ -750,7 +665,7 @@ class _SheetDialogState extends State<_SheetDialog> {
     final l10n = AppLocalizations.of(context);
     try {
       final key = RecoveryKey.parse(_key.text);
-      if (!await widget.vault.takesRecoveryKey(key)) {
+      if (!await widget.vault.takesRecoveryKey(key, join: widget.join)) {
         if (mounted) setState(() => _error = l10n.vaultWrongSheet);
         return;
       }
@@ -765,18 +680,44 @@ class _SheetDialogState extends State<_SheetDialog> {
     final l10n = AppLocalizations.of(context);
     return AlertDialog(
       title: Text(l10n.vaultHaveSheet),
-      content: TextField(
-        key: const ValueKey('vault-sheet-typed'),
-        controller: _key,
-        autofocus: true,
-        autocorrect: false,
-        enableSuggestions: false,
-        maxLines: 2,
-        textCapitalization: TextCapitalization.characters,
-        decoration: InputDecoration(
-          labelText: l10n.vaultSheetEnter,
-          hintText: 'XXXX-XXXX-XXXX-XXXX-…',
-          errorText: _error,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              key: const ValueKey('vault-sheet-typed'),
+              controller: _key,
+              autofocus: !SheetPhoto.available,
+              autocorrect: false,
+              enableSuggestions: false,
+              minLines: 1,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                labelText: l10n.vaultSheetEnter,
+                hintText: 'XXXX-XXXX-XXXX-XXXX-…',
+                errorText: _error,
+                errorMaxLines: 3,
+              ),
+            ),
+            if (SheetPhoto.available)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TextButton.icon(
+                  key: const ValueKey('vault-sheet-photo'),
+                  icon:
+                      _reading
+                          ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                          : const Icon(Icons.photo_camera_outlined),
+                  label: Text(l10n.vaultSheetPhoto),
+                  onPressed: _reading ? null : _photo,
+                ),
+              ),
+          ],
         ),
       ),
       actions: [

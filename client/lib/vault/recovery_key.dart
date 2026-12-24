@@ -55,6 +55,29 @@ class RecoveryKey {
     return (hash[0] << 8 | hash[1]) >> 6;
   }
 
+  /// The key as it can be read in [text], the words of a photo of the sheet:
+  /// its 28 letters, which may hold a mistake ([parse] tells). Null when
+  /// there is no such thing in it.
+  static String? lettersIn(String text) {
+    // The key is in capitals, in groups of 4, on two lines; two groups are
+    // read as one when the dash between them is missed.
+    final words = text.split(RegExp(r'[\s\-–—_.·•]+'));
+    var run = '';
+    String? found;
+    for (final word in [...words, '']) {
+      if (RegExp(r'^(?:[0-9A-Z]{4})+$').hasMatch(word)) {
+        run += word;
+        continue;
+      }
+      if (run.length >= 28) found ??= run.substring(0, 28);
+      run = '';
+    }
+    if (found == null) return null;
+    return [
+      for (var i = 0; i < 28; i += 4) found.substring(i, i + 4),
+    ].join('-');
+  }
+
   /// Reads what someone typed, or throws [VaultError.badRecoveryKey].
   static RecoveryKey parse(String text) {
     const bad = VaultException(VaultError.badRecoveryKey);

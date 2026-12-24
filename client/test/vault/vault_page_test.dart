@@ -9,9 +9,11 @@ import 'package:Cephal/sync/sync_model.dart';
 import 'package:Cephal/theme/theme_config.dart';
 import 'package:Cephal/vault/device_keys.dart';
 import 'package:Cephal/vault/recovery_key.dart';
+import 'package:Cephal/vault/sheet_photo.dart';
 import 'package:Cephal/vault/vault.dart';
 import 'package:Cephal/vault/vault_auto_lock.dart';
 import 'package:Cephal/vault/vault_clipboard.dart';
+import 'package:Cephal/vault/vault_header.dart';
 import 'package:Cephal/vault/vault_item.dart';
 import 'package:Cephal/vault/vault_kdf.dart';
 import 'package:Cephal/vault/vault_store.dart';
@@ -42,20 +44,21 @@ Future<void> _start(WidgetTester tester, {bool guards = false}) async {
   await tester.runAsync(() async {
     db = await openTestDatabase();
     identity = await DeviceIdentity.load(MemoryKeyStore());
+    store = MemorySecretStore(guards: guards);
+    // Here: its queue would wait for the clock of the test otherwise.
+    vault = Vault(
+      database: () async => db,
+      deviceName: () => 'Computer',
+      identity: () async => identity,
+      keys: DeviceKeys(
+        store: store,
+        kdf: const VaultKdf(memory: 19 * 1024, iterations: 2),
+      ),
+    );
   });
-  store = MemorySecretStore(guards: guards);
-  vault = Vault(
-    database: () async => db,
-    deviceName: () => 'Computer',
-    identity: () async => identity,
-    keys: DeviceKeys(
-      store: store,
-      kdf: const VaultKdf(memory: 19 * 1024, iterations: 2),
-    ),
-  );
 }
 
-Future<void> _show(WidgetTester tester) async {
+Future<void> _show(WidgetTester tester, {String search = ''}) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.lightTheme,
@@ -68,7 +71,7 @@ Future<void> _show(WidgetTester tester) async {
   navigator.push(
     MaterialPageRoute<void>(
       settings: const RouteSettings(name: VaultFrame.route),
-      builder: (_) => VaultPage(vault: vault),
+      builder: (_) => VaultPage(vault: vault, search: search),
     ),
   );
   await settle(tester);
@@ -514,6 +517,143 @@ void main() {
     await settle(tester);
     expect(vault.state, VaultState.locked);
     auto.dispose();
+    await _end(tester);
+  });
+
+  testWidgets('the time before it locks is a setting, taken at once', (
+    tester,
+  ) async {
+    addTearDown(() => VaultAutoLock.after.value = const Duration(minutes: 5));
+    await _start(tester);
+    await _made(tester);
+    final auto = VaultAutoLock(vault, clock: () => now)..touch();
+    await _show(tester);
+    await _tap(tester, _key('vault-settings'));
+    expect(find.text('After 5 minutes'), findsOneWidget);
+    await _tap(tester, _key('vault-auto-lock'));
+    await _tap(tester, find.text('After 1 minute'));
+    expect(find.text('After 1 minute'), findsOneWidget);
+    now = now.add(const Duration(seconds: 61));
+    await tester.pump(const Duration(seconds: 61));
+    await settle(tester);
+    expect(vault.state, VaultState.locked);
+    VaultAutoLock.after.value = const Duration(minutes: 5);
+    await tester.runAsync(VaultAutoLock.load);
+    expect(VaultAutoLock.after.value, const Duration(minutes: 1));
+    auto.dispose();
+    await _end(tester);
+  });
+
+  testWidgets('opened on the words of the search of the app', (tester) async {
+    await _start(tester);
+    await _made(tester);
+    await tester.runAsync(() async {
+      await vault.add(VaultData.login(name: 'Bank', password: 'p'));
+      await vault.add(VaultData.login(name: 'Train', password: 'q'));
+      vault.lock();
+    });
+    await _show(tester, search: 'bank');
+    await tester.enterText(_key('vault-code'), _code);
+    await tester.tap(_key('vault-unlock'));
+    await settleUntil(tester, () => vault.state == VaultState.open);
+    await settle(tester);
+    expect(find.text('Bank'), findsOneWidget);
+    expect(find.text('Train'), findsNothing);
+    // Locked after that, the words go with the rest.
+    vault.lock();
+    await tester.runAsync(() => vault.unlockWithCode(_code));
+    await settle(tester);
+    expect(find.text('Train'), findsOneWidget);
+    await _end(tester);
+  });
+
+  testWidgets('the sheet read by the camera of a phone', (tester) async {
+    var photo = <String?>[];
+    SheetPhoto.takeForTesting = () async => photo.removeAt(0);
+    addTearDown(() => SheetPhoto.takeForTesting = null);
+    await _start(tester);
+    final recovery = await _made(tester);
+    vault.lock();
+    await _show(tester);
+    await _tap(tester, _key('vault-use-sheet'));
+    final groups = '$recovery'.split('-');
+    final wrong = groups[0][0] == 'A' ? 'B' : 'A';
+    String page(List<String> groups) =>
+        'Recovery sheet - Cephal vault\nThis key opens it.\n'
+        '${groups.take(4).join(' - ')}\n${groups.skip(4).join(' - ')}\n'
+        'Made on 24 December 2026.';
+    photo = [
+      null,
+      'A cat, and nothing else',
+      page(['$wrong${groups[0].substring(1)}', ...groups.skip(1)]),
+      page(groups),
+    ];
+    await _tap(tester, _key('vault-sheet-photo'));
+    await _tap(tester, _key('vault-sheet-photo'));
+    expect(find.textContaining('could not be read'), findsOneWidget);
+    await _tap(tester, _key('vault-sheet-photo'));
+    expect(find.textContaining('one of them is wrong'), findsOneWidget);
+    await _tap(tester, _key('vault-sheet-photo'));
+    await settleUntil(tester, () => vault.state == VaultState.open);
+    expect(vault.state, VaultState.open);
+    await _end(tester);
+  });
+
+  testWidgets('two vaults made apart: joined from the page, then one sheet', (
+    tester,
+  ) async {
+    await _start(tester);
+    // The older one, of another device.
+    late RecoveryKey sheet;
+    late Vault other;
+    await tester.runAsync(() async {
+      final away = await DeviceIdentity.load(MemoryKeyStore());
+      other = Vault(
+        database: () async => db,
+        deviceName: () => 'Phone',
+        identity: () async => away,
+        keys: DeviceKeys(
+          store: MemorySecretStore(),
+          kdf: const VaultKdf(memory: 19 * 1024, iterations: 2),
+        ),
+      );
+      sheet = await other.create(const KeepWithCode(_code));
+      await other.add(VaultData.login(name: 'Old', password: 'p'));
+      // This device's, made before it saw the other.
+      final own = await VaultHeader.create(vaultId: 'newer');
+      await VaultStore(db).writeHeader(own.header);
+      await db.update(
+        'block',
+        {'created_at': DateTime.now().millisecondsSinceEpoch + 1000},
+        where: 'id = ?',
+        whereArgs: ['newer'],
+      );
+      await vault.keys.keepWithCode('newer', own.key, _code);
+      await vault.reload();
+      await vault.unlockWithCode(_code);
+      await vault.add(VaultData.login(name: 'New', password: 'q'));
+    });
+    await _show(tester);
+    expect(find.text('Old'), findsNothing);
+    expect(_key('vault-two'), findsOneWidget);
+    await _tap(tester, _key('vault-join'));
+    expect(find.textContaining('open the vault on the other'), findsOneWidget);
+    expect(_key('vault-join'), findsNothing);
+
+    await _tap(tester, _key('vault-join-sheet'));
+    await tester.enterText(_key('vault-sheet-typed'), '$sheet');
+    await _tap(tester, _key('vault-sheet-ok'));
+    await _wait(tester, _key('vault-new-code'));
+    await tester.enterText(_key('vault-new-code'), _code);
+    await tester.enterText(_key('vault-new-code-again'), _code);
+    await tester.tap(_key('vault-new-code-ok'));
+    await _wait(tester, _key('vault-joined-keep'));
+    await _tap(tester, _key('vault-joined-keep'));
+    expect(find.text('Old'), findsOneWidget);
+    expect(find.text('New'), findsOneWidget);
+    expect(_key('vault-two'), findsNothing);
+    expect(_key('vault-sheet-missing'), findsNothing);
+    other.dispose();
     await _end(tester);
   });
 }
