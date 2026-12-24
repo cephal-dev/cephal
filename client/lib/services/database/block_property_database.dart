@@ -47,6 +47,10 @@ class BlockPropertyDatabase {
   /// disk: sync, the trash and the backup find it by its reference.
   static const keyFileName = '_name';
 
+  /// On an image in a note: the share of the text's width it is drawn at, in
+  /// percent (FR-3.33). Without it, the full width.
+  static const keyImageWidth = '_width';
+
   /// Keys the app sets itself: not shown or edited in the property panel.
   static const internalKeys = {
     keySystem,

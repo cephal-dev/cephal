@@ -254,13 +254,15 @@ class SampleContent {
           'Type a slash at the start of a word to open a menu: choose a block '
               'type with the arrow keys and Enter, or insert an image or a PDF '
               'straight into the note. A cross on the image or the PDF removes '
-              'it again, and its file with it. "Table" makes a grid: Tab goes '
+              'it again, and its file with it; the button next to it, or the '
+              'corner of the image, changes its size. "Table" makes a grid: Tab goes '
               'from cell to cell, and a right click (a long press on a phone) '
               'on a cell adds, moves or deletes rows and columns.',
           'Tape une barre oblique au début d\'un mot pour ouvrir un menu : '
               'choisis un type de bloc avec les flèches et Entrée, ou insère '
               'une image ou un PDF directement dans la note. Une croix sur '
-              'l\'image ou le PDF le retire, avec son fichier. « Tableau » '
+              'l\'image ou le PDF le retire, avec son fichier ; le bouton à '
+              'côté, ou le coin de l\'image, change sa taille. « Tableau » '
               'crée une grille : Tab passe d\'une case à l\'autre, et un clic '
               'droit (un appui long sur téléphone) sur une case ajoute, déplace '
               'ou supprime lignes et colonnes.',
