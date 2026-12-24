@@ -11,6 +11,7 @@ import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/todo_view.dart';
 import 'package:Cephal/editor/widgets/transclusion_card.dart';
 import 'package:Cephal/editor/widgets/image_text_row.dart';
+import 'package:Cephal/editor/widgets/resizable_image.dart';
 import 'package:Cephal/editor/widgets/transcribe_row.dart';
 import 'package:Cephal/models/block.dart';
 
@@ -322,10 +323,15 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
   }
 
   if (editorBlock.node.type == BlockType.image) {
-    return _withRemoveButton(
-      editorBlock,
-      buildImage(editorBlock, context),
-      context,
+    final remove = editorBlock.onRemove;
+    final resize = editorBlock.onImageWidth;
+    return ResizableImage(
+      key: ValueKey('image-${editorBlock.node.id}'),
+      percent: editorBlock.imageWidthOf?.call(editorBlock),
+      onPercent:
+          resize == null ? null : (percent) => resize(editorBlock, percent),
+      onRemove: remove == null ? null : () => remove(editorBlock),
+      child: buildImage(editorBlock, context),
     );
   }
 
@@ -508,9 +514,10 @@ const _todoBarHeight = 18.0;
 const _checkboxSize = 24.0;
 const _checkboxSquare = 18.0;
 
-/// An image or a PDF cannot be selected like text, so it gets a cross to be
-/// removed from the note, and a PDF a button that puts its text in the note
-/// (an image has a row under it for this, [_withDerivedText]).
+/// A PDF cannot be selected like text, so it gets a cross to be removed from
+/// the note, and a button that puts its text in the note. An image has its
+/// own ([ResizableImage]), and a row under it for its text
+/// ([_withDerivedText]).
 Widget _withRemoveButton(
   EditorBlock editorBlock,
   Widget media,

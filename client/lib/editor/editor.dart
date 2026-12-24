@@ -453,6 +453,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
     final removedFiles = <String>[];
     var tookVersion = false;
     var todoViews = const <String, TodoView>{};
+    var imageWidths = const <String, int?>{};
     await db.transaction((txn) async {
       // 0. Keep the note as it is in the database before this save changes it
       // (FR-2.14): always at the first save of this editing session, then at
@@ -574,6 +575,15 @@ class _EditorState extends State<Editor> implements OpenEditor {
         }
       }
 
+      // 3d. The size of the images (FR-3.33).
+      imageWidths = _editorKey.currentState?.imageWidthChanges ?? const {};
+      for (final MapEntry(key: id, value: percent) in imageWidths.entries) {
+        const key = BlockPropertyDatabase.keyImageWidth;
+        percent == null
+            ? await BlockPropertyDatabase.deleteValue(txn, id, key)
+            : await BlockPropertyDatabase.setValue(txn, id, key, '$percent');
+      }
+
       // 4. Index the tags of the blocks written (FR-6.2).
       await TagDatabase.syncTags(txn, {
         for (final child in written)
@@ -599,6 +609,7 @@ class _EditorState extends State<Editor> implements OpenEditor {
     if (draft != null) DailyNoteService.instance.saved(widget.node.id);
     _editorKey.currentState?.foldsSaved();
     _editorKey.currentState?.todoViewsSaved(todoViews);
+    _editorKey.currentState?.imageWidthsSaved(imageWidths);
 
     // FR-2.12: a file nobody uses any more is deleted with its last block.
     for (final reference in removedFiles) {
@@ -886,6 +897,9 @@ class _EditorState extends State<Editor> implements OpenEditor {
       return true;
     }
     if (_editorKey.currentState?.todoViewChanges.isNotEmpty ?? false) {
+      return true;
+    }
+    if (_editorKey.currentState?.imageWidthChanges.isNotEmpty ?? false) {
       return true;
     }
     return children.any((c) => !(_baseline[c.id]?.same(c) ?? false));

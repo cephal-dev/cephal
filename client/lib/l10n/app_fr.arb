@@ -842,5 +842,11 @@
   "newerItem": "Élément d'une version plus récente de Cephal",
   "newerItemOpen": "Mets Cephal à jour sur cet appareil pour l'ouvrir",
   "syncNewerVersion": "Un autre appareil a une version plus récente de Cephal. La synchro continue ; mets cet appareil à jour pour tout voir et tout modifier.",
-  "propertyKeyReserved": "Les noms qui commencent par _ sont réservés à l'app"
+  "propertyKeyReserved": "Les noms qui commencent par _ sont réservés à l'app",
+  "imageResize": "Glisse pour redimensionner",
+  "imageSize": "Taille de l'image",
+  "imageSmall": "Petite",
+  "imageMedium": "Moyenne",
+  "imageLarge": "Grande",
+  "imageFull": "Pleine largeur"
 }

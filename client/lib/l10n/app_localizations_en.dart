@@ -3111,4 +3111,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get propertyKeyReserved =>
       'Names starting with _ are kept for the app';
+
+  @override
+  String get imageResize => 'Drag to resize';
+
+  @override
+  String get imageSize => 'Size of the image';
+
+  @override
+  String get imageSmall => 'Small';
+
+  @override
+  String get imageMedium => 'Medium';
+
+  @override
+  String get imageLarge => 'Large';
+
+  @override
+  String get imageFull => 'Full width';
 }

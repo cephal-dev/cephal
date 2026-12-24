@@ -3133,4 +3133,22 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get propertyKeyReserved =>
       'Les noms qui commencent par _ sont réservés à l\'app';
+
+  @override
+  String get imageResize => 'Glisse pour redimensionner';
+
+  @override
+  String get imageSize => 'Taille de l\'image';
+
+  @override
+  String get imageSmall => 'Petite';
+
+  @override
+  String get imageMedium => 'Moyenne';
+
+  @override
+  String get imageLarge => 'Grande';
+
+  @override
+  String get imageFull => 'Pleine largeur';
 }
