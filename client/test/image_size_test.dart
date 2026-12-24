@@ -182,6 +182,70 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  testWidgets('pinched with two fingers, up and down or sideways; one finger '
+      'still scrolls the note', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await tester.runAsync(() => _photo(2000, 3000));
+    await _open(tester, size: phone);
+    final room = _room(tester);
+
+    /// Two fingers [from] either side of the middle, brought to [to].
+    Future<void> pinch(Offset from, Offset to) async {
+      final middle = tester.getCenter(find.byType(RawImage));
+      final a = await tester.startGesture(middle - from);
+      final b = await tester.startGesture(middle + from);
+      for (var i = 1; i <= 10; i++) {
+        final at = Offset.lerp(from, to, i / 10)!;
+        await a.moveTo(middle - at);
+        await b.moveTo(middle + at);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(find.byKey(ResizableImage.labelKey), findsOneWidget);
+      await a.up();
+      await b.up();
+      await settle(tester);
+    }
+
+    await pinch(const Offset(0, 120), const Offset(0, 48));
+    expect(_width(tester), closeTo(room * 0.4, room * 0.04));
+    expect(find.byKey(ResizableImage.labelKey), findsNothing);
+    // Wider than a swipe back, which would close the note.
+    await pinch(const Offset(30, 0), const Offset(60, 0));
+    expect(_width(tester), closeTo(room * 0.8, room * 0.08));
+    expect(find.byType(Editor), findsOneWidget);
+    await pinch(const Offset(20, 20), const Offset(120, 120));
+    expect(_width(tester), closeTo(room, 1));
+
+    ScrollPosition position() =>
+        tester
+            .state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.byType(ReorderableListView),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            )
+            .position;
+    tester.view.physicalSize = const Size(390, 500);
+    await settle(tester);
+    position().jumpTo(0);
+    await tester.pump();
+    await tester.dragFrom(
+      tester.getTopLeft(find.byType(RawImage)) + const Offset(100, 150),
+      const Offset(0, -120),
+    );
+    await settle(tester);
+    expect(position().pixels, greaterThan(50));
+    expect(_width(tester), closeTo(room, 1));
+
+    await pinch(const Offset(0, 60), const Offset(0, 30));
+    await _leave(tester);
+    expect(int.parse((await _saved(tester))!), closeTo(50, 6));
+    await closeApp(tester);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('on a computer the grip shows under the mouse; to the end, it is '
       'the full width again; never less than a tenth', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;

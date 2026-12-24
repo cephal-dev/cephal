@@ -2,12 +2,13 @@ import 'dart:math';
 
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// An image of a note at the size the user gave it (FR-3.33), with what
-/// changes it: a grip in its corner to drag, a button that lists a few
-/// sizes, and the cross that removes it.
+/// changes it: two fingers on it, a grip in its corner to drag, a button that
+/// lists a few sizes, and the cross that removes it.
 ///
 /// The size is a share of the width of the text, so that it suits a phone and
 /// a computer alike; the file is never touched, and an image is never drawn
@@ -65,7 +66,7 @@ class _ResizableImageState extends State<ResizableImage> {
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;
 
-  void _start(DragStartDetails _) {
+  void _start() {
     final box = _image.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
     setState(() {
@@ -78,10 +79,12 @@ class _ResizableImageState extends State<ResizableImage> {
     final from = _from;
     if (from == null || room <= 0) return;
     _moved += details.delta.dx;
-    var percent = ((from + _moved) / room * 100).round().clamp(
-      ResizableImage.min,
-      100,
-    );
+    _to(from + _moved, room);
+  }
+
+  /// Draws it [width] wide, until the fingers leave.
+  void _to(double width, double room) {
+    var percent = (width / room * 100).round().clamp(ResizableImage.min, 100);
     // The sizes of the button are easy to come back to.
     for (final choice in ResizableImage.choices) {
       if ((percent - choice).abs() <= 1) percent = choice;
@@ -122,7 +125,10 @@ class _ResizableImageState extends State<ResizableImage> {
                       onExit: (_) => setState(() => _over = false),
                       child: Stack(
                         children: [
-                          KeyedSubtree(key: _image, child: widget.child),
+                          _pinched(
+                            room,
+                            KeyedSubtree(key: _image, child: widget.child),
+                          ),
                           if (canResize && (_touch || _over || _from != null))
                             PositionedDirectional(
                               end: 0,
@@ -158,6 +164,34 @@ class _ResizableImageState extends State<ResizableImage> {
     );
   }
 
+  /// Two fingers on [image], brought closer or apart, on a phone.
+  Widget _pinched(double room, Widget image) {
+    if (!_touch || widget.onPercent == null) return image;
+    return RawGestureDetector(
+      excludeFromSemantics: true,
+      gestures: {
+        _PinchRecognizer:
+            GestureRecognizerFactoryWithHandlers<_PinchRecognizer>(
+              _PinchRecognizer.new,
+              (pinch) =>
+                  pinch
+                    ..onStart = (details) {
+                      if (details.pointerCount > 1) _start();
+                    }
+                    ..onUpdate = (details) {
+                      final from = _from;
+                      if (from == null || details.pointerCount < 2) return;
+                      _to(from * details.scale, room);
+                    }
+                    ..onEnd = (details) {
+                      if (_from != null) _end();
+                    },
+            ),
+      },
+      child: image,
+    );
+  }
+
   Widget _grip(AppLocalizations l10n, double room) => MouseRegion(
     cursor: SystemMouseCursors.resizeUpLeftDownRight,
     child: Tooltip(
@@ -166,7 +200,7 @@ class _ResizableImageState extends State<ResizableImage> {
         key: ResizableImage.gripKey,
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
-        onHorizontalDragStart: _start,
+        onHorizontalDragStart: (_) => _start(),
         onHorizontalDragUpdate: (d) => _update(d, room),
         onHorizontalDragEnd: (_) => _end(),
         onHorizontalDragCancel: () => setState(() => _from = _dragged = null),
@@ -242,7 +276,18 @@ class _ResizableImageState extends State<ResizableImage> {
   }
 }
 
-/// The size while the grip is dragged.
+/// A pinch, which takes the two fingers as soon as the second one is down:
+/// the scroll of the note and the swipe that closes it would else win when
+/// the fingers go apart up and down, or sideways. One finger is left to them.
+class _PinchRecognizer extends ScaleGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    if (pointerCount == 2) resolve(GestureDisposition.accepted);
+  }
+}
+
+/// The size while it is being changed.
 class _Label extends StatelessWidget {
   const _Label(this.text);
 
