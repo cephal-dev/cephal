@@ -972,7 +972,7 @@
   "vaultWayCode": "Cet appareil ouvre le coffre avec un code.",
   "vaultChanged": "C'est fait",
   "vaultTwo": "Il y a deux coffres : celui-ci, et un plus ancien créé sur un autre appareil.",
-  "vaultTwoHint": "Réunis-les pour tout avoir au même endroit, sur tous tes appareils.",
+  "vaultTwoHint": "Si tu as bien créé les deux, réunis-les pour tout avoir au même endroit.",
   "vaultJoin": "Réunir les coffres",
   "vaultJoinAsked": "Pour réunir les deux coffres, ouvre le coffre sur l'autre appareil et touche « Autoriser ».",
   "vaultJoinGiven": "L'autre appareil est d'accord : les deux coffres peuvent être réunis.",

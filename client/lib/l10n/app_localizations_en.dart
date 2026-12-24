@@ -3556,7 +3556,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultTwoHint =>
-      'Join them to have everything in one place, on all your devices.';
+      'If you made both, join them to have everything in one place.';
 
   @override
   String get vaultJoin => 'Join the vaults';

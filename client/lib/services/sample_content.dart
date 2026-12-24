@@ -268,6 +268,26 @@ class SampleContent {
       ),
       (
         BlockType.heading2,
+        t('Passwords and secrets', 'Mots de passe et secrets'),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'Your notes are not encrypted on the device. The vault (the padlock '
+              'at the top, or in the side menu) is: it keeps passwords, '
+              'one-time codes and secret notes, and opens with Face ID, a '
+              'fingerprint or a code. "Secret" in the slash menu puts one in a '
+              'note, hidden until you ask to see it.',
+          'Tes notes ne sont pas chiffrées sur l\'appareil. Le coffre (le '
+              'cadenas en haut, ou dans le menu de gauche) l\'est : il garde '
+              'mots de passe, codes à usage unique et notes secrètes, et '
+              's\'ouvre avec Face ID, une empreinte ou un code. « Secret » dans '
+              'le menu slash en met un dans une note, masqué tant que tu ne '
+              'demandes pas à le voir.',
+        ),
+      ),
+      (
+        BlockType.heading2,
         t('Folders and the home screen', 'Dossiers et écran d\'accueil'),
       ),
       (

@@ -5934,7 +5934,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultTwoHint.
   ///
   /// In en, this message translates to:
-  /// **'Join them to have everything in one place, on all your devices.'**
+  /// **'If you made both, join them to have everything in one place.'**
   String get vaultTwoHint;
 
   /// No description provided for @vaultJoin.

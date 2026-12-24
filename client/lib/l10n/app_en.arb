@@ -1309,7 +1309,7 @@
   "vaultWayCode": "This device opens the vault with a code.",
   "vaultChanged": "Done",
   "vaultTwo": "There are two vaults: this one, and an older one made on another device.",
-  "vaultTwoHint": "Join them to have everything in one place, on all your devices.",
+  "vaultTwoHint": "If you made both, join them to have everything in one place.",
   "vaultJoin": "Join the vaults",
   "vaultJoinAsked": "To join the two vaults, open the vault on the other device and tap \"Allow\".",
   "vaultJoinGiven": "The other device agreed: the two vaults can be joined.",

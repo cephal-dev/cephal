@@ -96,6 +96,17 @@ class _Device {
   }
 }
 
+/// Why the script cannot run here; it is checked where it can.
+final Object _noPython = () {
+  try {
+    final found = Process.runSync('python3', ['-c', 'import cryptography']);
+    if (found.exitCode == 0) return false;
+  } on ProcessException {
+    // No Python.
+  }
+  return 'needs python3 with the cryptography package';
+}();
+
 Matcher _fails(VaultError error) =>
     throwsA(isA<VaultException>().having((e) => e.error, 'error', error));
 
@@ -698,6 +709,52 @@ void main() {
       expect(await d.vault.takesRecoveryKey(second), isTrue);
     }
   });
+
+  test('the script of docs/FORMATS.md opens a vault, and the one joined to '
+      'it, without Cephal', () async {
+    final (a, b, sheetA, sheetB) = await apart();
+    await b.take(a);
+    await b.vault.joinWithRecoveryKey(sheetA, _keep);
+    await a.take(b);
+    await a.vault.change(a.vault.items.first.id, {'password': 'né à 🔑'});
+    await a.vault.delete(a.vault.items.last.id);
+    final json = p.join(tmp.path, 'cephal.json');
+    await File(json).writeAsString(
+      jsonEncode(CephalTree.toJson(await WorkspaceSnapshot.read(a.replica.db))),
+    );
+    final copy = p.join(tmp.path, 'copy.db');
+    await a.replica.db.execute('VACUUM INTO ?', [copy]);
+    Future<(int, String)> run(String file, String key) async {
+      final process = await Process.start('python3', [
+        '-I',
+        '-X',
+        'utf8',
+        p.join('tool', 'vault', 'open_vault.py'),
+        file,
+      ]);
+      process.stdin.writeln(key);
+      await process.stdin.close();
+      final out = process.stdout.transform(utf8.decoder).join();
+      final err = process.stderr.transform(utf8.decoder).join();
+      return (await process.exitCode, '${await out}${await err}');
+    }
+
+    for (final file in [json, copy]) {
+      final (code, out) = await run(file, '$sheetA'.toLowerCase());
+      expect(code, 0, reason: out);
+      final items = (jsonDecode(out) as List).cast<Map<String, Object?>>();
+      expect(items.map((i) => i['name']), ['New', 'Old']);
+      expect(items.first['password'], 'né à 🔑');
+      expect(items.first['olderPasswords'], ['new']);
+      expect(items.last['deleted'], isTrue);
+      // The sheet of the newer vault opens that one only.
+      final (_, own) = await run(file, '$sheetB');
+      expect((jsonDecode(own) as List), hasLength(1));
+      final (failed, why) = await run(file, '${RecoveryKey.random()}');
+      expect(failed, isNot(0));
+      expect(why, contains('does not open'));
+    }
+  }, skip: _noPython);
 
   test('no secret, name or site anywhere but in the open vault: tables, '
       'files, backup, export', () async {

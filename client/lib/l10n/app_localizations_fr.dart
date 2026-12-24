@@ -3581,7 +3581,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get vaultTwoHint =>
-      'Réunis-les pour tout avoir au même endroit, sur tous tes appareils.';
+      'Si tu as bien créé les deux, réunis-les pour tout avoir au même endroit.';
 
   @override
   String get vaultJoin => 'Réunir les coffres';

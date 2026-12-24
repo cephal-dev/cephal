@@ -664,11 +664,13 @@ All operations keep block IDs and links valid.
 
 **FR-11.17** **Vault** (planned for 0.8.0 on 2026-12-22, design in `docs/VAULT_DESIGN.md`): the user can keep passwords and other secrets in a vault that is encrypted on disk, in the backups and in the sync, unlike the notes. [ ]
 
-- It opens with **Face ID, the fingerprint or the phone's code**; on a computer, with a short **code of its own**. There is no passphrase to remember (2026-12-23). It locks by itself. A paired device asks for it, and is let in from a device where it is open. Making it gives a **recovery sheet** to print or save; with every device and the sheet lost, the vault is lost, and the app says so.
+- It opens with **Face ID, the fingerprint or the phone's code**; on a computer, with a short **code of its own**. There is no passphrase to remember (2026-12-23). It locks by itself, after a time that can be set. A paired device asks for it, and is let in from a device where it is open. Making it gives a **recovery sheet** to print or save; with every device and the sheet lost, the vault is lost, and the app says so.
 - It holds logins (with one-time codes) and secure notes, has a password generator, and keeps the older passwords of a login. "Copy" clears the clipboard after 30 seconds.
-- `/secret` puts a masked card in a note; the secret itself stays in the vault. Search, history and Markdown exports never hold a secret.
+- `/secret` puts a masked card in a note, chosen in the vault or made then; the secret itself stays in the vault. Search, history and Markdown exports never hold a secret. The search of the notes offers to look for the same words in the vault.
+- Two vaults made on two devices before they met are joined into the older one, once the user says so.
+- On a phone, the key of the recovery sheet can be read by the camera.
 - It syncs like the notes (FR-12.x), encrypted. Two devices changing the same login never lose a password.
-- It imports from Bitwarden, Chrome and Firefox, and exports in Bitwarden's format.
+- It imports from Bitwarden, Chrome and Firefox, and exports in Bitwarden's format (put off on 2026-12-23).
 - Filling passwords in apps and browsers, and passkeys, are **not decided**: after this has been in use.
 
 ## 12. Synchronisation

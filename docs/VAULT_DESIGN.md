@@ -1,6 +1,6 @@
 # Vault design (passwords and secrets)
 
-Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption (§4.4), the storage, the sync and the merge (§6.5) are written, and so are its screens (§7.3); `/secret`, the import and the export are not. **Without a passphrase since 2026-12-23** (§5): each device keeps the key behind Face ID, a fingerprint or a code, and gives it to the next. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
+Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption (§4.4), the storage, the sync and the merge (§6.5) are written, and so are its screens (§7.3) and `/secret` (§7.2); the import and the export are put off. **Without a passphrase since 2026-12-23** (§5): each device keeps the key behind Face ID, a fingerprint or a code, and gives it to the next. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
 
 The vault keeps passwords and other secrets, encrypted, inside Cephal, syncs them between the user's own devices like the notes, and later fills them in apps and web pages.
 
@@ -65,13 +65,15 @@ Sync design §7.7 asks later features to store data only in blocks, properties a
 | `vaultItem` | the vault | empty. Its id is the item's identity |
 | `vaultRevision` | its item | one encrypted version of the item, never modified (§6.3) |
 
-A fourth, `vaultRef`, goes in notes (§7.2).
+`vaultAccess` carries a request for the key and its answer (§6.1). `vaultRef` goes in notes (§7.2).
 
 `SyncModel.level` goes up by one. The message format does not change.
 
 **Older devices.** A version that does not know these types shows an unknown block at the root as a plain tile that can be deleted. So the vault can be created only when every paired device was last seen at a level that knows it; until then the page says which device to update. `hello` already carries the level; it has to be kept per device.
 
-**The vault's id is random**, not made with `IdFactory.system`. Two devices that each create a vault before meeting would otherwise share one id, last writer would win, and the key of the other vault would be gone with everything it encrypts. With random ids both arrive whole, and the app offers to merge them: open both, encrypt the items of the newer one again into the older one, then delete the newer one.
+**The vault's id is random**, not made with `IdFactory.system`. Two devices that each create a vault before meeting would otherwise share one id, last writer would win, and the key of the other vault would be gone with everything it encrypts. With random ids both arrive whole, and each device goes on opening its own. The device of the newer one offers to **join** them: it gets the key of the older one (asked from the other device, or with its sheet) and writes the key of its own vault in it, as an item of kind `vault`. Nothing else is written: the items stay where they are, encrypted as they were, and whoever opens the older vault reads both.
+
+The first draft encrypted the items again into the older vault and deleted the newer one. A device that had only the newer one, and changed an item meanwhile, would have written it in a vault that was gone. After joining, one sheet is enough, the older vault's; making a new one closes the sheets of both.
 
 **What must leave the vault out.** The home list, search and its index, embeddings, tags, links and references, queries, the graph, the calendar, version history, templates, refactorings, Markdown export. `cephal.json` and the database copy of a backup hold it as ciphertext. One test walks every table and file after a full scenario and looks for the plain secrets (§12).
 
@@ -148,7 +150,9 @@ On a Linux desktop without a keyring there is no safe place: the vault says so r
 
 ### 5.3 The recovery sheet
 
-There is no server and nobody to reset anything. **With every device and the sheet lost, the vault is lost.** So creating a vault has a step that cannot be missed: a page to print or save, with the recovery key (128 random bits, as letters and a QR code), and what to do with it. The app asks for a few of its letters before going on. A new sheet can be made at any time, which closes the one before. The sheet also serves as emergency access: it can be given to someone, or put in a safe.
+There is no server and nobody to reset anything. **With every device and the sheet lost, the vault is lost.** So creating a vault has a step that cannot be missed: a page to print or save, with the recovery key (128 random bits, as letters), and what to do with it. The app asks for a few of its letters before going on. A new sheet can be made at any time, which closes the one before. The sheet also serves as emergency access: it can be given to someone, or put in a safe.
+
+**No QR code** (decided on 2026-12-24, it was in the first draft). Cephal has no scanner, so it would be read by the phone's own camera, which offers to look a text up on the web: one tap would send the key to a search engine. Instead, a phone takes a photo of the sheet, reads the letters on the device and deletes the photo; the two check letters tell a letter read wrong, which can then be corrected.
 
 The recovery key opens the vault, not the data: a device or a backup is needed too. While the vault is on one device only, with no other paired and no backup written outside the app's storage, the vault page says so: "This vault is only on this device. If you lose it, you lose your passwords." The default automatic backup (FR-11.8) stays on the same device and does not count.
 
@@ -181,7 +185,7 @@ The sync cannot merge what it cannot read, and "last change wins" would silently
 
 ### 6.4 Restoring a backup
 
-The restored vault merges with the peers' (sync design §8.3). Revisions add up. The header is one value, and the restored one may be of an older sheet: to test that a peer's newer header wins, and that with no peer the old sheet opens it. On the same device the key is still in its keyring, and nothing is asked.
+The restored vault merges with the peers' (sync design §8.3). Revisions add up. The header is one value, and the restored one may be of an older sheet: a peer's newer header wins, and with no peer the old sheet opens it (tested). On the same device the key is still in its keyring, and nothing is asked.
 
 ### 6.5 As written
 
@@ -196,8 +200,6 @@ The restored vault merges with the peers' (sync design §8.3). Revisions add up.
 
 Tests (`client/test/vault/`): three devices with changes, deletions and syncs at random end with the same vault and every password ever set (`CEPHAL_VAULT_FUZZ_ROUNDS` for more rounds); the secrets are looked for in every table and file of two devices, a backup and an export, next to a plain text that must be found there.
 
-Not done yet: merging two vaults made apart (§3), keeping each device's level (§3), the header after a restore (§6.4).
-
 ## 7. Using it
 
 ### 7.1 The vault page
@@ -206,11 +208,11 @@ Reached from the side menu on wide windows, and from a lock icon in the bar of t
 
 An item shows its fields with labelled buttons, "Copy" and "Show", all reachable by touch and laid out for 390 × 844. A one-time code shows its seconds left. Adding a login starts with a generated password already filled in.
 
-Global search finds nothing from the vault. It shows "Search in the vault" at the end of the results, which opens the vault with the same words.
+Global search finds nothing from the vault. Once there is one, "Search … in the vault" comes after the notes found, and opens the vault on the same words.
 
 ### 7.2 A secret in a note
 
-`/secret` puts a card in a note: a Wi-Fi code, a licence key. The block (`vaultRef`) holds **only the id** of a vault item; the secret itself is in the vault. One mechanism, one encryption, and the note's text, history and exports hold nothing. The card shows `••••••` with "Show" and "Copy", and opens the vault when it is locked. Deleting the card leaves the item in the vault, and says so.
+`/secret` puts a card in a note: a Wi-Fi code, a licence key. The block (`vaultRef`) holds **only the id** of a vault item; the secret itself is in the vault. One mechanism, one encryption, and the note's text, history and exports hold nothing. The card shows `••••••` with "Show" and "Copy", and opens the vault when it is locked. Deleting the card leaves the item in the vault, and says so. The item's name is not shown either while the vault is locked. A Markdown export writes `(secret in the Cephal vault)`. When the vault locks, the card hides the secret and the note stays open.
 
 ### 7.3 As written
 
@@ -218,8 +220,7 @@ Global search finds nothing from the vault. It shows "Search in the vault" at th
 
 - A vault can be made only once every paired device was seen with a data level that knows it (`SyncModel.peersUnder`); the page names those to update.
 - The clipboard is cleared by Cephal after 30 seconds if it still holds the secret; on iOS by the system itself, which also keeps it from the user's other devices. An app closed meanwhile does not clear it on the other systems.
-- The vault locks after 5 minutes, not yet a setting. It does not lock when a computer sleeps, but the time counts.
-- Not done: the QR code of the sheet, "Search in the vault" after the results of the global search.
+- The vault locks after 5 minutes, or 1, 15 or 60 as set on the device. It does not lock when a computer sleeps, but the time counts.
 
 ## 8. Filling
 
@@ -259,7 +260,7 @@ Android 14 and later and iOS let a third-party app provide them, through the sam
 
 - **Import:** Bitwarden's `.json`, and the `.csv` of Bitwarden, Chrome and Firefox. A summary first (new, duplicates, what is not taken), then one step, all or nothing. These files hold every password in clear: once done, the app offers to delete the file and says that a synced or backed-up folder may keep a copy.
 - **Export:** the same `.json` as Bitwarden, readable elsewhere, after opening the vault again and a warning. Backups already hold the encrypted vault.
-- `docs/FORMATS.md` describes the header, the revisions and how to open them without the app, and a small script in the repository does it. A vault that only Cephal can open would break FR-11.7.
+- `docs/FORMATS.md` §6 describes the header, the revisions and how to open them without the app, and a small script in the repository does it (`client/tool/vault/open_vault.py`). A vault that only Cephal can open would break FR-11.7.
 
 ## 10. Steps
 
