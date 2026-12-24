@@ -356,11 +356,11 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-7.9** Search can be switched to include semantic results, merged with keyword results; each semantic result says it is a semantic match. [x] *(hybrid: one list of notes merging keyword (bm25) and semantic results by reciprocal rank fusion, each labelled "Words", "Meaning · %" or "Words + meaning"; tag and property filters kept; measured on 30 queries at 50 000 notes in `docs/benchmarks/50k-notes.md`: first result right for 80 % of queries, against 53 % for words alone and 70 % for meaning alone)*
 
-**FR-7.10** Each note shows a **"Related notes"** panel ranked by similarity. [x] *(a folded panel under the backlinks of each note, the notes whose mean vector is closest, from 65 % up)*
+**FR-7.10** Each note shows a **"Related notes"** panel ranked by similarity. [x] *(a folded panel under the backlinks of each note, the notes whose mean vector is closest, from a cosine of 0.65 up)*
 
 **FR-7.11** While typing a link or searching, semantic suggestions are offered but never inserted automatically. [x] *(in the search, and in the `[[` menu: notes close to the note being written while nothing is typed, close to the typed words after; a link is inserted only when one is chosen)*
 
-**FR-7.12** Every suggestion carries a short explanation (e.g. the most similar block and a similarity indicator). [x] *(each match shows the block of its closest passage that shares most words with the query, and the similarity as a percent with a small bar)*
+**FR-7.12** Every suggestion carries a short explanation (e.g. the most similar block and a similarity indicator). [x] *(each match shows the block of its closest passage that shares most words with the query, and the similarity as a percent with a small bar; the percent is near 0 for texts with nothing in common, 100 for the same text)*
 
 **FR-7.13** All semantic features can be switched off in settings; when off, no embeddings are computed or stored. [x] *(Settings → Semantic search, off by default; turned off, every vector is deleted and nothing is computed; the downloaded model can be deleted too)*
 

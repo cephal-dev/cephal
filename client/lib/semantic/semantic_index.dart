@@ -11,6 +11,7 @@ import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/note_tree_sql.dart';
+import 'package:Cephal/semantic/similarity_scale.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -24,6 +25,7 @@ class SemanticMatch {
     required this.blockId,
     required this.blockText,
     required this.similarity,
+    this.scale = SimilarityScale.search,
   });
 
   final String noteId;
@@ -33,8 +35,14 @@ class SemanticMatch {
   final String blockId;
   final String blockText;
 
-  /// Cosine similarity, from -1 to 1.
+  /// Cosine similarity, from -1 to 1: to compare matches, not to show.
   final double similarity;
+
+  /// What was compared, which [percent] depends on.
+  final SimilarityScale scale;
+
+  /// How close it is, as shown: near 0 when nothing is in common.
+  int get percent => scale.percent(similarity);
 
   @override
   String toString() =>
@@ -94,7 +102,9 @@ class SemanticIndex extends ChangeNotifier {
 
   /// The least cosine of a related note (FR-7.10), higher than a match's: a
   /// search has a question to answer, while a note with nothing close is
-  /// better left alone. Texts with nothing in common are already around 0.55.
+  /// better left alone. Measured on 300 articles (`SimilarityScale`): it keeps
+  /// 97 % of the pairs of the same article and 10 % of the others, where 0.53
+  /// kept 77 % of the others. Shown as 30 %.
   static const relatedMinSimilarity = 0.65;
 
   /// Blocks with text worth a vector. Code is not: it is not prose.
@@ -359,10 +369,8 @@ class SemanticIndex extends ChangeNotifier {
 
   /// Text blocks, and the media whose text was extracted (#191): a PDF or a
   /// photo is found by the meaning of its text too.
-  static String get _types => [
-    ...textTypes,
-    ..._mediaTypes,
-  ].map((t) => "'${t.name}'").join(', ');
+  static String get _types =>
+      [...textTypes, ..._mediaTypes].map((t) => "'${t.name}'").join(', ');
 
   static const _mediaTypes = [
     BlockType.image,
@@ -583,9 +591,7 @@ class SemanticIndex extends ChangeNotifier {
           _notes?.remove(id);
           continue;
         }
-        final q = Vectors.quantize(
-          Vectors.mean(vectors, vectors.first.length),
-        );
+        final q = Vectors.quantize(Vectors.mean(vectors, vectors.first.length));
         await txn.insert('note_embedding', {
           'note_id': id,
           'scale': q.scale,
@@ -780,9 +786,10 @@ class SemanticIndex extends ChangeNotifier {
     if (kept.isEmpty) return const [];
 
     // The text of the blocks shown, and the notes' titles.
-    final ids = {
-      for (final e in kept) ...[e.key, ...e.value.$2],
-    }.toList();
+    final ids =
+        {
+          for (final e in kept) ...[e.key, ...e.value.$2],
+        }.toList();
     final texts = <String, String>{};
     for (var i = 0; i < ids.length; i += BlockContentDatabase.maxParameters) {
       final part = ids.sublist(
@@ -809,11 +816,10 @@ class SemanticIndex extends ChangeNotifier {
             noteTitle: texts[note] ?? '',
             blockId: shown,
             // A media block shows its file name.
-            blockText:
-                media
-                    ? _fileName(texts[shown])
-                    : texts[shown] ?? '',
+            blockText: media ? _fileName(texts[shown]) : texts[shown] ?? '',
             similarity: score,
+            scale:
+                query == null ? SimilarityScale.notes : SimilarityScale.search,
           );
         }(),
     ];

@@ -1,5 +1,4 @@
 import 'package:Cephal/components/search_result_tile.dart';
-import 'package:Cephal/components/semantic_match_tile.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/hybrid_search.dart';
 
@@ -42,10 +41,7 @@ class HybridResultTile extends StatelessWidget {
                     result.noteTitle.trim().toLowerCase()
             ? l10n.semanticMatchPassage(semantic.blockText)
             : null;
-    final percent =
-        semantic == null
-            ? null
-            : SemanticMatchTile.percent(semantic.similarity);
+    final percent = semantic?.percent;
     final label = switch (result.kind) {
       MatchKind.words => l10n.matchWords,
       MatchKind.meaning => l10n.matchMeaning(percent ?? 0),

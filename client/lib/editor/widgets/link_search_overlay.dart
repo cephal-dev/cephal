@@ -285,7 +285,6 @@ class _LinkSearchOverlayState extends State<LinkSearchOverlay> {
       );
     }
     final m = _semantic[i - 1];
-    final percent = (m.similarity.clamp(0.0, 1.0) * 100).round();
     return ListTile(
       key: ValueKey('semantic-link-${m.noteId}'),
       dense: true,
@@ -302,7 +301,7 @@ class _LinkSearchOverlayState extends State<LinkSearchOverlay> {
         style: Theme.of(context).textTheme.bodySmall,
       ),
       trailing: Text(
-        '$percent %',
+        '${m.percent} %',
         style: Theme.of(context).textTheme.labelSmall,
       ),
       onTap: () => widget.onSelect(m.noteTitle),
