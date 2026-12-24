@@ -426,6 +426,7 @@
   "historyBeforeReplace": "Before a replace all",
   "historyBeforeSync": "Before a sync",
   "pin": "Pin to the top",
+  "pinShort": "Pin",
   "unpin": "Unpin",
   "pinnedSection": "Pinned (drag to reorder)",
   "todayNote": "Today's note (Ctrl/Cmd+D)",

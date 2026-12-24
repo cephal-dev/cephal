@@ -255,6 +255,7 @@
   "historyBeforeReplace": "Avant un « Tout remplacer »",
   "historyBeforeSync": "Avant une synchronisation",
   "pin": "Épingler en haut",
+  "pinShort": "Épingler",
   "unpin": "Désépingler",
   "pinnedSection": "Épinglés (glisser pour réordonner)",
   "todayNote": "Note du jour (Ctrl/Cmd+D)",

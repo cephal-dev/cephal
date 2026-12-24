@@ -1029,6 +1029,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pin => 'Pin to the top';
 
   @override
+  String get pinShort => 'Pin';
+
+  @override
   String get unpin => 'Unpin';
 
   @override

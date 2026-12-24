@@ -3,12 +3,14 @@ import 'package:Cephal/components/block_node_tile.dart';
 import 'package:Cephal/components/create_note_drop_zone.dart';
 import 'package:Cephal/components/drag_auto_scroll.dart';
 import 'package:Cephal/components/parent_edge_zone.dart';
+import 'package:Cephal/components/tile_swipe.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/refactoring_service.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -74,6 +76,26 @@ class BlockListView extends StatelessWidget {
     onOpenBeside: onOpenBeside,
   );
 
+  /// A row of the list, which slides under a finger on a phone (FR-4.16).
+  Widget _row(BlockNode node, int index, {required bool canGoBack}) {
+    final tile = _tile(node, index);
+    final phone =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (!phone) return tile;
+    final canPin =
+        onTogglePin != null &&
+        (node.type == BlockType.note || node.type == BlockType.folder);
+    return TileSwipe(
+      key: ValueKey('swipe-${node.id}'),
+      isPinned: pinnedIds.contains(node.id),
+      onTogglePin: canPin ? () => onTogglePin!(node) : null,
+      onDelete: () => onDelete(node),
+      leavesEdge: canGoBack,
+      child: tile,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (nodes.isEmpty) return const _EmptyFolder();
@@ -89,12 +111,17 @@ class BlockListView extends StatelessWidget {
           dragged != null && RefactoringService.canBecomeNote(dragged.type)
               ? CreateNoteDropZone.room
               : 0,
-      builder: _list,
+      builder:
+          (controller) => _list(
+            controller,
+            canGoBack:
+                manager.currentFolderId != null && !manager.hasSearchInput,
+          ),
     );
   }
 
   // Room at the bottom so the last items clear the add button.
-  Widget _list(ScrollController controller) =>
+  Widget _list(ScrollController controller, {required bool canGoBack}) =>
       isGridView
           ? GridView.builder(
             controller: controller,
@@ -112,7 +139,9 @@ class BlockListView extends StatelessWidget {
             controller: controller,
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
             itemCount: nodes.length,
-            itemBuilder: (context, index) => _tile(nodes[index], index),
+            itemBuilder:
+                (context, index) =>
+                    _row(nodes[index], index, canGoBack: canGoBack),
           );
 }
 

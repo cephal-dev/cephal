@@ -1033,6 +1033,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get pin => 'Épingler en haut';
 
   @override
+  String get pinShort => 'Épingler';
+
+  @override
   String get unpin => 'Désépingler';
 
   @override

@@ -116,8 +116,9 @@ void main() {
         await settle(tester);
       }
 
-      // Long, across the tiles: still one folder.
-      await tester.dragFrom(const Offset(60, 350), const Offset(600, 10));
+      // Long, across the tiles: still one folder. A row of the list slides
+      // under the finger (FR-4.16): there it begins at the edge.
+      await tester.dragFrom(Offset(grid ? 60 : 10, 350), const Offset(600, 10));
       await settle(tester);
       expect(manager.currentPath, ['Outer']);
 
