@@ -1,10 +1,16 @@
 import 'package:Cephal/services/add_button_settings.dart';
 import 'package:Cephal/components/block_node_tile.dart';
+import 'package:Cephal/components/create_note_drop_zone.dart';
+import 'package:Cephal/components/drag_auto_scroll.dart';
+import 'package:Cephal/components/parent_edge_zone.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/refactoring_service.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 class BlockListView extends StatelessWidget {
   final List<BlockNode> nodes;
@@ -71,25 +77,43 @@ class BlockListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (nodes.isEmpty) return const _EmptyFolder();
-    // Room at the bottom so the last items clear the add button.
-    return isGridView
-        ? GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 240,
-            mainAxisExtent: 124,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-          ),
-          itemCount: nodes.length,
-          itemBuilder: (context, index) => _tile(nodes[index], index),
-        )
-        : ListView.builder(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
-          itemCount: nodes.length,
-          itemBuilder: (context, index) => _tile(nodes[index], index),
-        );
+    final manager = context.watch<HomeStateManager>();
+    final dragged = manager.dragged;
+    return DragAutoScroll(
+      dragging: dragged != null,
+      start: () => ParentEdgeZone.dragStart,
+      // The folder above comes in by the left edge (FR-4.15), and "Create a
+      // note" is at the bottom (FR-4.3).
+      leftInset: manager.currentFolderId == null ? 0 : ParentEdgeZone.edge,
+      bottomInset:
+          dragged != null && RefactoringService.canBecomeNote(dragged.type)
+              ? CreateNoteDropZone.room
+              : 0,
+      builder: _list,
+    );
   }
+
+  // Room at the bottom so the last items clear the add button.
+  Widget _list(ScrollController controller) =>
+      isGridView
+          ? GridView.builder(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 240,
+              mainAxisExtent: 124,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+            ),
+            itemCount: nodes.length,
+            itemBuilder: (context, index) => _tile(nodes[index], index),
+          )
+          : ListView.builder(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
+            itemCount: nodes.length,
+            itemBuilder: (context, index) => _tile(nodes[index], index),
+          );
 }
 
 /// What an empty folder shows.

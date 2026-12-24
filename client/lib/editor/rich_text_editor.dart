@@ -227,7 +227,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _history.reset(_snapshot());
 
     _textEvents = BlockTextEvents.stream.listen(_onBlockTextChanged);
-    _scroll.addListener(_updateCurrentHeading);
+    _scroll.addListener(_updateHeadingSoon);
     SpellChecker.instance.addListener(_recheckSpelling);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -267,7 +267,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _preview?.dispose();
     _spellTimer?.cancel();
     SpellChecker.instance.removeListener(_recheckSpelling);
-    _scroll.removeListener(_updateCurrentHeading);
+    _scroll.removeListener(_updateHeadingSoon);
     _scroll.dispose();
     _closeLinkOverlay();
     _closeTagOverlay();
@@ -584,6 +584,19 @@ class RichTextEditorState extends State<RichTextEditor> {
     if (outline == null || !mounted) return;
     outline.update(headings);
     _updateCurrentHeading();
+  }
+
+  bool _headingScheduled = false;
+
+  /// [_updateCurrentHeading] once the list has moved: while it is told to
+  /// scroll, its blocks are still where they were.
+  void _updateHeadingSoon() {
+    if (_headingScheduled) return;
+    _headingScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _headingScheduled = false;
+      _updateCurrentHeading();
+    });
   }
 
   /// Marks the heading the reader is under: the last one above a reading

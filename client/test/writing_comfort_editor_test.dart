@@ -1,3 +1,4 @@
+import 'package:Cephal/components/note_outline_panel.dart';
 import 'package:Cephal/editor/controllers/custom_text_controller.dart';
 import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
@@ -211,6 +212,66 @@ void main() {
     );
     expect(row.color, isNot(Colors.transparent));
 
+    await closeApp(tester);
+  });
+
+  testWidgets('the outline scrolls with the note: the heading being read stays '
+      'in sight', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    _size(tester, const Size(1300, 600));
+    late BlockNode note;
+    await tester.runAsync(() async {
+      note = await _note(
+        'n',
+        _longNote('n', 'Book', [for (var i = 0; i < 40; i++) 'Part $i']),
+      );
+    });
+    await _open(tester, note);
+    final panel = find.byKey(const ValueKey('note-outline'));
+    ScrollPosition of(Finder inside) =>
+        tester
+            .state<ScrollableState>(
+              find
+                  .descendant(of: inside, matching: find.byType(Scrollable))
+                  .first,
+            )
+            .position;
+    final editor = find.byType(ReorderableListView).last;
+    String current() =>
+        tester
+            .widget<NoteOutlinePanel>(find.byType(NoteOutlinePanel))
+            .outline
+            .currentId ??
+        '';
+    void expectInSight() {
+      final row = tester.getRect(find.byKey(ValueKey('outline-${current()}')));
+      final box = tester.getRect(panel);
+      expect(row.top, greaterThanOrEqualTo(box.top - 1), reason: current());
+      expect(row.bottom, lessThanOrEqualTo(box.bottom + 1), reason: current());
+    }
+
+    expect(of(panel).pixels, 0);
+    var last = 0.0;
+    for (var i = 0; i < 12; i++) {
+      of(editor).jumpTo(of(editor).pixels + 700);
+      await settle(tester);
+      // Before the first heading there is none.
+      if (i > 0 || current().isNotEmpty) expectInSight();
+      expect(of(panel).pixels, greaterThanOrEqualTo(last));
+      last = of(panel).pixels;
+    }
+    expect(last, greaterThan(100));
+
+    // The outline scrolled by hand stays there while the same part is read.
+    of(panel).jumpTo(0);
+    await settle(tester);
+    expect(of(panel).pixels, 0);
+
+    of(editor).jumpTo(0);
+    await settle(tester);
+    expect(current(), isIn(['', 'n-h0']));
+    expect(of(panel).pixels, 0);
     await closeApp(tester);
   });
 
