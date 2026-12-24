@@ -1629,6 +1629,12 @@ abstract class AppLocalizations {
   /// **'Pin to the top'**
   String get pin;
 
+  /// No description provided for @pinShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get pinShort;
+
   /// No description provided for @unpin.
   ///
   /// In en, this message translates to:

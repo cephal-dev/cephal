@@ -42,7 +42,9 @@ class HomeStateManager with ChangeNotifier {
   bool _semanticSearching = false;
 
   bool _isSearching = false;
-  bool _isGridView = true;
+
+  /// Null until it is chosen, or read from the last launch.
+  bool? _grid;
   bool _isDragging = false;
   Timer? _searchDebounce;
   final List<String> _activeTags = [];
@@ -62,6 +64,7 @@ class HomeStateManager with ChangeNotifier {
   HomeSort _sort = HomeSort.manual;
 
   static const _sortKey = 'home.sort';
+  static const _gridKey = 'home.grid';
 
   // GETTERS
   List<BlockNode> get nodes => _nodes;
@@ -74,7 +77,10 @@ class HomeStateManager with ChangeNotifier {
   List<HybridResult>? get hybridResults => _hybridResults;
   bool get isSemanticSearching => _semanticSearching;
   bool get isSearching => _isSearching;
-  bool get isGridView => _isGridView;
+
+  /// The home list is shown as a grid, else as a list (FR-4.7); kept between
+  /// launches.
+  bool get isGridView => _grid ?? true;
   bool get isDragging => _isDragging;
   List<String> get activeTags => List.unmodifiable(_activeTags);
 
@@ -171,8 +177,10 @@ class HomeStateManager with ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       _sort = HomeSort.fromName(prefs.getString(_sortKey));
+      // A choice made while this was read wins.
+      _grid ??= prefs.getBool(_gridKey);
     } catch (e) {
-      debugPrint('Could not read the sort of the home list: $e');
+      debugPrint('Could not read how the home list is shown: $e');
     }
     await loadBlocks();
   }
@@ -852,9 +860,16 @@ class HomeStateManager with ChangeNotifier {
     super.dispose();
   }
 
-  void toggleViewMode() {
-    _isGridView = !_isGridView;
+  /// Shows the home list as a list or as a grid, and remembers the choice.
+  Future<void> toggleViewMode() async {
+    final grid = _grid = !isGridView;
     notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_gridKey, grid);
+    } catch (e) {
+      debugPrint('Could not save how the home list is shown: $e');
+    }
   }
 
   /// Back to the root folder: the Notes tab chosen again (FR-14.5).

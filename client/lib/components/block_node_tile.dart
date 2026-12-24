@@ -401,6 +401,7 @@ class BlockNodeTile extends StatelessWidget {
     required VoidCallback onTap,
     int highlight = 0,
     bool withActions = true,
+    Widget? leading,
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -425,22 +426,28 @@ class BlockNodeTile extends StatelessWidget {
                 width: highlight == 2 ? 1.5 : 1,
               ),
             ),
-            child: ListTile(
-              leading: TileBadge(kind: kind, icon: icon, open: highlight == 2),
-              title: Text(
-                title.isEmpty ? AppLocalizations.of(context).untitled : title,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: scheme.onSurface,
+            // The tint of a folder during a drag would hide the ink.
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                leading:
+                    leading ??
+                    TileBadge(kind: kind, icon: icon, open: highlight == 2),
+                title: Text(
+                  title.isEmpty ? AppLocalizations.of(context).untitled : title,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: scheme.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                subtitle: subtitle == null ? null : Text(subtitle),
+                hoverColor: scheme.surfaceContainerHigh.withValues(alpha: 0.6),
+                trailing:
+                    withActions ? _actions(context, hovered: hovered) : null,
+                onTap: onTap,
               ),
-              subtitle: subtitle == null ? null : Text(subtitle),
-              hoverColor: scheme.surfaceContainerHigh.withValues(alpha: 0.6),
-              trailing:
-                  withActions ? _actions(context, hovered: hovered) : null,
-              onTap: onTap,
             ),
           ),
     );
@@ -643,7 +650,9 @@ class BlockNodeTile extends StatelessWidget {
       title: _title,
       icon: Icons.article_outlined,
       longPress: isGridView,
-      delay: const Duration(milliseconds: 100),
+      // A row of the list also slides under the finger (FR-4.16): it is held
+      // as long as a folder before it is moved.
+      delay: isGridView ? const Duration(milliseconds: 100) : kLongPressTimeout,
     );
   }
 
@@ -709,12 +718,13 @@ class BlockNodeTile extends StatelessWidget {
     final fileName = FileNames.instance.of(node.id, path);
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
+    if (!isGridView) return _imageRow(context, path, fileName);
 
     final tile = _Hover(
       builder:
           (hovered) => Card(
             clipBehavior: Clip.antiAlias,
-            margin: isGridView ? EdgeInsets.zero : const EdgeInsets.all(4),
+            margin: EdgeInsets.zero,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -828,6 +838,52 @@ class BlockNodeTile extends StatelessWidget {
           ),
     );
 
+    return _draggable(
+      context,
+      child: tile,
+      dragging: tile,
+      title: fileName,
+      icon: Icons.image_outlined,
+    );
+  }
+
+  /// An image in the list: a row like the others, with a small picture
+  /// where they have their badge (#272).
+  Widget _imageRow(BuildContext context, String path, String fileName) {
+    final l10n = AppLocalizations.of(context);
+    const badge = TileBadge(kind: TileKind.file, icon: Icons.image_outlined);
+    Widget row(AttachmentState state) => _listRow(
+      context,
+      kind: TileKind.file,
+      leading:
+          state == AttachmentState.here
+              ? ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: ScaledFileImage(
+                    File(AttachmentStore.instance.resolve(path)),
+                    cropped: true,
+                    errorBuilder: (_, __, ___) => badge,
+                  ),
+                ),
+              )
+              : badge,
+      title: fileName,
+      subtitle: switch (state) {
+        AttachmentState.waiting => l10n.attachmentWaitingForSync,
+        AttachmentState.missing => l10n.attachmentMissing,
+        AttachmentState.here => l10n.updatedOn(_date(context)),
+      },
+      onTap: () {
+        if (path.isEmpty) return;
+        ImageViewerPage.open(context, blockId: node.id, reference: path);
+      },
+    );
+    final tile = AttachmentPresence(
+      reference: path,
+      builder: (context, state) => row(state),
+    );
     return _draggable(
       context,
       child: tile,
