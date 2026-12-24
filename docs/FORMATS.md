@@ -206,6 +206,7 @@ block = {
 | `collapsed` | `1` on a folded block |
 | `todo_view` | on a `todoList`: `hide` (ticked to-dos hidden), `bottom` (moved to the bottom), or both, comma separated |
 | `_name` | on an image, PDF, file or audio block: the name the user gave it, shown instead of its file's (the file keeps its name) |
+| `_width` | on an image of a note: the share of the text's width it is drawn at, in percent, from 10 to 99 (FR-3.33); without it, the full width |
 
   A key starting with `_` is Cephal's too (the keys added since FR-12.9 start with it). Every other key is a property of the user's own.
 

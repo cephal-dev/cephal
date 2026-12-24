@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/components/vault/vault_pick_page.dart';
 import 'package:Cephal/components/voice_note_sheet.dart';
@@ -28,6 +28,7 @@ import 'package:Cephal/editor/find_replace.dart';
 import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/note_outline.dart';
 import 'package:Cephal/editor/todo_view.dart';
+import 'package:Cephal/editor/widgets/resizable_image.dart';
 import 'package:Cephal/services/note_sections.dart';
 import 'package:Cephal/utils/task_due.dart';
 import 'package:Cephal/editor/formatters/header.dart';
@@ -238,7 +239,9 @@ class RichTextEditorState extends State<RichTextEditor> {
       refreshLinkStatus();
       refreshReferenceCounts();
       // Last: the reads above come first, as before folding (FR-3.29).
-      _foldsLoaded = _loadFolds().then((_) => _loadTodoViews());
+      _foldsLoaded = _loadFolds()
+          .then((_) => _loadTodoViews())
+          .then((_) => _loadImageWidths());
       _updateCurrentHeading();
       _recheckSpelling();
     });
@@ -826,6 +829,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _history.reset(_snapshot());
     _updateOutline();
     refreshLinkStatus();
+    unawaited(_loadImageWidths());
   }
 
   /// [selection] in [before], moved to the same place in [after]: what
@@ -1030,6 +1034,8 @@ class RichTextEditorState extends State<RichTextEditor> {
       onSlashSearchStarted: _onSlashSearchStarted,
       onSlashSearchEnded: _onSlashSearchEnded,
       onRemove: _removeBlock,
+      imageWidthOf: (block) => _imageWidths[block.node.id],
+      onImageWidth: setImageWidth,
       onInsertText:
           const {
                 BlockType.image,
@@ -4033,6 +4039,71 @@ class RichTextEditorState extends State<RichTextEditor> {
     final at = focused == null ? -1 : editorBlocks.indexOf(focused);
     if (at >= 0) focusedBlockIndex = at;
     return true;
+  }
+
+  /// The size of each image that has one (FR-3.33), and what the database
+  /// has.
+  final _imageWidths = <String, int?>{};
+  var _imageWidthsSaved = <String, int?>{};
+
+  /// Reads the sizes of the images; one changed here meanwhile stays.
+  Future<void> _loadImageWidths() async {
+    if (!mounted ||
+        !editorBlocks.any((b) => b.node.type == BlockType.image)) {
+      return;
+    }
+    try {
+      final db = await BlockDatabase.instance.database;
+      final rows = await db.rawQuery(
+        '''
+        WITH RECURSIVE ${NoteTreeSql.noteBlocks()}
+        SELECT p.block_id AS id, p.value AS value FROM note_blocks nb
+        CROSS JOIN block_property p ON p.block_id = nb.id
+        WHERE p.key = ?
+        ''',
+        [widget.node.id, BlockPropertyDatabase.keyImageWidth],
+      );
+      if (!mounted) return;
+      final found = {
+        for (final r in rows)
+          r['id'] as String: ResizableImage.kept(
+            int.tryParse(r['value'] as String) ?? 100,
+          ),
+      };
+      final changed = imageWidthChanges.keys.toSet();
+      if (mapEquals(found, _imageWidthsSaved)) return;
+      setState(() {
+        _imageWidthsSaved = found;
+        _imageWidths
+          ..removeWhere((id, _) => !changed.contains(id))
+          ..addAll({
+            for (final MapEntry(:key, :value) in found.entries)
+              if (!changed.contains(key)) key: value,
+          });
+      });
+    } catch (e) {
+      debugPrint('Image sizes not read: $e');
+    }
+  }
+
+  /// The sizes to write with the next save, by image; null to forget one.
+  Map<String, int?> get imageWidthChanges => {
+    for (final b in editorBlocks)
+      if (b.node.type == BlockType.image &&
+          _imageWidths[b.node.id] != _imageWidthsSaved[b.node.id])
+        b.node.id: _imageWidths[b.node.id],
+  };
+
+  /// The save wrote [widths].
+  void imageWidthsSaved(Map<String, int?> widths) =>
+      _imageWidthsSaved = {..._imageWidthsSaved, ...widths};
+
+  /// Draws the image [block] at [percent] of the text's width; null for all
+  /// of it. Saved with the note.
+  void setImageWidth(EditorBlock block, int? percent) {
+    if (_imageWidths[block.node.id] == percent) return;
+    setState(() => _imageWidths[block.node.id] = percent);
+    widget.onContentChanged?.call();
   }
 
   Future<void> _loadTodoViews() async {

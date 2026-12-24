@@ -183,6 +183,11 @@ class EditorBlock {
   /// Removes this block (the cross on an image or a PDF).
   final void Function(EditorBlock self)? onRemove;
 
+  /// The size the user gave this image (FR-3.33, `ResizableImage.percent`),
+  /// and what changes it.
+  final int? Function(EditorBlock self)? imageWidthOf;
+  final void Function(EditorBlock self, int? percent)? onImageWidth;
+
   /// Puts the text of this image, PDF or text file in the note, as
   /// paragraphs after it.
   final Future<void> Function(EditorBlock self)? onInsertText;
@@ -257,6 +262,8 @@ class EditorBlock {
     this.onSlashSearchStarted,
     this.onSlashSearchEnded,
     this.onRemove,
+    this.imageWidthOf,
+    this.onImageWidth,
     this.onInsertText,
     this.onMarkdownPaste,
     required void Function(EditorBlock, int, int) onArrowChange,

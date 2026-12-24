@@ -1333,5 +1333,11 @@
   "secretCard": "Secret in the vault",
   "secretGone": "This secret is no longer in the vault",
   "secretOpen": "Details",
-  "secretRemoved": "Taken out of the note. The secret stays in the vault."
+  "secretRemoved": "Taken out of the note. The secret stays in the vault.",
+  "imageResize": "Drag to resize",
+  "imageSize": "Size of the image",
+  "imageSmall": "Small",
+  "imageMedium": "Medium",
+  "imageLarge": "Large",
+  "imageFull": "Full width"
 }

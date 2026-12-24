@@ -3666,4 +3666,22 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get secretRemoved =>
       'Retiré de la note. Le secret reste dans le coffre.';
+
+  @override
+  String get imageResize => 'Glisse pour redimensionner';
+
+  @override
+  String get imageSize => 'Taille de l\'image';
+
+  @override
+  String get imageSmall => 'Petite';
+
+  @override
+  String get imageMedium => 'Moyenne';
+
+  @override
+  String get imageLarge => 'Grande';
+
+  @override
+  String get imageFull => 'Pleine largeur';
 }

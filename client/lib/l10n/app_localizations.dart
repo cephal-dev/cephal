@@ -6068,6 +6068,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Taken out of the note. The secret stays in the vault.'**
   String get secretRemoved;
+
+  /// No description provided for @imageResize.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to resize'**
+  String get imageResize;
+
+  /// No description provided for @imageSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size of the image'**
+  String get imageSize;
+
+  /// No description provided for @imageSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get imageSmall;
+
+  /// No description provided for @imageMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get imageMedium;
+
+  /// No description provided for @imageLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get imageLarge;
+
+  /// No description provided for @imageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full width'**
+  String get imageFull;
 }
 
 class _AppLocalizationsDelegate

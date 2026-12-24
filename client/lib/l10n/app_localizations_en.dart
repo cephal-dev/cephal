@@ -3640,4 +3640,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get secretRemoved =>
       'Taken out of the note. The secret stays in the vault.';
+
+  @override
+  String get imageResize => 'Drag to resize';
+
+  @override
+  String get imageSize => 'Size of the image';
+
+  @override
+  String get imageSmall => 'Small';
+
+  @override
+  String get imageMedium => 'Medium';
+
+  @override
+  String get imageLarge => 'Large';
+
+  @override
+  String get imageFull => 'Full width';
 }

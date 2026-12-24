@@ -994,5 +994,11 @@
   "secretCard": "Secret du coffre",
   "secretGone": "Ce secret n'est plus dans le coffre",
   "secretOpen": "Détails",
-  "secretRemoved": "Retiré de la note. Le secret reste dans le coffre."
+  "secretRemoved": "Retiré de la note. Le secret reste dans le coffre.",
+  "imageResize": "Glisse pour redimensionner",
+  "imageSize": "Taille de l'image",
+  "imageSmall": "Petite",
+  "imageMedium": "Moyenne",
+  "imageLarge": "Grande",
+  "imageFull": "Pleine largeur"
 }
