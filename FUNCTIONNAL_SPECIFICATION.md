@@ -356,7 +356,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-7.9** Search can be switched to include semantic results, merged with keyword results; each semantic result says it is a semantic match. [x] *(hybrid: one list of notes merging keyword (bm25) and semantic results by reciprocal rank fusion, each labelled "Words", "Meaning · %" or "Words + meaning"; tag and property filters kept; measured on 30 queries at 50 000 notes in `docs/benchmarks/50k-notes.md`: first result right for 80 % of queries, against 53 % for words alone and 70 % for meaning alone)*
 
-**FR-7.10** Each note shows a **"Related notes"** panel ranked by similarity. [x] *(a folded panel under the backlinks of each note, the notes whose mean vector is closest)*
+**FR-7.10** Each note shows a **"Related notes"** panel ranked by similarity. [x] *(a folded panel under the backlinks of each note, the notes whose mean vector is closest, from 65 % up)*
 
 **FR-7.11** While typing a link or searching, semantic suggestions are offered but never inserted automatically. [x] *(in the search, and in the `[[` menu: notes close to the note being written while nothing is typed, close to the typed words after; a link is inserted only when one is chosen)*
 

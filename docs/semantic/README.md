@@ -39,7 +39,9 @@ The scripts are in [`ia/embeddings/`](../../ia/embeddings/): `multilingual_bench
 
    A match must reach a similarity of at least 0.53 (`defaultMinSimilarity`). Each result shows the block of its passage that shares most words with the query, and a percentage (FR-7.12).
 6. **Hybrid search.** The home search merges keyword results (FTS5, bm25) and meaning results by reciprocal rank fusion (`HybridSearch.fuse`, k = 60). The words never wait for the meaning.
-7. **Related notes.** Notes are compared by their mean vectors (`SemanticIndex.related`, FR-7.10).
+7. **Related notes.** Notes are compared by their mean vectors (`SemanticIndex.related`, FR-7.10). A related note must reach 0.65 (`relatedMinSimilarity`, 2026-12-24), more than a search match: nothing was asked, so nothing is better than a note that has nothing to do with it.
+
+   **The percentage is not a share of meaning in common.** Every vector of the model has a large part in common with all the others, so two texts with nothing to share are around 0.5, not 0. On 12 short notes made up for the purpose, on 4 subjects: 54 pairs of different subjects have a median of 0.51 (3 reach 0.65, 1 reaches 0.70), 12 pairs of the same subject 0.64 (4 reach 0.65, 1 reaches 0.70). Only the order and the threshold mean something.
 
 ## Decisions so far
 

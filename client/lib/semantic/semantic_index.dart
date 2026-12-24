@@ -92,6 +92,11 @@ class SemanticIndex extends ChangeNotifier {
   /// did with bge-micro (`docs/benchmarks/multilingual-models.md`).
   static const defaultMinSimilarity = 0.53;
 
+  /// The least cosine of a related note (FR-7.10), higher than a match's: a
+  /// search has a question to answer, while a note with nothing close is
+  /// better left alone. Texts with nothing in common are already around 0.55.
+  static const relatedMinSimilarity = 0.65;
+
   /// Blocks with text worth a vector. Code is not: it is not prose.
   static const textTypes = [
     BlockType.paragraph,
@@ -710,7 +715,7 @@ class SemanticIndex extends ChangeNotifier {
   Future<List<SemanticMatch>> related(
     String noteId, {
     int limit = 5,
-    double minSimilarity = defaultMinSimilarity,
+    double minSimilarity = relatedMinSimilarity,
   }) async {
     if (!_enabled) return const [];
     final db = await BlockDatabase.instance.database;
