@@ -256,7 +256,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-4.6** Light and dark themes (Material 3). [x]
 
-**FR-4.7** The user can sort the home list (manual, title, created, modified). [x] *(on phones and narrow windows, a strip under the home bar shows the four orders, the one in use tinted, and the list or grid button, each one tap away, without a menu (2026-12-23); it leaves the text results of a search their room; on wide windows, a Sort menu in the side menu; apart from manual, folders come first; title ignores case and accents; created and modified are newest first, a note counting as modified when one of its blocks is; the choice is kept between launches)*
+**FR-4.7** The user can sort the home list (manual, title, created, modified). [x] *(on phones and narrow windows, a strip under the home bar shows the four orders, the one in use tinted, and the list or grid button, each one tap away, without a menu (2026-12-23); it leaves the text results of a search their room; on wide windows, a Sort menu in the side menu; apart from manual, folders come first; title ignores case and accents; created and modified are newest first, a note counting as modified when one of its blocks is; the order, and the list or grid view, are kept between launches)*
 
 **FR-4.8** A **quick-capture inbox**: one action creates a note in an "Inbox" and puts the cursor in it, from anywhere. Content received via the system share sheet also lands in the Inbox. [x] *(button, app-icon shortcut and Ctrl/Cmd+N on the home screen)*
 

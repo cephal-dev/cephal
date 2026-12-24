@@ -324,6 +324,15 @@ void main() {
     await tap(tester, 'toggle-view');
     expect(manager.isGridView, !grid);
 
+    // The next launch shows the same view and the same order (#270).
+    await tester.runAsync(() async {
+      final next = HomeStateManager();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(next.isGridView, !grid);
+      expect(next.sort, manager.sort);
+      next.dispose();
+    });
+
     // The results of a search have an order of their own.
     await tester.runAsync(() async {
       manager.onSearchChanged('Outer');
