@@ -101,6 +101,34 @@ class LinkDatabase {
     DatabaseExecutor db,
     String oldTitle,
     String newTitle,
+  ) => _rewriteLinks(
+    db,
+    (text) => BlockParser.renameLink(text, oldTitle, newTitle),
+  );
+
+  /// [rewriteLinkText] for many notes renamed at once, by their titles
+  /// before: the blocks are read once.
+  static Future<List<String>> rewriteLinkTexts(
+    DatabaseExecutor db,
+    Map<String, String> renamed,
+  ) {
+    final byTitle = {
+      for (final MapEntry(:key, :value) in renamed.entries)
+        NoteTitles.normalize(key): (from: key, to: value),
+    };
+    return _rewriteLinks(db, (text) {
+      var out = text;
+      for (final title in BlockParser.extractLinkTitles(text).toSet()) {
+        final to = byTitle[NoteTitles.normalize(title)];
+        if (to != null) out = BlockParser.renameLink(out, to.from, to.to);
+      }
+      return out;
+    });
+  }
+
+  static Future<List<String>> _rewriteLinks(
+    DatabaseExecutor db,
+    String Function(String text) rewrite,
   ) async {
     // Scan every block that contains a link instead of trusting the `links`
     // table: it only knows links saved since they were introduced.
@@ -116,7 +144,7 @@ class LinkDatabase {
     for (final row in rows) {
       final blockId = row['block_id'] as String;
       final before = row['content'] as String;
-      final after = BlockParser.renameLink(before, oldTitle, newTitle);
+      final after = rewrite(before);
       if (after == before) continue;
 
       await db.update(

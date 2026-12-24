@@ -1052,7 +1052,19 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dailyFormatHint =>
-      'Utilisé pour les jours suivants ; les notes déjà créées gardent leur titre.';
+      'Les notes du journal déjà créées changent aussi, avec les liens vers elles. Un titre que tu as choisi toi-même reste.';
+
+  @override
+  String dailyFormatDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes du journal renommées',
+      one: '1 note du journal renommée',
+      zero: 'Titre changé pour les prochains jours',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get save => 'Enregistrer';
@@ -2500,7 +2512,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get addButtonPhoto => 'Prendre une photo';
 
   @override
-  String get addButtonChoosePhoto => 'Choisir une photo';
+  String get addButtonChoosePhoto => 'Choisir des photos';
 
   @override
   String get addButtonMicrophone => 'Bouton du micro';
@@ -2510,7 +2522,20 @@ class AppLocalizationsFr extends AppLocalizations {
       'Au-dessus du bouton de capture : une note vocale en un appui, dans l\'Inbox';
 
   @override
-  String get photoAdded => 'Photo ajoutée au dossier affiché';
+  String photoAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos ajoutées au dossier affiché',
+      one: 'Photo ajoutée au dossier affiché',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String photosPartly(int added, int failed) {
+    return '$added ajoutées, $failed n\'ont pas pu l\'être';
+  }
 
   @override
   String get photoFailed => 'La photo n\'a pas pu être ajoutée';
@@ -2520,7 +2545,15 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cephal n\'a pas accès à l\'appareil photo. Autorise-le dans les réglages du système.';
 
   @override
-  String get photoRecovered => 'Photo ajoutée';
+  String photoRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos ajoutées',
+      one: 'Photo ajoutée',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get fileAdded => 'Fichier ajouté au dossier affiché';

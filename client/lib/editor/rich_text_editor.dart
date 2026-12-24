@@ -1420,6 +1420,33 @@ class RichTextEditorState extends State<RichTextEditor> {
     }
   }
 
+  /// Puts the photo at [path] in the note (FR-3.15), after the block that
+  /// has, or last had, the caret, and goes on writing after it; or after the
+  /// photo [previous], chosen with it. Returns its block id, null when it
+  /// could not be added.
+  Future<String?> insertPhoto(String path, {String? previous}) async {
+    final before = previous == null ? null : _findEditorBlock(previous);
+    final after = before ?? _lastFocusedOrLast();
+    if (after == null) return null;
+    final photo = await _insertFile(after, path, BlockType.image);
+    if (photo == null || !mounted) return null;
+    final next = editorBlocks.indexOf(photo) + 1;
+    final here =
+        next < editorBlocks.length &&
+                editorBlocks[next].node.type == BlockType.paragraph &&
+                editorBlocks[next].text.isEmpty
+            ? editorBlocks[next]
+            : before == null
+            ? after
+            : null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && editorBlocks.contains(here)) {
+        here!.focusNode.requestFocus();
+      }
+    });
+    return photo.node.id;
+  }
+
   /// Dictation (the editor's microphone button, FR-9.7): opens the recorder,
   /// then writes the transcript at the caret of the block that has, or last
   /// had, it, and keeps the recording as an audio block nested under that
@@ -1834,7 +1861,10 @@ class RichTextEditorState extends State<RichTextEditor> {
         parentId: widget.node.id,
         type: type,
         order: 0,
-        blockContent: BlockContentFactory.create(blockId: id, content: reference),
+        blockContent: BlockContentFactory.create(
+          blockId: id,
+          content: reference,
+        ),
         children: [],
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
@@ -2061,10 +2091,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _insertNode(index, column);
     for (final row in grid.rows) {
       final rowIndex = editorBlocks.indexOf(row);
-      _insertNode(
-        _cellsEnd(rowIndex),
-        TableTree.cell(row.node.id, column.id),
-      );
+      _insertNode(_cellsEnd(rowIndex), TableTree.cell(row.node.id, column.id));
     }
   });
 

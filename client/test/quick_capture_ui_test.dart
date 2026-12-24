@@ -144,7 +144,7 @@ void main() {
         ('Create folder', 'folder'),
         ('Voice note', 'voiceNote'),
         ('Take a photo', 'photo'),
-        ('Choose a photo', 'choosePhoto'),
+        ('Choose photos', 'choosePhoto'),
         ('Choose a file', 'file'),
         ('Note from a template', 'template'),
       ]) {

@@ -77,7 +77,18 @@ class CephalAppBar extends StatelessWidget implements PreferredSizeWidget {
             ],
           ),
     );
-    if (picked != null && picked != current) await service.setFormat(picked);
+    if (picked == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final home = context.read<HomeStateManager?>();
+    await service.setFormat(picked);
+    // Also when it is the one in use: a note made on a device that writes
+    // it another way takes it.
+    final count = await service.retitle(picked, locale: locale);
+    await home?.refreshCurrentView();
+    if (count == 0 && picked == current) return;
+    messenger.showSnackBar(
+      SnackBar(content: Text(l10n.dailyFormatDone(count))),
+    );
   }
 
   static void onBackupSelected(

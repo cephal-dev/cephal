@@ -1048,7 +1048,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dailyFormatHint =>
-      'Used for the next days; the notes already made keep their title.';
+      'The notes of the journal already made change too, with the links to them. A title of your own stays.';
+
+  @override
+  String dailyFormatDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes of the journal renamed',
+      one: '1 note of the journal renamed',
+      zero: 'Title changed for the next days',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get save => 'Save';
@@ -2486,7 +2498,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addButtonPhoto => 'Take a photo';
 
   @override
-  String get addButtonChoosePhoto => 'Choose a photo';
+  String get addButtonChoosePhoto => 'Choose photos';
 
   @override
   String get addButtonMicrophone => 'Microphone button';
@@ -2496,7 +2508,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Above the capture button: a voice note in one tap, in the Inbox';
 
   @override
-  String get photoAdded => 'Photo added to the folder shown';
+  String photoAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos added to the folder shown',
+      one: 'Photo added to the folder shown',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String photosPartly(int added, int failed) {
+    return '$added added, $failed could not be';
+  }
 
   @override
   String get photoFailed => 'The photo could not be added';
@@ -2506,7 +2531,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cephal may not use the camera. Allow it in the system settings.';
 
   @override
-  String get photoRecovered => 'Photo added';
+  String photoRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos added',
+      one: 'Photo added',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get fileAdded => 'File added to the folder shown';
