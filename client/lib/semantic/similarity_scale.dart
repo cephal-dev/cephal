@@ -3,7 +3,7 @@
 /// same text (FR-7.12).
 ///
 /// The model's own figure, the cosine, says something else. Its vectors have
-/// a large part in common, so two unrelated texts are already around 0.55:
+/// a large part in common, so two unrelated texts are already around 0.75:
 /// only the order and the distance to that floor mean something. This goes
 /// by straight lines through three measured points, so a closer note always
 /// has the higher figure. It never changes what is found, nor in which order.
@@ -13,10 +13,10 @@
 /// points.
 enum SimilarityScale {
   /// A few words against a passage.
-  search(unrelated: 0.50, related: 0.65),
+  search(unrelated: 0.71, related: 0.81),
 
   /// A note, by the mean of its passages, against a passage of another.
-  notes(unrelated: 0.57, related: 0.76);
+  notes(unrelated: 0.75, related: 0.87);
 
   const SimilarityScale({required this.unrelated, required this.related});
 

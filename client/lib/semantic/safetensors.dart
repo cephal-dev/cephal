@@ -3,7 +3,9 @@ import 'dart:typed_data';
 
 /// Reads a `.safetensors` file (FR-7.8): an 8-byte little-endian header
 /// length, a JSON header naming each tensor (dtype, shape, byte range), then
-/// the raw data. Only `F32`, `F16` and `BF16` tensors are read, as `float32`.
+/// the raw data. Only `F32`, `F16` and `BF16` tensors are read, as `float32`,
+/// and tables of signed bytes (`I8`) whose rows each have a scale, in the
+/// tensor of the same name with `.scale` (`granite_r2_fr_en.py`).
 class SafeTensors {
   SafeTensors._(this._bytes, this._dataStart, this._entries);
 
@@ -89,10 +91,41 @@ class SafeTensors {
           bits[0] = data.getUint16(i * 2, Endian.little) << 16;
           out[i] = asFloat[0];
         }
+      case 'I8':
+        final table = rows(name);
+        for (var i = 0; i < table.length; i++) {
+          table.read(i, out, i * table.width);
+        }
       default:
         throw FormatException('safetensors: $name is ${e.dtype}');
     }
     return out;
+  }
+
+  /// The table [name], its rows made into floats only when they are read: the
+  /// vectors of the pieces are most of a model, and a text needs a few.
+  TensorRows rows(String name) {
+    final e = _entry(name);
+    if (e.shape.length != 2) {
+      throw FormatException('safetensors: $name is not a table');
+    }
+    final [length, width] = e.shape;
+    if (e.dtype != 'I8') {
+      final values = floats(name);
+      return TensorRows._(length, width, values, null, null);
+    }
+    if (e.end - e.start != length * width) _sizeError(name);
+    // A copy: the file it was read from can go.
+    final bytes = Int8List.fromList(
+      Int8List.sublistView(_bytes, _dataStart + e.start, _dataStart + e.end),
+    );
+    return TensorRows._(
+      length,
+      width,
+      null,
+      bytes,
+      floats('$name.scale', [length]),
+    );
   }
 
   _Entry _entry(String name) =>
@@ -136,6 +169,39 @@ class SafeTensors {
       }
     }
     return r;
+  }
+}
+
+/// The rows of a table of a [SafeTensors] file.
+class TensorRows {
+  TensorRows._(
+    this.length,
+    this.width,
+    this._floats,
+    this._bytes,
+    this._scales,
+  );
+
+  final int length;
+  final int width;
+  final Float32List? _floats;
+  final Int8List? _bytes;
+  final Float32List? _scales;
+
+  /// Writes row [index] in [out], from [at].
+  void read(int index, Float32List out, int at) {
+    RangeError.checkValidIndex(index, this, 'row', length);
+    final from = index * width;
+    final floats = _floats;
+    if (floats != null) {
+      out.setRange(at, at + width, floats, from);
+      return;
+    }
+    final bytes = _bytes!;
+    final scale = _scales![index];
+    for (var i = 0; i < width; i++) {
+      out[at + i] = bytes[from + i] * scale;
+    }
   }
 }
 

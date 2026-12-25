@@ -7,7 +7,7 @@ This folder keeps what was learned, so that later work starts from it rather tha
 | File | What it holds |
 |---|---|
 | [README.md](README.md) | This page: how it works today, the decisions so far and their dates, and what is open |
-| [MODELS.md](MODELS.md) | Every embedding model measured, why granite-107m was chosen, and what bigger models would bring |
+| [MODELS.md](MODELS.md) | Every embedding model measured, why granite-97m-r2 was chosen, and what bigger models would bring |
 | [CHUNKING.md](CHUNKING.md) | How notes are cut into texts before they are embedded: today's cut, the known strategies, the measures, and the cut proposed |
 | [DISTILLATION.md](DISTILLATION.md) | The spec of a fine-tuned and distilled granite (Qwen3 as the teacher), with late chunking |
 
@@ -21,9 +21,9 @@ The scripts are in [`ia/embeddings/`](../../ia/embeddings/): `multilingual_bench
 
 ## How it works today
 
-1. **Model.** granite-embedding-107m-multilingual (IBM, Apache 2.0), with its vocabulary cut to French and English (53 643 of 250 002 pieces). It is an XLM-RoBERTa with 6 layers and 384 dimensions, and a text's vector is its first token's output.
-   - The download is 65 MB: `model.safetensors` + `tokenizer.json`, pinned to one commit of `simpet/granite-embedding-107m-fr-en`, with each file's SHA-256 checked (`ModelStore`).
-   - Code: `lib/semantic/bert.dart` (the forward pass in plain Dart), `unigram.dart` (the tokenizer), `embedder.dart` (one background isolate).
+1. **Model.** granite-embedding-97m-multilingual-r2 (IBM, Apache 2.0), with its vocabulary cut to French and English (100 319 of 180 000 pieces) and its weights rounded to 8 bits. It is a ModernBERT with 12 layers and 384 dimensions, and a text's vector is its first token's output.
+   - The download is 73 MB: `model.safetensors` + `tokenizer.json`, pinned to one commit of `simpet/granite-embedding-97m-r2-fr-en`, with each file's SHA-256 checked (`ModelStore`).
+   - Code: `lib/semantic/modern_bert.dart` (the layers), `kernels.dart` and `native/kernels.c` (the inner loops, in C, with the same in Dart to fall back on), `byte_pair.dart` (the tokenizer), `embedder.dart` (one background isolate).
 2. **What is embedded.** Each note is cut into passages of at most **128 tokens** (`NoteChunker`, `lib/semantic/note_chunks.dart`), one vector each. See [CHUNKING.md](CHUNKING.md) §6.
    - Text blocks are read: paragraph, headings, list item, quote, to-do (`SemanticIndex.textTypes`), without their markup (`SemanticText.prepare`). A block with fewer than 3 letters or digits is skipped (`worthEmbedding`).
    - Consecutive blocks are packed, with "Title › Heading › " in front; a heading starts a passage; a long block is cut at sentence ends; no overlap.
@@ -37,22 +37,22 @@ The scripts are in [`ia/embeddings/`](../../ia/embeddings/): `multilingual_bench
    2. The best 50 to 200 notes are kept.
    3. Each kept note is ranked by its best passage (`SemanticIndex._matches`).
 
-   A match must reach a similarity of at least 0.53 (`defaultMinSimilarity`). Each result shows the block of its passage that shares most words with the query, and a percentage (FR-7.12).
+   A match must reach a similarity of at least 0.73 (`defaultMinSimilarity`). Each result shows the block of its passage that shares most words with the query, and a percentage (FR-7.12).
 6. **Hybrid search.** The home search merges keyword results (FTS5, bm25) and meaning results by reciprocal rank fusion (`HybridSearch.fuse`, k = 60). The words never wait for the meaning.
-7. **Related notes.** Notes are compared by their mean vectors (`SemanticIndex.related`, FR-7.10). A related note must reach 0.65 (`relatedMinSimilarity`, 2026-12-24), more than a search match: nothing was asked, so nothing is better than a note that has nothing to do with it.
+7. **Related notes.** Notes are compared by their mean vectors (`SemanticIndex.related`, FR-7.10). A related note must reach 0.80 (`relatedMinSimilarity`), more than a search match: nothing was asked, so nothing is better than a note that has nothing to do with it.
 
-8. **The percentage shown** (`SimilarityScale`, FR-7.12) is not the cosine. Every vector of the model has a large part in common with all the others, so two texts with nothing to share have a cosine around 0.55, not 0. The cosine goes through a curve that never changes the order: 5 % for the median of unrelated texts, 65 % for the median of related ones, 100 % for the same text, straight lines between.
+8. **The percentage shown** (`SimilarityScale`, FR-7.12) is not the cosine. Every vector of the model has a large part in common with all the others, so two texts with nothing to share have a cosine around 0.75, not 0. The cosine goes through a curve that never changes the order: 5 % for the median of unrelated texts, 65 % for the median of related ones, 100 % for the same text, straight lines between.
 
    Measured on 2026-12-24 with the app's model, on 300 articles of the French Wikipedia with three paragraphs each; "related" is a paragraph of the same article, "unrelated" one of another (3 600 pairs):
 
    | Compared | Unrelated: median, 95th centile | Related: 5th centile, median | Right order (AUC) |
    |---|---|---|---|
-   | Two paragraphs against a third (related notes) | 0.57, 0.67 | 0.66, 0.76 | 0.979 |
-   | A title against a paragraph (search) | 0.50, 0.59 | 0.52, 0.65 | 0.938 |
+   | Two paragraphs against a third (related notes) | 0.75, 0.82 | 0.80, 0.87 | 0.978 |
+   | A title against a paragraph (search) | 0.71, 0.78 | 0.72, 0.81 | 0.930 |
 
-   A related note at 0.53 let 77 % of the unrelated pairs through, at 0.65 it lets 10 % and keeps 97 % of the related ones, at 0.70 2 % and 83 %.
+   granite-107m, the model before, ordered these pairs as well (0.979 and 0.938): the gain of granite-97m-r2 is on questions ([MODELS.md](MODELS.md)), not here. The least similarities let through the same share of unrelated pairs as with it: 10 % for a related note (0.65 before; 95 % of the related ones are kept, against 97 %), 27 % for a match (0.53 before; 91 % against 94 %).
 
-   Taking the common part out of the vectors (subtracting their mean) puts unrelated texts at 0 too, but hardly orders better (AUC 0.983 and 0.941), and the mean would have to be kept up to date with the notes. Calibrating on human ratings of similarity would be the next step ([Tacheny 2026](https://arxiv.org/abs/2601.16907)); Wikipedia's paragraphs are longer and cleaner than notes.
+   Taking the common part out of the vectors (subtracting their mean) puts unrelated texts at 0 too, but hardly orders better (AUC 0.984 and 0.943), and the mean would have to be kept up to date with the notes. Calibrating on human ratings of similarity would be the next step ([Tacheny 2026](https://arxiv.org/abs/2601.16907)); Wikipedia's paragraphs are longer and cleaner than notes.
 
 ## Decisions so far
 
@@ -64,12 +64,13 @@ The scripts are in [`ia/embeddings/`](../../ia/embeddings/): `multilingual_bench
 | 2026-12-13 | Spec of a distilled granite (Qwen3 as teacher) | Get part of Qwen3's quality at granite's cost ([DISTILLATION.md](DISTILLATION.md)) |
 | 2026-12-13 | Measure how notes are cut before distilling | A cheap gain, and the cut sets the format of the training texts ([CHUNKING.md](CHUNKING.md)) |
 | 2026-12-13 | Cut adopted: blocks packed up to 128 tokens, the title in front, no overlap | Better than today on every set measured; overlap never helped ([CHUNKING.md](CHUNKING.md) §5) |
+| 2026-12-24 | granite-97m-r2 replaces granite-107m, and the inner loops go to C | 9 % better on questions, and with the C code three times faster than granite-107m was in Dart ([MODELS.md](MODELS.md)) |
 
 ## Open, in the order proposed
 
 1. **A test set of the user's own notes** (about 50 queries, kept on the PC): to decide the blend with the note's mean, and 128 or 256 tokens ([CHUNKING.md](CHUNKING.md) §6). The cut itself shipped on 2026-12-13.
 2. **Time granite on phones** (iPhone, mid-range Android). It has never been measured there.
-3. **A faster matrix product** in `bert.dart`, or int8 weights: it is about 15 times slower than PyTorch.
+3. ~~**A faster matrix product**~~ (done on 2026-12-24, `native/kernels.c`).
 4. **Measure again once the transcript refiner ships** (voice notes, FR-9.7): dictated notes will be cleaner text, which may change both the cut and the models' ranks. Same scripts, same sets, plus the private test set.
 5. **Distillation**, with late chunking as its second step: [DISTILLATION.md](DISTILLATION.md).
 6. **FR-7.15 to FR-7.17**: Rediscover, suggested links, duplicates.

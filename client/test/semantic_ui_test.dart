@@ -54,7 +54,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('semantic-switch')));
     await settle(tester);
-    expect(find.textContaining('65 MB'), findsOneWidget);
+    expect(find.textContaining('73 MB'), findsOneWidget);
     expect(find.textContaining('huggingface.co'), findsOneWidget);
 
     // Cancelled: nothing downloaded, still off.
@@ -156,8 +156,8 @@ void main() {
     final fused = HybridSearch.fuse(
       [hit('a', 'Bread', 'a hot oven'), hit('b', 'Kitchen', 'oven cleaning')],
       [
-        near('a', 'Bread', 'bake at 250 degrees', 0.81),
-        near('c', 'Pizza', 'wood-fired dough', 0.77),
+        near('a', 'Bread', 'bake at 250 degrees', 0.87),
+        near('c', 'Pizza', 'wood-fired dough', 0.83),
       ],
     );
     SearchResult? opened;
@@ -180,7 +180,7 @@ void main() {
     expect(titles, ['Bread', 'Kitchen', 'Pizza']);
     expect(find.text('Words + meaning'), findsOneWidget);
     expect(find.text('Words'), findsOneWidget);
-    expect(find.text('Meaning · 77 %'), findsOneWidget);
+    expect(find.text('Meaning · 69 %'), findsOneWidget);
     expect(find.text('a hot oven'), findsOneWidget);
     expect(find.text('Closest passage: wood-fired dough'), findsOneWidget);
 
@@ -220,9 +220,19 @@ void main() {
     await tester.runAsync(() async {
       index = SemanticIndex(pause: Duration.zero)..useEmbedder(BagOfWords());
       await row('a', null, 'note', 'Bread');
-      await row('a1', 'a', 'paragraph', 'bake bread flour water oven salt');
+      await row(
+        'a1',
+        'a',
+        'paragraph',
+        'flour water oven salt yeast sugar butter milk',
+      );
       await row('b', null, 'note', 'Pizza');
-      await row('b1', 'b', 'paragraph', 'pizza flour water oven salt');
+      await row(
+        'b1',
+        'b',
+        'paragraph',
+        'flour water oven salt yeast sugar butter milk',
+      );
       await row('c', null, 'note', 'Stars');
       await row('c1', 'c', 'paragraph', 'telescope galaxy neutron');
       await index.update();

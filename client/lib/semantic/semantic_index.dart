@@ -95,17 +95,17 @@ class SemanticIndex extends ChangeNotifier {
   /// already there are deleted and every one is computed again.
   static const version = '${ModelStore.modelName}/2';
 
-  /// The least cosine of a match. granite's cosines sit lower than
-  /// bge-micro's: 0.53 lets through the same share of unrelated pairs as 0.6
-  /// did with bge-micro (`docs/benchmarks/multilingual-models.md`).
-  static const defaultMinSimilarity = 0.53;
+  /// The least cosine of a match, shown as 17 %. It belongs to the model: it
+  /// lets through the same share of unrelated texts as 0.53 did with the
+  /// granite before (`docs/semantic/README.md`).
+  static const defaultMinSimilarity = 0.73;
 
   /// The least cosine of a related note (FR-7.10), higher than a match's: a
   /// search has a question to answer, while a note with nothing close is
   /// better left alone. Measured on 300 articles (`SimilarityScale`): it keeps
-  /// 97 % of the pairs of the same article and 10 % of the others, where 0.53
-  /// kept 77 % of the others. Shown as 30 %.
-  static const relatedMinSimilarity = 0.65;
+  /// 95 % of the pairs of the same article and 10 % of the others. Shown as
+  /// 30 %.
+  static const relatedMinSimilarity = 0.80;
 
   /// Blocks with text worth a vector. Code is not: it is not prose.
   static const textTypes = [
@@ -152,8 +152,8 @@ class SemanticIndex extends ChangeNotifier {
   bool get enabled => _enabled;
   IndexProgress get progress => _progress;
 
-  /// The model changed while the features were on (granite after
-  /// bge-micro): the old model and its vectors are gone, and the new one
+  /// The model changed while the features were on (granite-embedding R2
+  /// after the first one): the old model and its vectors are gone, and the new one
   /// waits for the user to agree to its download.
   bool get modelChanged => _modelChanged;
   bool _modelChanged = false;
