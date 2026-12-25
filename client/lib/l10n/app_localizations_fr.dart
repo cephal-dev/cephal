@@ -1507,6 +1507,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shortcutStrikeHighlight => 'Barré, surligné';
 
   @override
+  String get shortcutSelectAcross =>
+      'Sélectionner du texte sur plusieurs blocs (aussi en glissant la souris, ou Maj+clic)';
+
+  @override
   String get shortcutSelectAll =>
       'Sélectionner toute la note, la copier en Markdown';
 

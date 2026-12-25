@@ -2421,6 +2421,12 @@ abstract class AppLocalizations {
   /// **'Strikethrough, highlight'**
   String get shortcutStrikeHighlight;
 
+  /// No description provided for @shortcutSelectAcross.
+  ///
+  /// In en, this message translates to:
+  /// **'Select text over several blocks (also by dragging the mouse, or Shift+click)'**
+  String get shortcutSelectAcross;
+
   /// No description provided for @shortcutSelectAll.
   ///
   /// In en, this message translates to:

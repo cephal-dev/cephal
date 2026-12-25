@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
+import 'package:flutter/gestures.dart';
 import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/components/vault/vault_pick_page.dart';
 import 'package:Cephal/components/voice_note_sheet.dart';
@@ -22,16 +23,19 @@ import 'package:Cephal/utils/inline_styles.dart';
 import 'package:Cephal/utils/markdown_exporter.dart';
 import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
+import 'package:Cephal/editor/block_range.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/find_replace.dart';
 import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/note_outline.dart';
 import 'package:Cephal/editor/todo_view.dart';
+import 'package:Cephal/editor/widgets/range_highlight.dart';
 import 'package:Cephal/editor/widgets/resizable_image.dart';
 import 'package:Cephal/services/note_sections.dart';
 import 'package:Cephal/utils/task_due.dart';
 import 'package:Cephal/editor/formatters/header.dart';
+import 'package:Cephal/editor/formatters/paste.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
 import 'package:Cephal/editor/widgets/link_preview.dart';
 import 'package:Cephal/spell/spell_checker.dart';
@@ -267,6 +271,7 @@ class RichTextEditorState extends State<RichTextEditor> {
     _caretList.dispose();
     _linkStatusTimer?.cancel();
     _textEvents?.cancel();
+    _dragScroll?.cancel();
     _preview?.dispose();
     _spellTimer?.cancel();
     SpellChecker.instance.removeListener(_recheckSpelling);
@@ -713,6 +718,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// their field; blocks that come back are built again from their node.
   void _restore(NoteSnapshot target) {
     _closeOverlays();
+    _clearRange();
     final from = _snapshot();
     _quiet = true;
     try {
@@ -785,6 +791,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       if (b.focusNode.hasFocus) focused = b;
     }
     final focusId = focused?.node.id;
+    _clearRange();
     _quiet = true;
     try {
       setState(() {
@@ -1057,6 +1064,9 @@ class RichTextEditorState extends State<RichTextEditor> {
     block.onOpenNote =
         (noteId, {blockId}) =>
             widget.onNavigateToNote?.call(noteId, blockId: blockId);
+    block.inRange = () => _range.active;
+    block.rangeMenu = _rangeMenuItems;
+    block.onRangeInput = (text) => unawaited(replaceRange(text));
     // Clicking or typing anywhere ends the selection of the whole note.
     block.controller.addListener(_clearAllSelected);
     block.controller.addListener(() => _observeBlockSoon(block));
@@ -1067,6 +1077,7 @@ class RichTextEditorState extends State<RichTextEditor> {
         final index = editorBlocks.indexOf(block);
         if (index != -1) setState(() => focusedBlockIndex = index);
       } else {
+        _rangeFocusLost();
         // A click elsewhere: the menus belong to the block being typed in.
         _closeOverlaysOf(block);
       }
@@ -1082,6 +1093,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   void _onContentChanged() {
     _lastTyped = DateTime.now();
+    _rangeTextChanged();
     widget.onContentChanged?.call();
     _linkStatusTimer?.cancel();
     _linkStatusTimer = Timer(
@@ -1145,6 +1157,979 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   // ---------------------------------------------------------------------------
+  // Selection over several blocks (FR-3.34)
+  // ---------------------------------------------------------------------------
+  //
+  // Dragging the mouse out of a block, Shift+click in another one or Shift with
+  // the arrows makes a [BlockRange]. The first block with text it covers keeps
+  // the focus: it is the one that stays when the selection is replaced, so what
+  // is typed lands in it.
+
+  late final BlockRange _range = BlockRange(
+    blocks: () => editorBlocks,
+    isHidden: (b) => _hidden.contains(b.node.id),
+    isWhole: _isRangeAtom,
+    foldEnd: (index) => _foldEnd(index),
+  );
+
+  /// What is selected over several blocks, in document order; empty when
+  /// nothing is.
+  List<RangePart> get rangeParts => _range.parts;
+
+  /// The blocks drawn by the last build.
+  List<EditorBlock> _shown = const [];
+
+  /// True while the selection or what it covers is being changed here: a
+  /// change of the text from elsewhere ends it.
+  bool _rangeHeld = false;
+
+  /// The mouse button is down in the text of [_dragFrom], at [_dragOffset].
+  int? _dragPointer;
+  EditorBlock? _dragFrom;
+  int _dragOffset = 0;
+  Offset _dragAt = Offset.zero;
+  Timer? _dragScroll;
+
+  /// The column the up and down arrows keep to.
+  double? _rangeX;
+
+  final GlobalKey _listKey = GlobalKey();
+
+  bool _isRangeAtom(EditorBlock block) =>
+      _isProtectedBlock(block) ||
+      block.node.type == BlockType.table ||
+      block.node.type == BlockType.query;
+
+  void _clearRange() {
+    _rangeX = null;
+    _range.clear();
+  }
+
+  /// The text of a block changed: a selection made before no longer tells
+  /// what it covers.
+  void _rangeTextChanged() {
+    if (!_rangeHeld && _range.active) _clearRange();
+  }
+
+  /// The focus left the note for another field: its selection goes, as that
+  /// of a field does. A window that loses the focus keeps it.
+  void _rangeFocusLost() {
+    if (!_range.active) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _rangeHeld || !_range.active) return;
+      final now = FocusManager.instance.primaryFocus;
+      if (now == null || now is FocusScopeNode) return;
+      if (!editorBlocks.any((b) => b.focusNode == now)) _clearRange();
+    });
+  }
+
+  // --- With the mouse
+
+  /// The row under [global], or the closest one.
+  EditorBlock? _rowAt(Offset global) {
+    EditorBlock? closest;
+    var distance = double.infinity;
+    for (final b in _shown) {
+      final row = b.row;
+      if (row == null) continue;
+      if (_isTodoList(b)) continue;
+      final rect = row.localToGlobal(Offset.zero) & row.size;
+      final d =
+          global.dy < rect.top
+              ? rect.top - global.dy
+              : global.dy > rect.bottom
+              ? global.dy - rect.bottom
+              : 0.0;
+      if (d < distance) {
+        distance = d;
+        closest = b;
+      }
+      if (d == 0) break;
+    }
+    return closest;
+  }
+
+  /// The place in the text of [block] closest to [global].
+  int _offsetIn(EditorBlock block, Offset global) {
+    if (_isRangeAtom(block)) return 0;
+    final render = block.renderEditable;
+    if (render == null) return 0;
+    return render
+        .getPositionForPoint(global)
+        .offset
+        .clamp(0, block.text.length);
+  }
+
+  bool _inField(EditorBlock block, Offset global) {
+    final render = block.renderEditable;
+    return render != null &&
+        !_isRangeAtom(block) &&
+        (Offset.zero & render.size).contains(render.globalToLocal(global));
+  }
+
+  void _onRangePointerDown(PointerDownEvent event) {
+    _endRangeDrag();
+    if (event.kind != PointerDeviceKind.mouse) return _clearRange();
+    final at = event.position;
+    if (event.buttons & kSecondaryMouseButton != 0) {
+      // The menu of a right click on the selection is about the selection.
+      final block = _rowAt(at);
+      if (_range.active && block?.rangePart.value != null) {
+        _holdRangeForClick();
+      } else {
+        _clearRange();
+      }
+      return;
+    }
+    if (event.buttons & kPrimaryMouseButton == 0) return _clearRange();
+
+    final block = _rowAt(at);
+    if (HardwareKeyboard.instance.isShiftPressed && block != null) {
+      final focused =
+          editorBlocks
+              .where((b) => b.focusNode.hasFocus && !_isRangeAtom(b))
+              .where((b) => !b.isTablePart && b.selection.isValid)
+              .firstOrNull;
+      final anchor = _range.anchor ?? focused;
+      if (anchor != null) {
+        final offset =
+            _range.active ? _range.anchorOffset : anchor.selection.baseOffset;
+        _dragPointer = event.pointer;
+        _dragFrom = anchor;
+        _dragOffset = offset;
+        _dragAt = at;
+        if (identical(anchor, block)) {
+          final wasOver = _range.active;
+          _clearRange();
+          if (wasOver) {
+            // The field still has the part that went to its edge.
+            anchor.selection = TextSelection.collapsed(offset: offset);
+          }
+          return;
+        }
+        _holdRangeForClick();
+        _setRange(anchor, offset, block, _offsetIn(block, at));
+        return;
+      }
+    }
+
+    _clearRange();
+    if (block == null || !_inField(block, at)) return;
+    _dragPointer = event.pointer;
+    _dragFrom = block;
+    _dragOffset = _offsetIn(block, at);
+    _dragAt = at;
+  }
+
+  /// Keeps the selection while the fields take a click of their own, then
+  /// gives the focus back to where typing goes.
+  void _holdRangeForClick() {
+    _rangeHeld = true;
+    _rangeClick = true;
+  }
+
+  bool _rangeClick = false;
+
+  void _onRangePointerMove(PointerMoveEvent event) {
+    if (event.pointer != _dragPointer) return;
+    if (event.buttons & kPrimaryMouseButton == 0) return;
+    _dragAt = event.position;
+    _dragRange();
+    _dragScroll ??= Timer.periodic(
+      const Duration(milliseconds: 16),
+      (_) => _scrollWithDrag(),
+    );
+  }
+
+  void _dragRange() {
+    final from = _dragFrom;
+    if (from == null || !mounted) return;
+    final view = _listRect;
+    // Rows built out of sight are not under the mouse.
+    final at =
+        view == null
+            ? _dragAt
+            : Offset(_dragAt.dx, _dragAt.dy.clamp(view.top, view.bottom - 1));
+    final to = _rowAt(at);
+    if (to == null) return;
+    if (identical(to, from)) {
+      // Back in the block it started in: the field's own selection.
+      if (_range.active) _clearRange();
+      return;
+    }
+    if (!_range.active) _closeOverlays();
+    _setRange(from, _dragOffset, to, _offsetIn(to, at));
+    _syncDragField();
+  }
+
+  /// The field the drag started in goes on selecting as if it were alone, up
+  /// to the closest place in its own text: it is put back to its part.
+  void _syncDragField() {
+    scheduleMicrotask(() {
+      final from = _dragFrom;
+      final part = from?.rangePart.value;
+      if (!mounted || from == null || part == null) return;
+      final wanted = TextSelection(
+        baseOffset: part.start,
+        extentOffset: part.end,
+      );
+      if (from.selection != wanted) from.selection = wanted;
+    });
+  }
+
+  Rect? get _listRect {
+    final box = _listKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// How close to the top or bottom of the note the mouse makes it scroll.
+  static const _dragEdge = 28.0;
+
+  void _scrollWithDrag() {
+    final view = _listRect;
+    if (!mounted || view == null || !_scroll.hasClients) return;
+    final above = view.top + _dragEdge - _dragAt.dy;
+    final below = _dragAt.dy - (view.bottom - _dragEdge);
+    final over = below > 0 ? below : (above > 0 ? -above : 0.0);
+    if (over == 0) return;
+    final position = _scroll.position;
+    final to = (position.pixels + (over / 3).clamp(-24.0, 24.0)).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (to == position.pixels) return;
+    _scroll.jumpTo(to);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _dragRange());
+  }
+
+  void _onRangePointerUp(PointerEvent event) {
+    // A menu open on a block closes when that block loses the focus.
+    final menu = _rangeClick && event.pointer != _dragPointer;
+    if (event.pointer == _dragPointer) {
+      _syncDragField();
+      _endRangeDrag();
+    }
+    if (!_range.active) {
+      _rangeHeld = _rangeClick = false;
+      return;
+    }
+    // Once the field has had this click too.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _rangeHeld = _rangeClick = false;
+      if (mounted && _range.active && !menu) _focusRange();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _endRangeDrag() {
+    _dragPointer = null;
+    _dragScroll?.cancel();
+    _dragScroll = null;
+    // [_dragFrom] stays until the next click, for [_syncDragField].
+  }
+
+  // --- The selection itself
+
+  void _setRange(EditorBlock anchor, int from, EditorBlock extent, int to) {
+    _preview?.leave();
+    if (_allSelected) setState(() => _allSelected = false);
+    _range.set(anchor, from, extent, to);
+  }
+
+  /// The block that stays when the selection is replaced.
+  EditorBlock? get _rangeKeeper =>
+      _range.parts.where((p) => p.isText).firstOrNull?.block;
+
+  /// Gives the focus to the block typing goes to, with its part selected.
+  void _focusRange() {
+    final keeper = _rangeKeeper;
+    final part = keeper?.rangePart.value;
+    if (keeper == null || part == null) return _clearRange();
+    final held = _rangeHeld;
+    _rangeHeld = true;
+    if (!keeper.focusNode.hasFocus) keeper.focusNode.requestFocus();
+    keeper.selection = TextSelection(
+      baseOffset: part.start,
+      extentOffset: part.end,
+    );
+    _rangeHeld = held;
+    _closeOverlays();
+  }
+
+  /// Ends the selection with the caret at one of its ends.
+  void _collapseRange({required bool toEnd}) {
+    final parts = _range.parts.where((p) => p.isText).toList();
+    _clearRange();
+    if (parts.isEmpty) return;
+    final part = toEnd ? parts.last : parts.first;
+    part.block.focusNode.requestFocus();
+    part.block.selection = TextSelection.collapsed(
+      offset: toEnd ? part.end : part.start,
+    );
+    _closeOverlays();
+    _showRow(part.block);
+  }
+
+  /// Scrolls as little as needed to see [block].
+  void _showRow(EditorBlock block) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = block.row, view = _listRect;
+      if (!mounted || view == null || !_scroll.hasClients) return;
+      if (row == null) {
+        unawaited(_reveal(block, alignment: 0.3));
+        return;
+      }
+      final rect = row.localToGlobal(Offset.zero) & row.size;
+      var by = 0.0;
+      if (rect.bottom > view.bottom) by = rect.bottom - view.bottom;
+      if (rect.top - by < view.top) by = rect.top - view.top;
+      if (by == 0) return;
+      final position = _scroll.position;
+      _scroll.jumpTo(
+        (position.pixels + by).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
+  // --- With the keyboard
+
+  static final _arrows = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+  };
+
+  /// Shift with an arrow: extends the selection, into the next block at the
+  /// edge of one. False leaves the key to the field.
+  bool _extendRange(EditorBlock focused, LogicalKeyboardKey key, bool word) {
+    final active = _range.active;
+    if (!active &&
+        (focused.isTablePart ||
+            _isRangeAtom(focused) ||
+            !focused.selection.isValid)) {
+      return false;
+    }
+    final block = active ? _range.extent! : focused;
+    final offset =
+        active ? _range.extentOffset : focused.selection.extentOffset;
+    final atom = _isRangeAtom(block);
+    final text = block.text;
+
+    if (key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowRight) {
+      _rangeX = null;
+      final forward = key == LogicalKeyboardKey.arrowRight;
+      final atEdge = atom || offset == (forward ? text.length : 0);
+      if (!atEdge) {
+        if (!active) return false;
+        _extendTo(
+          block,
+          forward ? _after(text, offset, word) : _before(text, offset, word),
+        );
+        return true;
+      }
+      final next = _shownBeside(block, forward ? 1 : -1);
+      if (next == null) return active;
+      _extendTo(next, forward ? 0 : next.text.length);
+      return true;
+    }
+
+    final down = key == LogicalKeyboardKey.arrowDown;
+    final render = atom ? null : block.renderEditable;
+    if (render != null) {
+      final caret = render.getLocalRectForCaret(TextPosition(offset: offset));
+      final x = _rangeX ??= render.localToGlobal(caret.center).dx;
+      final line = render.preferredLineHeight;
+      final y = caret.center.dy + (down ? line : -line);
+      if (y >= 0 && y < render.size.height) {
+        final at = Offset(x, render.localToGlobal(Offset(0, y)).dy);
+        _extendTo(block, _offsetIn(block, at));
+        return true;
+      }
+    }
+    final next = _shownBeside(block, down ? 1 : -1);
+    if (next == null) {
+      // The first or the last line: up to its edge.
+      if (!atom) _extendTo(block, down ? text.length : 0);
+      return true;
+    }
+    final into = _isRangeAtom(next) ? null : next.renderEditable;
+    if (into == null) {
+      _extendTo(next, down ? 0 : next.text.length);
+    } else {
+      final y = down ? 1.0 : into.size.height - 1;
+      final at = Offset(
+        _rangeX ?? into.localToGlobal(Offset.zero).dx,
+        into.localToGlobal(Offset(0, y)).dy,
+      );
+      _extendTo(next, _offsetIn(next, at));
+    }
+    return true;
+  }
+
+  /// Takes the moving end of the selection to [offset] in [block].
+  void _extendTo(EditorBlock block, int offset) {
+    final x = _rangeX;
+    final focused =
+        _range.anchor ?? editorBlocks.firstWhere((b) => b.focusNode.hasFocus);
+    final from =
+        _range.active ? _range.anchorOffset : focused.selection.baseOffset;
+    if (identical(block, focused)) {
+      _clearRange();
+      focused.focusNode.requestFocus();
+      focused.selection = TextSelection(baseOffset: from, extentOffset: offset);
+    } else {
+      _closeOverlays();
+      _setRange(focused, from, block, offset);
+      _focusRange();
+      _showRow(block);
+    }
+    _rangeX = x;
+  }
+
+  /// The block with something to select drawn [delta] rows from [block].
+  EditorBlock? _shownBeside(EditorBlock block, int delta) {
+    var i = _shown.indexOf(block);
+    if (i < 0) return null;
+    do {
+      i += delta;
+      if (i < 0 || i >= _shown.length) return null;
+    } while (_isTodoList(_shown[i]));
+    return _shown[i];
+  }
+
+  static final _word = RegExp(r'[\p{L}\p{N}_]+', unicode: true);
+
+  static int _after(String text, int offset, bool word) {
+    if (!word) return offset + text.substring(offset).characters.first.length;
+    final m = _word.allMatches(text, offset).firstOrNull;
+    return m?.end ?? text.length;
+  }
+
+  static int _before(String text, int offset, bool word) {
+    final before = text.substring(0, offset);
+    if (!word) return offset - before.characters.last.length;
+    return _word.allMatches(before).lastOrNull?.start ?? 0;
+  }
+
+  /// Whether [key] types something, so that it replaces the selection. A dead
+  /// key does (GTK gives them values of their own): the accent it starts is
+  /// composed in the text that is left.
+  bool _typesText(EditorBlock block, LogicalKeyboardKey key) {
+    final character = block.typedCharacter;
+    if (character != null &&
+        character.isNotEmpty &&
+        character.codeUnitAt(0) >= 0x20 &&
+        character.codeUnitAt(0) != 0x7f) {
+      return true;
+    }
+    final value = key.keyId & LogicalKeyboardKey.valueMask;
+    return key.keyId & LogicalKeyboardKey.planeMask ==
+            LogicalKeyboardKey.gtkPlane &&
+        value >= 0xfe50 &&
+        value <= 0xfe93;
+  }
+
+  /// A key while the selection goes over several blocks. Null leaves it to
+  /// the shortcuts of the note, false to the field.
+  bool? _onRangeKey(EditorBlock block, LogicalKeyboardKey key, bool command) {
+    final keyboard = HardwareKeyboard.instance;
+    final shift = keyboard.isShiftPressed;
+    // AltGr is Ctrl+Alt on Windows: it types.
+    if (keyboard.isControlPressed && keyboard.isAltPressed) command = false;
+
+    if (_arrows.contains(key)) {
+      final vertical =
+          key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.arrowDown;
+      if (shift && vertical && (command || keyboard.isAltPressed)) {
+        _moveRangeBlocks(key == LogicalKeyboardKey.arrowUp ? -1 : 1);
+        return true;
+      }
+      if (shift) {
+        return _extendRange(block, key, command || keyboard.isAltPressed);
+      }
+      _collapseRange(
+        toEnd:
+            key == LogicalKeyboardKey.arrowRight ||
+            key == LogicalKeyboardKey.arrowDown,
+      );
+      return true;
+    }
+    if (key == LogicalKeyboardKey.escape ||
+        key == LogicalKeyboardKey.end ||
+        key == LogicalKeyboardKey.home) {
+      _collapseRange(toEnd: key != LogicalKeyboardKey.home);
+      return true;
+    }
+
+    if (command) {
+      final marker = switch (key) {
+        LogicalKeyboardKey.keyB => InlineStyles.bold,
+        LogicalKeyboardKey.keyI => InlineStyles.italic,
+        LogicalKeyboardKey.keyE => InlineStyles.code,
+        LogicalKeyboardKey.keyX when shift => InlineStyles.strike,
+        LogicalKeyboardKey.keyH when shift => InlineStyles.highlight,
+        _ => null,
+      };
+      if (marker != null) {
+        _styleRange(marker);
+        return true;
+      }
+      switch (key) {
+        case LogicalKeyboardKey.keyC:
+          unawaited(copyRange());
+          return true;
+        case LogicalKeyboardKey.keyX:
+          unawaited(cutRange());
+          return true;
+        case LogicalKeyboardKey.keyV:
+          unawaited(pasteOverRange());
+          return true;
+        case LogicalKeyboardKey.keyA:
+          _clearRange();
+          setState(() => _allSelected = true);
+          return true;
+        case LogicalKeyboardKey.keyZ || LogicalKeyboardKey.keyY:
+          _clearRange();
+          return null;
+        case LogicalKeyboardKey.period:
+          return true;
+      }
+    }
+    if (key == LogicalKeyboardKey.backspace ||
+        key == LogicalKeyboardKey.delete) {
+      unawaited(
+        shift && key == LogicalKeyboardKey.delete ? cutRange() : deleteRange(),
+      );
+      return true;
+    }
+    if (key == LogicalKeyboardKey.insert && shift) {
+      unawaited(pasteOverRange());
+      return true;
+    }
+    if (command) return null;
+    if (key == LogicalKeyboardKey.tab) {
+      _indentRange(out: shift);
+      return true;
+    }
+
+    final enter =
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter;
+    if (enter || _typesText(block, key)) {
+      // The selection goes now, the key then does what it does with a caret:
+      // the field, which has the focus, has not seen it yet. An accent or a
+      // word composed by an input method then starts in the text that is left.
+      if (!_rangeIsReferenced && identical(block, _rangeKeeper)) {
+        _removeRange();
+        return false;
+      }
+      final character = enter ? '\n' : block.typedCharacter ?? '';
+      unawaited(replaceRange(character));
+      return true;
+    }
+    // Shift alone, a function key... the note's shortcuts do not apply.
+    return false;
+  }
+
+  // --- Copy, cut, paste, delete
+
+  /// The menu of a right click on the selection.
+  List<ContextMenuButtonItem> _rangeMenuItems() {
+    ContextMenuButtonItem item(
+      ContextMenuButtonType type,
+      Future<void> Function() action,
+    ) => ContextMenuButtonItem(
+      type: type,
+      onPressed: () {
+        ContextMenuController.removeAny();
+        unawaited(action());
+      },
+    );
+    return [
+      item(ContextMenuButtonType.cut, cutRange),
+      item(ContextMenuButtonType.copy, () async {
+        _focusRange();
+        await copyRange();
+      }),
+      item(ContextMenuButtonType.paste, pasteOverRange),
+    ];
+  }
+
+  /// What is selected as blocks of their own: the first and the last with only
+  /// their part, whose styles are closed again.
+  List<BlockNode> _rangeNodes(List<RangePart> parts) => [
+    for (final p in parts)
+      () {
+        final node = p.block.node;
+        final cut = !p.whole;
+        return BlockNode(
+          id: node.id,
+          parentId: node.parentId,
+          // The end of a heading or of an item is only text.
+          type:
+              p.start > 0 && !node.type.isVerbatim
+                  ? BlockType.paragraph
+                  : node.type,
+          order: node.order,
+          blockContent: BlockContentFactory.create(
+            blockId: node.id,
+            content: cut ? _slice(p.block, p.start, p.end) : p.block.text,
+          ),
+          children: [],
+          createdAt: node.createdAt,
+          updatedAt: node.updatedAt,
+        );
+      }(),
+  ];
+
+  static String _slice(EditorBlock block, int start, int end) =>
+      block.isCode
+          ? block.text.substring(start, end)
+          : InlineStyles.slice(block.text, start, end);
+
+  Future<void> copyRange() async {
+    final parts = _range.parts;
+    if (parts.isEmpty) return;
+    final nodes = _rangeNodes(parts);
+    // The title is a title when all of it is there, a line of text otherwise.
+    final titled = parts.first.whole && isTitleBlock(parts.first.block.node);
+    if (!titled && isTitleBlock(nodes.first)) {
+      nodes.first.type = BlockType.paragraph;
+    }
+    final (:items, :parents) = RangeCopy.itemsOf(nodes);
+    final markdown = await _exportNodes(nodes, titled: titled);
+    // Nothing after the last line: pasted in a sentence, it would cut it.
+    final text = markdown.trimRight();
+    RangeCopy.last = RangeCopy(
+      markdown: text,
+      items: items,
+      parents: parents,
+      joinFirst: parts.first.isText && parts.first.start > 0,
+      joinLast:
+          parts.last.isText && parts.last.end < parts.last.block.text.length,
+    );
+    await Clipboard.setData(ClipboardData(text: text));
+  }
+
+  Future<void> cutRange() async {
+    if (!_range.active) return;
+    if (!await _confirmRemoveRange()) return;
+    if (!mounted || !_range.active) return;
+    // The copy reads the note before its first wait, so before the removal.
+    final copied = copyRange();
+    _removeRange();
+    await copied;
+  }
+
+  Future<void> deleteRange() => replaceRange('');
+
+  /// Puts [text], typed or from the keyboard's tools, in the place of what is
+  /// selected.
+  Future<void> replaceRange(String text) async {
+    if (!_range.active) return;
+    if (_rangeIsReferenced && !await _confirmRemoveRange()) return;
+    if (!mounted || !_range.active) return;
+    final keeper = _removeRange();
+    if (keeper == null || text.isEmpty) return;
+    if (text == '\n' && !keeper.isCode) {
+      final offset = keeper.selection.baseOffset;
+      final after = keeper.text.substring(offset);
+      keeper.controller.value = TextEditingValue(
+        text: keeper.text.substring(0, offset),
+        selection: TextSelection.collapsed(offset: offset),
+      );
+      _addBlockAfter(keeper, after);
+      return;
+    }
+    _insertAtCaret(keeper, text);
+  }
+
+  /// Puts the clipboard in the place of what is selected, as one step.
+  Future<void> pasteOverRange() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.replaceAll('\r\n', '\n') ?? '';
+    if (text.isEmpty || !mounted || !_range.active) return;
+    if (_rangeIsReferenced && !await _confirmRemoveRange()) return;
+    if (!mounted || !_range.active) return;
+    final keeper = _removeRange();
+    if (keeper == null) return;
+    final offset = keeper.selection.baseOffset;
+    final before = keeper.text.substring(0, offset);
+    if (!keeper.isCode &&
+        PasteFormatter.isStructured(
+          text,
+          beforeIsBlank: before.trim().isEmpty,
+        )) {
+      _pasteMarkdown(keeper, before, text, keeper.text.substring(offset));
+    } else {
+      _insertAtCaret(
+        keeper,
+        keeper.isCode ? text : text.replaceFirst(RegExp(r'\n+$'), ''),
+      );
+    }
+  }
+
+  void _insertAtCaret(EditorBlock block, String text) {
+    final value = block.value;
+    final offset = value.selection.baseOffset.clamp(0, value.text.length);
+    block.controller.value = TextEditingValue(
+      text: value.text.replaceRange(offset, offset, text),
+      selection: TextSelection.collapsed(offset: offset + text.length),
+    );
+  }
+
+  /// The blocks that go when the selection is removed, with the one that keeps
+  /// what is left of the first and the last.
+  ({EditorBlock keeper, EditorBlock? tail, bool merge, Set<EditorBlock> gone})?
+  _rangeRemoval(List<RangePart> parts) {
+    final keeper = parts.where((p) => p.isText).firstOrNull?.block;
+    if (keeper == null) return null;
+    final last = parts.last;
+    final tail =
+        last.isText && !identical(last.block, keeper) ? last.block : null;
+    // What is left of a code block does not go into a sentence.
+    final merge = tail != null && tail.isCode == keeper.isCode;
+    return (
+      keeper: keeper,
+      tail: tail,
+      merge: merge,
+      gone: {
+        for (final p in parts)
+          if (!identical(p.block, keeper) &&
+              (merge || !identical(p.block, tail)) &&
+              !isTitleBlock(p.block.node))
+            p.block,
+      },
+    );
+  }
+
+  /// Whether other blocks reference one that the removal would delete.
+  bool get _rangeIsReferenced =>
+      _rangeRemoval(_range.parts)?.gone.any((b) => b.referenceCount > 0) ??
+      false;
+
+  /// FR-5.14: warns before breaking references to the blocks that go.
+  Future<bool> _confirmRemoveRange() async {
+    final gone = _rangeRemoval(_range.parts)?.gone ?? const <EditorBlock>{};
+    final count = gone.fold(0, (sum, b) => sum + b.referenceCount);
+    return count == 0 || await _askDeleteReferenced(count);
+  }
+
+  /// Takes what is selected out of the note, as one step to undo, and puts the
+  /// caret where it was. Returns the block with the caret.
+  ///
+  /// What is left of the first and the last block becomes one block. What is
+  /// nested under a block that goes, and is not selected, stays (FR-3.28).
+  EditorBlock? _removeRange() {
+    final parts = _range.parts;
+    final removal = _rangeRemoval(parts);
+    _clearRange();
+    if (removal == null) return null;
+    final (:keeper, :tail, :merge, :gone) = removal;
+    _closeOverlays();
+
+    final own = parts.firstWhere((p) => identical(p.block, keeper));
+    final head = _slice(keeper, 0, own.start);
+    final rest =
+        tail == null
+            ? _slice(keeper, own.end, keeper.text.length)
+            : _slice(tail, parts.last.end, tail.text.length);
+
+    _rangeHeld = true;
+    setState(() {
+      // Where the children of the blocks that go are handed to.
+      final from = editorBlocks.indexOf(keeper);
+      final to = tail == null ? -1 : editorBlocks.indexOf(tail);
+      final adjacent =
+          merge &&
+          !editorBlocks.sublist(from + 1, to).any((b) => !gone.contains(b));
+      final heirs = {
+        for (final b in gone)
+          b.node.id:
+              identical(b, tail) && adjacent && _canHoldChildren(keeper)
+                  ? keeper.node.id
+                  : _parentOf(b),
+      };
+      for (final b in editorBlocks) {
+        if (gone.contains(b)) continue;
+        var parent = _parentOf(b);
+        while (heirs.containsKey(parent)) {
+          parent = heirs[parent]!;
+        }
+        b.node.parentId = parent;
+      }
+
+      if (tail != null && !merge) {
+        tail.controller.value = TextEditingValue(
+          text: rest,
+          selection: const TextSelection.collapsed(offset: 0),
+        );
+      }
+      keeper.controller.value = TextEditingValue(
+        text: tail != null && !merge ? head : head + rest,
+        selection: TextSelection.collapsed(offset: head.length),
+      );
+      editorBlocks.removeWhere(gone.contains);
+
+      // A note does not end on a block that takes no text.
+      final end = editorBlocks.last;
+      if (end.isTablePart || (_isRangeAtom(end) && !_isTodoList(end))) {
+        final next = BlockNode.paragraphFromScratch(0)
+          ..parentId = widget.node.id;
+        next.blockContent.content = '';
+        editorBlocks.add(_makeEditorBlock(next));
+      }
+      _structureChanged();
+      focusedBlockIndex = editorBlocks.indexOf(keeper);
+    });
+    _rangeHeld = false;
+
+    for (final b in gone) {
+      if (b.node.type.isAttachment) _filesToCheck.add(b.text);
+    }
+    if (gone.any((b) => b.node.type.isSecret)) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).secretRemoved)),
+      );
+    }
+    if (!keeper.focusNode.hasFocus) keeper.focusNode.requestFocus();
+    _closeOverlays();
+    _showRow(keeper);
+    _observeSoon();
+    widget.onContentChanged?.call();
+    widget.onNodesUpdated?.call(List.from(widget.node.children!));
+    return keeper;
+  }
+
+  // --- Styles, nesting and moving
+
+  /// Puts [marker] around the selected text of each block, or takes it away
+  /// when all of it has it (FR-3.13).
+  void _styleRange(String marker) {
+    final m = marker.length;
+    final changes = <(RangePart, TextEditingValue, bool)>[];
+    for (final p in _range.parts) {
+      if (!p.isText || p.block.isCode || isTitleBlock(p.block.node)) continue;
+      final text = p.block.text;
+      var start = p.start, end = p.end;
+      while (start < end && text[start].trim().isEmpty) {
+        start++;
+      }
+      while (end > start && text[end - 1].trim().isEmpty) {
+        end--;
+      }
+      if (start == end) continue;
+      // The style's own markers may be selected with it.
+      final inside = text.substring(start, end);
+      if (end - start > 2 * m &&
+          inside.startsWith(marker) &&
+          inside.endsWith(marker)) {
+        start += m;
+        end -= m;
+      }
+      final value = InlineStyles.toggle(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection(baseOffset: start, extentOffset: end),
+        ),
+        marker,
+      );
+      changes.add((p, value, value.text.length > text.length));
+    }
+    if (changes.isEmpty) return;
+    final adding = changes.any((c) => c.$3);
+    final anchor = _range.anchor!, extent = _range.extent!;
+    var from = _range.anchorOffset, to = _range.extentOffset;
+    _rangeHeld = true;
+    for (final (part, value, adds) in changes) {
+      if (adds != adding) continue;
+      final grown = value.text.length - part.block.text.length;
+      part.block.controller.value = value;
+      // The markers stay in the selection, at its two ends.
+      if (part.end > part.start) {
+        final end = part.end + grown;
+        if (identical(part.block, anchor) && from == part.end) from = end;
+        if (identical(part.block, extent) && to == part.end) to = end;
+      }
+    }
+    _setRange(anchor, from, extent, to);
+    _focusRange();
+    _rangeHeld = false;
+  }
+
+  /// The selected blocks that are not under another selected one.
+  List<EditorBlock> get _rangeRoots {
+    final blocks = [
+      for (final p in _range.parts)
+        if (!p.hidden && !isTitleBlock(p.block.node)) p.block,
+    ];
+    final ids = {for (final b in blocks) b.node.id};
+    return [
+      for (final b in blocks)
+        if (!ids.contains(_parentOf(b)) && !ids.contains(_parentThroughList(b)))
+          b,
+    ];
+  }
+
+  /// The parent of [block], or what its list of to-dos is under (FR-3.32).
+  String _parentThroughList(EditorBlock block) {
+    final parent = _findEditorBlock(_parentOf(block));
+    return parent != null && _isTodoList(parent)
+        ? _parentOf(parent)
+        : _parentOf(block);
+  }
+
+  /// Tab and Shift+Tab over the selected blocks (FR-3.28).
+  void _indentRange({required bool out}) {
+    final roots = _rangeRoots;
+    _rangeHeld = true;
+    for (final b in out ? roots.reversed : roots) {
+      out ? outdent(b) : indent(b);
+    }
+    _rangeHeld = false;
+    // The selection is drawn anew on the rows that moved.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _range.active) _focusRange();
+    });
+  }
+
+  /// Moves the selected blocks together one place up or down among their
+  /// siblings (FR-3.28): the block next to them goes to their other side.
+  void _moveRangeBlocks(int delta) {
+    final roots = _rangeRoots;
+    if (roots.isEmpty) return;
+    final parent = _parentOf(roots.first);
+    if (roots.any((b) => _parentOf(b) != parent)) return;
+    final int beside;
+    if (delta < 0) {
+      beside = _previousSibling(editorBlocks.indexOf(roots.first));
+      if (beside < 0) return;
+    } else {
+      beside = _subtreeEnd(editorBlocks.indexOf(roots.last));
+      if (beside >= editorBlocks.length) return;
+    }
+    final other = editorBlocks[beside];
+    if (isTitleBlock(other.node) || _parentOf(other) != parent) return;
+    _rangeHeld = true;
+    for (var i = 0; i < roots.length; i++) {
+      moveBlock(other, -delta);
+    }
+    _rangeHeld = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_range.active) return;
+      _focusRange();
+      _showRow(delta < 0 ? roots.first : roots.last);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Select all blocks and copy as Markdown
   // ---------------------------------------------------------------------------
 
@@ -1153,6 +2138,10 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   bool _onCommandKey(EditorBlock block, LogicalKeyboardKey key, bool command) {
+    if (_range.active) {
+      final handled = _onRangeKey(block, key, command);
+      if (handled != null) return handled;
+    }
     // Undo and redo the note, not only the text field (FR-3.6).
     if (command && key == LogicalKeyboardKey.keyZ) {
       HardwareKeyboard.instance.isShiftPressed ? redo() : undo();
@@ -1206,6 +2195,14 @@ class RichTextEditorState extends State<RichTextEditor> {
         _closeSlashOverlay();
         return true;
       }
+    }
+
+    // Shift with an arrow selects on into the next block (FR-3.34).
+    if (keyboard.isShiftPressed &&
+        _arrows.contains(key) &&
+        !_allSelected &&
+        _extendRange(block, key, command || keyboard.isAltPressed)) {
+      return true;
     }
 
     // Ctrl/Cmd+. folds or unfolds the block (FR-3.29).
@@ -1282,8 +2279,13 @@ class RichTextEditorState extends State<RichTextEditor> {
   }
 
   /// The note as Markdown, with references replaced by the text they point to.
-  Future<String> markdown() async {
-    final nodes = [for (final b in editorBlocks) b.node];
+  Future<String> markdown() =>
+      _exportNodes([for (final b in editorBlocks) b.node]);
+
+  Future<String> _exportNodes(
+    List<BlockNode> nodes, {
+    bool titled = true,
+  }) async {
     final refs = <String, String?>{};
     for (final node in nodes) {
       for (final id in BlockParser.extractBlockRefIds(
@@ -1297,7 +2299,7 @@ class RichTextEditorState extends State<RichTextEditor> {
                 : (await BlockReferenceDatabase.instance.lookup(id))?.text;
       }
     }
-    return MarkdownExporter.note(nodes, refs: refs);
+    return MarkdownExporter.note(nodes, titled: titled, refs: refs);
   }
 
   Future<void> _copyAsMarkdown() async {
@@ -2346,6 +3348,10 @@ class RichTextEditorState extends State<RichTextEditor> {
   Future<bool> _confirmDeleteReferenced(EditorBlock block) async {
     final count = await BlockReferenceDatabase.instance.countTo(block.node.id);
     if (count == 0 || !mounted) return true;
+    return _askDeleteReferenced(count);
+  }
+
+  Future<bool> _askDeleteReferenced(int count) async {
     final ok = await showDialog<bool>(
       context: context,
       builder:
@@ -2978,14 +3984,26 @@ class RichTextEditorState extends State<RichTextEditor> {
     final index = editorBlocks.indexOf(block);
     if (index == -1) return;
     final parsed = MarkdownParser.parse(pasted);
-    final items = parsed.pasteBlocks;
+    // Copied over several blocks of a note: the blocks themselves (FR-3.34).
+    final copy = RangeCopy.matching(pasted);
+    final items = copy?.items ?? parsed.pasteBlocks;
     if (items.isEmpty) return;
     _closeOverlays();
 
     var inserted = <ParsedBlock>[...items];
     // Indented list items nest under the item above them (FR-3.28).
-    var parents = parsed.pasteParents;
-    final tail = after.trim().isEmpty ? null : after;
+    var parents = copy?.parents ?? parsed.pasteParents;
+    bool isLine(ParsedBlock b) =>
+        !b.type.isVerbatim && !b.type.isCard && b.type != BlockType.table;
+    // The two ends of the copy join the text they are pasted in.
+    final joinFirst =
+        copy != null &&
+        copy.joinFirst &&
+        index > 0 &&
+        before.trim().isNotEmpty &&
+        isLine(items.first);
+    final joinLast = copy != null && copy.joinLast && isLine(items.last);
+    final tail = joinLast || after.trim().isEmpty ? null : after;
     var at = index + 1;
 
     final children = widget.node.children!;
@@ -3009,15 +4027,18 @@ class RichTextEditorState extends State<RichTextEditor> {
     String oneLine(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 
     EditorBlock? caretBlock;
-    var caretAtStart = false;
+    int? caretOffset;
 
     setState(() {
-      if (index == 0) {
+      if (index == 0 || joinFirst) {
         // The title is one line: the first pasted line goes in it, unless the
         // text opens with code, which cannot.
         final first = inserted.first;
-        if (!first.type.isVerbatim) {
-          final title = oneLine('$before${first.text}');
+        if (isLine(first)) {
+          final title =
+              joinFirst
+                  ? '$before${first.text}'
+                  : oneLine('$before${first.text}');
           block.controller.value = TextEditingValue(
             text: title,
             selection: TextSelection.collapsed(offset: title.length),
@@ -3043,6 +4064,21 @@ class RichTextEditorState extends State<RichTextEditor> {
           text: before,
           selection: TextSelection.collapsed(offset: before.length),
         );
+      }
+
+      if (joinLast) {
+        // The caret stays at the end of what was pasted.
+        if (inserted.isEmpty) {
+          caretOffset = block.text.length;
+          block.controller.value = TextEditingValue(
+            text: block.text + after,
+            selection: TextSelection.collapsed(offset: caretOffset!),
+          );
+        } else {
+          final last = inserted.last;
+          caretOffset = last.text.length;
+          inserted.last = ParsedBlock(last.type, last.text + after);
+        }
       }
 
       // Where the pasted blocks go: after the title, at the top level; in
@@ -3077,6 +4113,12 @@ class RichTextEditorState extends State<RichTextEditor> {
       for (var k = 0; k < placed.length; k++) {
         children.insert(at + k, placed[k]);
         editorBlocks.insert(at + k, _makeEditorBlock(placed[k]));
+        final type = placed[k].type;
+        if (type.isAttachment) {
+          final reference = placed[k].blockContent.content ?? '';
+          _pendingIndex.add((placed[k].id, type, reference));
+          _filesToCheck.add(reference);
+        }
       }
 
       // A note must not end on a bookmark or a table: keep a line to carry
@@ -3093,7 +4135,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
       if (tail != null) {
         caretBlock = editorBlocks[at + placed.length - 1];
-        caretAtStart = true;
+        caretOffset = 0;
       } else if (fresh.isNotEmpty) {
         caretBlock = editorBlocks.lastWhere(
           (b) => fresh.any((n) => n.id == b.node.id),
@@ -3117,7 +4159,7 @@ class RichTextEditorState extends State<RichTextEditor> {
       }
       target.focusNode.requestFocus();
       target.selection = TextSelection.collapsed(
-        offset: caretAtStart ? 0 : target.text.length,
+        offset: caretOffset ?? target.text.length,
       );
       // A caret that lands right after a pasted `#tag` or `[[` must not open
       // the suggestions: nothing was typed.
@@ -3227,9 +4269,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// Blocks that hold no text field: the cursor cannot go into them.
   bool _isProtectedBlock(EditorBlock block) =>
-      block.node.type.isCard ||
-      _isTodoList(block) ||
-      block.referenceId != null;
+      block.node.type.isCard || _isTodoList(block) || block.referenceId != null;
 
   void _focusClosestNonProtectedAbove(int index) {
     for (int i = index - 1; i >= 0; i--) {
@@ -3487,8 +4527,7 @@ class RichTextEditorState extends State<RichTextEditor> {
   /// (derived text design §1).
   bool _canHoldChildren(EditorBlock block) =>
       !isTitleBlock(block.node) &&
-      (block.node.type.holdsDerivedText ||
-          !block.node.type.isCard) &&
+      (block.node.type.holdsDerivedText || !block.node.type.isCard) &&
       block.node.type != BlockType.table &&
       !block.isTablePart;
 
@@ -4048,8 +5087,7 @@ class RichTextEditorState extends State<RichTextEditor> {
 
   /// Reads the sizes of the images; one changed here meanwhile stays.
   Future<void> _loadImageWidths() async {
-    if (!mounted ||
-        !editorBlocks.any((b) => b.node.type == BlockType.image)) {
+    if (!mounted || !editorBlocks.any((b) => b.node.type == BlockType.image)) {
       return;
     }
     try {
@@ -4303,13 +5341,20 @@ class RichTextEditorState extends State<RichTextEditor> {
     _computeDepths();
     _computeFolds();
     _numberListItems();
-    final shown = _visibleBlocks;
+    final shown = _shown = _visibleBlocks;
     if (widget.outline != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _updateOutline());
     }
     return NotificationListener<ScrollNotification>(
       onNotification: _hideKeyboardOnSwipeDown,
-      child: _blockList(shown),
+      child: Listener(
+        key: _listKey,
+        onPointerDown: _onRangePointerDown,
+        onPointerMove: _onRangePointerMove,
+        onPointerUp: _onRangePointerUp,
+        onPointerCancel: _onRangePointerUp,
+        child: _blockList(shown),
+      ),
     );
   }
 
@@ -4367,7 +5412,11 @@ class RichTextEditorState extends State<RichTextEditor> {
           ),
           child: CompositedTransformTarget(
             link: editorBlock.layerLink,
-            child: buildBlock(editorBlock, context),
+            child: RangeRow(
+              block: editorBlock,
+              whole: _isRangeAtom(editorBlock) && !_isTodoList(editorBlock),
+              child: buildBlock(editorBlock, context),
+            ),
           ),
         );
         // A list of to-dos shows its filter while the mouse is over it or

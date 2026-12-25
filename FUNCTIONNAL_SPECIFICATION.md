@@ -240,6 +240,16 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-3.33** **Size of an image:** in a note, an image is drawn at the full width of the text, or at the size the user gives it: with the button on it (small, medium, large, full width) or, in its bottom right corner, a grip to drag, with a finger or the mouse; on a phone, two fingers on the image (a pinch) do the same. The size is a share of the text's width, so that it suits a phone and a computer; it is saved with the note and synced. The file is not touched, and an image is never drawn larger than it is. [x]
 
+**FR-3.34** **Selecting text over several blocks** (computers): dragging the mouse from the text of one block to another selects the text between, as in any document; the note scrolls while the mouse is held at its top or bottom edge. Shift+click in another block, and Shift with the arrows (Ctrl/Cmd or Alt for a word), do the same from the caret. A block with no text to select in (an image, a file, a recording, a bookmark, a table, a query, a block shown from another note) is selected whole. On the selection:
+
+- **Copy** puts it on the clipboard as Markdown, the first and last blocks cut where the selection starts and ends, a style that is cut through closed again (`**words**`, not `words**`). Pasted in Cephal, the same blocks come back, images and nesting included, and the two ends join the text around the caret.
+- **Backspace, Delete, cut, typing, Enter and paste** take the place of all of it: what is left of the first and the last block becomes one block (a code block is never joined with ordinary text). It is one step to undo (FR-3.6).
+- Blocks nested under a block that goes, and not selected, stay in the note (FR-3.28). A folded block selected whole takes what it hides. Ticked to-dos hidden by their list (FR-3.32) are not selected, since nothing shows them. Deleting a block that is referenced elsewhere asks first (FR-5.14).
+- Bold, italic and the other styles apply to each block's part; Tab, Shift+Tab and the shortcuts that move a block act on all the selected blocks.
+- The right-click menu on the selection has cut, copy and paste for all of it. A click, an arrow or Escape ends it.
+
+On phones the selection stays inside one block. [x]
+
 ---
 
 ## 4. Organisation and navigation

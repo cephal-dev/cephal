@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/editor_block.dart';
+import 'package:Cephal/editor/widgets/range_highlight.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/utils/inline_styles.dart';
 
@@ -74,8 +75,9 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
     // the Backspace of an empty block on iOS.
     inputFormatters:
         editorBlock.isCode
-            ? [editorBlock.emptyBackspaceFormatter]
+            ? [editorBlock.rangeFormatter, editorBlock.emptyBackspaceFormatter]
             : [
+              editorBlock.rangeFormatter,
               editorBlock.emptyBackspaceFormatter,
               editorBlock.pasteFormatter,
               editorBlock.atomFormatter,
@@ -86,6 +88,13 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
             ],
     maxLines: null,
     contextMenuBuilder: (context, state) {
+      // Over several blocks, the menu is about all that is selected (FR-3.34).
+      if (editorBlock.inRange?.call() ?? false) {
+        return AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: state.contextMenuAnchors,
+          buttonItems: editorBlock.rangeMenu?.call() ?? const [],
+        );
+      }
       final extra = editorBlock.onContextMenuItems?.call(editorBlock) ?? [];
       return AdaptiveTextSelectionToolbar.buttonItems(
         anchors: state.contextMenuAnchors,
@@ -104,6 +113,8 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
     ),
     onTap: () {
       if (editorBlock.isCode) return;
+      // Shift+click ends a selection here, it does not follow a link.
+      if (editorBlock.inRange?.call() ?? false) return;
       // After a tap the controller selection is already updated.
       final offset = editorBlock.selection.baseOffset;
       if (offset < 0) return;
@@ -154,7 +165,7 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
             (event) =>
                 editorBlock.onPointerHover?.call(editorBlock, event.position),
         onExit: (_) => editorBlock.onPointerExit?.call(editorBlock),
-        child: field,
+        child: RangeHighlight(block: editorBlock, child: field),
       ),
     ),
   );

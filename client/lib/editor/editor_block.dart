@@ -8,10 +8,12 @@ import 'package:Cephal/editor/formatters/enterkey.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/formatters/list.dart';
 import 'package:Cephal/editor/formatters/paste.dart';
+import 'package:Cephal/editor/formatters/range_input.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 /// A block that can be edited in the rich text editor.
@@ -120,6 +122,60 @@ class EditorBlock {
   /// Moves the caret to the block above or, when [down], below, as the
   /// arrows of a field do; for views with fields of their own.
   late final void Function(bool down) leave;
+
+  // ---------------------------------------------------------------------------
+  // Selection over several blocks (FR-3.34)
+  // ---------------------------------------------------------------------------
+
+  /// What a selection over several blocks takes of this one, null when it
+  /// takes nothing; set by the editor (`BlockRange`).
+  final ValueNotifier<TextRange?> rangePart = ValueNotifier(null);
+
+  /// Whether the note has such a selection, whichever blocks it covers; set by
+  /// the editor.
+  bool Function()? inRange;
+
+  /// The entries of the context menu while it does (cut, copy, paste); set by
+  /// the editor.
+  List<ContextMenuButtonItem> Function()? rangeMenu;
+
+  /// Takes the text that comes in without a key while it does; set by the
+  /// editor.
+  void Function(String text)? onRangeInput;
+
+  late final rangeFormatter = RangeInputFormatter(
+    inRange: () => inRange?.call() ?? false,
+    onInput: (text) => Future.microtask(() => onRangeInput?.call(text)),
+  );
+
+  /// The row the block is drawn in, set by it.
+  RenderBox? rowBox;
+
+  /// [rowBox] while it has a place on screen. The list keeps the row with the
+  /// focus once it is scrolled away: it is then nowhere.
+  RenderBox? get row {
+    final box = rowBox;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    for (RenderObject? r = box; r != null; r = r.parent) {
+      final data = r.parentData;
+      if (data is KeepAliveParentDataMixin && data.keptAlive) return null;
+      if (r is RenderSliver) break;
+    }
+    return box;
+  }
+
+  /// The text the key being handled types, if any.
+  String? typedCharacter;
+
+  /// The text drawn in the block's field, while it is on screen.
+  RenderEditable? get renderEditable {
+    final context = focusNode.context;
+    if (context == null || !context.mounted) return null;
+    if (rowBox != null && row == null) return null;
+    final render =
+        context.findAncestorStateOfType<EditableTextState>()?.renderEditable;
+    return render != null && render.attached && render.hasSize ? render : null;
+  }
 
   /// The block this one is a transclusion of (FR-5.11), when its whole text
   /// is a single `((block-id))`; such a block is drawn as a card, not a field.
@@ -420,9 +476,13 @@ class EditorBlock {
 
     focusNode = FocusNode(
       onKeyEvent: (node, event) {
-        if (event is! KeyDownEvent) {
+        // A key held down goes on extending a selection over several blocks,
+        // which the field knows nothing of (FR-3.34).
+        if (event is! KeyDownEvent &&
+            !(event is KeyRepeatEvent && (inRange?.call() ?? false))) {
           return KeyEventResult.ignored;
         }
+        typedCharacter = event.character;
         // A key from a hardware keyboard: the block is handled without its
         // sentinel (#164); it comes back after the key if needed.
         _disarm();
