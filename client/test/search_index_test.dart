@@ -29,8 +29,7 @@ void main() {
 
   group('entries', () {
     setUp(() async {
-      db = await databaseFactoryFfiNoIsolate.openDatabase(inMemoryDatabasePath);
-      await SearchIndex.onCreate(db);
+      db = await openTestDatabase();
     });
     tearDown(() => db.close());
 
@@ -75,6 +74,77 @@ void main() {
     });
   });
 
+  group('a match in a title counts more', () {
+    setUp(() async {
+      db = await openTestDatabase();
+      BlockDatabase.useDatabaseForTesting(db);
+      await insertBlock(db, 'n', 'note', 'Fruit');
+      await insertBlock(db, 'p', 'paragraph', 'apple pie', parentId: 'n');
+      await insertBlock(
+        db,
+        'h',
+        'paragraph',
+        'an apple in a rather long line of words that says little',
+        parentId: 'n',
+        order: 2,
+      );
+    });
+    tearDown(() async {
+      BlockDatabase.useDatabaseForTesting(null);
+      await db.close();
+    });
+
+    Future<List<String>> ranked() async => [
+      for (final r in await BlockContentDatabase.instance.searchBlocks('apple'))
+        r.blockId,
+    ];
+
+    test('also when its block becomes one, whoever writes it', () async {
+      expect(await ranked(), ['p', 'h']);
+      await db.update('block', {'type': 'heading1'}, where: "id = 'h'");
+      expect(await ranked(), ['h', 'p']);
+      await db.update('block', {'type': 'paragraph'}, where: "id = 'h'");
+      expect(await ranked(), ['p', 'h']);
+    });
+
+    test('also when its entry was written before the block', () async {
+      await SearchIndex.set(db, 't', 'apple');
+      await db.insert('block', {
+        'id': 't',
+        'type': 'note',
+        'order': 1.0,
+        'created_at': 1,
+        'updated_at': 1,
+      });
+      expect((await ranked()).first, 't');
+    });
+
+    test('after the upgrade of a database of version 16', () async {
+      final fresh = await db.query('search_index_row', orderBy: 'block_id');
+      await db.execute('DROP TRIGGER search_weight_insert');
+      await db.execute('DROP TRIGGER search_weight_type');
+      await db.execute('ALTER TABLE search_index_row DROP COLUMN weight');
+      await SearchIndex.upgradeTo17(db);
+      expect(await db.query('search_index_row', orderBy: 'block_id'), fresh);
+      expect(fresh.map((r) => r['weight']), [1.0, 5.0, 1.0]);
+    });
+
+    test('the text comes with each match, in a filter too', () async {
+      final results = await BlockContentDatabase.instance.searchBlocks(
+        'apple',
+        noteIds: {'n', for (var i = 0; i < 2000; i++) 'other$i'},
+      );
+      expect(results.map((r) => (r.content, r.noteId, r.noteTitle)), [
+        ('apple pie', 'n', 'Fruit'),
+        (
+          'an apple in a rather long line of words that says little',
+          'n',
+          'Fruit',
+        ),
+      ]);
+    });
+  });
+
   test('a renamed file read from cephal.json is found by its name', () async {
     db = await openTestDatabase();
     addTearDown(() => db.close());
@@ -107,6 +177,8 @@ void main() {
         onCreate: BlockDatabase.onCreate,
       ),
     );
+    await old.execute('DROP TRIGGER search_weight_insert');
+    await old.execute('DROP TRIGGER search_weight_type');
     await old.execute('DROP TABLE search_index_row');
     for (final (id, title) in [('n1', 'Apple'), ('n2', 'Pear')]) {
       await old.insert('block', {
