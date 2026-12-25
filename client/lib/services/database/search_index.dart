@@ -7,12 +7,27 @@ import 'package:sqflite/sqflite.dart';
 /// FTS5 finds a row by its rowid or by its words, never by another column:
 /// `WHERE block_id = ?` reads the whole index, which made each block saved
 /// slower as the workspace grew. `search_index_row` gives every block the
-/// rowid of its entry, so an entry is replaced or removed directly.
+/// rowid of its entry, so an entry is replaced or removed directly, and how
+/// much a match in it counts ([weightOf]): the ranking then reads a number,
+/// not a block, for each of the thousands of matches of a common word.
 class SearchIndex {
   SearchIndex._();
 
   static const table = 'block_content_fts';
   static const _rows = 'search_index_row';
+
+  /// How much a match counts by the type of its block, [type] being an SQL
+  /// expression: a word in a title before the same one in a paragraph.
+  static String weightOf(String type) => '''
+CASE $type
+  WHEN 'note' THEN 5.0
+  WHEN 'heading1' THEN 4.0
+  WHEN 'heading2' THEN 3.0
+  WHEN 'heading3' THEN 2.5
+  WHEN 'listItem' THEN 1.5
+  WHEN 'numberedItem' THEN 1.5
+  ELSE 1.0
+END''';
 
   /// Blocks written or removed by one statement, two parameters each.
   static const _chunk = 450;
@@ -32,9 +47,48 @@ class SearchIndex {
     await _createRows(db);
   }
 
-  static Future<void> _createRows(DatabaseExecutor db) => db.execute(
-    'CREATE TABLE IF NOT EXISTS $_rows '
-    '(id INTEGER PRIMARY KEY, block_id TEXT NOT NULL UNIQUE)',
+  static Future<void> _createRows(DatabaseExecutor db) async {
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS $_rows '
+      '(id INTEGER PRIMARY KEY, block_id TEXT NOT NULL UNIQUE, '
+      'weight REAL NOT NULL DEFAULT 1)',
+    );
+    await _createTriggers(db);
+  }
+
+  /// A block made a heading, or written after its entry, changes its weight,
+  /// whoever writes it.
+  static Future<void> _createTriggers(DatabaseExecutor db) async {
+    for (final (name, change) in [
+      ('search_weight_insert', 'INSERT ON block'),
+      ('search_weight_type', 'UPDATE OF type ON block'),
+    ]) {
+      await db.execute(
+        'CREATE TRIGGER IF NOT EXISTS $name AFTER $change BEGIN '
+        'UPDATE $_rows SET weight = ${weightOf('NEW.type')} '
+        'WHERE block_id = NEW.id; END',
+      );
+    }
+  }
+
+  /// Migration: the weight of each entry.
+  static Future<void> upgradeTo17(DatabaseExecutor db) async {
+    await db.execute(
+      'ALTER TABLE $_rows ADD COLUMN weight REAL NOT NULL DEFAULT 1',
+    );
+    await _weigh(db);
+    await _createTriggers(db);
+  }
+
+  /// Sets the weight of the entries [where] keeps, from their blocks.
+  static Future<void> _weigh(
+    DatabaseExecutor db, {
+    String where = '',
+    List<Object?> args = const [],
+  }) => db.rawUpdate(
+    'UPDATE $_rows SET weight = COALESCE((SELECT ${weightOf('b.type')} '
+    'FROM block b WHERE b.id = $_rows.block_id), 1) $where',
+    args,
   );
 
   /// Migration: notes the rowid of the entries already there. A block with
@@ -46,6 +100,7 @@ class SearchIndex {
       'SELECT MAX(rowid), block_id FROM $table '
       'WHERE block_id IS NOT NULL GROUP BY block_id',
     );
+    await _weigh(db);
     await db.execute(
       'DELETE FROM $table WHERE rowid NOT IN (SELECT id FROM $_rows)',
     );
@@ -65,6 +120,12 @@ class SearchIndex {
         'INSERT OR IGNORE INTO $_rows (block_id) VALUES '
         '${List.filled(ids.length, '(?)').join(', ')}',
         ids,
+      );
+      // Those just added; the triggers keep the others right.
+      await _weigh(
+        db,
+        where: 'WHERE block_id IN (${List.filled(ids.length, '?').join(', ')})',
+        args: ids,
       );
       await db.rawInsert(
         'WITH entry(block_id, content) AS (VALUES '

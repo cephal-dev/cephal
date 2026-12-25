@@ -248,6 +248,58 @@ void rotate(
   }
 }
 
+/// How the nodes of a graph at ([x], [y]) push each other apart (FR-8.5),
+/// added to ([fx], [fy]): [k2] over their distance, along the line between
+/// them. Two nodes at one place go apart in a fixed direction.
+void repel(
+  Float32List x,
+  Float32List y,
+  Float32List fx,
+  Float32List fy, {
+  required double k2,
+}) {
+  final n = x.length;
+  if (y.length < n || fx.length < n || fy.length < n) {
+    throw ArgumentError('repel: too few values');
+  }
+  final done = _inC(() {
+    // About 100 000 pairs at a time, for the garbage collector.
+    final rows = math.max(1, 100000 ~/ math.max(1, n));
+    for (var i = 0; i < n; i += rows) {
+      _repel(
+        x.address,
+        y.address,
+        fx.address,
+        fy.address,
+        n,
+        i,
+        math.min(i + rows, n),
+        k2,
+      );
+    }
+  });
+  if (done) return;
+  for (var i = 0; i < n; i++) {
+    var sx = 0.0, sy = 0.0;
+    for (var j = i + 1; j < n; j++) {
+      var ex = x[i] - x[j], ey = y[i] - y[j];
+      var d2 = ex * ex + ey * ey;
+      if (d2 < 0.01) {
+        ex = 0.1 * ((i - j) % 7 - 3);
+        ey = 0.1 * ((i + j) % 5 - 2) + 0.05;
+        d2 = ex * ex + ey * ey;
+      }
+      final f = k2 / d2;
+      sx += ex * f;
+      sy += ey * f;
+      fx[j] -= ex * f;
+      fy[j] -= ey * f;
+    }
+    fx[i] += sx;
+    fy[i] += sy;
+  }
+}
+
 /// The loops in Dart: set by tests, and here when the library is missing.
 bool useDart = false;
 
@@ -259,7 +311,7 @@ bool _inC(void Function() call) {
     return true;
   } on ArgumentError catch (e) {
     // No such library or function: only looked for once.
-    developer.log('The semantic model runs in Dart: $e', name: 'semantic');
+    developer.log('The heavy loops run in Dart: $e', name: 'native');
     useDart = true;
     return false;
   }
@@ -344,6 +396,20 @@ external void _rotate(
   int stride,
   int heads,
   int size,
+);
+
+@Native<
+  Void Function(_Floats, _Floats, _Floats, _Floats, Int32, Int32, Int32, Float)
+>(symbol: 'cephal_repel', isLeaf: true)
+external void _repel(
+  _Floats x,
+  _Floats y,
+  _Floats fx,
+  _Floats fy,
+  int n,
+  int from,
+  int to,
+  double k2,
 );
 
 /// Two tokens by four outputs. Its reads are not checked: [matmul] checked

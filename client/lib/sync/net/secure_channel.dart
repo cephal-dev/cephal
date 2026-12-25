@@ -203,7 +203,12 @@ class SecureChannel {
     if (frame.length > noiseMaxMessage) {
       throw const ChannelException('frame too long');
     }
-    socket.add([frame.length >> 8, frame.length & 0xff, ...frame]);
+    socket.add(
+      Uint8List(frame.length + 2)
+        ..[0] = frame.length >> 8
+        ..[1] = frame.length & 0xff
+        ..setRange(2, frame.length + 2, frame),
+    );
   }
 
   static Future<Uint8List> _readFrame(

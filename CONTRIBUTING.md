@@ -43,7 +43,10 @@ dart tool/test.dart
 flutter run -d linux     # or android, ios, macos, windows
 ```
 
-On Linux the build needs `clang cmake ninja-build pkg-config libgtk-3-dev
+The build needs [rustup](https://rustup.rs) on every system: the encryption is in
+Rust (`client/rust/`), and the version it asks for is installed by itself.
+
+On Linux it also needs `clang cmake ninja-build pkg-config libgtk-3-dev
 libx11-dev libxi-dev libsecret-1-dev libgstreamer1.0-dev
 libgstreamer-plugins-base1.0-dev`. CI runs `flutter analyze` and
 `dart tool/test.dart` on every pull request: both must pass. Run `dart format` on

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:Cephal/semantic/byte_pair.dart';
 import 'package:Cephal/semantic/embedder.dart';
-import 'package:Cephal/semantic/kernels.dart';
+import 'package:Cephal/native/kernels.dart';
 import 'package:Cephal/semantic/vectors.dart';
 import 'package:flutter_test/flutter_test.dart';
 

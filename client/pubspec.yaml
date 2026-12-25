@@ -87,11 +87,14 @@ dependencies:
   image_picker_platform_interface: ^2.11.2
   image_picker_android: ^0.8.13+25
   image_picker_ios: ^0.8.13+16
-  # The app's own C code (`native/`, `hook/build.dart`): the inner loops
-  # of the semantic model (FR-7.8).
+  # The app's own native code (`hook/build.dart`): in C (`native/`), the inner
+  # loops of the semantic model (FR-7.8) and of the graph; in Rust (`rust/`),
+  # the encryption. Building the app needs rustup (https://rustup.rs).
   code_assets: ^2.2.0
   hooks: ^2.2.0
   native_toolchain_c: ^0.19.6
+  native_toolchain_rust: 1.1.2
+  ffi: ^2.2.0
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   flutter_native_splash: ^2.4.7
@@ -133,6 +136,8 @@ flutter:
     # The Public Suffix List: what a site is, for the vault (FR-11.18), made by
     # `dart run tool/public_suffixes.dart`.
     - assets/vault/
+    # The licences of the Rust libraries, made by `dart run tool/rust_licences.dart`.
+    - assets/licences/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
