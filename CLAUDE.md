@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Cephal** is a local-first, block-based personal knowledge management (PKM) app (similar to Notion/Obsidian) for a single personal user. The Flutter client stores all data locally in SQLite. A Go backend skeleton exists in `server/` but is not integrated.
 
-Product requirements live in `FUNCTIONNAL_SPECIFICATION.md` (numbered FR-x.y). Implementation status and remaining work live in `TODO.md`. Keep both up to date when a feature lands. What the owner tried and approved on real devices is listed in `docs/DEVICE_TESTS.md`: add a line there when they report a check.
+The sync server design is `docs/SERVER_DESIGN.md`. Product requirements live in `FUNCTIONNAL_SPECIFICATION.md` (numbered FR-x.y). Implementation status and remaining work live in `TODO.md`. Keep both up to date when a feature lands. What the owner tried and approved on real devices is listed in `docs/DEVICE_TESTS.md`: add a line there when they report a check.
 
 ## Commands
 
@@ -28,12 +28,15 @@ linux/packaging/build_deb.sh 1.2.0   # after flutter build linux --release: buil
 windows\packaging\build_installer.ps1 1.2.0   # on Windows, after flutter build windows --release: Inno Setup installer + portable zip in build\windows\installer (FR-11.13)
 ```
 
-### Go Server (skeleton, not integrated)
+### Go Server (sync server, FR-12.8; the app does not use it yet)
 
 ```bash
 cd server
-go run main.go
-go build
+export CEPHAL_DATABASE_URL='postgres://user:pass@localhost:5432/cephal'
+go build -o cephal-server . && ./cephal-server workspace create "My notes"   # prints an invite
+./cephal-server serve
+CEPHAL_TEST_DATABASE_URL='postgres://postgres:pass@localhost:5432/postgres' go test -race ./...   # needs a PostgreSQL where it may create databases; tests are skipped without it
+docker compose up -d   # PostgreSQL + server + Caddy (HTTPS), see server/README.md
 ```
 
 ### Tests
@@ -200,7 +203,7 @@ On back navigation → _persistNote() → transactional upsert to SQLite
 
 - **`ia/embeddings/`** — Python embedding prototypes and the ONNX models MiniLM and bge-micro, not run by the app (`bge-micro-onnx/` is read by `client/test/semantic_engine_test.dart` and `client/tool/benchmark/vectors.py`)
 - Model training (voice notes, transcript refiner) is not here: it is in the private repository `cephal-dev/cephal-transcript-refiner`
-- **`server/`** — Go skeleton, not integrated
+- **`server/`** — the optional self-hosted sync server (FR-12.8, `docs/SERVER_DESIGN.md`; standard library router, PostgreSQL through `pgx`, module `github.com/cephal-dev/cephal/server`). It is an **opaque, end-to-end encrypted log**: devices push encrypted entries and pull those after their cursor, it never reads them and knows nothing of blocks or CRDTs, so it needs no change when the sync data model changes. `internal/store` (workspaces, devices, invites, `entry` log with gapless `seq` under a row lock, snapshots that delete what they cover, blob index), `internal/blobs` (files by SHA-256, resumable upload), `internal/api` (routes of §5, bearer tokens kept as SHA-256, SSE `/v1/events`), `internal/admin` (CLI: workspace / invite / device / check), `internal/testdb`. The app side (setting, push / pull, attachments) is not written: keep `SERVER_DESIGN.md` §11 and the protocol in step with the app's sync when it is
 
 ### Key Dependencies (pubspec.yaml)
 

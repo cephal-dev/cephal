@@ -718,7 +718,7 @@ All operations keep block IDs and links valid.
 
 ### 12.2 Self-hosted server (Later)
 
-**FR-12.8** An optional server the user hosts (the Go backend in `server/`) acts as an always-on sync peer. Not required for v1; local-first behaviour never depends on it. [ ] **Later**
+**FR-12.8** An optional server the user hosts (the Go backend in `server/`, on PostgreSQL) acts as an always-on place where devices leave and pick up their changes over the internet. Changes and attachments are **end-to-end encrypted**: the server stores opaque entries and files and cannot read the notes. Devices join with a one-time invite. Not required for v1; local-first behaviour never depends on it. Design in `docs/SERVER_DESIGN.md`. [~] *(the server is written and tested on 2026-12-25: enrolment, ordered log, snapshots, resumable files, wake-up stream, admin commands, Docker; **the app does not use it yet**: setting, push / pull, attachments and status are to do, `SERVER_DESIGN.md` §11)*
 
 ---
 
