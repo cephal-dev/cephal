@@ -246,6 +246,36 @@ class InlineStyles {
     );
   }
 
+  /// The part of [text] from [start] to [end], with the styles it cuts
+  /// through opened and closed again: the end of `**bold words**` is
+  /// `**words**`, not `words**` (FR-3.34). Markers left with nothing between
+  /// them go.
+  static String slice(String text, int start, int end) {
+    if (start <= 0 && end >= text.length) return text;
+    final spans = parse(text);
+    // Never inside a marker: the edge goes to where its style starts or ends.
+    for (final s in spans) {
+      if (start > s.start && start < s.contentStart) start = s.contentStart;
+      if (start >= s.contentEnd && start < s.end) start = s.end;
+      if (end > s.start && end <= s.contentStart) end = s.start;
+      if (end > s.contentEnd && end < s.end) end = s.contentEnd;
+    }
+    if (start >= end) return '';
+    final open =
+        spans
+            .where((s) => s.contentStart <= start && start < s.contentEnd)
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
+    final close =
+        spans.where((s) => s.contentStart < end && end <= s.contentEnd).toList()
+          ..sort((a, b) => a.end.compareTo(b.end));
+    return [
+      for (final s in open) text.substring(s.start, s.contentStart),
+      text.substring(start, end),
+      for (final s in close) text.substring(s.contentEnd, s.end),
+    ].join();
+  }
+
   /// Whether the text from [start] to [end] sits right between two [marker].
   /// Stars are counted as a run, so that italic inside `**bold**` is not read
   /// as a match: a run of 1 or 3 holds italic, a run of 2 or 3 holds bold.

@@ -1,7 +1,7 @@
 part of '../rich_text_editor.dart';
 
 /// The keys of the editor and the menu of a block.
-mixin _Commands on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables, _Media, _Completion, _Todos, _Voice, _Folding, _Find, _Moving, _Outline, _Undo, _Links {
+mixin _Commands on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables, _Media, _Completion, _Todos, _Voice, _Folding, _Find, _Moving, _Outline, _Undo, _Links, _Ranges, _RangeEdits {
   /// The entries added to a block's context menu: a due date for a to-do item
   /// (FR-3.22), and the reorganising ones (FR-10.x). The first block is the
   /// title of the note: it has no reorganising entries.
@@ -117,6 +117,10 @@ mixin _Commands on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables
   }
 
   bool _onCommandKey(EditorBlock block, LogicalKeyboardKey key, bool command) {
+    if (_range.active) {
+      final handled = _onRangeKey(block, key, command);
+      if (handled != null) return handled;
+    }
     // Undo and redo the note, not only the text field (FR-3.6).
     if (command && key == LogicalKeyboardKey.keyZ) {
       HardwareKeyboard.instance.isShiftPressed ? redo() : undo();
@@ -170,6 +174,14 @@ mixin _Commands on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables
         _closeSlashOverlay();
         return true;
       }
+    }
+
+    // Shift with an arrow selects on into the next block (FR-3.34).
+    if (keyboard.isShiftPressed &&
+        _Ranges._arrows.contains(key) &&
+        !_allSelected &&
+        _extendRange(block, key, command || keyboard.isAltPressed)) {
+      return true;
     }
 
     // Ctrl/Cmd+. folds or unfolds the block (FR-3.29).

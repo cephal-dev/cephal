@@ -126,6 +126,9 @@ abstract class _EditorBase extends State<RichTextEditor> {
   /// The blocks the list does not show (`folding.dart`).
   Set<String> get _hidden;
 
+  /// Ends the selection over several blocks (`ranges.dart`).
+  void _clearRange();
+
   /// Marks the `[[links]]` that point to no note (`links.dart`).
   Future<void> refreshLinkStatus();
 

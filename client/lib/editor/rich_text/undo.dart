@@ -164,6 +164,7 @@ mixin _Undo on _EditorBase, _Images, _Nesting, _Tables, _Media, _Completion, _To
   /// their field; blocks that come back are built again from their node.
   void _restore(NoteSnapshot target) {
     _closeOverlays();
+    _clearRange();
     final from = _snapshot();
     _quiet = true;
     try {
@@ -236,6 +237,7 @@ mixin _Undo on _EditorBase, _Images, _Nesting, _Tables, _Media, _Completion, _To
       if (b.focusNode.hasFocus) focused = b;
     }
     final focusId = focused?.node.id;
+    _clearRange();
     _quiet = true;
     try {
       setState(() {

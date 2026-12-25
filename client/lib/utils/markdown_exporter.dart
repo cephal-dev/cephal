@@ -46,8 +46,11 @@ class MarkdownExporter {
     return model.toMarkdown();
   }
 
+  /// The first of [blocks] is the title of the note, unless [titled] is false
+  /// (a part of a note, FR-3.34).
   static String note(
     List<BlockNode> blocks, {
+    bool titled = true,
     Map<String, String?> refs = const {},
     String Function(String reference)? mediaPath,
   }) {
@@ -75,7 +78,7 @@ class MarkdownExporter {
 
     final out = StringBuffer();
     var previousWasList = false;
-    var wroteTitle = false;
+    var wroteTitle = !titled;
 
     for (var i = 0; i < blocks.length; i++) {
       final block = blocks[i];

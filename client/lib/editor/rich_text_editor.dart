@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
+import 'package:flutter/gestures.dart';
 import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/components/vault/vault_pick_page.dart';
 import 'package:Cephal/components/voice_note_sheet.dart';
@@ -22,16 +23,19 @@ import 'package:Cephal/utils/inline_styles.dart';
 import 'package:Cephal/utils/markdown_exporter.dart';
 import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:Cephal/editor/blocks/block.dart';
+import 'package:Cephal/editor/block_range.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/find_replace.dart';
 import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/note_outline.dart';
 import 'package:Cephal/editor/todo_view.dart';
+import 'package:Cephal/editor/widgets/range_highlight.dart';
 import 'package:Cephal/editor/widgets/resizable_image.dart';
 import 'package:Cephal/services/note_sections.dart';
 import 'package:Cephal/utils/task_due.dart';
 import 'package:Cephal/editor/formatters/header.dart';
+import 'package:Cephal/editor/formatters/paste.dart';
 import 'package:Cephal/editor/widgets/link_search_overlay.dart';
 import 'package:Cephal/editor/widgets/link_preview.dart';
 import 'package:Cephal/spell/spell_checker.dart';
@@ -76,6 +80,8 @@ part 'rich_text/media.dart';
 part 'rich_text/moving.dart';
 part 'rich_text/nesting.dart';
 part 'rich_text/outline.dart';
+part 'rich_text/range_edits.dart';
+part 'rich_text/ranges.dart';
 part 'rich_text/references.dart';
 part 'rich_text/spelling.dart';
 part 'rich_text/tables.dart';
@@ -152,7 +158,7 @@ class RichTextEditor extends StatefulWidget {
 
 /// The state of the editor, in parts by what they are about: each file of
 /// `rich_text/` holds one, with the data only it needs.
-class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown, _Spelling, _Tables, _Media, _Completion, _Todos, _Voice, _Folding, _Find, _Moving, _Outline, _References, _Editing, _Undo, _Focus, _Links, _Commands {
+class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown, _Spelling, _Tables, _Media, _Completion, _Todos, _Voice, _Folding, _Find, _Moving, _Outline, _References, _Editing, _Undo, _Focus, _Links, _Ranges, _RangeEdits, _Commands {
   StreamSubscription<BlockTextChanged>? _textEvents;
 
   @override
@@ -208,6 +214,7 @@ class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown,
     _caretList.dispose();
     _linkStatusTimer?.cancel();
     _textEvents?.cancel();
+    _dragScroll?.cancel();
     _preview?.dispose();
     _spellTimer?.cancel();
     SpellChecker.instance.removeListener(_recheckSpelling);
@@ -296,6 +303,9 @@ class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown,
     block.onOpenNote =
         (noteId, {blockId}) =>
             widget.onNavigateToNote?.call(noteId, blockId: blockId);
+    block.inRange = () => _range.active;
+    block.rangeMenu = _rangeMenuItems;
+    block.onRangeInput = (text) => unawaited(replaceRange(text));
     // Clicking or typing anywhere ends the selection of the whole note.
     block.controller.addListener(_clearAllSelected);
     block.controller.addListener(() => _observeBlockSoon(block));
@@ -306,6 +316,7 @@ class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown,
         final index = editorBlocks.indexOf(block);
         if (index != -1) setState(() => focusedBlockIndex = index);
       } else {
+        _rangeFocusLost();
         // A click elsewhere: the menus belong to the block being typed in.
         _closeOverlaysOf(block);
       }
@@ -315,6 +326,7 @@ class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown,
 
   void _onContentChanged() {
     _lastTyped = DateTime.now();
+    _rangeTextChanged();
     widget.onContentChanged?.call();
     _linkStatusTimer?.cancel();
     _linkStatusTimer = Timer(
@@ -406,13 +418,20 @@ class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown,
     _computeDepths();
     _computeFolds();
     _numberListItems();
-    final shown = _visibleBlocks;
+    final shown = _shown = _visibleBlocks;
     if (widget.outline != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _updateOutline());
     }
     return NotificationListener<ScrollNotification>(
       onNotification: _hideKeyboardOnSwipeDown,
-      child: _blockList(shown),
+      child: Listener(
+        key: _listKey,
+        onPointerDown: _onRangePointerDown,
+        onPointerMove: _onRangePointerMove,
+        onPointerUp: _onRangePointerUp,
+        onPointerCancel: _onRangePointerUp,
+        child: _blockList(shown),
+      ),
     );
   }
 
@@ -470,7 +489,11 @@ class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown,
           ),
           child: CompositedTransformTarget(
             link: editorBlock.layerLink,
-            child: buildBlock(editorBlock, context),
+            child: RangeRow(
+              block: editorBlock,
+              whole: _isRangeAtom(editorBlock) && !_isTodoList(editorBlock),
+              child: buildBlock(editorBlock, context),
+            ),
           ),
         );
         // A list of to-dos shows its filter while the mouse is over it or

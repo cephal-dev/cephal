@@ -77,6 +77,7 @@ class ShortcutsHelp extends StatelessWidget {
         l10n.shortcutFocusMode,
       ),
       (keys([cmd]), l10n.shortcutLinkPreview),
+      (keys([shift, '← ↑ ↓ →']), l10n.shortcutSelectAcross),
       ('${keys([cmd, 'A'])} ×2, ${keys([cmd, 'C'])}', l10n.shortcutSelectAll),
       // The one gesture of the list (FR-4.4).
       (l10n.keySwipeRight, l10n.shortcutParentFolder),
@@ -105,10 +106,7 @@ class ShortcutsHelp extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(k, style: keyStyle),
-                            Text(action),
-                          ],
+                          children: [Text(k, style: keyStyle), Text(action)],
                         ),
                       ),
                   ],

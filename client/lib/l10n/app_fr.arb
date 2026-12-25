@@ -387,6 +387,7 @@
   "shortcutUndo": "Annuler, rétablir",
   "shortcutStyles": "Gras, italique, code en ligne",
   "shortcutStrikeHighlight": "Barré, surligné",
+  "shortcutSelectAcross": "Sélectionner du texte sur plusieurs blocs (aussi en glissant la souris, ou Maj+clic)",
   "shortcutSelectAll": "Sélectionner toute la note, la copier en Markdown",
   "dropOnNoteTitle": "Lâche sur une note pour y déplacer le bloc",
   "dropOtherNote": "Une autre note…",

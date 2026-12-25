@@ -455,14 +455,18 @@ class SampleContent {
               'shortcut. Tab nests a block under the one above it, with '
               'everything under it, and Shift+Tab takes it out; on a phone, '
               'the block\'s menu does the same. Drag a block by its handle: a '
-              'panel of notes opens, drop it on one to move it there.',
+              'panel of notes opens, drop it on one to move it there. On a '
+              'computer, drag the mouse from one block to another to select '
+              'the text between: copy it, delete it, type over it.',
           'Ctrl/Cmd+K va à n\'importe quelle note par son nom, Ctrl/Cmd+Maj '
               'avec une flèche monte ou descend le bloc, et Ctrl/Cmd+/ liste '
               'tous les raccourcis. Tab imbrique un bloc sous celui du dessus, '
               'avec tout ce qu\'il contient, et Maj+Tab l\'en sort ; sur '
               'téléphone, le menu du bloc fait de même. Fais glisser un bloc '
               'par sa poignée : un panneau de notes s\'ouvre, lâche-le sur '
-              'l\'une d\'elles pour l\'y déplacer.',
+              'l\'une d\'elles pour l\'y déplacer. Sur ordinateur, glisse '
+              'la souris d\'un bloc à un autre pour sélectionner le texte '
+              'entre les deux : copie-le, supprime-le, écris à la place.',
         ),
       ),
       (BlockType.heading2, t('Writing comfort', 'Confort d\'écriture')),

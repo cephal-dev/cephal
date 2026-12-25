@@ -1501,6 +1501,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutStrikeHighlight => 'Strikethrough, highlight';
 
   @override
+  String get shortcutSelectAcross =>
+      'Select text over several blocks (also by dragging the mouse, or Shift+click)';
+
+  @override
   String get shortcutSelectAll => 'Select the whole note, copy it as Markdown';
 
   @override

@@ -72,6 +72,10 @@ mixin _References on _EditorBase, _Nesting, _Tables, _Media, _Completion, _Todos
   Future<bool> _confirmDeleteReferenced(EditorBlock block) async {
     final count = await BlockReferenceDatabase.instance.countTo(block.node.id);
     if (count == 0 || !mounted) return true;
+    return _askDeleteReferenced(count);
+  }
+
+  Future<bool> _askDeleteReferenced(int count) async {
     final ok = await showDialog<bool>(
       context: context,
       builder:
