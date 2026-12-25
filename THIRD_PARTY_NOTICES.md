@@ -277,6 +277,12 @@ readme files.
 
 ## Data
 
+- `client/assets/vault/public_suffixes.txt` is the [Public Suffix List](https://publicsuffix.org/)
+  without its comments, under the MPL-2.0 (`client/tool/public_suffixes.dart` makes it).
+- The certificates of `KnownBrowsers.kt` (Android) come from the
+  [list Google publishes](https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json)
+  of the browsers that may ask for passkeys.
+
 The repository held two sample texts for an early named-entity experiment:
 `data/NER_1.txt`, the opening of the French Wikipedia article "Paris"
 (CC BY-SA 4.0, © Wikipedia contributors), and `data/NER_2.txt`, invented

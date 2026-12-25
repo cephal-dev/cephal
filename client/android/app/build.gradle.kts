@@ -69,6 +69,8 @@ dependencies {
     // AppCompat launch themes: the biometric prompt of local_auth crashes on
     // Android 8 and below without them (FR-11.11).
     implementation("androidx.appcompat:appcompat:1.7.0")
+    // The rules of the vault's filling (src/test), without a phone.
+    testImplementation("junit:junit:4.13.2")
 }
 
 kotlin {

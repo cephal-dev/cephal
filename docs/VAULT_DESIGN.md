@@ -1,6 +1,6 @@
 # Vault design (passwords and secrets)
 
-Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption (§4.4), the storage, the sync and the merge (§6.5) are written, and so are its screens (§7.3) and `/secret` (§7.2); the import and the export are put off. **Without a passphrase since 2026-12-23** (§5): each device keeps the key behind Face ID, a fingerprint or a code, and gives it to the next. The later steps of §10 (filling, passkeys) are not decided. The choices of §13 stand as proposed until the owner says otherwise.
+Status: **step 1 planned for 0.8.0** (FR-11.17), decided on 2026-12-22 and started on 2026-12-23: the encryption (§4.4), the storage, the sync and the merge (§6.5) are written, and so are its screens (§7.3) and `/secret` (§7.2); the import and the export are put off. **Without a passphrase since 2026-12-23** (§5): each device keeps the key behind Face ID, a fingerprint or a code, and gives it to the next. **Step 2, filling and saving on Android, was started on 2026-12-25** (FR-11.18, §8.2). The later steps of §10 are not decided. The choices of §13 stand as proposed until the owner says otherwise.
 
 The vault keeps passwords and other secrets, encrypted, inside Cephal, syncs them between the user's own devices like the notes, and later fills them in apps and web pages.
 
@@ -235,11 +235,35 @@ This rule is the protection against fake sites, so it is one tested function, sh
 
 ### 8.2 Phones
 
-**Android** (8.0 and later). An `AutofillService` in Kotlin. Chrome uses it natively since version 135, once the user turns on "Autofill using another service" in Chrome's settings ([announcement](https://android-developers.googleblog.com/2025/02/chrome-3p-autofill-services-update.html)): a guided page takes the user through both settings. The site a browser announces is believed only from known browsers, recognised by their signing certificate. For an app, the link between the app and a login is confirmed by the user the first time, then kept with the app's certificate; checking the site's published link would need the network.
+**Android** (8.0 and later). An `AutofillService` in Kotlin, which reads the form and knows nothing of the vault; the vault opens over the app or the browser, in a screen of Cephal's own. Chrome uses the service natively since version 135, once the user turns on "Autofill using another service" in Chrome's settings ([announcement](https://android-developers.googleblog.com/2025/02/chrome-3p-autofill-services-update.html)): a guided page takes the user through both settings. The site a browser announces is believed only from known browsers, recognised by their signing certificate. For an app, the link between the app and a login is confirmed by the user the first time, then kept with the app's certificate; checking the site's published link would need the network.
 
 **iOS and macOS.** A credential provider extension in Swift, a program apart from the app, with its own entitlement. It has about 120 MB in all by the [measure of KeePassium](https://support.keepassium.com/kb/autofill-memory/), Apple giving no figure: too little to start Flutter. It opens the vault with the biometric key (§5.1), and sends to the app when this device does not have it. Suggestions above the keyboard mean giving iOS the sites and user names (never the passwords): the user is told when turning filling on.
 
-**What they read.** Not the database: a file, `vault.fill`, that the app writes at each change of the vault, with one encrypted entry holding only what filling needs. On iOS it is in the shared app group, which exists for the share extension. A new login saved by Android's service goes to a second encrypted file that the app takes in when it next opens.
+**What the extension of iOS will read.** Not the database: a file, `vault.fill`, that the app writes at each change of the vault, with one encrypted entry holding only what filling needs, in the shared app group, which exists for the share extension. A login saved there goes to a second encrypted file that the app takes in when it next opens. Since iOS 26.2 a password manager can also be asked to save what was typed; before, it can only fill. Known from other projects' notes so far, to check in Apple's documentation.
+
+The first draft had the same file on Android. It is not needed: there, the screen over the app can run Flutter, so it opens the vault with the code that exists. No second implementation of the encryption, no copy of the logins, and a password changed is recognised at once.
+
+#### As written on Android
+
+In `client/android/app/src/main/kotlin/fr/cephal/cephal/vault/`:
+
+- `LoginForm.kt`: which fields of a screen are a login, without anything of Android, so tested on a computer (`src/test`). What the app or the page says of its fields first (`autofillHints`, `autocomplete`), then the kind of field, then its name. A one-time code, a card, a search are left alone. An e-mail field alone is not a login, unless it says so.
+- `ScreenReader.kt`: the fields as Android describes them, and the site of the part of the page they are in.
+- `VaultAutofillService.kt`: answers with one line, "Fill with Cephal", the same whether or not there is a login: nothing about the vault is said before it opens. Asks Android to offer to save what is typed.
+- `Caller.kt`, `KnownBrowsers.kt`: who asks, by its signature. The browsers are those of [the list Google publishes](https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json) for passkeys.
+- `VaultFillActivity.kt`: the screen, in a Flutter engine of its own with three plugins (secure storage, database, settings). The engine is kept while the vault is open and goes when it locks, by the time set for the app (§5.4).
+
+In `client/lib/vault/fill/`: `site.dart` (§8.1), `fill.dart` (`FillTarget`, what matches; `SavePlan`, what to change), `fill_store.dart`, `fill_host.dart`, `fill_app.dart` (the start of that engine, `vaultFill` in `main.dart`), `fill_service.dart` (the settings). The screen is `components/vault/vault_fill_page.dart`.
+
+- **One login for the place:** it is filled as soon as the vault opens. Several, or none: a list, and a search in the whole vault. Asked twice for the same fields within two minutes, it shows the list: the first was not the right one. A site that asks for the name, then for the password on the next page, gets the same login twice without a question.
+- **A login of another site** is filled after a warning that names both, and never remembered for that site. For an app, "Fill and remember" links the login to the app (`apps`: package, certificate, name).
+- **A site is believed** from a known browser, when the part of the page that asks is of the same site as the page. Otherwise the screen says why it has a doubt, offers nothing by itself, and only the search gives a login.
+- **What was typed:** already in the vault, nothing is asked. Else a new login, or the change of one of the place's, suggested when the user name is the same. The password before stays in the item's history.
+- **What was typed never leaves Cephal's process:** Android's intent carries a number, and the password waits in memory for the screen. If Android stops the process meanwhile, it is lost, and not saved.
+- **Two writers.** The screen reads the database with a connection of its own. When the app is running, the app writes for it, so that saving a note is never refused because of the vault; what goes from one to the other is encrypted. Else it writes itself, and waits for a background sync.
+- After an update of Cephal that changes the database, the app must be opened once before.
+
+Not done: the suggestion in the keyboard itself (the line is under the field), an offer to make a password when signing up, "never for this app", one-time codes, asking a login for the exact host only.
 
 ### 8.3 Computers
 
@@ -267,7 +291,7 @@ Android 14 and later and iOS let a third-party app provide them, through the sam
 Each is useful alone, and each can be the last.
 
 1. **The vault.** Encryption, recovery sheet, biometrics or a code, the key given from device to device, logins and secure notes, generator, one-time codes, `/secret`, sync, import and export.
-2. **Android filling.** Then several weeks of real use before going on.
+2. **Android filling and saving** (2026-12-25, in progress). Then several weeks of real use before going on.
 3. **Browser extension,** Chrome first, on the systems where §8.3 works.
 4. **iOS and macOS filling.**
 5. **Passkeys, key rotation, cards, health report, attachments.** Rotation comes earlier if the audit asks for it.

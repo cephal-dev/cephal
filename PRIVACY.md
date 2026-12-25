@@ -1,12 +1,14 @@
 # Privacy policy
 
-*Last updated: 24 December 2026.* [Version française plus bas.](#politique-de-confidentialité)
+*Last updated: 25 December 2026.* [Version française plus bas.](#politique-de-confidentialité)
 
 Cephal is a note-taking app that works on your devices only. It has no account, no server, no advertising and no analytics. The developer receives none of your data.
 
 **Where your data is.** Your notes, attachments, voice recordings, settings and backups are stored on your device, in the app's own storage, and in the backup files you choose to make. Cephal turns off Android's automatic backup to your Google account: your notes are not copied to Google Drive. On a phone, uninstalling the app deletes that storage; on a computer, the notes folder stays until you delete it.
 
 **The vault.** If you make one, the passwords and secrets you put in it are encrypted on your devices before they are stored, backed up or synced between them. The key stays in the secure storage of each device's system. The developer has no copy of it and cannot give it back to you.
+
+**Filling passwords (Android).** Only if you choose Cephal as your phone's password service: when you enter a sign-in field, Android describes the screen to Cephal, which looks for the user name and password fields, on the device, and keeps nothing of it. What you typed is read only when you accept to save it, then goes encrypted in the vault. Nothing is sent anywhere. You can turn it off at any time in the vault's settings or the phone's.
 
 **When the app uses the network.** Only for these, each started by you:
 
@@ -28,13 +30,15 @@ Cephal is a note-taking app that works on your devices only. It has no account, 
 
 ## Politique de confidentialité
 
-*Dernière mise à jour : 23 décembre 2026.*
+*Dernière mise à jour : 25 décembre 2026.*
 
 Cephal est une application de prise de notes qui fonctionne uniquement sur vos appareils. Elle n'a ni compte, ni serveur, ni publicité, ni mesure d'audience. Le développeur ne reçoit aucune de vos données.
 
 **Où sont vos données.** Vos notes, pièces jointes, enregistrements vocaux, réglages et sauvegardes sont stockés sur votre appareil, dans l'espace propre de l'application, et dans les fichiers de sauvegarde que vous choisissez de créer. Cephal désactive la sauvegarde automatique d'Android vers votre compte Google : vos notes ne sont pas copiées sur Google Drive. Sur un téléphone, désinstaller l'application supprime cet espace ; sur un ordinateur, le dossier des notes reste jusqu'à ce que vous le supprimiez.
 
 **Le coffre.** Si vous en créez un, les mots de passe et secrets que vous y mettez sont chiffrés sur vos appareils avant d'être enregistrés, sauvegardés ou synchronisés entre eux. La clé reste dans le stockage sécurisé du système de chaque appareil. Le développeur n'en a aucune copie et ne peut pas vous la rendre.
+
+**Remplir les mots de passe (Android).** Seulement si vous choisissez Cephal comme service de mots de passe du téléphone : quand vous entrez dans un champ de connexion, Android décrit l'écran à Cephal, qui y cherche les champs d'identifiant et de mot de passe, sur l'appareil, et n'en garde rien. Ce que vous avez tapé n'est lu que si vous acceptez de l'enregistrer, puis va chiffré dans le coffre. Rien n'est envoyé. Vous pouvez l'arrêter à tout moment dans les réglages du coffre ou du téléphone.
 
 **Quand l'application utilise le réseau.** Seulement dans ces cas, chacun déclenché par vous :
 

@@ -80,8 +80,12 @@ class VaultAutoLock with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _restart();
+    if (state == AppLifecycleState.resumed) check();
   }
+
+  /// Locks the vault now if it was not used for that long: the timer may
+  /// have been stopped meanwhile.
+  void check() => _restart();
 
   void _restart() {
     _timer?.cancel();

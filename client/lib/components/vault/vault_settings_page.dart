@@ -1,3 +1,4 @@
+import 'package:Cephal/components/vault/vault_fill_settings.dart';
 import 'package:Cephal/components/vault/vault_item_page.dart';
 import 'package:Cephal/components/vault/vault_open.dart';
 import 'package:Cephal/components/vault/vault_sheet_page.dart';
@@ -87,6 +88,7 @@ class VaultSettingsPage extends StatelessWidget {
                     style: small,
                   ),
                 ),
+                VaultFillTile(vault: vault),
                 ValueListenableBuilder(
                   valueListenable: VaultAutoLock.after,
                   builder:
