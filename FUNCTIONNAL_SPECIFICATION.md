@@ -675,7 +675,14 @@ All operations keep block IDs and links valid.
 - On a phone, the key of the recovery sheet can be read by the camera.
 - It syncs like the notes (FR-12.x), encrypted. Two devices changing the same login never lose a password.
 - It imports from Bitwarden, Chrome and Firefox, and exports in Bitwarden's format (put off on 2026-12-23).
-- Filling passwords in apps and browsers, and passkeys, are **not decided**: after this has been in use.
+- Filling and saving passwords in apps and browsers: FR-11.18. Passkeys are **not decided**.
+
+**FR-11.18** **Passwords filled and saved by the vault** (asked on 2026-12-25, design in `docs/VAULT_DESIGN.md` §8): Cephal can be the password service of the device, in place of Google's, Apple's or the browser's. Android first, then a browser extension, then iOS. [ ]
+
+- After signing in to an app or a site, the user is offered to **save** what they typed. Cephal shows what it will write: a new login, or the change of one it has; the password before is kept. What the vault already has asks nothing.
+- The next time, a line under the field opens the vault over the app, and the login is **filled**. With several, the user chooses.
+- A login is offered only on the site or the app it belongs to; elsewhere the user must look for it, and is told that it belongs to another.
+- It is off until the user turns it on. The vault offers it once, and a page leads to each setting of the phone and of Chrome, saying which are done.
 
 ## 12. Synchronisation
 
@@ -813,7 +820,7 @@ Status: functional, not yet measured or hardened. [ ]
 | Comfort | Daily note, find and replace in a note, pinned items, aliases in v1 (FR-3.23, FR-4.10, FR-4.11, FR-6.8) |
 | Not planned | Recent-notes list, command palette, HTML or PDF export, printing: not in v1 and not in the vision for now |
 | Protection | App lock (code or biometrics) in v1; no encryption of the database (relies on device disk encryption); optional encrypted backup |
-| Passwords and secrets | An encrypted vault inside Cephal, opened by the device's biometrics or a code (FR-11.17, `docs/VAULT_DESIGN.md`), without filling at first; the notes stay unencrypted |
+| Passwords and secrets | An encrypted vault inside Cephal, opened by the device's biometrics or a code (FR-11.17, `docs/VAULT_DESIGN.md`); it fills and saves passwords on Android first (FR-11.18); the notes stay unencrypted |
 | Richer blocks | Collapsible blocks (FR-3.29), tables (FR-3.24, a block per column, row and cell, `docs/TABLE_DESIGN.md`; databases kept in mind for later); callouts: Later |
 | Import from other apps | Notion (HTML export) and Evernote (`.enex`) first, from the export file only, into one new folder, all or nothing, with a report of what was approximated (FR-11.14 to FR-11.16); Apple Notes and Joplin later |
 | Web capture | A shared or chosen link keeps its page's readable text in a note (FR-9.8); the whole page archive is Later |

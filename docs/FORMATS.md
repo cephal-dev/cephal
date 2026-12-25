@@ -281,4 +281,5 @@ The text is JSON:
 - A version is never changed: saving adds one, whose `after` names those it follows. The item is the version that no other follows. When there are several, two devices changed it apart: Cephal merges them field by field, from the version they have in common.
 - `deleted` is `true` for a deletion. The older versions are the history of the passwords.
 - `kind` is `login`, `note` (a secure note, its text in `note`) or `vault`. `totp` is the secret of the one-time codes (RFC 6238), or its `otpauth://` address. A field with nothing in it is left out.
+- `apps`, in a login, lists the Android apps it is for: `{"package": "com.bank", "cert": "<SHA-256 of the signing certificate, hexadecimal>", "name": "Bank"}`.
 - A `vault` item joins another vault to this one: `vault` is its id, `key` its vault key in base64. The items of that vault stay under it, encrypted with its own key.

@@ -64,6 +64,7 @@ class Vault extends ChangeNotifier {
     required this.identity,
     required this.keys,
     DateTime Function()? clock,
+    this.storeOf = VaultStore.new,
   }) : _clock = clock ?? DateTime.now {
     _fromSync = SyncEvents.vault.listen((_) => unawaited(reload()));
   }
@@ -75,6 +76,10 @@ class Vault extends ChangeNotifier {
   VoidCallback? onUse;
 
   final Future<Database> Function() database;
+
+  /// The vault in that database: read and written here, except where another
+  /// part of the app has to write (`FillStore`).
+  final VaultStore Function(Database db) storeOf;
 
   /// The name of this device, written in the versions made on it.
   final String Function() deviceName;
@@ -171,7 +176,7 @@ class Vault extends ChangeNotifier {
         return byName != 0 ? byName : a.id.compareTo(b.id);
       });
 
-  Future<VaultStore> get _store async => VaultStore(await database());
+  Future<VaultStore> get _store async => storeOf(await database());
 
   @override
   void dispose() {

@@ -156,6 +156,24 @@ class _VaultItemPageState extends State<VaultItemPage> {
                   url,
                   open: _web(url),
                 ),
+              for (final app in data.apps)
+                VaultField(
+                  key: ValueKey('vault-app-${app.package}'),
+                  label: l10n.vaultFieldApp,
+                  value: app.name.isEmpty ? app.package : app.name,
+                  actions: [
+                    TextButton(
+                      onPressed:
+                          () => _vault.change(item.id, {
+                            'apps': [
+                              for (final other in data.apps)
+                                if (!other.isSame(app)) other.toJson(),
+                            ],
+                          }),
+                      child: Text(l10n.vaultAppForget),
+                    ),
+                  ],
+                ),
               if (data.note.isNotEmpty)
                 _field(
                   l10n,

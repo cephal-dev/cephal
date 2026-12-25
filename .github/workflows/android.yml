@@ -96,6 +96,11 @@ jobs:
       - name: Build
         run: flutter build appbundle --release --build-name="$VERSION" --build-number="$BUILD_NUMBER"
 
+      # Which fields of a screen are a login (FR-11.18), without a phone. After the build, which
+      # makes the Gradle wrapper.
+      - name: Kotlin tests
+        run: cd android && ./gradlew :app:testDebugUnitTest --console=plain
+
       # Since November 2025 Play refuses an app for Android 15+ whose native libraries are not aligned
       # on 16 KB pages; a plugin update could bring one back.
       - name: Native libraries on 16 KB pages

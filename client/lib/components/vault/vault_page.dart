@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:Cephal/components/vault/vault_fill_settings.dart';
 import 'package:Cephal/components/vault/vault_item_page.dart';
 import 'package:Cephal/components/vault/vault_open.dart';
 import 'package:Cephal/components/vault/vault_settings_page.dart';
@@ -8,6 +9,7 @@ import 'package:Cephal/components/vault/vault_widgets.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:Cephal/vault/device_keys.dart';
+import 'package:Cephal/vault/fill/fill_service.dart';
 import 'package:Cephal/vault/recovery_key.dart';
 import 'package:Cephal/vault/sheet_photo.dart';
 import 'package:Cephal/vault/vault.dart';
@@ -49,6 +51,9 @@ class _VaultPageState extends State<VaultPage> {
   var _outdated = const <String>[];
   var _onlyHere = false;
   var _sheetDone = true;
+
+  /// Whether to say, once, that Cephal can fill passwords on this phone.
+  var _offerFill = false;
   late final _search = TextEditingController(text: widget.search);
   late var _wasOpen = _vault.state == VaultState.open;
 
@@ -96,11 +101,15 @@ class _VaultPageState extends State<VaultPage> {
             : const <String>[];
     final onlyHere = await _vault.isOnlyHere();
     final sheetDone = await VaultSheetPage.isDone;
+    final offerFill =
+        await FillService.isToOffer &&
+        (await FillService.instance.status())?.on == false;
     if (!mounted) return;
     setState(() {
       _outdated = outdated;
       _onlyHere = onlyHere;
       _sheetDone = sheetDone;
+      _offerFill = offerFill;
     });
   }
 
@@ -484,6 +493,35 @@ class _VaultPageState extends State<VaultPage> {
               FilledButton(
                 onPressed: _busy ? null : _makeSheet,
                 child: Text(l10n.vaultSheetMake),
+              ),
+            ],
+          ),
+        // After the sheet: one thing asked at a time.
+        if (_offerFill && _sheetDone)
+          VaultNotice(
+            key: const ValueKey('vault-fill-offer'),
+            icon: Icons.password,
+            text: l10n.vaultFillIntroTitle,
+            hint: l10n.vaultFillIntro,
+            actions: [
+              TextButton(
+                key: const ValueKey('vault-fill-offer-no'),
+                onPressed: () async {
+                  await FillService.setOffered();
+                  await _readAround();
+                },
+                child: Text(l10n.vaultFillOfferNo),
+              ),
+              FilledButton(
+                key: const ValueKey('vault-fill-offer-yes'),
+                onPressed: () async {
+                  await VaultFrame.push<void>(
+                    context,
+                    VaultFillSettingsPage(vault: _vault),
+                  );
+                  await _readAround();
+                },
+                child: Text(l10n.vaultFillStepDo),
               ),
             ],
           ),

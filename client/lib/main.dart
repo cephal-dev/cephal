@@ -36,6 +36,8 @@ import 'package:Cephal/sync/net/sync_service.dart';
 import 'package:Cephal/theme/theme_config.dart';
 import 'package:Cephal/theme/theme_provider.dart';
 import 'package:Cephal/vault/device_keys.dart';
+import 'package:Cephal/vault/fill/fill_app.dart';
+import 'package:Cephal/vault/fill/fill_store.dart';
 import 'package:Cephal/vault/vault.dart';
 import 'package:Cephal/vault/vault_auto_lock.dart';
 import 'package:Cephal/voice/background_voice_note.dart';
@@ -48,6 +50,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:provider/provider.dart';
+
+/// The other start of the app: the vault over another app, to fill or save a
+/// password (FR-11.18), opened by Android (`VaultFillActivity.kt`).
+@pragma('vm:entry-point')
+Future<void> vaultFill() => runVaultFill();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -149,6 +156,9 @@ Future<void> main() async {
     if (appLock.locked) vault.lock();
   });
   Vault.current = vault;
+  if (Platform.isAndroid) {
+    FillStore.serve(() => BlockDatabase.instance.database);
+  }
   unawaited(
     vault.look().catchError((Object e) => debugPrint('No vault read: $e')),
   );

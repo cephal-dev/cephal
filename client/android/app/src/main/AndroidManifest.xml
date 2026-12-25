@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove"/>
+    <!-- To know whether Chrome lets another service fill its pages (FR-11.18): Chrome answers only the
+         apps that have this permission, which is given without a question. No dictionary is read. -->
+    <uses-permission android:name="android.permission.READ_USER_DICTIONARY"/>
     <!-- No Android backup: Auto Backup would copy the notes database to the user's Google Drive, and
          the notes never leave the user's devices (PRIVACY.md). On Android 12+ this stops the cloud
          backup; a direct transfer to a new phone may still copy them. Cephal's own backups are files. -->
@@ -91,6 +94,30 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- Fills and saves passwords in the other apps and in browsers, from the vault (FR-11.18), once
+             the user chose Cephal in the settings of the phone. Only Android can call it. -->
+        <service
+            android:name=".vault.VaultAutofillService"
+            android:exported="true"
+            android:label="Cephal"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/vault_autofill"/>
+        </service>
+        <!-- The vault over the app being filled. -->
+        <activity
+            android:name=".vault.VaultFillActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/NormalTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"/>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
             <intent-filter>
@@ -116,5 +143,12 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- The name and the signature of the app that asks for a password (FR-11.18): any app that can
+             be opened. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <package android:name="com.android.chrome"/>
     </queries>
 </manifest>

@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.PersistableBundle
 import android.view.WindowManager
+import fr.cephal.cephal.vault.VaultFillSettings
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -28,6 +29,8 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // Passwords filled in apps and pages from the vault (FR-11.18).
+        VaultFillSettings(this).attach(flutterEngine.dartExecutor.binaryMessenger)
         // A password copied from the vault (FR-11.17): Android does not show
         // it in its preview of the clipboard. Dart erases it later.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cephal/clipboard")

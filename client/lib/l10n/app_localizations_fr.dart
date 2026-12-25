@@ -3687,4 +3687,176 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get imageFull => 'Pleine largeur';
+
+  @override
+  String get vaultFillTitle => 'Remplir avec Cephal';
+
+  @override
+  String get vaultFillSaveTitle => 'Enregistrer dans le coffre';
+
+  @override
+  String vaultFillSaveFor(String place) {
+    return 'Mot de passe tapé pour $place';
+  }
+
+  @override
+  String vaultFillFor(String place) {
+    return 'Pour $place';
+  }
+
+  @override
+  String vaultFillNothing(String place) {
+    return 'Rien dans le coffre pour $place';
+  }
+
+  @override
+  String get vaultFillOthers => 'Autres mots de passe';
+
+  @override
+  String vaultFillLocked(String place) {
+    return 'Ouvre-le pour remplir $place.';
+  }
+
+  @override
+  String vaultFillLockedSave(String place) {
+    return 'Ouvre-le pour enregistrer le mot de passe tapé pour $place.';
+  }
+
+  @override
+  String get vaultFillKnown => 'Déjà dans le coffre';
+
+  @override
+  String vaultFillSaved(String name) {
+    return '$name est dans le coffre';
+  }
+
+  @override
+  String vaultFillUpdated(String name) {
+    return '$name est à jour dans le coffre';
+  }
+
+  @override
+  String vaultFillChange(String name) {
+    return 'Mettre à jour « $name »';
+  }
+
+  @override
+  String get vaultFillNew => 'Garder comme un nouveau';
+
+  @override
+  String get vaultFillChangeHint =>
+      'Celui d\'avant reste dans ses « Anciens mots de passe ».';
+
+  @override
+  String get vaultFillUpdateButton => 'Mettre à jour';
+
+  @override
+  String get vaultFillOpenApp => 'Ouvrir Cephal';
+
+  @override
+  String get vaultFillNone =>
+      'Il n\'y a pas encore de coffre sur cet appareil. Crée-le dans Cephal.';
+
+  @override
+  String get vaultFillAway =>
+      'Cet appareil ne peut pas encore ouvrir le coffre. Demande l\'accès dans Cephal.';
+
+  @override
+  String get vaultFillUpdate =>
+      'Ouvre Cephal une fois pour finir sa mise à jour, puis réessaie.';
+
+  @override
+  String vaultFillOtherTitle(String name, String place) {
+    return 'Remplir « $name » sur $place ?';
+  }
+
+  @override
+  String get vaultFillOtherNone =>
+      'Ce mot de passe n\'est encore lié à aucun site ni aucune app.';
+
+  @override
+  String vaultFillOtherSite(String places, String place) {
+    return 'Ce mot de passe est pour $places, et la page est $place. Un faux site peut ressembler au vrai : si cela te surprend, ne remplis pas.';
+  }
+
+  @override
+  String vaultFillOtherApp(String places, String place) {
+    return 'Ce mot de passe est pour $places, et c\'est $place qui le demande. Si cela te surprend, ne remplis pas.';
+  }
+
+  @override
+  String get vaultFillOnce => 'Remplir cette fois';
+
+  @override
+  String get vaultFillAlways => 'Remplir et retenir';
+
+  @override
+  String vaultFillDoubtBrowser(String app, String place) {
+    return '$app dit que cette page est $place, ce que Cephal ne peut pas vérifier.';
+  }
+
+  @override
+  String vaultFillDoubtFrame(String page, String place) {
+    return 'La page est $page, mais c\'est $place qui demande le mot de passe.';
+  }
+
+  @override
+  String get vaultFillDoubtApp =>
+      'Cephal ne peut pas vérifier de quelle app il s\'agit.';
+
+  @override
+  String get vaultFieldApp => 'App';
+
+  @override
+  String get vaultFillSetting => 'Remplir et enregistrer les mots de passe';
+
+  @override
+  String get vaultFillSettingOn => 'Activé, dans les apps et les sites';
+
+  @override
+  String get vaultFillSettingOff =>
+      'Dans les apps et les sites, sur ce téléphone';
+
+  @override
+  String get vaultFillIntroTitle => 'Les mots de passe sans copier';
+
+  @override
+  String get vaultFillIntro =>
+      'Quand tu te connectes, Cephal propose d\'enregistrer le mot de passe tapé, puis le remplit la fois suivante. Il reste sur tes appareils.';
+
+  @override
+  String get vaultFillStepPhone => 'Choisir Cephal sur ce téléphone';
+
+  @override
+  String get vaultFillStepPhoneHint =>
+      'Cephal remplace alors le service utilisé, comme celui de Google ou Samsung Pass.';
+
+  @override
+  String get vaultFillStepChrome => 'L\'autoriser dans Chrome';
+
+  @override
+  String get vaultFillStepChromeHint =>
+      'Dans la page qui s\'ouvre, choisis l\'option qui remplit avec un autre service. Chrome ne propose alors plus d\'enregistrer lui-même.';
+
+  @override
+  String get vaultFillStepDo => 'Régler';
+
+  @override
+  String get vaultFillStepDone => 'Fait';
+
+  @override
+  String get vaultFillReady =>
+      'C\'est prêt. Connecte-toi quelque part pour essayer.';
+
+  @override
+  String get vaultFillTurnOff => 'Ne plus utiliser Cephal';
+
+  @override
+  String get vaultAppForget => 'Ne plus lier';
+
+  @override
+  String get vaultFillOfferNo => 'Pas maintenant';
+
+  @override
+  String get vaultFillPageTitle => 'Saisie automatique';
 }
