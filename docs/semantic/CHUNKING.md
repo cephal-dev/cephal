@@ -53,7 +53,7 @@ The usual strategies of retrieval-augmented generation (RAG), and what they mean
 
 ## 5. Measures
 
-`chunking_bench.py` reads public sets with long documents as notes. The document title is the note's title, and each sentence is a block (for Syntec, each line, then each sentence). The model is granite-107m as in the app, with texts cut at 128 tokens and 300 queries per set. A note is relevant if its document is.
+`chunking_bench.py` reads public sets with long documents as notes. The document title is the note's title, and each sentence is a block (for Syntec, each line, then each sentence). The model is granite-107m, the app's at the time (granite-97m-r2 since 2026-12-24; the cuts were not measured again with it), with texts cut at 128 tokens and 300 queries per set. A note is relevant if its document is.
 
 | Variant | What is embedded |
 |---|---|

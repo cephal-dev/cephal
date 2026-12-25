@@ -41,7 +41,7 @@ Two features use small AI models: **search by meaning** and **turning speech int
 
 | Feature | Model | Download |
 |---|---|---|
-| Search by meaning | granite-embedding (IBM), reduced to French and English | 65 MB |
+| Search by meaning | granite-embedding (IBM), reduced to French and English | 73 MB |
 | Speech to text (punctuation included) | TranscribePsy2 (Tether, on NVIDIA's Parakeet) | 221 MB |
 
 - **Each model is downloaded once, only after you agree**, from Hugging Face, and checked so that it is exactly the expected file. Then it works offline.
@@ -100,7 +100,7 @@ dart tool/test.dart
 flutter analyze
 ```
 
-On Linux, building needs: `sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`. Voice recording needs `pulseaudio-utils` (`parecord`) at run time, and spell check `libhunspell` with its dictionaries (`dart run tool/fetch_dictionaries.dart`, or the system's `hunspell-fr`).
+Building needs [rustup](https://rustup.rs) on every system: a part of the app is in Rust, and the version of Rust it asks for is installed by itself. On Linux, it also needs: `sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`. Voice recording needs `pulseaudio-utils` (`parecord`) at run time, and spell check `libhunspell` with its dictionaries (`dart run tool/fetch_dictionaries.dart`, or the system's `hunspell-fr`).
 
 Desktop OCR needs Tesseract: `sudo apt install tesseract-ocr tesseract-ocr-fra` (Windows: the UB Mannheim installer, found on the `PATH` or in its default folder). Android uses on-device ML Kit, iOS the system's own Vision.
 

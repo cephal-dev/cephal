@@ -77,7 +77,7 @@ class _OpenDialogState extends State<_OpenDialog> {
   );
 }
 
-/// The items with every word of [text] in their name, user name or sites;
+/// The items with every word of [text] in their name, user name, sites or apps;
 /// all of them when it is empty. Their secrets are not looked at.
 List<VaultItem> searchVault(List<VaultItem> items, String text) {
   final words = text.toLowerCase().split(' ').where((w) => w.isNotEmpty);
@@ -88,6 +88,7 @@ List<VaultItem> searchVault(List<VaultItem> items, String text) {
           item.data.name,
           item.data.username,
           ...item.data.urls,
+          for (final app in item.data.apps) app.name,
         ].any((text) => text.toLowerCase().contains(w)),
       ))
         item,

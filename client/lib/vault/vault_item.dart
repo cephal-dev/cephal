@@ -93,6 +93,12 @@ class VaultData {
     _ => const [],
   };
 
+  /// The apps this login is for, besides its sites (vault design §8.2).
+  List<VaultApp> get apps => switch (fields['apps']) {
+    final List<Object?> list => list.map(VaultApp.parse).nonNulls.toList(),
+    _ => const [],
+  };
+
   /// These fields changed, the others kept, known or not.
   VaultData copyWith(Map<String, Object?> changed) =>
       VaultData(_clean({...fields, ...changed}));
@@ -100,6 +106,43 @@ class VaultData {
   /// Never the fields: this may end in a log.
   @override
   String toString() => 'VaultData(${kind.name})';
+}
+
+/// An app a login is for: its package, and who signed it. Another app that
+/// takes the same package name has another signature.
+class VaultApp {
+  const VaultApp({required this.package, required this.cert, this.name = ''});
+
+  static VaultApp? parse(Object? json) => switch (json) {
+    {'package': final String package, 'cert': final String cert}
+        when package.isNotEmpty && cert.isNotEmpty =>
+      VaultApp(
+        package: package,
+        cert: cert,
+        name: switch (json['name']) {
+          final String name => name,
+          _ => '',
+        },
+      ),
+    _ => null,
+  };
+
+  final String package;
+
+  /// SHA-256 of the signing certificate, in small hexadecimal letters;
+  /// several, sorted, with a comma between.
+  final String cert;
+
+  /// Its name when it was linked, to show it.
+  final String name;
+
+  Map<String, Object?> toJson() => {
+    'package': package,
+    'cert': cert,
+    if (name.isNotEmpty) 'name': name,
+  };
+
+  bool isSame(VaultApp other) => package == other.package && cert == other.cert;
 }
 
 /// One version of an item (vault design §6.3), never modified once written.

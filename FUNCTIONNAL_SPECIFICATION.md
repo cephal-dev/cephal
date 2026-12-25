@@ -366,7 +366,7 @@ On phones the selection stays inside one block. [x]
 
 ### 7.2 Semantic search (v1, local)
 
-**FR-7.8** Each note has text embeddings computed **on the device**, one per passage of its blocks. The model is **granite-embedding-107m-multilingual** (IBM, Apache 2.0) with its vocabulary cut to French and English, **downloaded the first time the user turns the semantic features on** (they are off by default, FR-7.13): it is not in the app package and not in the repository. The download is the only network use, it asks first and states the size, and everything works offline afterwards. No text leaves the device. When the model changes, the files and the vectors of the old one are deleted at the next start, and the user is told that the new one waits for its download. [x] *(granite run in plain Dart in a background isolate, its tokenizer and vectors checked equal to `tokenizers` and sentence-transformers; `model.safetensors` and `tokenizer.json` (65 MB) fetched from huggingface.co (`simpet/granite-embedding-107m-fr-en`) at a pinned commit, checksums checked; one vector per passage of at most 128 tokens (consecutive blocks packed, the title and headings in front, `docs/semantic/CHUNKING.md`), 384 signed bytes; one vector per text block until 2026-12-13. Until 2026-12 the model was bge-micro, English only, `docs/benchmarks/multilingual-models.md`)*
+**FR-7.8** Each note has text embeddings computed **on the device**, one per passage of its blocks. The model is **granite-embedding-97m-multilingual-r2** (IBM, Apache 2.0) with its vocabulary cut to French and English, **downloaded the first time the user turns the semantic features on** (they are off by default, FR-7.13): it is not in the app package and not in the repository. The download is the only network use, it asks first and states the size, and everything works offline afterwards. No text leaves the device. When the model changes, the files and the vectors of the old one are deleted at the next start, and the user is told that the new one waits for its download. [x] *(granite run in a background isolate, its inner loops in C with the same in Dart to fall back on, its tokenizer and vectors checked equal to `tokenizers` and sentence-transformers; `model.safetensors` and `tokenizer.json` (73 MB) fetched from huggingface.co (`simpet/granite-embedding-97m-r2-fr-en`) at a pinned commit, checksums checked; one vector per passage of at most 128 tokens (consecutive blocks packed, the title and headings in front, `docs/semantic/CHUNKING.md`), 384 signed bytes; one vector per text block until 2026-12-13. The models before: bge-micro, English only, until 2026-12-12, then granite-107m until 2026-12-24, `docs/semantic/MODELS.md`)*
 
 **FR-7.9** Search can be switched to include semantic results, merged with keyword results; each semantic result says it is a semantic match. [x] *(hybrid: one list of notes merging keyword (bm25) and semantic results by reciprocal rank fusion, each labelled "Words", "Meaning · %" or "Words + meaning"; tag and property filters kept; measured on 30 queries at 50 000 notes in `docs/benchmarks/50k-notes.md`: first result right for 80 % of queries, against 53 % for words alone and 70 % for meaning alone)*
 
@@ -685,7 +685,14 @@ All operations keep block IDs and links valid.
 - On a phone, the key of the recovery sheet can be read by the camera.
 - It syncs like the notes (FR-12.x), encrypted. Two devices changing the same login never lose a password.
 - It imports from Bitwarden, Chrome and Firefox, and exports in Bitwarden's format (put off on 2026-12-23).
-- Filling passwords in apps and browsers, and passkeys, are **not decided**: after this has been in use.
+- Filling and saving passwords in apps and browsers: FR-11.18. Passkeys are **not decided**.
+
+**FR-11.18** **Passwords filled and saved by the vault** (asked on 2026-12-25, design in `docs/VAULT_DESIGN.md` §8): Cephal can be the password service of the device, in place of Google's, Apple's or the browser's. Android first, then a browser extension, then iOS. [ ]
+
+- After signing in to an app or a site, the user is offered to **save** what they typed. Cephal shows what it will write: a new login, or the change of one it has; the password before is kept. What the vault already has asks nothing.
+- The next time, a line under the field opens the vault over the app, and the login is **filled**. With several, the user chooses.
+- A login is offered only on the site or the app it belongs to; elsewhere the user must look for it, and is told that it belongs to another.
+- It is off until the user turns it on. The vault offers it once, and a page leads to each setting of the phone and of Chrome, saying which are done.
 
 ## 12. Synchronisation
 
@@ -823,12 +830,12 @@ Status: functional, not yet measured or hardened. [ ]
 | Comfort | Daily note, find and replace in a note, pinned items, aliases in v1 (FR-3.23, FR-4.10, FR-4.11, FR-6.8) |
 | Not planned | Recent-notes list, command palette, HTML or PDF export, printing: not in v1 and not in the vision for now |
 | Protection | App lock (code or biometrics) in v1; no encryption of the database (relies on device disk encryption); optional encrypted backup |
-| Passwords and secrets | An encrypted vault inside Cephal, opened by the device's biometrics or a code (FR-11.17, `docs/VAULT_DESIGN.md`), without filling at first; the notes stay unencrypted |
+| Passwords and secrets | An encrypted vault inside Cephal, opened by the device's biometrics or a code (FR-11.17, `docs/VAULT_DESIGN.md`); it fills and saves passwords on Android first (FR-11.18); the notes stay unencrypted |
 | Richer blocks | Collapsible blocks (FR-3.29), tables (FR-3.24, a block per column, row and cell, `docs/TABLE_DESIGN.md`; databases kept in mind for later); callouts: Later |
 | Import from other apps | Notion (HTML export) and Evernote (`.enex`) first, from the export file only, into one new folder, all or nothing, with a report of what was approximated (FR-11.14 to FR-11.16); Apple Notes and Joplin later |
 | Web capture | A shared or chosen link keeps its page's readable text in a note (FR-9.8); the whole page archive is Later |
 | CRDT scope | Text of each block only; moves, renames and deletes: last change wins, an edit beats a concurrent delete (FR-12.6) |
-| Embedding model | granite-embedding-107m-multilingual cut to French and English, downloaded on first use of the (optional) feature, never bundled (FR-7.8) |
+| Embedding model | granite-embedding-97m-multilingual-r2 cut to French and English, downloaded on first use of the (optional) feature, never bundled (FR-7.8) |
 | Block reference in Markdown export | The text of the referenced block (FR-11.2) |
 | Graph | Drawn by the app, global graph sampled above about 500 nodes (FR-8.2, FR-8.5) |
 | Mobile and desktop reminders | Local notifications only, no push, no server |

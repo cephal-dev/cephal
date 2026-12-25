@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:Cephal/native/crypto.dart';
 import 'package:cryptography/cryptography.dart';
 
 /// The Noise protocol framework (revision 34), the two patterns sync uses
@@ -28,7 +29,6 @@ class NoiseException implements Exception {
 }
 
 final _x25519 = X25519();
-final _aead = Chacha20.poly1305Aead();
 final _hmac = Hmac.sha256();
 final _sha256 = Sha256();
 
@@ -86,14 +86,15 @@ class NoiseCipher {
   }) async {
     final key = _key;
     if (key == null) return Uint8List.fromList(plaintext);
-    final box = await _aead.encrypt(
+    final sealed = await NativeCrypto.seal(
+      AeadCipher.chacha20Poly1305,
       plaintext,
-      secretKey: SecretKey(key),
+      key: key,
       nonce: _nonceBytes(),
       aad: ad,
     );
     _nonce++;
-    return Uint8List.fromList([...box.cipherText, ...box.mac.bytes]);
+    return sealed;
   }
 
   Future<Uint8List> decrypt(
@@ -105,22 +106,18 @@ class NoiseCipher {
     if (ciphertext.length < noiseTagLength) {
       throw const NoiseException('message too short');
     }
-    final split = ciphertext.length - noiseTagLength;
-    try {
-      final clear = await _aead.decrypt(
-        SecretBox(
-          ciphertext.sublist(0, split),
-          nonce: _nonceBytes(),
-          mac: Mac(ciphertext.sublist(split)),
-        ),
-        secretKey: SecretKey(key),
-        aad: ad,
-      );
-      _nonce++;
-      return Uint8List.fromList(clear);
-    } on SecretBoxAuthenticationError {
+    final clear = await NativeCrypto.open(
+      AeadCipher.chacha20Poly1305,
+      ciphertext,
+      key: key,
+      nonce: _nonceBytes(),
+      aad: ad,
+    );
+    if (clear == null) {
       throw const NoiseException('message does not authenticate');
     }
+    _nonce++;
+    return clear;
   }
 }
 

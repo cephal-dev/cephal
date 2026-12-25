@@ -6116,6 +6116,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Full width'**
   String get imageFull;
+
+  /// No description provided for @vaultFillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill with Cephal'**
+  String get vaultFillTitle;
+
+  /// No description provided for @vaultFillSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save in the vault'**
+  String get vaultFillSaveTitle;
+
+  /// No description provided for @vaultFillSaveFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Password typed for {place}'**
+  String vaultFillSaveFor(String place);
+
+  /// No description provided for @vaultFillFor.
+  ///
+  /// In en, this message translates to:
+  /// **'For {place}'**
+  String vaultFillFor(String place);
+
+  /// No description provided for @vaultFillNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the vault for {place}'**
+  String vaultFillNothing(String place);
+
+  /// No description provided for @vaultFillOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Other passwords'**
+  String get vaultFillOthers;
+
+  /// No description provided for @vaultFillLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Open it to fill {place}.'**
+  String vaultFillLocked(String place);
+
+  /// No description provided for @vaultFillLockedSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Open it to save the password typed for {place}.'**
+  String vaultFillLockedSave(String place);
+
+  /// No description provided for @vaultFillKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in the vault'**
+  String get vaultFillKnown;
+
+  /// No description provided for @vaultFillSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is in the vault'**
+  String vaultFillSaved(String name);
+
+  /// No description provided for @vaultFillUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is up to date in the vault'**
+  String vaultFillUpdated(String name);
+
+  /// No description provided for @vaultFillChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Update “{name}”'**
+  String vaultFillChange(String name);
+
+  /// No description provided for @vaultFillNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as a new one'**
+  String get vaultFillNew;
+
+  /// No description provided for @vaultFillChangeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The one before stays in its “Older passwords”.'**
+  String get vaultFillChangeHint;
+
+  /// No description provided for @vaultFillUpdateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get vaultFillUpdateButton;
+
+  /// No description provided for @vaultFillOpenApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Cephal'**
+  String get vaultFillOpenApp;
+
+  /// No description provided for @vaultFillNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no vault on this device yet. Make it in Cephal.'**
+  String get vaultFillNone;
+
+  /// No description provided for @vaultFillAway.
+  ///
+  /// In en, this message translates to:
+  /// **'This device cannot open the vault yet. Ask for access in Cephal.'**
+  String get vaultFillAway;
+
+  /// No description provided for @vaultFillUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Cephal once to finish its update, then try again.'**
+  String get vaultFillUpdate;
+
+  /// No description provided for @vaultFillOtherTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill “{name}” on {place}?'**
+  String vaultFillOtherTitle(String name, String place);
+
+  /// No description provided for @vaultFillOtherNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is not linked to any site or app yet.'**
+  String get vaultFillOtherNone;
+
+  /// No description provided for @vaultFillOtherSite.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is for {places}, and the page is {place}. A fake site can look like the real one: if this surprises you, do not fill it.'**
+  String vaultFillOtherSite(String places, String place);
+
+  /// No description provided for @vaultFillOtherApp.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is for {places}, and {place} asks for it. If this surprises you, do not fill it.'**
+  String vaultFillOtherApp(String places, String place);
+
+  /// No description provided for @vaultFillOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill this time'**
+  String get vaultFillOnce;
+
+  /// No description provided for @vaultFillAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill and remember'**
+  String get vaultFillAlways;
+
+  /// No description provided for @vaultFillDoubtBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} says this page is {place}, which Cephal cannot check.'**
+  String vaultFillDoubtBrowser(String app, String place);
+
+  /// No description provided for @vaultFillDoubtFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'The page is {page}, but it is {place} that asks for the password.'**
+  String vaultFillDoubtFrame(String page, String place);
+
+  /// No description provided for @vaultFillDoubtApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal cannot check which app this is.'**
+  String get vaultFillDoubtApp;
+
+  /// No description provided for @vaultFieldApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get vaultFieldApp;
+
+  /// No description provided for @vaultFillSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill and save passwords'**
+  String get vaultFillSetting;
+
+  /// No description provided for @vaultFillSettingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On, in apps and sites'**
+  String get vaultFillSettingOn;
+
+  /// No description provided for @vaultFillSettingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'In apps and sites, on this phone'**
+  String get vaultFillSettingOff;
+
+  /// No description provided for @vaultFillIntroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords without copying'**
+  String get vaultFillIntroTitle;
+
+  /// No description provided for @vaultFillIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'When you sign in, Cephal offers to save the password you typed, then fills it the next time. It stays on your devices.'**
+  String get vaultFillIntro;
+
+  /// No description provided for @vaultFillStepPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Cephal on this phone'**
+  String get vaultFillStepPhone;
+
+  /// No description provided for @vaultFillStepPhoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal then replaces the service in use, such as Google\'s or Samsung Pass.'**
+  String get vaultFillStepPhoneHint;
+
+  /// No description provided for @vaultFillStepChrome.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow it in Chrome'**
+  String get vaultFillStepChrome;
+
+  /// No description provided for @vaultFillStepChromeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In the page that opens, choose “Autofill using another service”. Chrome then stops offering to save passwords itself.'**
+  String get vaultFillStepChromeHint;
+
+  /// No description provided for @vaultFillStepDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get vaultFillStepDo;
+
+  /// No description provided for @vaultFillStepDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get vaultFillStepDone;
+
+  /// No description provided for @vaultFillReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready. Sign in somewhere to try it.'**
+  String get vaultFillReady;
+
+  /// No description provided for @vaultFillTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop using Cephal'**
+  String get vaultFillTurnOff;
+
+  /// No description provided for @vaultAppForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get vaultAppForget;
+
+  /// No description provided for @vaultFillOfferNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get vaultFillOfferNo;
+
+  /// No description provided for @vaultFillPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill'**
+  String get vaultFillPageTitle;
 }
 
 class _AppLocalizationsDelegate

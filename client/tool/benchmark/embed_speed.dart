@@ -1,9 +1,10 @@
-// Times the semantic model in Dart, one block at a time on one thread, as
-// the app's isolate computes it (FR-7.8). Compile it ahead of time to get the
-// speed of a release build:
+// Times the semantic model, one block at a time on one thread, as the app's
+// isolate computes it (FR-7.8):
 //
-//   dart compile exe tool/benchmark/embed_speed.dart -o /tmp/embed_speed
-//   /tmp/embed_speed <model folder> [<model folder>…]
+//   dart run tool/benchmark/embed_speed.dart <model folder> [<model folder>…]
+//
+// Compiled with `dart compile exe`, it has no C library (`native/`) and
+// times the loops in Dart.
 //
 // A folder holds granite (`model.safetensors`, `tokenizer.json`) or
 // bge-micro (`model.safetensors`, `vocab.txt`).

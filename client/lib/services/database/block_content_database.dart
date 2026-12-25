@@ -371,11 +371,15 @@ class BlockContentDatabase {
           'CREATE TEMP TABLE IF NOT EXISTS search_filter (id TEXT PRIMARY KEY)',
         );
         await txn.delete('search_filter');
-        final batch = txn.batch();
-        for (final id in noteIds) {
-          batch.insert('search_filter', {'id': id});
+        final ids = noteIds.toList();
+        for (var i = 0; i < ids.length; i += maxParameters) {
+          final some = ids.skip(i).take(maxParameters).toList();
+          await txn.rawInsert(
+            'INSERT INTO search_filter (id) VALUES '
+            '${List.filled(some.length, '(?)').join(', ')}',
+            some,
+          );
         }
-        await batch.commit(noResult: true);
         return _runSearch(txn, ftsQuery, noteFilter, filterArgs);
       });
     }
@@ -397,28 +401,20 @@ class BlockContentDatabase {
       // the recursive walk does not reuse it). Without a note filter, only
       // the best 50 go in, and only they are walked up to their note
       // (FR-3.28): a common word matches tens of thousands of blocks. With
-      // one, every match needs its note to be filtered.
-      const weight = '''
-            CASE b.type
-              WHEN 'note'      THEN 5.0
-              WHEN 'heading1'  THEN 4.0
-              WHEN 'heading2'  THEN 3.0
-              WHEN 'heading3'  THEN 2.5
-              WHEN 'listItem'  THEN 1.5
-              WHEN 'numberedItem' THEN 1.5
-              ELSE                  1.0
-            END''';
+      // one, every match needs its note to be filtered. The text of a match
+      // is read last, for the 50 shown.
       final filtered = noteFilter.isNotEmpty;
       await db.execute(
         'CREATE TEMP TABLE IF NOT EXISTS search_hits '
-        '(block_id TEXT PRIMARY KEY, content TEXT, weighted_rank REAL)',
+        '(entry INTEGER PRIMARY KEY, block_id TEXT NOT NULL, rank REAL)',
       );
       await db.delete('search_hits');
       await db.rawInsert(
         '''
-        INSERT OR IGNORE INTO temp.search_hits
-        SELECT fts.block_id, fts.content, bm25(block_content_fts) * $weight
-        FROM block_content_fts fts CROSS JOIN block b ON b.id = fts.block_id
+        INSERT INTO temp.search_hits
+        SELECT r.id, r.block_id, bm25(block_content_fts) * r.weight
+        FROM block_content_fts fts
+        CROSS JOIN search_index_row r ON r.id = fts.rowid
         WHERE block_content_fts MATCH ?
         ${filtered ? '' : 'ORDER BY 3 ASC LIMIT 50'}
         ''',
@@ -426,22 +422,27 @@ class BlockContentDatabase {
       );
       final rows = await db.rawQuery('''
         WITH RECURSIVE
-        ${NoteTreeSql.blockNote('SELECT block_id FROM temp.search_hits')}
+        ${NoteTreeSql.blockNote('SELECT block_id FROM temp.search_hits')},
+        best(entry, block_id, type, note_id, rank) AS (
+          SELECT h.entry, h.block_id, b.type, $_noteOf, h.rank
+          FROM temp.search_hits h
+          CROSS JOIN block b ON b.id = h.block_id
+          LEFT JOIN block_note bn ON bn.block_id = b.id
+          WHERE 1 = 1 $noteFilter
+          ORDER BY h.rank ASC
+          LIMIT 50
+        )
         SELECT
-          r.block_id                            AS block_id,
-          r.content                             AS content,
-          b.type                                AS type,
-          $_noteOf AS note_id,
-          note_bc.content                       AS note_title,
-          r.weighted_rank                       AS weighted_rank
-        FROM temp.search_hits r
-        CROSS JOIN block b ON b.id = r.block_id
-        LEFT JOIN block_note bn ON bn.block_id = b.id
-        LEFT JOIN block_content note_bc
-               ON note_bc.block_id = $_noteOf
-        WHERE 1 = 1 $noteFilter
-        ORDER BY weighted_rank ASC
-        LIMIT 50
+          best.block_id   AS block_id,
+          fts.content     AS content,
+          best.type       AS type,
+          best.note_id    AS note_id,
+          note_bc.content AS note_title,
+          best.rank       AS weighted_rank
+        FROM best
+        CROSS JOIN block_content_fts fts ON fts.rowid = best.entry
+        LEFT JOIN block_content note_bc ON note_bc.block_id = best.note_id
+        ORDER BY best.rank ASC
         ''', filterArgs);
 
       return rows.map((row) {

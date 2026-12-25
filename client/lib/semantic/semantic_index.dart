@@ -6,6 +6,7 @@ import 'package:Cephal/semantic/embedder.dart';
 import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/semantic/note_chunks.dart';
 import 'package:Cephal/semantic/semantic_text.dart';
+import 'package:Cephal/semantic/note_vectors.dart';
 import 'package:Cephal/semantic/vectors.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
@@ -95,17 +96,17 @@ class SemanticIndex extends ChangeNotifier {
   /// already there are deleted and every one is computed again.
   static const version = '${ModelStore.modelName}/2';
 
-  /// The least cosine of a match. granite's cosines sit lower than
-  /// bge-micro's: 0.53 lets through the same share of unrelated pairs as 0.6
-  /// did with bge-micro (`docs/benchmarks/multilingual-models.md`).
-  static const defaultMinSimilarity = 0.53;
+  /// The least cosine of a match, shown as 17 %. It belongs to the model: it
+  /// lets through the same share of unrelated texts as 0.53 did with the
+  /// granite before (`docs/semantic/README.md`).
+  static const defaultMinSimilarity = 0.73;
 
   /// The least cosine of a related note (FR-7.10), higher than a match's: a
   /// search has a question to answer, while a note with nothing close is
   /// better left alone. Measured on 300 articles (`SimilarityScale`): it keeps
-  /// 97 % of the pairs of the same article and 10 % of the others, where 0.53
-  /// kept 77 % of the others. Shown as 30 %.
-  static const relatedMinSimilarity = 0.65;
+  /// 95 % of the pairs of the same article and 10 % of the others. Shown as
+  /// 30 %.
+  static const relatedMinSimilarity = 0.80;
 
   /// Blocks with text worth a vector. Code is not: it is not prose.
   static const textTypes = [
@@ -147,13 +148,13 @@ class SemanticIndex extends ChangeNotifier {
   IndexProgress _progress = const IndexProgress(0, 0);
 
   /// Note id → unit mean vector. Loaded at the first search.
-  Map<String, Float32List>? _notes;
+  NoteVectors? _notes;
 
   bool get enabled => _enabled;
   IndexProgress get progress => _progress;
 
-  /// The model changed while the features were on (granite after
-  /// bge-micro): the old model and its vectors are gone, and the new one
+  /// The model changed while the features were on (granite-embedding R2
+  /// after the first one): the old model and its vectors are gone, and the new one
   /// waits for the user to agree to its download.
   bool get modelChanged => _modelChanged;
   bool _modelChanged = false;
@@ -598,7 +599,16 @@ class SemanticIndex extends ChangeNotifier {
           'vector': q.bytes,
           'blocks': vectors.length,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
-        _notes?[id] = Vectors.dequantize(q.bytes, q.scale);
+        final kept = _notes;
+        if (kept != null) {
+          final vector = Vectors.dequantize(q.bytes, q.scale);
+          // The first note of all, or another model: read again when needed.
+          if (kept.dimension == vector.length) {
+            kept[id] = vector;
+          } else {
+            _notes = null;
+          }
+        }
       }
     });
     return todo.length;
@@ -655,17 +665,19 @@ class SemanticIndex extends ChangeNotifier {
 
   // --------------------------------------------------------------- search
 
-  Future<Map<String, Float32List>> _noteVectors(Database db) async {
+  Future<NoteVectors> _noteVectors(Database db) async {
     final cached = _notes;
     if (cached != null) return cached;
-    final out = <String, Float32List>{};
+    NoteVectors? out;
     for (final r in await db.query('note_embedding')) {
-      out[r['note_id'] as String] = Vectors.dequantize(
+      final vector = Vectors.dequantize(
         r['vector'] as Uint8List,
         r['scale'] as double,
       );
+      out ??= NoteVectors(vector.length);
+      if (vector.length == out.dimension) out[r['note_id'] as String] = vector;
     }
-    return _notes = out;
+    return _notes = out ?? NoteVectors(0);
   }
 
   /// The notes closest in meaning to [query] (FR-7.9), best first, at least
@@ -747,14 +759,15 @@ class SemanticIndex extends ChangeNotifier {
   }) async {
     final db = await BlockDatabase.instance.database;
     final notes = await _noteVectors(db);
-    final candidates = <(String, double)>[];
-    for (final MapEntry(key: id, value: v) in notes.entries) {
-      if (exclude.contains(id)) continue;
-      candidates.add((id, Vectors.dot(vector, v)));
-    }
-    candidates.sort((a, b) => b.$2.compareTo(a.$2));
+    // None yet, or of another model.
+    if (notes.dimension != vector.length) return const [];
     final shortlist = [
-      for (final c in candidates.take((limit * 10).clamp(50, 200))) c.$1,
+      for (final (id, _) in notes.closest(
+        vector,
+        (limit * 10).clamp(50, 200),
+        exclude: exclude,
+      ))
+        id,
     ];
     if (shortlist.isEmpty) return const [];
 

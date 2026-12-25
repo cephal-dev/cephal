@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:Cephal/native/crypto.dart';
 import 'package:Cephal/vault/vault_errors.dart';
 import 'package:cryptography/cryptography.dart';
 
@@ -29,8 +30,6 @@ class VaultCrypto {
   static Uint8List randomBytes(int length) => Uint8List.fromList([
     for (var i = 0; i < length; i++) _random.nextInt(256),
   ]);
-
-  static final _aes = AesGcm.with256bits();
 
   /// HKDF-SHA256 of [key], for one use named by [info].
   static Future<Uint8List> derive(
@@ -71,15 +70,13 @@ class VaultCrypto {
     required List<int> key,
     required List<int> nonce,
     required List<int> aad,
-  }) async {
-    final box = await _aes.encrypt(
-      plain,
-      secretKey: SecretKey(key),
-      nonce: nonce,
-      aad: aad,
-    );
-    return Uint8List.fromList([...box.cipherText, ...box.mac.bytes]);
-  }
+  }) => NativeCrypto.seal(
+    AeadCipher.aes256Gcm,
+    plain,
+    key: key,
+    nonce: nonce,
+    aad: aad,
+  );
 
   /// Null when it was not made with [key], [nonce] and [aad], or was changed.
   static Future<Uint8List?> decrypt(
@@ -87,24 +84,13 @@ class VaultCrypto {
     required List<int> key,
     required List<int> nonce,
     required List<int> aad,
-  }) async {
-    if (sealed.length < tagLength) return null;
-    final end = sealed.length - tagLength;
-    try {
-      final plain = await _aes.decrypt(
-        SecretBox(
-          Uint8List.sublistView(sealed, 0, end),
-          nonce: nonce,
-          mac: Mac(Uint8List.sublistView(sealed, end)),
-        ),
-        secretKey: SecretKey(key),
-        aad: aad,
-      );
-      return Uint8List.fromList(plain);
-    } on SecretBoxAuthenticationError {
-      return null;
-    }
-  }
+  }) => NativeCrypto.open(
+    AeadCipher.aes256Gcm,
+    sealed,
+    key: key,
+    nonce: nonce,
+    aad: aad,
+  );
 
   /// What binds an envelope to its place: moved to another vault, item or
   /// revision, it does not open.

@@ -1,16 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:Cephal/native/kernels.dart';
 import 'package:Cephal/semantic/safetensors.dart';
-
-/// How the sentence vector is made from the token vectors.
-enum Pooling {
-  /// The mean of every token's vector (bge-micro).
-  mean,
-
-  /// The first token's vector (granite-embedding).
-  first,
-}
 
 /// The shape of a BERT encoder.
 class BertConfig {
@@ -23,27 +15,11 @@ class BertConfig {
     this.maxPositions = 512,
     this.typeVocab = 2,
     this.layerNormEps = 1e-12,
-    this.positionOffset = 0,
-    this.pooling = Pooling.mean,
   });
 
-  /// bge-micro-v2 (TaylorAI), the first model of FR-7.8, English only.
+  /// bge-micro-v2 (TaylorAI), the first model of FR-7.8, English only. The
+  /// app uses [ModernBertModel] since; tests and benchmarks still read this.
   static const bgeMicro = BertConfig();
-
-  /// granite-embedding-107m-multilingual (IBM) with its vocabulary cut to
-  /// French and English (`ia/embeddings/granite_fr_en.py`), the model of
-  /// FR-7.8 since bge-micro. An XLM-RoBERTa: a BERT whose positions start at
-  /// 2, read from its first token.
-  static const graniteFrEn = BertConfig(
-    vocabSize: graniteVocabSize,
-    layers: 6,
-    maxPositions: 514,
-    positionOffset: 2,
-    pooling: Pooling.first,
-  );
-
-  /// The pieces kept by `granite_fr_en.py --min-count 3`.
-  static const graniteVocabSize = 53643;
 
   final int vocabSize;
   final int hidden;
@@ -53,11 +29,6 @@ class BertConfig {
   final int maxPositions;
   final int typeVocab;
   final double layerNormEps;
-
-  /// The position of the first token (XLM-RoBERTa counts from the padding
-  /// id plus one).
-  final int positionOffset;
-  final Pooling pooling;
 }
 
 class _Layer {
@@ -80,72 +51,29 @@ class _Layer {
   final _Norm attentionNorm, outputNorm;
 }
 
-/// `y = x Wᵀ + b`, W stored as `[out, in]` rows, read four floats at a time.
+/// `y = x Wᵀ + b`, W stored as `[out, in]` rows.
 class _Linear {
   _Linear(SafeTensors t, String name, this.outputs, this.inputs)
-    : weight = Float32x4List.view(
-        t.floats('$name.weight', [outputs, inputs]).buffer,
-      ),
+    : weight = t.floats('$name.weight', [outputs, inputs]),
       bias = t.floats('$name.bias', [outputs]);
 
   final int outputs;
   final int inputs;
-  final Float32x4List weight;
+  final Float32List weight;
   final Float32List bias;
 
-  /// [x] holds [tokens] rows of [inputs] floats. Two tokens and four outputs
-  /// are worked out together, so each value read is used several times: about
-  /// three times faster than one dot product at a time.
+  /// [x] holds [tokens] rows of [inputs] floats.
   Float32List apply(Float32List x, int tokens) {
-    final out = Float32List(tokens * outputs);
-    final x4 = Float32x4List.view(x.buffer, x.offsetInBytes, x.length ~/ 4);
-    final w4 = weight;
-    final n4 = inputs ~/ 4;
-    var t = 0;
-    for (; t + 1 < tokens; t += 2) {
-      final xa = t * n4;
-      final xb = xa + n4;
-      for (var o = 0; o < outputs; o += 4) {
-        var a0 = Float32x4.zero(), a1 = Float32x4.zero();
-        var a2 = Float32x4.zero(), a3 = Float32x4.zero();
-        var b0 = Float32x4.zero(), b1 = Float32x4.zero();
-        var b2 = Float32x4.zero(), b3 = Float32x4.zero();
-        final w0 = o * n4, w1 = w0 + n4, w2 = w1 + n4, w3 = w2 + n4;
-        for (var j = 0; j < n4; j++) {
-          final p = x4[xa + j], q = x4[xb + j];
-          final c0 = w4[w0 + j], c1 = w4[w1 + j];
-          final c2 = w4[w2 + j], c3 = w4[w3 + j];
-          a0 += p * c0;
-          a1 += p * c1;
-          a2 += p * c2;
-          a3 += p * c3;
-          b0 += q * c0;
-          b1 += q * c1;
-          b2 += q * c2;
-          b3 += q * c3;
-        }
-        final oa = t * outputs + o;
-        final ob = oa + outputs;
-        out[oa] = bias[o] + a0.x + a0.y + a0.z + a0.w;
-        out[oa + 1] = bias[o + 1] + a1.x + a1.y + a1.z + a1.w;
-        out[oa + 2] = bias[o + 2] + a2.x + a2.y + a2.z + a2.w;
-        out[oa + 3] = bias[o + 3] + a3.x + a3.y + a3.z + a3.w;
-        out[ob] = bias[o] + b0.x + b0.y + b0.z + b0.w;
-        out[ob + 1] = bias[o + 1] + b1.x + b1.y + b1.z + b1.w;
-        out[ob + 2] = bias[o + 2] + b2.x + b2.y + b2.z + b2.w;
-        out[ob + 3] = bias[o + 3] + b3.x + b3.y + b3.z + b3.w;
-      }
-    }
-    // An odd last token.
-    for (; t < tokens; t++) {
-      final xa = t * n4;
+    final out = matmul(
+      x,
+      weight,
+      tokens: tokens,
+      inputs: inputs,
+      outputs: outputs,
+    );
+    for (var t = 0; t < tokens; t++) {
       for (var o = 0; o < outputs; o++) {
-        final wBase = o * n4;
-        var acc = Float32x4.zero();
-        for (var j = 0; j < n4; j++) {
-          acc += x4[xa + j] * w4[wBase + j];
-        }
-        out[t * outputs + o] = bias[o] + acc.x + acc.y + acc.z + acc.w;
+        out[t * outputs + o] += bias[o];
       }
     }
     return out;
@@ -183,10 +111,19 @@ class _Norm {
   }
 }
 
+/// A model that turns the ids of a text into its vector (FR-7.8).
+abstract interface class SentenceModel {
+  /// Length of the vector.
+  int get dimension;
+
+  /// The vector of [ids], not normalized.
+  Float32List embed(List<int> ids);
+}
+
 /// A BERT encoder run in plain Dart (FR-7.8): no native library, so it runs
-/// on every platform and in tests. The models are small (3 or 6 layers of
-/// 384), which keeps a paragraph to tens of milliseconds.
-class BertModel {
+/// on every platform and in tests. The model is small (3 layers of 384), which
+/// keeps a paragraph to tens of milliseconds.
+class BertModel implements SentenceModel {
   BertModel._(
     this.config,
     this._words,
@@ -201,8 +138,8 @@ class BertModel {
     SafeTensors t, {
     BertConfig config = BertConfig.bgeMicro,
   }) {
-    if (config.hidden % 4 != 0 ||
-        config.intermediate % 4 != 0 ||
+    if (config.hidden % 8 != 0 ||
+        config.intermediate % 8 != 0 ||
         config.hidden % config.heads != 0) {
       throw ArgumentError('unsupported BERT shape');
     }
@@ -229,6 +166,9 @@ class BertModel {
   }
 
   final BertConfig config;
+
+  @override
+  int get dimension => config.hidden;
   final Float32List _words;
   final Float32List _positions;
   final Float32List _types;
@@ -239,8 +179,7 @@ class BertModel {
   /// rows of [BertConfig.hidden] floats.
   Float32List tokenVectors(List<int> ids) {
     final h = config.hidden;
-    final n = math.min(ids.length, config.maxPositions - config.positionOffset);
-    final p0 = config.positionOffset;
+    final n = math.min(ids.length, config.maxPositions);
     var x = Float32List(n * h);
     for (var t = 0; t < n; t++) {
       final id = ids[t];
@@ -248,8 +187,7 @@ class BertModel {
         throw RangeError.range(id, 0, config.vocabSize - 1, 'token id');
       }
       for (var i = 0; i < h; i++) {
-        x[t * h + i] =
-            _words[id * h + i] + _positions[(p0 + t) * h + i] + _types[i];
+        x[t * h + i] = _words[id * h + i] + _positions[t * h + i] + _types[i];
       }
     }
     _embeddingNorm.apply(x, n, config.layerNormEps);
@@ -284,13 +222,11 @@ class BertModel {
   }
 
   /// The sentence vector of [ids] (not normalized): the mean of the token
-  /// vectors, or the first one, as [BertConfig.pooling] says.
+  /// vectors.
+  @override
   Float32List embed(List<int> ids) {
     final h = config.hidden;
     final x = tokenVectors(ids);
-    if (config.pooling == Pooling.first) {
-      return Float32List.fromList(x.sublist(0, h));
-    }
     final n = x.length ~/ h;
     final out = Float32List(h);
     for (var t = 0; t < n; t++) {

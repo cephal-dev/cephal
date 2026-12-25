@@ -22,6 +22,9 @@ on:
   pull_request:
     paths:
       - 'client/android/**'
+      - 'client/native/**'
+      - 'client/rust/**'
+      - 'client/hook/**'
       - 'client/pubspec.yaml'
       - '.github/workflows/android.yml'
   workflow_dispatch:
@@ -95,6 +98,15 @@ jobs:
 
       - name: Build
         run: flutter build appbundle --release --build-name="$VERSION" --build-number="$BUILD_NUMBER"
+
+      # Which fields of a screen are a login (FR-11.18), without a phone. After the build, which
+      # makes the Gradle wrapper. A new Gradle and one processor's Flutter engine: the memory of the
+      # one that built the bundle is full, and the engines are large.
+      - name: Kotlin tests
+        run: |
+          cd android
+          ./gradlew --stop
+          ./gradlew :app:testDebugUnitTest -Ptarget-platform=android-x64 --console=plain
 
       # Since November 2025 Play refuses an app for Android 15+ whose native libraries are not aligned
       # on 16 KB pages; a plugin update could bring one back.

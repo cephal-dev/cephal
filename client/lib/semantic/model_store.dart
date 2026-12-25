@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
+import 'package:Cephal/native/crypto.dart';
 import 'package:path/path.dart' as p;
 
 /// One file of the model, pinned by its checksum.
@@ -33,30 +33,30 @@ class ModelStore {
   /// Folder that holds `models/` (next to the database).
   final String baseDir;
 
-  /// granite-embedding-107m-multilingual (IBM, Apache 2.0) with its
-  /// vocabulary cut to French and English by `ia/embeddings/granite_fr_en.py`
-  /// (`docs/benchmarks/multilingual-models.md`). A new build takes a new
-  /// name: the old folder is then deleted ([retired]).
-  static const modelName = 'granite-107m-fr-en-1';
+  /// granite-embedding-97m-multilingual-r2 (IBM, Apache 2.0) with its
+  /// vocabulary cut to French and English and its weights in 8 bits, by
+  /// `ia/embeddings/granite_r2_fr_en.py` (`docs/semantic/MODELS.md`). A new
+  /// build takes a new name: the old folder is then deleted ([retired]).
+  static const modelName = 'granite-97m-r2-fr-en-1';
 
   /// Pinned to one commit of the model's page (with its licence and how it
   /// was made), so the files never change.
   static const _source =
-      'https://huggingface.co/simpet/granite-embedding-107m-fr-en/resolve/'
-      'c9ffe320deb5cab3868de630b562cc7bcaf8c095';
+      'https://huggingface.co/simpet/granite-embedding-97m-r2-fr-en/resolve/'
+      'ff3fabd1d2e00db4881f4f586d2d336f2b7fe0d6';
 
   static const files = [
     ModelFile(
       'model.safetensors',
       '$_source/model.safetensors',
-      62900464,
-      'd16a717e62ab70db35b98235a32e6434bfa783319e26fd9147abf06d94bda99c',
+      67505668,
+      '1f8a87dfe818829aecea3fa71a99264fe0fdc100babe28f6d7820b8a7bf9ad33',
     ),
     ModelFile(
       'tokenizer.json',
       '$_source/tokenizer.json',
-      1981603,
-      '88b356df8dffa0e069edf962aaa8fee7a8f179e4ca4ac3a07fb6356f6d00f3ba',
+      5679236,
+      '5409df62a241a567fb30864c35fb57a7fc24dd751ffd68749240c8a84b1bc99f',
     ),
   ];
 
@@ -102,8 +102,7 @@ class ModelStore {
           throw ModelDownloadException('HTTP ${response.statusCode}');
         }
         final sink = partial.openWrite();
-        final hashOut = _DigestSink();
-        final hasher = sha256.startChunkedConversion(hashOut);
+        final hash = Sha256Hash();
         var received = 0;
         try {
           await for (final chunk in response) {
@@ -112,14 +111,13 @@ class ModelStore {
               throw const ModelDownloadException('file too large');
             }
             sink.add(chunk);
-            hasher.add(chunk);
+            hash.add(chunk);
             onProgress?.call(done + received, totalBytes);
           }
         } finally {
           await sink.close();
         }
-        hasher.close();
-        if (received != f.bytes || hashOut.value.toString() != f.sha256) {
+        if (received != f.bytes || hexOf(hash.end()) != f.sha256) {
           await partial.delete();
           throw const ModelDownloadException('checksum mismatch');
         }
@@ -136,8 +134,8 @@ class ModelStore {
   }
 
   /// Folders of semantic models the app no longer uses: bge-micro, English
-  /// only, until granite-embedding (2026-12).
-  static const retired = ['bge-micro-v2'];
+  /// only, then the first granite-embedding.
+  static const retired = ['bge-micro-v2', 'granite-107m-fr-en-1'];
 
   /// Deletes the folders of the [retired] models, which nothing reads.
   Future<void> deleteRetired() async {
@@ -160,12 +158,4 @@ class ModelDownloadException implements Exception {
   final String message;
   @override
   String toString() => 'ModelDownloadException: $message';
-}
-
-class _DigestSink implements Sink<Digest> {
-  late Digest value;
-  @override
-  void add(Digest data) => value = data;
-  @override
-  void close() {}
 }

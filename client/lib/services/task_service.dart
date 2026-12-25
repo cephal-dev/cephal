@@ -75,28 +75,47 @@ class TaskService {
       BlockType.todoItem.name,
       if (includeDone) BlockType.todoDone.name,
     ];
-    // The to-do items of templates are not tasks (FR-6.7).
+    final marks = List.filled(types.length, '?').join(',');
+    // The to-do items of templates are not tasks (FR-6.7). One walk up to the
+    // note (as `NoteTreeSql.blockNoteWhere`) that carries what is known of
+    // the item, so that nothing is looked up twice.
     final rows = await db.rawQuery('''
       WITH RECURSIVE ${TemplateService.templateTreeSql},
-      ${NoteTreeSql.blockNoteWhere("b.type IN (${List.filled(types.length, '?').join(',')})")}
-      SELECT b.id AS id, b.type AS type, b."order" AS ord,
-             -- A list of to-dos is not a parent: the block it is in is
-             -- (FR-3.32), and its place is the items' place in the note.
-             CASE WHEN pb.type = 'todoList' THEN pb.parent_id
-                  ELSE b.parent_id END AS parent_id,
-             CASE WHEN pb.type = 'todoList' THEN pb."order" END AS list_ord,
-             bc.content AS text, bn.note_id AS note_id,
-             nbc.content AS note_title
-      FROM block_note bn
-      CROSS JOIN block b ON b.id = bn.block_id
-      LEFT JOIN block pb ON pb.id = b.parent_id
-      JOIN block_content bc ON bc.block_id = b.id
-      LEFT JOIN block_content nbc ON nbc.block_id = bn.note_id
-      WHERE bn.note_id NOT IN (SELECT id FROM template_tree)
+      todo_walk(id, type, ord, parent_id, list_ord, at, at_type, depth) AS (
+        SELECT b.id, b.type, b."order",
+               -- A list of to-dos is not a parent: the block it is in is
+               -- (FR-3.32), and its place is the items' place in the note.
+               CASE WHEN p.type = 'todoList' THEN p.parent_id ELSE p.id END,
+               CASE WHEN p.type = 'todoList' THEN p."order" END,
+               b.parent_id, p.type, 1
+        FROM block b CROSS JOIN block p ON p.id = b.parent_id
+        WHERE b.type IN ($marks)
+        UNION ALL
+        SELECT w.id, w.type, w.ord, w.parent_id, w.list_ord,
+               p.parent_id, q.type, w.depth + 1
+        FROM todo_walk w
+        CROSS JOIN block p ON p.id = w.at
+        CROSS JOIN block q ON q.id = p.parent_id
+        WHERE w.at_type NOT IN ('note', 'folder')
+          AND w.depth < ${NoteTreeSql.maxDepth}
+      )
+      SELECT w.id AS id, w.type AS type, w.ord AS ord,
+             w.parent_id AS parent_id, w.list_ord AS list_ord,
+             bc.content AS text, w.at AS note_id, nbc.content AS note_title
+      FROM todo_walk w
+      CROSS JOIN block_content bc ON bc.block_id = w.id
+      LEFT JOIN block_content nbc ON nbc.block_id = w.at
+      WHERE w.at_type = 'note'
+        AND w.at NOT IN (SELECT id FROM template_tree)
     ''', types);
 
+    // Their tags only: the other blocks carry most of them.
     final tagsOf = <String, List<String>>{};
-    for (final r in await db.query('block_tags')) {
+    for (final r in await db.rawQuery('''
+      SELECT t.block_id AS block_id, t.tag AS tag
+      FROM block b CROSS JOIN block_tags t ON t.block_id = b.id
+      WHERE b.type IN ($marks)
+    ''', types)) {
       (tagsOf[r['block_id'] as String] ??= []).add(r['tag'] as String);
     }
 
@@ -153,11 +172,12 @@ class TaskService {
     }
     final groups = [
       for (final e in byNote.entries)
-        TaskGroup(e.key, titles[e.key]!, _nested(e.value)),
-    ]..sort(
-      (a, b) => a.noteTitle.toLowerCase().compareTo(b.noteTitle.toLowerCase()),
-    );
-    return groups;
+        (
+          title: titles[e.key]!.toLowerCase(),
+          group: TaskGroup(e.key, titles[e.key]!, _nested(e.value)),
+        ),
+    ]..sort((a, b) => a.title.compareTo(b.title));
+    return [for (final g in groups) g.group];
   }
 
   /// [tasks] (already sorted) with each sub-task right after its parent

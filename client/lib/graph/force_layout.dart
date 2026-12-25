@@ -2,6 +2,8 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:Cephal/native/kernels.dart';
+
 /// What [ForceLayout.run] places: nodes 0 to [count] - 1 and the edges
 /// between them, by index, so that it can be sent to an isolate as is.
 class LayoutInput {
@@ -84,8 +86,14 @@ class ForceLayout {
 
     const k = edgeLength;
     const k2 = k * k;
-    final dx = Float64List(n);
-    final dy = Float64List(n);
+    final x = Float32List(n);
+    final y = Float32List(n);
+    for (var i = 0; i < n; i++) {
+      x[i] = pos[i * 2];
+      y[i] = pos[i * 2 + 1];
+    }
+    final dx = Float32List(n);
+    final dy = Float32List(n);
     final a = input.edgesA;
     final b = input.edgesB;
     // Heavier pull to the middle for crowded graphs, so they stay round.
@@ -95,39 +103,14 @@ class ForceLayout {
       dx.fillRange(0, n, 0);
       dy.fillRange(0, n, 0);
 
-      for (var i = 0; i < n; i++) {
-        final xi = pos[i * 2];
-        final yi = pos[i * 2 + 1];
-        var fx = 0.0;
-        var fy = 0.0;
-        for (var j = i + 1; j < n; j++) {
-          var ex = xi - pos[j * 2];
-          var ey = yi - pos[j * 2 + 1];
-          var d2 = ex * ex + ey * ey;
-          if (d2 < 0.01) {
-            // Two nodes at one place: push them apart in a fixed direction.
-            ex = 0.1 * ((i - j) % 7 - 3);
-            ey = 0.1 * ((i + j) % 5 - 2) + 0.05;
-            d2 = ex * ex + ey * ey;
-          }
-          final f = k2 / d2;
-          final px = ex * f;
-          final py = ey * f;
-          fx += px;
-          fy += py;
-          dx[j] -= px;
-          dy[j] -= py;
-        }
-        dx[i] += fx;
-        dy[i] += fy;
-      }
+      repel(x, y, dx, dy, k2: k2);
 
       for (var e = 0; e < a.length; e++) {
         final i = a[e];
         final j = b[e];
         if (i == j) continue;
-        final ex = pos[i * 2] - pos[j * 2];
-        final ey = pos[i * 2 + 1] - pos[j * 2 + 1];
+        final ex = x[i] - x[j];
+        final ey = y[i] - y[j];
         final d = math.sqrt(ex * ex + ey * ey);
         if (d < 1e-6) continue;
         final f = d / k;
@@ -139,15 +122,19 @@ class ForceLayout {
 
       for (var i = 0; i < n; i++) {
         if (i == fixed) continue;
-        var fx = dx[i] - gravity * pos[i * 2] * k / edgeLength;
-        var fy = dy[i] - gravity * pos[i * 2 + 1] * k / edgeLength;
+        var fx = dx[i] - gravity * x[i] * k / edgeLength;
+        var fy = dy[i] - gravity * y[i] * k / edgeLength;
         final d = math.sqrt(fx * fx + fy * fy);
         if (d < 1e-9) continue;
         final step = math.min(d, temperature) / d;
-        pos[i * 2] += fx * step;
-        pos[i * 2 + 1] += fy * step;
+        x[i] += fx * step;
+        y[i] += fy * step;
       }
       temperature = math.max(temperature - cooling, edgeLength * 0.02);
+    }
+    for (var i = 0; i < n; i++) {
+      pos[i * 2] = x[i];
+      pos[i * 2 + 1] = y[i];
     }
     return pos;
   }

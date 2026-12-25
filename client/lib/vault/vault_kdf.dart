@@ -2,9 +2,8 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:Cephal/native/crypto.dart';
 import 'package:Cephal/vault/vault_crypto.dart';
-import 'package:cryptography/cryptography.dart';
-import 'package:cryptography/dart.dart';
 
 /// How slowly the code of a device becomes a key (Argon2id, RFC 9106): what
 /// makes guessing it expensive for who got into the keyring of the system.
@@ -37,20 +36,20 @@ class VaultKdf {
       parallelism >= 1 &&
       parallelism <= _maxParallelism;
 
-  /// About a second of work and [memory]: in an isolate of its own.
+  /// Much work and [memory]: in an isolate of its own.
   Future<Uint8List> derive(String code, List<int> salt) {
     final secret = utf8.encode(canonical(code));
     final (m, t, p) = (memory, iterations, parallelism);
-    return Isolate.run(() async {
-      final key = await DartArgon2id(
+    return Isolate.run(
+      () => NativeCrypto.argon2id(
+        secret,
+        salt,
         memory: m,
         iterations: t,
         parallelism: p,
-        hashLength: VaultCrypto.keyLength,
-        maxIsolates: 0,
-      ).deriveKey(secretKey: SecretKey(secret), nonce: salt);
-      return Uint8List.fromList(await key.extractBytes());
-    });
+        length: VaultCrypto.keyLength,
+      ),
+    );
   }
 
   /// The code as every keyboard writes it: spaces at the ends left out,

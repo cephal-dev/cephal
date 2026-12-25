@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/note_tree.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
@@ -27,7 +29,7 @@ class BlockDatabase {
   static Database? _database;
 
   /// Current schema version; a backup made by a newer one cannot be restored.
-  static const schemaVersion = 16;
+  static const schemaVersion = 17;
 
   /// File name of the database inside the databases folder.
   static const fileName = 'pkm_database.db';
@@ -101,6 +103,20 @@ class BlockDatabase {
     } catch (_) {
       // Keep the default journal mode if the platform refuses the pragma.
     }
+    // What was read stays in memory, and temporary tables too: SQLite's own
+    // 2 MB make every large reading (search, tasks, graph) go back to the
+    // disk. It is a limit, taken only as it is needed.
+    final megabytes = Platform.isAndroid || Platform.isIOS ? 8 : 32;
+    for (final pragma in [
+      'cache_size = -${megabytes * 1000}',
+      'temp_store = MEMORY',
+    ]) {
+      try {
+        await db.rawQuery('PRAGMA $pragma');
+      } catch (_) {
+        // As above.
+      }
+    }
   }
 
   /// Migrations
@@ -128,6 +144,8 @@ class BlockDatabase {
     } else if (oldVersion < 16) {
       // Before the steps below: some write the index.
       await SearchIndex.upgradeTo16(db);
+    } else if (oldVersion < 17) {
+      await SearchIndex.upgradeTo17(db);
     }
     if (oldVersion < 3) {
       await LinkDatabase.onCreate(db, newVersion);
