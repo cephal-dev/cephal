@@ -1,0 +1,44 @@
+# Cephal sync server: PostgreSQL + the server + Caddy (automatic HTTPS).
+# 1. Put your domain in Caddyfile and a password in .env (POSTGRES_PASSWORD=...).
+# 2. docker compose up -d
+# 3. docker compose run --rm cephal workspace create "My notes"   (prints an invite)
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cephal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: cephal
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cephal"]
+      interval: 5s
+      retries: 10
+
+  cephal:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      CEPHAL_DATABASE_URL: postgres://cephal:${POSTGRES_PASSWORD}@db:5432/cephal?sslmode=disable
+      CEPHAL_TRUSTED_PROXY: ""   # set to Caddy's address on the compose network to log real client addresses
+    volumes:
+      - files:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [cephal]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+volumes:
+  db:
+  files:
+  caddy:
