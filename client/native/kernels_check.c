@@ -125,6 +125,34 @@ static void rotated(void) {
   free(x), free(y), free(c), free(s);
 }
 
+static void repelled(void) {
+  enum { n = 43 };
+  float *x = values(n, 50), *y = values(n, 50);
+  float *fx = values(n, 0), *fy = values(n, 0);
+  // Three at one place, and two almost.
+  x[7] = x[3], y[7] = y[3], x[41] = x[3], y[41] = y[3];
+  x[9] = x[8] + 0.05f, y[9] = y[8];
+  cephal_repel(x, y, fx, fy, n, 0, 20, 4900);
+  cephal_repel(x, y, fx, fy, n, 20, n, 4900);
+  for (int i = 0; i < n; i++) {
+    double sx = 0, sy = 0;
+    for (int j = 0; j < n; j++) {
+      if (j == i) continue;
+      double ex = (double)x[i] - x[j], ey = (double)y[i] - y[j], side = 1;
+      if (ex * ex + ey * ey < 0.01) {
+        const int a = i < j ? i : j, b = i < j ? j : i;
+        ex = 0.1 * (((a - b) % 7 + 7) % 7 - 3), ey = 0.1 * ((a + b) % 5 - 2) + 0.05;
+        side = i < j ? 1 : -1;
+      }
+      const double f = side * 4900 / (ex * ex + ey * ey);
+      sx += ex * f, sy += ey * f;
+    }
+    compare("repel x", fx[i] / 100, sx / 100);
+    compare("repel y", fy[i] / 100, sy / 100);
+  }
+  free(x), free(y), free(fx), free(fy);
+}
+
 int main(void) {
 #if X64
   product("sse2", sse2);
@@ -140,6 +168,7 @@ int main(void) {
   gated();
   normalized();
   rotated();
+  repelled();
   printf("%d values compared, %d wrong\n", compared, wrong);
   return wrong != 0;
 }

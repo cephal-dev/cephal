@@ -1,7 +1,8 @@
 // The loops all the time of an embedding is spent in (FR-7.8): the matrix
 // product, the attention of one head, the gated activation, the normalization
-// and the rotary positions.
-// `lib/semantic/kernels.dart` calls them, and has the same in Dart for where
+// and the rotary positions. And the one of the graph's layout (FR-8.5): the
+// nodes pushing each other apart.
+// `lib/native/kernels.dart` calls them, and has the same in Dart for where
 // this library is missing.
 //
 // The matrix product has a kernel per processor: AVX2 with FMA when an x86
@@ -421,5 +422,85 @@ EXPORT void cephal_rotate(float *x, const float *cosines, const float *sines,
         b[i] = q * c[i] + p * s[i];
       }
     }
+  }
+}
+
+// The push of node j on node i when they are at one place: apart in a fixed
+// direction, the same each time (`ForceLayout.run`).
+static void push_near(int32_t i, int32_t j, float k2, float *fx, float *fy) {
+  const int32_t a = i < j ? i : j, b = i < j ? j : i;
+  const float side = i < j ? 1.0f : -1.0f;
+  const float ex = 0.1f * (float)(((a - b) % 7 + 7) % 7 - 3);
+  const float ey = 0.1f * (float)((a + b) % 5 - 2) + 0.05f;
+  const float f = side * k2 / (ex * ex + ey * ey);
+  *fx += ex * f;
+  *fy += ey * f;
+}
+
+// Adds to fx and fy how the n nodes at (x, y) push each of the nodes from..to
+// apart: k2 / d along the line between two, d their distance.
+EXPORT void cephal_repel(const float *RESTRICT x, const float *RESTRICT y,
+                         float *RESTRICT fx, float *RESTRICT fy, int32_t n,
+                         int32_t from, int32_t to, float k2) {
+  const float near = 0.01f;
+  for (int32_t i = from; i < to; i++) {
+    float sx = 0, sy = 0;
+    // How many are at the place of i, itself among them.
+    int32_t close = 0;
+    int32_t j = 0;
+#if X64
+    const __m128 xi = _mm_set1_ps(x[i]), yi = _mm_set1_ps(y[i]);
+    const __m128 k = _mm_set1_ps(k2), limit = _mm_set1_ps(near);
+    __m128 ax = _mm_setzero_ps(), ay = ax;
+    __m128i c = _mm_setzero_si128();
+    for (; j + 4 <= n; j += 4) {
+      const __m128 ex = _mm_sub_ps(xi, _mm_loadu_ps(x + j));
+      const __m128 ey = _mm_sub_ps(yi, _mm_loadu_ps(y + j));
+      const __m128 d2 = _mm_add_ps(_mm_mul_ps(ex, ex), _mm_mul_ps(ey, ey));
+      const __m128 is_near = _mm_cmplt_ps(d2, limit);
+      const __m128 f = _mm_andnot_ps(is_near, _mm_div_ps(k, d2));
+      ax = _mm_add_ps(ax, _mm_mul_ps(ex, f));
+      ay = _mm_add_ps(ay, _mm_mul_ps(ey, f));
+      c = _mm_sub_epi32(c, _mm_castps_si128(is_near));
+    }
+    sx = sum4(ax), sy = sum4(ay);
+    int32_t counts[4];
+    _mm_storeu_si128((__m128i *)counts, c);
+    close = counts[0] + counts[1] + counts[2] + counts[3];
+#elif ARM64
+    const float32x4_t xi = vdupq_n_f32(x[i]), yi = vdupq_n_f32(y[i]);
+    const float32x4_t k = vdupq_n_f32(k2), limit = vdupq_n_f32(near);
+    float32x4_t ax = vdupq_n_f32(0), ay = ax;
+    uint32x4_t c = vdupq_n_u32(0);
+    for (; j + 4 <= n; j += 4) {
+      const float32x4_t ex = vsubq_f32(xi, vld1q_f32(x + j));
+      const float32x4_t ey = vsubq_f32(yi, vld1q_f32(y + j));
+      const float32x4_t d2 = vaddq_f32(vmulq_f32(ex, ex), vmulq_f32(ey, ey));
+      const uint32x4_t is_near = vcltq_f32(d2, limit);
+      const float32x4_t f = vbslq_f32(is_near, vdupq_n_f32(0), vdivq_f32(k, d2));
+      ax = vfmaq_f32(ax, ex, f);
+      ay = vfmaq_f32(ay, ey, f);
+      c = vsubq_u32(c, is_near);
+    }
+    sx = vaddvq_f32(ax), sy = vaddvq_f32(ay);
+    close = (int32_t)vaddvq_u32(c);
+#endif
+    for (; j < n; j++) {
+      const float ex = x[i] - x[j], ey = y[i] - y[j];
+      const float d2 = ex * ex + ey * ey;
+      if (d2 < near) {
+        close++;
+        continue;
+      }
+      const float f = k2 / d2;
+      sx += ex * f;
+      sy += ey * f;
+    }
+    for (j = 0; close > 1 && j < n; j++) {
+      const float ex = x[i] - x[j], ey = y[i] - y[j];
+      if (j != i && ex * ex + ey * ey < near) push_near(i, j, k2, &sx, &sy);
+    }
+    fx[i] += sx;
+    fy[i] += sy;
   }
 }

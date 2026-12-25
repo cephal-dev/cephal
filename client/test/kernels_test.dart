@@ -1,13 +1,14 @@
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:Cephal/semantic/kernels.dart';
+import 'package:Cephal/native/kernels.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Float32List _random(Random r, int n) =>
     Float32List.fromList([for (var i = 0; i < n; i++) r.nextDouble() * 2 - 1]);
 
-/// The inner loops of the semantic model (FR-7.8), in C and in Dart.
+/// The heavy loops, of the semantic model (FR-7.8) and of the graph (FR-8.5),
+/// in C and in Dart.
 void main() {
   tearDown(() => useDart = false);
 
@@ -51,6 +52,35 @@ void main() {
       }
     });
   }
+
+  test('nodes push each other alike in C and in Dart, some at one place', () {
+    final r = Random(11);
+    for (final n in [1, 2, 5, 130, 400]) {
+      final x = Float32List.fromList([
+        for (final v in _random(r, n)) v * 300,
+      ]);
+      final y = Float32List.fromList([
+        for (final v in _random(r, n)) v * 300,
+      ]);
+      if (n > 5) {
+        for (final i in [4, n - 1]) {
+          x[i] = x[2];
+          y[i] = y[2];
+        }
+      }
+      Float32List pushed(bool dart) {
+        useDart = dart;
+        final fx = Float32List(n), fy = Float32List(n);
+        repel(x, y, fx, fy, k2: 4900);
+        return Float32List.fromList([...fx, ...fy]);
+      }
+
+      final c = pushed(false), dart = pushed(true);
+      for (var i = 0; i < c.length; i++) {
+        expect(c[i], closeTo(dart[i], 0.02 + dart[i].abs() * 1e-4));
+      }
+    }
+  });
 
   test('the other loops are the same in C and in Dart', () {
     final r = Random(5);

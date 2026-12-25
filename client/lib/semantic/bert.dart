@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:Cephal/semantic/kernels.dart';
+import 'package:Cephal/native/kernels.dart';
 import 'package:Cephal/semantic/safetensors.dart';
 
 /// The shape of a BERT encoder.
