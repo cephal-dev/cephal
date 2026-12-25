@@ -4,9 +4,10 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:Cephal/semantic/bert.dart';
+import 'package:Cephal/semantic/byte_pair.dart';
+import 'package:Cephal/semantic/modern_bert.dart';
 import 'package:Cephal/semantic/piece_tokenizer.dart';
 import 'package:Cephal/semantic/safetensors.dart';
-import 'package:Cephal/semantic/unigram.dart';
 import 'package:Cephal/semantic/vectors.dart';
 import 'package:Cephal/semantic/wordpiece.dart';
 
@@ -29,7 +30,7 @@ abstract class Embedder {
 class LocalEmbedder implements Embedder {
   LocalEmbedder(this._model, this._tokenizer, {this.maxTokens = 128});
 
-  /// Reads the model in [directory]: granite-embedding (`model.safetensors`
+  /// Reads the model in [directory]: granite-embedding R2 (`model.safetensors`
   /// and `tokenizer.json`), the app's, or bge-micro (`model.safetensors` and
   /// `vocab.txt`), still read by tests and benchmarks.
   static Future<LocalEmbedder> load(
@@ -50,13 +51,13 @@ class LocalEmbedder implements Embedder {
       );
     }
     return LocalEmbedder(
-      BertModel.fromSafeTensors(weights, config: BertConfig.graniteFrEn),
-      Unigram.fromJson(await File('$directory/tokenizer.json').readAsString()),
+      ModernBertModel.fromSafeTensors(weights),
+      BytePair.fromJson(await File('$directory/tokenizer.json').readAsString()),
       maxTokens: maxTokens,
     );
   }
 
-  final BertModel _model;
+  final SentenceModel _model;
   final PieceTokenizer _tokenizer;
 
   /// Longer texts are cut: the time grows with the length, and the start of
@@ -64,7 +65,7 @@ class LocalEmbedder implements Embedder {
   final int maxTokens;
 
   @override
-  int get dimension => _model.config.hidden;
+  int get dimension => _model.dimension;
 
   Float32List embedOne(String text) => Vectors.normalize(
     _model.embed(_tokenizer.encode(text, maxLength: maxTokens)),

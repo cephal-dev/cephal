@@ -41,7 +41,7 @@ Two features use small AI models: **search by meaning** and **turning speech int
 
 | Feature | Model | Download |
 |---|---|---|
-| Search by meaning | granite-embedding (IBM), reduced to French and English | 65 MB |
+| Search by meaning | granite-embedding (IBM), reduced to French and English | 73 MB |
 | Speech to text (punctuation included) | TranscribePsy2 (Tether, on NVIDIA's Parakeet) | 221 MB |
 
 - **Each model is downloaded once, only after you agree**, from Hugging Face, and checked so that it is exactly the expected file. Then it works offline.

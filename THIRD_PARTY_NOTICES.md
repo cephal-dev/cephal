@@ -47,12 +47,12 @@ file of each package is the reference; this table only summarizes it.
 | [bonsoir_windows](https://pub.dev/packages/bonsoir_windows) | 7.3.1 | transitive | MIT | yes |
 | [boolean_selector](https://pub.dev/packages/boolean_selector) | 2.1.2 | transitive | BSD-3-Clause | yes |
 | [change_case](https://pub.dev/packages/change_case) | 2.2.0 | transitive | MIT | yes |
-| [characters](https://pub.dev/packages/characters) | 1.4.1 | direct | BSD-3-Clause | yes |
+| [characters](https://pub.dev/packages/characters) | 1.4.1 | transitive | BSD-3-Clause | yes |
 | [checked_yaml](https://pub.dev/packages/checked_yaml) | 2.0.4 | transitive | BSD-3-Clause | yes |
 | [cli_util](https://pub.dev/packages/cli_util) | 0.4.2 | transitive | BSD-3-Clause | yes |
 | [clock](https://pub.dev/packages/clock) | 1.1.3 | transitive | Apache-2.0 | yes |
 | [cnativeapi](https://pub.dev/packages/cnativeapi) | 0.6.2 | transitive | MIT | yes |
-| [code_assets](https://pub.dev/packages/code_assets) | 2.2.0 | transitive | BSD-3-Clause | yes |
+| [code_assets](https://pub.dev/packages/code_assets) | 2.2.0 | direct | BSD-3-Clause | yes |
 | [collection](https://pub.dev/packages/collection) | 1.19.1 | transitive | BSD-3-Clause | yes |
 | [cross_file](https://pub.dev/packages/cross_file) | 0.3.5+5 | transitive | BSD-3-Clause | yes |
 | [crypto](https://pub.dev/packages/crypto) | 3.0.8 | direct | BSD-3-Clause | yes |
@@ -92,7 +92,7 @@ file of each package is the reference; this table only summarizes it.
 | [glob](https://pub.dev/packages/glob) | 2.2.0 | transitive | BSD-3-Clause | yes |
 | [google_mlkit_commons](https://pub.dev/packages/google_mlkit_commons) | 1.0.3 | transitive | MIT | yes |
 | [google_mlkit_text_recognition](https://pub.dev/packages/google_mlkit_text_recognition) | 1.0.3 | direct | MIT | yes |
-| [hooks](https://pub.dev/packages/hooks) | 2.2.0 | transitive | BSD-3-Clause | yes |
+| [hooks](https://pub.dev/packages/hooks) | 2.2.0 | direct | BSD-3-Clause | yes |
 | [hotkey_manager](https://pub.dev/packages/hotkey_manager) | 0.4.1 | direct | MIT | yes |
 | [hotkey_manager_platform_interface](https://pub.dev/packages/hotkey_manager_platform_interface) | 0.2.0 | transitive | MIT | yes |
 | [html](https://pub.dev/packages/html) | 0.15.7 | direct | MIT | yes |
@@ -122,7 +122,7 @@ file of each package is the reference; this table only summarizes it.
 | [material_color_utilities](https://pub.dev/packages/material_color_utilities) | 0.13.0 | transitive | Apache-2.0 | yes |
 | [material_ui](https://pub.dev/packages/material_ui) | 1.12.0 | direct | BSD-3-Clause | yes |
 | [meta](https://pub.dev/packages/meta) | 1.19.0 | transitive | BSD-3-Clause | yes |
-| [native_toolchain_c](https://pub.dev/packages/native_toolchain_c) | 0.19.6 | transitive | BSD-3-Clause | yes |
+| [native_toolchain_c](https://pub.dev/packages/native_toolchain_c) | 0.19.6 | direct | BSD-3-Clause | yes |
 | [native_toolchain_cmake](https://pub.dev/packages/native_toolchain_cmake) | 0.3.4 | transitive | Apache-2.0 | yes |
 | [nativeapi](https://pub.dev/packages/nativeapi) | 0.6.2 | transitive | MIT | yes |
 | [nativeapi_flutter](https://pub.dev/packages/nativeapi_flutter) | 0.6.2 | transitive | MIT | yes |
@@ -252,7 +252,7 @@ the feature on.
 
 | Model | Used for | Source | License |
 |---|---|---|---|
-| granite-embedding-107m-multilingual, vocabulary cut to French and English (`model.safetensors`, `tokenizer.json`) | Semantic search (FR-7.8) | [ibm-granite/granite-embedding-107m-multilingual](https://huggingface.co/ibm-granite/granite-embedding-107m-multilingual), cut by `ia/embeddings/granite_fr_en.py`, downloaded from [simpet/granite-embedding-107m-fr-en](https://huggingface.co/simpet/granite-embedding-107m-fr-en) | Apache-2.0 |
+| granite-embedding-97m-multilingual-r2, vocabulary cut to French and English, weights in 8 bits (`model.safetensors`, `tokenizer.json`, the latter derived from the GPT-OSS tokenizer of OpenAI, Apache-2.0) | Semantic search (FR-7.8) | [ibm-granite/granite-embedding-97m-multilingual-r2](https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2), cut by `ia/embeddings/granite_r2_fr_en.py`, downloaded from [simpet/granite-embedding-97m-r2-fr-en](https://huggingface.co/simpet/granite-embedding-97m-r2-fr-en) | Apache-2.0 |
 | TranscribePsy2-250M-EU-sub, `transcribepsy2-250m-eu-sub-q5_0-imat.gguf` | Voice note transcription (FR-9.7) | [qvac/TranscribePsy2-250M-EU-sub-ggufs](https://huggingface.co/qvac/TranscribePsy2-250M-EU-sub-ggufs) (Tether Data), from NVIDIA Parakeet; its training data and their licenses are listed in its `ATTRIBUTIONS.md` | Apache-2.0 |
 
 The Python prototypes of `ia/embeddings/` hold copies of two ONNX models for experiments,

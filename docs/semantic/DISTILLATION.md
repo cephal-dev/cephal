@@ -2,6 +2,8 @@
 
 Status: proposed, 2026-12-13. Not started.
 
+> **Since 2026-12-24 the app uses granite-97m-r2** ([MODELS.md](MODELS.md)), which already has most of the gain this page aims at (0.55 against 0.50), with its inner loops in C. Before starting, write this page again with that model as the student: the "no new Dart code" argument for granite-107m no longer holds.
+
 ## 1. Why
 
 Semantic search (FR-7.8) uses granite-embedding-107m-multilingual, with its vocabulary cut to French and English (`ModelStore.modelName` `granite-107m-fr-en-1`, `docs/benchmarks/multilingual-models.md`). It is the best model for its cost that we measured. It is still weak on short French queries: a search for "liste de course" puts the user's shopping voice note fifth.

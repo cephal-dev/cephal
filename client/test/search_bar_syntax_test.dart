@@ -224,7 +224,7 @@ void main() {
 
         manager.onSearchChanged('-#scifi ');
         await _until(() => manager.excludedTags.isNotEmpty);
-        await _until(() => _ids(manager).length == 2);
+        await _until(() => !_ids(manager).contains('dune'));
         expect(manager.excludedTags, ['scifi']);
         expect(manager.searchQuery, '');
         expect(_ids(manager), {'hobbit', 'meeting'});
@@ -232,7 +232,7 @@ void main() {
         manager.clearSearch();
         manager.onSearchChanged('-type:book ');
         await _until(() => manager.activeProperties.isNotEmpty);
-        await _until(() => _ids(manager).length == 1);
+        await _until(() => !_ids(manager).contains('hobbit'));
         expect(manager.activeProperties, [
           const PropertyFilter('type', 'book', true),
         ]);
@@ -241,6 +241,8 @@ void main() {
         manager.clearSearch();
         manager.onSearchChanged('pages:>350 ');
         await _until(() => manager.activeProperties.isNotEmpty);
+        // The list before also holds one note: its number says nothing.
+        await _until(() => _ids(manager).contains('dune'));
         await _until(() => _ids(manager).length == 1);
         expect(_ids(manager), {'dune'});
         manager.dispose();

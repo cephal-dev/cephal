@@ -22,6 +22,8 @@ on:
   pull_request:
     paths:
       - 'client/android/**'
+      - 'client/native/**'
+      - 'client/hook/**'
       - 'client/pubspec.yaml'
       - '.github/workflows/android.yml'
   workflow_dispatch:

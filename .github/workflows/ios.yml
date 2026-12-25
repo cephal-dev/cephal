@@ -21,6 +21,8 @@ on:
   pull_request:
     paths:
       - 'client/ios/**'
+      - 'client/native/**'
+      - 'client/hook/**'
       - 'client/pubspec.yaml'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
