@@ -43,7 +43,7 @@ class ModelStore {
   /// was made), so the files never change.
   static const _source =
       'https://huggingface.co/simpet/granite-embedding-97m-r2-fr-en/resolve/'
-      'COMMIT';
+      'ff3fabd1d2e00db4881f4f586d2d336f2b7fe0d6';
 
   static const files = [
     ModelFile(
