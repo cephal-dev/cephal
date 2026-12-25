@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:Cephal/sync/fugue_text.dart';
 import 'package:Cephal/sync/stamp.dart';
+import 'package:Cephal/sync/sync_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -16,9 +17,22 @@ const valueTypes = {
   'webbookmark',
   // A list of to-dos has no text (FR-3.32).
   'todoList',
+  // A table and its rows have no text, a column's settings are one value;
+  // cells are text (FR-3.24).
+  'table',
+  'tableColumn',
+  // The vault: a header and encrypted versions, never merged (FR-11.17).
+  'vault',
+  'vaultItem',
+  'vaultRevision',
+  'vaultAccess',
+  // The id of an item of the vault, in a note.
+  'vaultRef',
+  'tableRow',
 };
 
-/// How a block's content syncs (sync design §2).
+/// How a block's content syncs (sync design §2). Its index travels with
+/// each block (§7.7): never reorder it.
 enum ContentKind {
   /// A note: its title is copied from its first child, not synced (§5.8).
   none,
@@ -35,7 +49,19 @@ enum ContentKind {
           ? none
           : valueTypes.contains(type)
           ? value
-          : text;
+          : _learned[type] ?? text;
+
+  /// The kinds of the types of a newer version, as their senders told them
+  /// (sync design §7.7); kept by `SyncModel.learnKind`.
+  static final _learned = <String, ContentKind>{};
+
+  /// The kind learned for [type], if any.
+  static ContentKind? learned(String type) => _learned[type];
+
+  static void learn(String type, ContentKind kind) => _learned[type] = kind;
+
+  @visibleForTesting
+  static void forgetLearned() => _learned.clear();
 }
 
 /// Records local changes for sync (sync design §6, §8.2).
@@ -57,9 +83,17 @@ class SyncRecorder {
 
   final Database db;
 
-  /// Properties that are not synced: OCR and PDF text is recomputed by each
-  /// device (§2).
-  static const unsyncedKeys = {'extracted_text'};
+  /// Properties that are not synced: a device's note that a file has no
+  /// text (§2). The text of a file (`extracted_text`) is synced since #191.
+  static const unsyncedKeys = {'text_checked'};
+
+  /// The key of [sync_meta] set once the texts of files extracted before
+  /// they were synced (#191) are recorded.
+  static const _extractedTextKey = 'extracted_text_recorded';
+  bool _extractedTextRecorded = false;
+
+  /// Whether the learned kinds were read (`SyncModel.loadKinds`).
+  bool _kindsLoaded = false;
 
   /// Rows handled per transaction.
   static const batchSize = 500;
@@ -205,6 +239,7 @@ class SyncRecorder {
   /// session exchanges whole states. Does nothing while sync is off.
   Future<void> afterRestore() => _serial(() async {
     if (!await enabled) return;
+    _extractedTextRecorded = false;
     final replica = const Uuid().v4();
     final hlc = await _clock(db);
     await db.transaction((txn) async {
@@ -235,12 +270,19 @@ class SyncRecorder {
     return rows.isNotEmpty;
   }
 
+  /// What this replica knew when it last recorded its changes.
+  Future<Map<String, String>> vector() async => {
+    for (final r in await db.query('sync_vv'))
+      r['replica'] as String: r['stamp'] as String,
+  };
+
   /// Records the writes noted by the triggers. Returns the number of blocks
   /// and properties that got a stamp.
   Future<int> flush() => _serial(_flush);
 
   Future<int> _flush() async {
     if (!await enabled) return 0;
+    await db.transaction(_recordExtractedText);
     var stamped = 0;
     while (true) {
       final count = await db.transaction(_flushBlocks);
@@ -261,6 +303,7 @@ class SyncRecorder {
 
   /// [flush] inside [txn], all of it. Call it from [exclusive] only.
   Future<int> flushIn(Transaction txn) async {
+    await _recordExtractedText(txn);
     var stamped = 0;
     while (true) {
       final count = await _flushBlocks(txn);
@@ -285,6 +328,34 @@ class SyncRecorder {
   /// Forgets the cached clock, so the next use reads it from the database
   /// (after a transaction that changed it failed).
   void forgetClock() => _hlc = null;
+
+  /// Once: the texts of files a device extracted while they were not synced
+  /// (before #191) become changes to send, as if just written.
+  Future<void> _recordExtractedText(Transaction txn) async {
+    // The kinds of the types of a newer version, before anything is
+    // recorded (sync design §7.7).
+    if (!_kindsLoaded) {
+      await SyncModel.loadKinds(txn);
+      _kindsLoaded = true;
+    }
+    if (_extractedTextRecorded) return;
+    final done = await txn.query(
+      'sync_meta',
+      where: 'key = ?',
+      whereArgs: [_extractedTextKey],
+    );
+    if (done.isEmpty) {
+      await txn.rawInsert('''
+        INSERT OR IGNORE INTO sync_dirty_property (block_id, key, at)
+        SELECT p.block_id, p.key, p.updated_at FROM block_property p
+        WHERE p.key = 'extracted_text'
+          AND NOT EXISTS (SELECT 1 FROM property_clock c
+                          WHERE c.block_id = p.block_id AND c.key = p.key)
+      ''');
+      await txn.insert('sync_meta', {'key': _extractedTextKey, 'value': '1'});
+    }
+    _extractedTextRecorded = true;
+  }
 
   /// One batch of dirty blocks; -1 when there were none. Reads the batch
   /// in one query and writes it in one batch.

@@ -181,7 +181,8 @@ class BackgroundSync {
       while (!allDone.isCompleted && DateTime.now().isBefore(end)) {
         final now = DateTime.now();
         for (final id in [...pending]) {
-          if (!service.found.containsKey(id) || service.syncing.contains(id)) {
+          // Found, or reached before at an address it remembers (#236).
+          if (!service.canTry(id) || service.syncing.contains(id)) {
             continue;
           }
           final seen = seenAt[id] ??= now;

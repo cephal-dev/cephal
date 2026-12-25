@@ -13,6 +13,7 @@ import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/export/markdown_files.dart';
 import 'package:Cephal/services/export/workspace_snapshot.dart';
@@ -25,6 +26,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 /// Step 1 of the nesting design (`docs/NESTING_DESIGN.md`, FR-3.28): a
 /// nested block's `parent_id` is the block above it, and every query still
@@ -53,7 +56,7 @@ Future<void> _block(
     'created_at': 1,
     'updated_at': 1,
   });
-  await db.insert('block_content_fts', {'content': content, 'block_id': id});
+  await SearchIndex.set(db, id, content);
 }
 
 /// Note "Plan" (`n`):
@@ -186,13 +189,7 @@ void main() {
   group('queries', () {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
-      db = await databaseFactoryFfi.openDatabase(
-        inMemoryDatabasePath,
-        options: OpenDatabaseOptions(
-          version: BlockDatabase.schemaVersion,
-          onCreate: BlockDatabase.onCreate,
-        ),
-      );
+      db = await openTestDatabase();
       BlockDatabase.useDatabaseForTesting(db);
       await _workspace();
     });
@@ -395,7 +392,7 @@ void main() {
       );
       for (var i = 0; i < 8; i++) {
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
         );
         await tester.pump(const Duration(milliseconds: 50));
       }
@@ -408,14 +405,14 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       for (var i = 0; i < 8; i++) {
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
         );
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.pumpWidget(const SizedBox());
       for (var i = 0; i < 8; i++) {
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
         );
         await tester.pump(const Duration(milliseconds: 50));
       }

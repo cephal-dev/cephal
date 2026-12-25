@@ -1,0 +1,5 @@
+// The share extension's settings: those of its pods, and the version and build
+// number of the app (FLUTTER_BUILD_NAME / NUMBER), which an extension must share.
+// Written like Debug.xcconfig / Release.xcconfig beside it.
+#include? "Pods/Target Support Files/Pods-ShareExtension/Pods-ShareExtension.release.xcconfig"
+#include "Generated.xcconfig"

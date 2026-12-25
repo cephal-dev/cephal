@@ -5,9 +5,9 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:Cephal/services/secure_window.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
@@ -335,18 +335,9 @@ class AppLockService with ChangeNotifier {
     notifyListeners();
   }
 
-  static const _secureWindow = MethodChannel('cephal/secure_window');
-
   /// On Android, hides the app in the recent apps screen while the lock is
   /// on (FLAG_SECURE).
-  Future<void> _applySecureWindow() async {
-    if (kIsWeb || !Platform.isAndroid) return;
-    try {
-      await _secureWindow.invokeMethod('setSecure', enabled);
-    } catch (e) {
-      debugPrint('Setting the secure window failed: $e');
-    }
-  }
+  Future<void> _applySecureWindow() => SecureWindow.set(this, enabled);
 
   static Uint8List _randomSalt() {
     final random = Random.secure();
@@ -450,8 +441,9 @@ class _LockData {
     delay: LockDelay.values.asNameMap()[json['delay']] ?? LockDelay.immediately,
     biometrics: json['biometrics'] as bool? ?? false,
     failures: json['failures'] as int? ?? 0,
-    waitUntil: json['waitUntil'] == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(json['waitUntil'] as int),
+    waitUntil:
+        json['waitUntil'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(json['waitUntil'] as int),
   );
 }

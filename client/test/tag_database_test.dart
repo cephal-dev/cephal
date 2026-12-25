@@ -1,9 +1,12 @@
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 late Database db;
 
@@ -29,10 +32,7 @@ Future<void> _block(
     'created_at': 1,
     'updated_at': 1,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
+  await SearchIndex.set(db, id, content ?? '');
   if (type != 'note') {
     await TagDatabase.syncTags(db, {
       id: BlockParser.extractTags(content ?? ''),
@@ -63,14 +63,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: 7,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     await _block('n1', 'note', 'Alpha');
     await _block('n2', 'note', 'Beta');

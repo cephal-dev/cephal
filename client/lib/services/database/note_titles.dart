@@ -1,4 +1,5 @@
 import 'package:Cephal/services/database/note_aliases.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Note title uniqueness (FR-2.6). A note's title is the content of its
@@ -82,11 +83,13 @@ class NoteTitles {
       }
       taken.add(normalize(candidate));
       seen.add(normalize(candidate));
-      await _setTitle(db, id, row['title'] as String, candidate);
+      await setTitle(db, id, row['title'] as String, candidate);
     }
   }
 
-  static Future<void> _setTitle(
+  /// Titles note [noteId] [newTitle], in its own content and in its first
+  /// block when that one says the same.
+  static Future<void> setTitle(
     DatabaseExecutor db,
     String noteId,
     String oldTitle,
@@ -119,12 +122,6 @@ class NoteTitles {
       where: 'block_id = ?',
       whereArgs: [blockId],
     );
-    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-      blockId,
-    ]);
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [content, blockId],
-    );
+    await SearchIndex.set(db, blockId, content);
   }
 }

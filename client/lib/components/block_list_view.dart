@@ -1,9 +1,18 @@
+import 'package:Cephal/services/add_button_settings.dart';
 import 'package:Cephal/components/block_node_tile.dart';
+import 'package:Cephal/components/create_note_drop_zone.dart';
+import 'package:Cephal/components/drag_auto_scroll.dart';
+import 'package:Cephal/components/parent_edge_zone.dart';
+import 'package:Cephal/components/tile_swipe.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
+import 'package:Cephal/services/home_state_manager.dart';
+import 'package:Cephal/services/refactoring_service.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 class BlockListView extends StatelessWidget {
   final List<BlockNode> nodes;
@@ -28,6 +37,9 @@ class BlockListView extends StatelessWidget {
   /// Moves a tile to another folder (FR-4.3); null hides the button.
   final Future<void> Function(BlockNode node)? onMove;
 
+  /// Makes a note around a PDF or a link (FR-4.3); null hides the button.
+  final Future<void> Function(BlockNode item)? onCreateNote;
+
   const BlockListView({
     super.key,
     required this.nodes,
@@ -41,6 +53,7 @@ class BlockListView extends StatelessWidget {
     this.onTogglePin,
     this.onExport,
     this.onMove,
+    this.onCreateNote,
     this.onOpenBeside,
   });
 
@@ -59,31 +72,77 @@ class BlockListView extends StatelessWidget {
     onTogglePin: onTogglePin,
     onExport: onExport,
     onMove: onMove,
+    onCreateNote: onCreateNote,
     onOpenBeside: onOpenBeside,
   );
+
+  /// A row of the list, which slides under a finger on a phone (FR-4.16).
+  Widget _row(BlockNode node, int index, {required bool canGoBack}) {
+    final tile = _tile(node, index);
+    final phone =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (!phone) return tile;
+    final canPin =
+        onTogglePin != null &&
+        (node.type == BlockType.note || node.type == BlockType.folder);
+    return TileSwipe(
+      key: ValueKey('swipe-${node.id}'),
+      isPinned: pinnedIds.contains(node.id),
+      onTogglePin: canPin ? () => onTogglePin!(node) : null,
+      onDelete: () => onDelete(node),
+      leavesEdge: canGoBack,
+      child: tile,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     if (nodes.isEmpty) return const _EmptyFolder();
-    // Room at the bottom so the last items clear the add button.
-    return isGridView
-        ? GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 240,
-            mainAxisExtent: 124,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
+    final manager = context.watch<HomeStateManager>();
+    final dragged = manager.dragged;
+    return DragAutoScroll(
+      dragging: dragged != null,
+      start: () => ParentEdgeZone.dragStart,
+      // The folder above comes in by the left edge (FR-4.15), and "Create a
+      // note" is at the bottom (FR-4.3).
+      leftInset: manager.currentFolderId == null ? 0 : ParentEdgeZone.edge,
+      bottomInset:
+          dragged != null && RefactoringService.canBecomeNote(dragged.type)
+              ? CreateNoteDropZone.room
+              : 0,
+      builder:
+          (controller) => _list(
+            controller,
+            canGoBack:
+                manager.currentFolderId != null && !manager.hasSearchInput,
           ),
-          itemCount: nodes.length,
-          itemBuilder: (context, index) => _tile(nodes[index], index),
-        )
-        : ListView.builder(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
-          itemCount: nodes.length,
-          itemBuilder: (context, index) => _tile(nodes[index], index),
-        );
+    );
   }
+
+  // Room at the bottom so the last items clear the add button.
+  Widget _list(ScrollController controller, {required bool canGoBack}) =>
+      isGridView
+          ? GridView.builder(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 240,
+              mainAxisExtent: 124,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+            ),
+            itemCount: nodes.length,
+            itemBuilder: (context, index) => _tile(nodes[index], index),
+          )
+          : ListView.builder(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
+            itemCount: nodes.length,
+            itemBuilder:
+                (context, index) =>
+                    _row(nodes[index], index, canGoBack: canGoBack),
+          );
 }
 
 /// What an empty folder shows.
@@ -124,7 +183,9 @@ class _EmptyFolder extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                l10n.emptyFolderHint,
+                AddButtonSettings.instance.makesFolders
+                    ? l10n.emptyFolderHintList
+                    : l10n.emptyFolderHint,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),

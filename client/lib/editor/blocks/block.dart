@@ -5,10 +5,15 @@ import 'package:Cephal/editor/blocks/document.dart';
 import 'package:Cephal/editor/blocks/file.dart';
 import 'package:Cephal/editor/blocks/image.dart';
 import 'package:Cephal/editor/blocks/query.dart';
+import 'package:Cephal/editor/blocks/secret.dart';
+import 'package:Cephal/editor/blocks/table.dart';
 import 'package:Cephal/editor/blocks/text.dart';
 import 'package:Cephal/editor/editor_block.dart';
 import 'package:Cephal/editor/todo_view.dart';
 import 'package:Cephal/editor/widgets/transclusion_card.dart';
+import 'package:Cephal/editor/widgets/image_text_row.dart';
+import 'package:Cephal/editor/widgets/resizable_image.dart';
+import 'package:Cephal/editor/widgets/transcribe_row.dart';
 import 'package:Cephal/models/block.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +38,9 @@ Widget buildBlock(EditorBlock editorBlock, BuildContext context) {
 /// after a folded one how many blocks it hides (FR-3.29).
 Widget _withFold(EditorBlock editorBlock, BuildContext context) {
   final block = _withReferenceCount(editorBlock, context);
+  if (editorBlock.node.type.holdsDerivedText) {
+    return _withDerivedText(editorBlock, block, context);
+  }
   if (!editorBlock.foldable) return block;
   final scheme = Theme.of(context).colorScheme;
   final l10n = AppLocalizations.of(context);
@@ -85,6 +93,87 @@ Widget _withFold(EditorBlock editorBlock, BuildContext context) {
     ],
   );
 }
+
+/// Under a recording, a link or an image, the text that comes from it
+/// (derived text design §3): a labeled row, easier to find and to tap than
+/// the fold arrow, that shows or hides its transcript, its page's text or the
+/// text read in it; when there is no text yet, a row that adds it.
+Widget _withDerivedText(
+  EditorBlock editorBlock,
+  Widget block,
+  BuildContext context,
+) {
+  final l10n = AppLocalizations.of(context);
+  final scheme = Theme.of(context).colorScheme;
+  final id = editorBlock.node.id;
+  final type = editorBlock.node.type;
+  final isLink = type == BlockType.webbookmark;
+  final Widget row;
+  if (editorBlock.foldable) {
+    final folded = editorBlock.folded;
+    final label = switch (type) {
+      BlockType.webbookmark => l10n.derivedPageText,
+      BlockType.image => l10n.derivedImageText,
+      _ => l10n.derivedTranscript,
+    };
+    row = TextButton.icon(
+      key: ValueKey('derived-$id'),
+      onPressed: editorBlock.onToggleFold,
+      icon: Icon(folded ? Icons.chevron_right : Icons.expand_more, size: 18),
+      label: Text(
+        folded && editorBlock.hiddenCount > 0
+            ? '$label · ${editorBlock.hiddenCount}'
+            : label,
+      ),
+      style: _derivedStyle(scheme),
+    );
+  } else if (isLink &&
+      editorBlock.onCapturePage != null &&
+      (editorBlock.node.blockContent.content ?? '').trim().isNotEmpty) {
+    row = TextButton.icon(
+      key: ValueKey('page-text-$id'),
+      onPressed: () => editorBlock.onCapturePage!(editorBlock),
+      icon: const Icon(Icons.article_outlined, size: 18),
+      label: Text(l10n.pageTextAdd),
+      style: _derivedStyle(scheme),
+    );
+  } else if (type == BlockType.image && editorBlock.onInsertText != null) {
+    row = ImageTextRow(
+      key: ValueKey('image-text-row-$id'),
+      blockId: id,
+      onAdd: () => editorBlock.onInsertText!(editorBlock),
+      style: _derivedStyle(scheme),
+    );
+  } else if (type == BlockType.audio &&
+      editorBlock.onTranscribe != null &&
+      (editorBlock.lacksText?.call(editorBlock) ?? false)) {
+    row = TranscribeRow(
+      blockId: id,
+      reference: editorBlock.node.blockContent.content ?? '',
+      onTranscribe: () => editorBlock.onTranscribe!(editorBlock),
+      style: _derivedStyle(scheme),
+    );
+  } else {
+    return block;
+  }
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      block,
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: _gutter),
+        child: row,
+      ),
+    ],
+  );
+}
+
+ButtonStyle _derivedStyle(ColorScheme scheme) => TextButton.styleFrom(
+  foregroundColor: scheme.onSurfaceVariant,
+  visualDensity: VisualDensity.compact,
+  padding: const EdgeInsets.symmetric(horizontal: 8),
+);
 
 /// The height of one line of the block's text, to set a marker on it.
 double _lineHeight(EditorBlock editorBlock, BuildContext context) {
@@ -203,6 +292,15 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
     );
   }
 
+  if (editorBlock.node.type.isSecret) {
+    final remove = editorBlock.onRemove;
+    return SecretCard(
+      key: ValueKey('secret-${editorBlock.node.id}'),
+      item: editorBlock.node.blockContent.content ?? '',
+      onRemove: remove == null ? null : () => remove(editorBlock),
+    );
+  }
+
   if (editorBlock.node.type == BlockType.query) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,11 +317,31 @@ Widget _buildBody(EditorBlock editorBlock, BuildContext context) {
     );
   }
 
+  if (editorBlock.node.type == BlockType.table) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(width: _gutter),
+        Expanded(
+          child: TableBlockView(
+            key: ValueKey('table-${editorBlock.node.id}'),
+            editorBlock: editorBlock,
+          ),
+        ),
+      ],
+    );
+  }
+
   if (editorBlock.node.type == BlockType.image) {
-    return _withRemoveButton(
-      editorBlock,
-      buildImage(editorBlock, context),
-      context,
+    final remove = editorBlock.onRemove;
+    final resize = editorBlock.onImageWidth;
+    return ResizableImage(
+      key: ValueKey('image-${editorBlock.node.id}'),
+      percent: editorBlock.imageWidthOf?.call(editorBlock),
+      onPercent:
+          resize == null ? null : (percent) => resize(editorBlock, percent),
+      onRemove: remove == null ? null : () => remove(editorBlock),
+      child: buildImage(editorBlock, context),
     );
   }
 
@@ -406,31 +524,51 @@ const _todoBarHeight = 18.0;
 const _checkboxSize = 24.0;
 const _checkboxSquare = 18.0;
 
-/// An image or a PDF cannot be selected like text, so it gets a cross to be
-/// removed from the note.
+/// A PDF cannot be selected like text, so it gets a cross to be removed from
+/// the note, and a button that puts its text in the note. An image has its
+/// own ([ResizableImage]), and a row under it for its text
+/// ([_withDerivedText]).
 Widget _withRemoveButton(
   EditorBlock editorBlock,
   Widget media,
   BuildContext context,
 ) {
-  if (editorBlock.onRemove == null) return media;
+  final insertText =
+      editorBlock.node.type.holdsDerivedText ? null : editorBlock.onInsertText;
+  if (editorBlock.onRemove == null && insertText == null) return media;
+  final l10n = AppLocalizations.of(context);
+  final style = IconButton.styleFrom(
+    backgroundColor: Colors.black45,
+    foregroundColor: Colors.white,
+  );
   return Stack(
     children: [
       media,
-      Positioned(
-        top: 2,
-        right: 2,
-        child: IconButton(
-          icon: const Icon(Icons.close, size: 16),
-          tooltip: AppLocalizations.of(context).remove,
-          visualDensity: VisualDensity.compact,
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.black45,
-            foregroundColor: Colors.white,
+      if (insertText != null)
+        Positioned(
+          top: 2,
+          right: editorBlock.onRemove == null ? 2 : 40,
+          child: IconButton(
+            key: const ValueKey('media-insert-text'),
+            icon: const Icon(Icons.notes, size: 16),
+            tooltip: l10n.mediaInsertText,
+            visualDensity: VisualDensity.compact,
+            style: style,
+            onPressed: () => insertText(editorBlock),
           ),
-          onPressed: () => editorBlock.onRemove!(editorBlock),
         ),
-      ),
+      if (editorBlock.onRemove != null)
+        Positioned(
+          top: 2,
+          right: 2,
+          child: IconButton(
+            icon: const Icon(Icons.close, size: 16),
+            tooltip: l10n.remove,
+            visualDensity: VisualDensity.compact,
+            style: style,
+            onPressed: () => editorBlock.onRemove!(editorBlock),
+          ),
+        ),
     ],
   );
 }

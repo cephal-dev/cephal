@@ -22,24 +22,39 @@ class NavigationService {
 
   NavigationService(this.stateManager);
 
+  /// Called before a note opens over the home screen: the note of the
+  /// Today tab saves what was typed, so the note opened reads it (FR-14.5).
+  Future<void> Function()? beforeNoteOpens;
+
   Future<void> navigateToEditor(
     BuildContext context,
     int order, {
     BlockNode? node,
     String? parentId,
     bool focusBody = false,
+    String? scrollToBlockId,
   }) async {
     BlockNode editorNode;
+    await beforeNoteOpens?.call();
+    if (!context.mounted) return;
 
     // Only notes have an editor. Saving a media block from it would overwrite
     // its file reference with an empty content.
     if (node != null && node.type != BlockType.note) return;
 
+    final draft =
+        node == null
+            ? null
+            : await DailyNoteService.instance.draftNode(node.id);
+    if (!context.mounted) return;
     if (node == null) {
       editorNode = BlockNode.NoteFromScratch(
         order + 1,
         parentId: parentId ?? stateManager.currentFolderId,
       );
+    } else if (draft != null) {
+      // A daily note not written yet (#219): its blocks are in memory.
+      editorNode = draft;
     } else {
       // Load children from the DB before opening the editor.
       final childBlocks = await BlockDatabase.instance.getBlocksByNoteId(
@@ -61,7 +76,11 @@ class NavigationService {
       context,
       PageRouteBuilder(
         pageBuilder:
-            (_, __, ___) => Editor(node: editorNode, focusBody: focusBody),
+            (_, __, ___) => Editor(
+              node: editorNode,
+              focusBody: focusBody,
+              scrollToBlockId: scrollToBlockId,
+            ),
         transitionDuration: const Duration(milliseconds: 350),
         reverseTransitionDuration: const Duration(milliseconds: 300),
         transitionsBuilder: (_, animation, __, child) {
@@ -125,7 +144,7 @@ class NavigationService {
   /// opened.
   Future<void> openDailyNote(BuildContext context) => _daily.run(() async {
     final locale = Localizations.localeOf(context).languageCode;
-    final id = await DailyNoteService.instance.today(locale: locale);
+    final id = await DailyNoteService.instance.open(locale: locale);
     if (!context.mounted) return;
     await openNoteById(context, id, focusBody: true);
   });
@@ -139,7 +158,13 @@ class NavigationService {
     bool focusBody = false,
   }) async {
     final block = await BlockDatabase.instance.getBlockById(noteId);
-    if (block == null || !context.mounted) return;
+    if (!context.mounted) return;
+    if (block == null) {
+      // A daily note not written yet (#219).
+      final draft = await DailyNoteService.instance.draftNode(noteId);
+      if (draft == null || !context.mounted) return;
+      return navigateToEditor(context, 0, node: draft, focusBody: focusBody);
+    }
     final content = await BlockContentDatabase.instance.selectBlockContent(
       noteId,
     );
@@ -226,7 +251,13 @@ class NavigationService {
       default:
         final parentNode = await stateManager.nodeById(result.noteId);
         if (parentNode == null || !context.mounted) return;
-        await navigateToEditor(context, 0, node: parentNode);
+        // The block found, in view, with the caret in it on a phone.
+        await navigateToEditor(
+          context,
+          0,
+          node: parentNode,
+          scrollToBlockId: result.blockId,
+        );
     }
   }
 

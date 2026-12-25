@@ -2,9 +2,12 @@ import 'package:Cephal/query/query_engine.dart';
 import 'package:Cephal/query/query_syntax.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 late Database db;
 
@@ -38,10 +41,7 @@ Future<void> _row(
     'created_at': created ?? _at(11, 1),
     'updated_at': updated ?? created ?? _at(11, 1),
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content, id],
-  );
+  await SearchIndex.set(db, id, content);
 }
 
 /// A note with its title block and (type, text) blocks; [created] and
@@ -241,14 +241,7 @@ void main() {
   group('engine', () {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
-      db = await databaseFactoryFfi.openDatabase(
-        inMemoryDatabasePath,
-        options: OpenDatabaseOptions(
-          version: BlockDatabase.schemaVersion,
-          onCreate: BlockDatabase.onCreate,
-          onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        ),
-      );
+      db = await openTestDatabase();
       BlockDatabase.useDatabaseForTesting(db);
     });
 

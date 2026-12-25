@@ -8,6 +8,7 @@ import 'package:Cephal/services/database/note_tree_sql.dart';
 
 import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:sqflite/sqflite.dart';
 
 class BlockContentDatabase {
@@ -31,44 +32,12 @@ class BlockContentDatabase {
       )
     ''');
 
-    await createFtsTable(db);
-  }
-
-  /// Creates the FTS5 virtual table used for full-text search.
-  /// Kept separate so migrations can call it independently.
-  static Future<void> createFtsTable(Database db) async {
-    try {
-      await db.execute('''
-      CREATE VIRTUAL TABLE IF NOT EXISTS block_content_fts
-      USING fts5(content, block_id UNINDEXED)
-    ''');
-    } catch (e) {
-      await db.execute('''
-      CREATE VIRTUAL TABLE IF NOT EXISTS block_content_fts
-      USING fts4(content, block_id)
-    ''');
-    }
+    await SearchIndex.onCreate(db);
   }
 
   // ---------------------------------------------------------------------------
   // FTS helpers
   // ---------------------------------------------------------------------------
-
-  /// Replaces the FTS entry for [blockId] with [content].
-  /// Safe to call for both inserts and updates.
-  Future<void> _upsertFts(
-    DatabaseExecutor db,
-    String blockId,
-    String content,
-  ) async {
-    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-      blockId,
-    ]);
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [content, blockId],
-    );
-  }
 
   /// What is searchable for a block. A media block's content is a file
   /// reference, which is useless to search: index the text extracted from the
@@ -78,15 +47,42 @@ class BlockContentDatabase {
     Block block,
     String? content,
   ) async {
+    // A table, its columns (their settings) and rows hold no text; cells
+    // do (FR-3.24). The vault is unreadable, and stays out (FR-11.17).
+    // A block of a newer version neither: its text may not mean what it
+    // seems (sync design §7.7).
+    if (block.type == BlockType.table ||
+        block.type == BlockType.tableColumn ||
+        block.type == BlockType.tableRow ||
+        block.type.isVault ||
+        block.type.isSecret ||
+        block.type == BlockType.unknown) {
+      return '';
+    }
     if (!block.type.isAttachment) {
       return content ?? '';
     }
-    return await BlockPropertyDatabase.getValue(
-          db,
-          block.id,
-          BlockPropertyDatabase.keyExtractedText,
-        ) ??
-        '';
+    return _attachmentText(db, block.id);
+  }
+
+  /// What a media block is found by: the name the user gave it, then the
+  /// text read in its file.
+  Future<String> _attachmentText(
+    DatabaseExecutor db,
+    String blockId, {
+    String? extracted,
+  }) async {
+    final name = await BlockPropertyDatabase.getValue(
+      db,
+      blockId,
+      BlockPropertyDatabase.keyFileName,
+    );
+    extracted ??= await BlockPropertyDatabase.getValue(
+      db,
+      blockId,
+      BlockPropertyDatabase.keyExtractedText,
+    );
+    return SearchIndex.attachmentText(name: name, extracted: extracted);
   }
 
   /// Stores the text extracted from a media file and makes it searchable.
@@ -99,15 +95,17 @@ class BlockContentDatabase {
         BlockPropertyDatabase.keyExtractedText,
         text,
       );
-      await _upsertFts(txn, blockId, text);
+      await SearchIndex.set(
+        txn,
+        blockId,
+        await _attachmentText(txn, blockId, extracted: text),
+      );
     });
   }
 
-  Future<void> _deleteFts(DatabaseExecutor db, String blockId) async {
-    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-      blockId,
-    ]);
-  }
+  /// Indexes a media block again, after the user renamed it (#251).
+  Future<void> reindexAttachment(DatabaseExecutor db, String blockId) async =>
+      SearchIndex.set(db, blockId, await _attachmentText(db, blockId));
 
   // ---------------------------------------------------------------------------
   // CRUD
@@ -126,7 +124,7 @@ class BlockContentDatabase {
       'created_at': blockContent.createdAt.millisecondsSinceEpoch,
       'updated_at': blockContent.updatedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-    await _upsertFts(
+    await SearchIndex.set(
       db,
       block.id,
       await _ftsContent(db, block, blockContent.content),
@@ -149,7 +147,7 @@ class BlockContentDatabase {
       where: 'id = ?',
       whereArgs: [blockContent.id],
     );
-    await _upsertFts(
+    await SearchIndex.set(
       db,
       block.id,
       await _ftsContent(db, block, blockContent.content),
@@ -245,7 +243,7 @@ class BlockContentDatabase {
       where: 'block_id = ?',
       whereArgs: [blockId],
     );
-    await _deleteFts(db, blockId);
+    await SearchIndex.remove(db, [blockId]);
   }
 
   // ---------------------------------------------------------------------------
@@ -290,13 +288,18 @@ class BlockContentDatabase {
     final db = await database;
     final ids = media.map((r) => r.blockId).toList();
     final rows = await db.rawQuery(
-      'SELECT block_id, content FROM block_content '
-      'WHERE block_id IN (${List.filled(ids.length, '?').join(',')})',
+      'SELECT c.block_id AS block_id, c.content AS content, p.value AS name '
+      'FROM block_content c '
+      'LEFT JOIN block_property p '
+      "ON p.block_id = c.block_id AND p.key = '${BlockPropertyDatabase.keyFileName}' "
+      'WHERE c.block_id IN (${List.filled(ids.length, '?').join(',')})',
       ids,
     );
+    // The name the user gave it (#251), else its stored file's.
     final nameById = {
       for (final row in rows)
         row['block_id'] as String:
+            (row['name'] as String?) ??
             ((row['content'] as String?) ?? '').split('/').last,
     };
 
@@ -368,11 +371,15 @@ class BlockContentDatabase {
           'CREATE TEMP TABLE IF NOT EXISTS search_filter (id TEXT PRIMARY KEY)',
         );
         await txn.delete('search_filter');
-        final batch = txn.batch();
-        for (final id in noteIds) {
-          batch.insert('search_filter', {'id': id});
+        final ids = noteIds.toList();
+        for (var i = 0; i < ids.length; i += maxParameters) {
+          final some = ids.skip(i).take(maxParameters).toList();
+          await txn.rawInsert(
+            'INSERT INTO search_filter (id) VALUES '
+            '${List.filled(some.length, '(?)').join(', ')}',
+            some,
+          );
         }
-        await batch.commit(noResult: true);
         return _runSearch(txn, ftsQuery, noteFilter, filterArgs);
       });
     }
@@ -394,28 +401,20 @@ class BlockContentDatabase {
       // the recursive walk does not reuse it). Without a note filter, only
       // the best 50 go in, and only they are walked up to their note
       // (FR-3.28): a common word matches tens of thousands of blocks. With
-      // one, every match needs its note to be filtered.
-      const weight = '''
-            CASE b.type
-              WHEN 'note'      THEN 5.0
-              WHEN 'heading1'  THEN 4.0
-              WHEN 'heading2'  THEN 3.0
-              WHEN 'heading3'  THEN 2.5
-              WHEN 'listItem'  THEN 1.5
-              WHEN 'numberedItem' THEN 1.5
-              ELSE                  1.0
-            END''';
+      // one, every match needs its note to be filtered. The text of a match
+      // is read last, for the 50 shown.
       final filtered = noteFilter.isNotEmpty;
       await db.execute(
         'CREATE TEMP TABLE IF NOT EXISTS search_hits '
-        '(block_id TEXT PRIMARY KEY, content TEXT, weighted_rank REAL)',
+        '(entry INTEGER PRIMARY KEY, block_id TEXT NOT NULL, rank REAL)',
       );
       await db.delete('search_hits');
       await db.rawInsert(
         '''
-        INSERT OR IGNORE INTO temp.search_hits
-        SELECT fts.block_id, fts.content, bm25(block_content_fts) * $weight
-        FROM block_content_fts fts CROSS JOIN block b ON b.id = fts.block_id
+        INSERT INTO temp.search_hits
+        SELECT r.id, r.block_id, bm25(block_content_fts) * r.weight
+        FROM block_content_fts fts
+        CROSS JOIN search_index_row r ON r.id = fts.rowid
         WHERE block_content_fts MATCH ?
         ${filtered ? '' : 'ORDER BY 3 ASC LIMIT 50'}
         ''',
@@ -423,22 +422,27 @@ class BlockContentDatabase {
       );
       final rows = await db.rawQuery('''
         WITH RECURSIVE
-        ${NoteTreeSql.blockNote('SELECT block_id FROM temp.search_hits')}
+        ${NoteTreeSql.blockNote('SELECT block_id FROM temp.search_hits')},
+        best(entry, block_id, type, note_id, rank) AS (
+          SELECT h.entry, h.block_id, b.type, $_noteOf, h.rank
+          FROM temp.search_hits h
+          CROSS JOIN block b ON b.id = h.block_id
+          LEFT JOIN block_note bn ON bn.block_id = b.id
+          WHERE 1 = 1 $noteFilter
+          ORDER BY h.rank ASC
+          LIMIT 50
+        )
         SELECT
-          r.block_id                            AS block_id,
-          r.content                             AS content,
-          b.type                                AS type,
-          $_noteOf AS note_id,
-          note_bc.content                       AS note_title,
-          r.weighted_rank                       AS weighted_rank
-        FROM temp.search_hits r
-        CROSS JOIN block b ON b.id = r.block_id
-        LEFT JOIN block_note bn ON bn.block_id = b.id
-        LEFT JOIN block_content note_bc
-               ON note_bc.block_id = $_noteOf
-        WHERE 1 = 1 $noteFilter
-        ORDER BY weighted_rank ASC
-        LIMIT 50
+          best.block_id   AS block_id,
+          fts.content     AS content,
+          best.type       AS type,
+          best.note_id    AS note_id,
+          note_bc.content AS note_title,
+          best.rank       AS weighted_rank
+        FROM best
+        CROSS JOIN block_content_fts fts ON fts.rowid = best.entry
+        LEFT JOIN block_content note_bc ON note_bc.block_id = best.note_id
+        ORDER BY best.rank ASC
         ''', filterArgs);
 
       return rows.map((row) {

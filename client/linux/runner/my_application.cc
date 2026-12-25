@@ -20,6 +20,9 @@ struct _MyApplication {
   // Dart has asked for the captures; until then one waits in capture_pending.
   gboolean capture_listening;
   gboolean capture_pending;
+  // The same for `cephal --voice-note`.
+  gboolean voice_listening;
+  gboolean voice_pending;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -28,6 +31,10 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // second launch reaches the running instance.
 static const char* const kCaptureArgument = "--capture";
 static const char* const kCaptureAction = "capture";
+// The argument and the action that start or stop a voice note: Dart shows its
+// recorder, in a small window when the app's window is off screen.
+static const char* const kVoiceArgument = "--voice-note";
+static const char* const kVoiceAction = "voice-note";
 static const char* const kPresentAction = "present";
 
 // Brings the window forward for a second launch. [token] is the activation
@@ -64,14 +71,48 @@ static void capture_activated(GSimpleAction* action, GVariant* parameter,
   }
 }
 
+static void voice_activated(GSimpleAction* action, GVariant* parameter,
+                            gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->voice_listening) {
+    fl_method_channel_invoke_method(self->capture_channel, "voiceNote",
+                                    nullptr, nullptr, nullptr, nullptr);
+  } else {
+    self->voice_pending = TRUE;
+  }
+}
+
 static void present_activated(GSimpleAction* action, GVariant* parameter,
                               gpointer user_data) {
   present_window(MY_APPLICATION(user_data),
                  g_variant_get_string(parameter, nullptr));
 }
 
+// Asks [widget] and every widget inside it to be laid out again.
+static void queue_resize_all(GtkWidget* widget, gpointer data) {
+  gtk_widget_queue_resize(widget);
+  if (GTK_IS_CONTAINER(widget)) {
+    gtk_container_forall(GTK_CONTAINER(widget), queue_resize_all, nullptr);
+  }
+}
+
+// Once the window is on screen again after being hidden (the tray), the
+// Flutter view must be laid out again. On Wayland GTK destroys the window's
+// surface when it is hidden and makes a new one when it is shown, after its
+// children were mapped: Flutter's renderer, a widget inside the view, looks
+// for the new surface only when it is mapped or allocated, finds none at map
+// time, and stays black (#222). GTK allocates again only the widgets whose
+// layout was asked for (the same size is not a change), so it is asked of
+// every widget of the view, the renderer included: it then finds the surface
+// and draws a frame.
+static void window_mapped(GtkWidget* window, gpointer view) {
+  queue_resize_all(GTK_WIDGET(view), nullptr);
+}
+
 // "listen" from Dart: captures are sent from now on; answers whether one is
 // already waiting (`--capture` started the app, or came while it was starting).
+// "listenVoice": the same for the voice notes.
+// "present": brings the window forward and gives it the focus (the tray).
 static void capture_method_call(FlMethodChannel* channel, FlMethodCall* call,
                                 gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
@@ -81,6 +122,15 @@ static void capture_method_call(FlMethodChannel* channel, FlMethodCall* call,
     self->capture_listening = TRUE;
     self->capture_pending = FALSE;
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(pending));
+  } else if (g_strcmp0(fl_method_call_get_name(call), "listenVoice") == 0) {
+    g_autoptr(FlValue) pending = fl_value_new_bool(self->voice_pending);
+    self->voice_listening = TRUE;
+    self->voice_pending = FALSE;
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(pending));
+  } else if (g_strcmp0(fl_method_call_get_name(call), "present") == 0) {
+    present_window(self, nullptr);
+    g_autoptr(FlValue) done = fl_value_new_bool(TRUE);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(done));
   } else {
     response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
   }
@@ -138,6 +188,7 @@ static void my_application_activate(GApplication* application) {
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  g_signal_connect_after(window, "map", G_CALLBACK(window_mapped), view);
 
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   self->capture_channel = fl_method_channel_new(
@@ -164,18 +215,22 @@ static gboolean my_application_local_command_line(GApplication* application, gch
 
   const gboolean capture =
       g_strv_contains(self->dart_entrypoint_arguments, kCaptureArgument);
+  const gboolean voice =
+      g_strv_contains(self->dart_entrypoint_arguments, kVoiceArgument);
   if (g_application_get_is_remote(application)) {
     // Cephal already runs (a single instance): hand the request over to it,
     // with the activation token this launch was given, and leave.
     const gchar* token = g_getenv("XDG_ACTIVATION_TOKEN");
     if (token == nullptr) token = g_getenv("DESKTOP_STARTUP_ID");
     g_action_group_activate_action(
-        G_ACTION_GROUP(application), capture ? kCaptureAction : kPresentAction,
+        G_ACTION_GROUP(application),
+        voice ? kVoiceAction : (capture ? kCaptureAction : kPresentAction),
         g_variant_new_string(token == nullptr ? "" : token));
     GDBusConnection* bus = g_application_get_dbus_connection(application);
     if (bus != nullptr) g_dbus_connection_flush_sync(bus, nullptr, nullptr);
   } else {
     self->capture_pending = capture;
+    self->voice_pending = voice;
     g_application_activate(application);
   }
   *exit_status = 0;
@@ -191,6 +246,7 @@ static void my_application_startup(GApplication* application) {
   const GActionEntry actions[] = {
       {kCaptureAction, capture_activated, "s", nullptr, nullptr, {0}},
       {kPresentAction, present_activated, "s", nullptr, nullptr, {0}},
+      {kVoiceAction, voice_activated, "s", nullptr, nullptr, {0}},
   };
   g_action_map_add_action_entries(G_ACTION_MAP(application), actions,
                                   G_N_ELEMENTS(actions), application);

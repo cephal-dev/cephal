@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:Cephal/editor/open_editors.dart';
 import 'package:Cephal/services/global_capture.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/painting.dart' show Alignment, Rect, Size;
 import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
@@ -20,6 +21,7 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
   bool _windowReady = false;
   bool _keepRunning = false;
   TrayIcon? _tray;
+  MenuItem? _voiceItem;
   // The menu and its items, kept so that their native handles and listeners
   // live as long as the icon.
   final List<Object> _alive = [];
@@ -32,12 +34,85 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
   }
 
   @override
-  Future<bool> listenForCommands(VoidCallback onCapture) async {
+  Future<bool> listenForCommands(
+    VoidCallback onCapture, {
+    VoidCallback? onVoiceNote,
+  }) async {
     if (!Platform.isLinux) return false;
     _commands.setMethodCallHandler((call) async {
       if (call.method == 'capture') onCapture();
+      if (call.method == 'voiceNote') onVoiceNote?.call();
     });
-    return await _commands.invokeMethod<bool>('listen') ?? false;
+    final waiting = await _commands.invokeMethod<bool>('listen') ?? false;
+    if (onVoiceNote != null) {
+      try {
+        // `cephal --voice-note` started the app.
+        if (await _commands.invokeMethod<bool>('listenVoice') ?? false) {
+          onVoiceNote();
+        }
+      } on MissingPluginException {
+        // An older runner.
+      }
+    }
+    return waiting;
+  }
+
+  /// The recorder window's size: the panel and the desktop's title bar.
+  static const recorderSize = Size(420, 190);
+
+  // While the window is the recorder's: what to give back.
+  Rect? _bounds;
+  bool _wasMinimized = false;
+  bool _wasMaximized = false;
+  bool _wasFullScreen = false;
+  bool _wasOnTop = false;
+  VoidCallback? _recorderClose;
+
+  @override
+  Future<bool> showRecorderWindow({required VoidCallback onClose}) async {
+    await _ensureWindow();
+    final minimized = await windowManager.isMinimized();
+    if (await windowManager.isVisible() && !minimized) return false;
+    _wasMinimized = minimized;
+    _bounds = await windowManager.getBounds();
+    _wasOnTop = await windowManager.isAlwaysOnTop();
+    _recorderClose = onClose;
+    // Closing it must not quit Cephal: it saves the recording.
+    await windowManager.setPreventClose(true);
+    if (minimized) await windowManager.restore();
+    // A maximised or full screen window keeps its size.
+    _wasFullScreen = await windowManager.isFullScreen();
+    if (_wasFullScreen) await windowManager.setFullScreen(false);
+    _wasMaximized = await windowManager.isMaximized();
+    if (_wasMaximized) await windowManager.unmaximize();
+    await windowManager.setSize(recorderSize);
+    // A corner where the desktop lets apps place their windows (not on
+    // Wayland, which places them itself).
+    try {
+      await windowManager.setAlignment(Alignment.bottomRight);
+    } catch (_) {}
+    await windowManager.setAlwaysOnTop(true);
+    await showWindow();
+    return true;
+  }
+
+  @override
+  Future<void> leaveRecorderWindow({required bool show}) async {
+    await _ensureWindow();
+    _recorderClose = null;
+    final bounds = _bounds;
+    _bounds = null;
+    if (!show && !_wasMinimized) await windowManager.hide();
+    await windowManager.setAlwaysOnTop(_wasOnTop);
+    if (bounds != null) await windowManager.setBounds(bounds);
+    if (_wasMaximized) await windowManager.maximize();
+    if (_wasFullScreen) await windowManager.setFullScreen(true);
+    await windowManager.setPreventClose(_keepRunning);
+    if (show) {
+      await showWindow();
+    } else if (_wasMinimized) {
+      await windowManager.minimize();
+    }
   }
 
   @override
@@ -49,6 +124,16 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
 
   @override
   Future<void> showWindow() async {
+    // On Linux the runner does it: on Wayland a window already shown is
+    // only raised and focused once it is shown anew (`present_window`).
+    if (Platform.isLinux) {
+      try {
+        await _commands.invokeMethod<bool>('present');
+        return;
+      } on MissingPluginException {
+        // An older runner: below.
+      }
+    }
     await _ensureWindow();
     if (await windowManager.isMinimized()) await windowManager.restore();
     await windowManager.show();
@@ -61,6 +146,8 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
     required TrayLabels labels,
     required VoidCallback onOpen,
     required VoidCallback onNewNote,
+    VoidCallback? onVoiceNote,
+    String? voiceLabel,
     required VoidCallback onQuit,
   }) async {
     await _ensureWindow();
@@ -77,6 +164,7 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
     for (final (label, action) in [
       (labels.open, onOpen),
       (labels.newNote, onNewNote),
+      if (onVoiceNote != null) (voiceLabel ?? labels.voiceNote, onVoiceNote),
       (null, null),
       (labels.quit, onQuit),
     ]) {
@@ -88,6 +176,7 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
       item.addListener((event) {
         if (event is MenuItemClickedEvent) action!();
       });
+      if (action == onVoiceNote) _voiceItem = item;
       _alive.add(item);
       menu.addItem(item);
     }
@@ -104,9 +193,13 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
     _alive.add(menu);
   }
 
+  @override
+  void setVoiceLabel(String label) => _voiceItem?.label = label;
+
   void _disposeTray() {
     _tray?.dispose();
     _tray = null;
+    _voiceItem = null;
     _alive.clear();
   }
 
@@ -114,6 +207,11 @@ class NativeCaptureBackend with WindowListener implements CaptureBackend {
   /// are saved first.
   @override
   void onWindowClose() {
+    final recorderClose = _recorderClose;
+    if (recorderClose != null) {
+      recorderClose();
+      return;
+    }
     if (!_keepRunning) return;
     () async {
       await _saveOpenNotes();

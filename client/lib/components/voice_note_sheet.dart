@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:Cephal/components/live_wave.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/services/app_lock_service.dart';
 import 'package:Cephal/services/screen_awake.dart';
 import 'package:Cephal/voice/transcriber.dart';
 import 'package:Cephal/voice/transcript.dart';
+import 'package:Cephal/voice/transcription_queue.dart';
 import 'package:Cephal/voice/voice_note_service.dart';
 import 'package:Cephal/voice/voice_recorder.dart';
 import 'package:intl/intl.dart';
@@ -22,25 +24,53 @@ enum _Step {
   transcriptionFailed,
 }
 
-/// Records a voice note (FR-9.7): the recording, then its transcript made on
-/// the device, then a note in the Inbox holding both. The first time, the
-/// speech model is downloaded once the user agrees; without it, the note
-/// keeps the recording alone.
+/// Records a voice note (FR-9.7): a note in the Inbox holding the recording,
+/// made as soon as it stops; its text is written in the background
+/// ([TranscriptionQueue]). The first time, the speech model is downloaded
+/// once the user agrees, in the background too; without it, the note keeps
+/// the recording alone.
 ///
-/// With [into], the recording goes into a note that is open instead (FR-9.7):
-/// the editor inserts the audio block and the transcript where the user is.
+/// With [block], the recording goes into a note that is open instead. With
+/// [into], a dictation: the sheet stays until the text is there, since the
+/// user waits for it at the caret.
 class VoiceNoteSheet extends StatefulWidget {
-  const VoiceNoteSheet({super.key, this.parentId, this.into});
+  const VoiceNoteSheet({
+    super.key,
+    this.parentId,
+    this.inbox = true,
+    this.block,
+    this.into,
+  });
 
-  /// Where the note goes; the Inbox when null.
+  /// Where the note goes; when null, the Inbox, or the root without [inbox].
   final String? parentId;
+  final bool inbox;
+
+  /// Puts the WAV in a note that is open and returns its audio block and
+  /// file, null when it could not; the WAV is deleted once it returns.
+  final Future<({String audioId, String reference})?> Function(String wavPath)?
+  block;
 
   /// Takes the WAV and its transcript (empty without the speech model) in
   /// place of a new note; the file is deleted once it returns.
   final Future<void> Function(String wavPath, List<String> paragraphs)? into;
 
-  /// Shows the recorder for a note that is open: [into] gets the recording.
-  /// Returns whether it did, false when the user called it off.
+  /// Shows the recorder for a note that is open: [block] puts the recording
+  /// in it, and its text follows in the background.
+  static Future<void> recordBlock(
+    BuildContext context,
+    Future<({String audioId, String reference})?> Function(String wavPath)
+    block,
+  ) => showModalBottomSheet<String>(
+    context: context,
+    isDismissible: false,
+    enableDrag: false,
+    showDragHandle: true,
+    builder: (_) => VoiceNoteSheet(block: block),
+  );
+
+  /// Shows the recorder for a dictation: [into] gets the recording and its
+  /// text. Returns whether it did, false when the user called it off.
   static Future<bool> recordInto(
     BuildContext context,
     Future<void> Function(String wavPath, List<String> paragraphs) into,
@@ -56,13 +86,17 @@ class VoiceNoteSheet extends StatefulWidget {
 
   /// Shows the recorder; returns the id of the note made, null when the user
   /// called it off or the microphone is refused.
-  static Future<String?> record(BuildContext context, {String? parentId}) =>
+  static Future<String?> record(
+    BuildContext context, {
+    String? parentId,
+    bool inbox = true,
+  }) =>
       showModalBottomSheet<String>(
         context: context,
         isDismissible: false,
         enableDrag: false,
         showDragHandle: true,
-        builder: (_) => VoiceNoteSheet(parentId: parentId),
+        builder: (_) => VoiceNoteSheet(parentId: parentId, inbox: inbox),
       );
 
   @override
@@ -207,11 +241,14 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
     await _levels?.cancel();
     if (!mounted) return;
     final transcriber = Transcriber.current;
-    if (await transcriber.isReady()) return _transcribe();
+    if (await transcriber.isReady()) {
+      return widget.into == null ? _save(transcribe: true) : _transcribe();
+    }
     if (mounted) setState(() => _step = _Step.askDownload);
   }
 
   Future<void> _download() async {
+    if (widget.into == null) return _save(transcribe: true, download: true);
     setState(() {
       _step = _Step.downloading;
       _progress = 0;
@@ -265,16 +302,46 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       }
       return;
     }
-    await _save(paragraphs);
+    await _handOver(paragraphs);
   }
 
-  Future<void> _save(List<String> paragraphs) async {
+  /// Gives a dictation to the editor.
+  Future<void> _handOver(List<String> paragraphs) async {
+    try {
+      await widget.into!(_path!, paragraphs);
+      await _deleteRecording();
+      if (mounted) Navigator.pop(context, '');
+    } catch (e) {
+      debugPrint('Adding the recording to the note failed: $e');
+      if (mounted) {
+        setState(() => _error = AppLocalizations.of(context).voiceSaveFailed);
+      }
+    }
+  }
+
+  /// "Keep the audio only".
+  Future<void> _keepAudio() =>
+      widget.into == null ? _save() : _handOver(const []);
+
+  /// Saves the recording, in the open note or a new one, closes, and with
+  /// [transcribe] leaves its text to the background.
+  Future<void> _save({bool transcribe = false, bool download = false}) async {
     final l10n = AppLocalizations.of(context);
-    final into = widget.into;
-    if (into != null) {
+    void write(String audioId, [String? reference]) {
+      if (!transcribe) return;
+      TranscriptionQueue.instance.add(
+        audioId,
+        reference: reference,
+        download: download,
+      );
+    }
+
+    if (widget.block case final block?) {
       try {
-        await into(_path!, paragraphs);
+        final made = await block(_path!);
+        if (made == null) throw StateError('not added');
         await _deleteRecording();
+        write(made.audioId, made.reference);
         if (mounted) Navigator.pop(context, '');
       } catch (e) {
         debugPrint('Adding the recording to the note failed: $e');
@@ -288,14 +355,15 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       '${DateFormat.yMMMd(locale).format(now)} ${DateFormat.Hm(locale).format(now)}',
     );
     try {
-      final id = await VoiceNoteService.create(
+      final made = await VoiceNoteService.create(
         wavPath: _path!,
         title: title,
-        paragraphs: paragraphs,
         parentId: widget.parentId,
+        inbox: widget.inbox,
       );
       await _deleteRecording();
-      if (mounted) Navigator.pop(context, id);
+      write(made.audioId);
+      if (mounted) Navigator.pop(context, made.noteId);
     } catch (e) {
       debugPrint('Saving the voice note failed: $e');
       if (mounted) setState(() => _error = l10n.voiceSaveFailed);
@@ -335,13 +403,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              SizedBox(
-                height: 48,
-                child: CustomPaint(
-                  size: const Size(double.infinity, 48),
-                  painter: _LivePainter(List.of(_wave), scheme.primary),
-                ),
-              ),
+              LiveWave(levels: _wave),
             ],
           );
           actions = [
@@ -373,7 +435,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
           actions = [
             TextButton(
               key: const ValueKey('voice-skip'),
-              onPressed: () => _save(const []),
+              onPressed: _keepAudio,
               child: Text(l10n.voiceWithoutText),
             ),
             FilledButton(
@@ -398,7 +460,7 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
           actions = [
             TextButton(
               key: const ValueKey('voice-keep-audio'),
-              onPressed: () => _save(const []),
+              onPressed: _keepAudio,
               child: Text(l10n.voiceWithoutText),
             ),
             FilledButton(
@@ -437,7 +499,9 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
                   Icon(Icons.mic, color: scheme.primary),
                   const SizedBox(width: 10),
                   Text(
-                    widget.into == null ? l10n.voiceNote : l10n.slashVoice,
+                    widget.into == null && widget.block == null
+                        ? l10n.voiceNote
+                        : l10n.slashVoice,
                     style: theme.textTheme.titleMedium,
                   ),
                 ],
@@ -460,37 +524,4 @@ class VoiceNoteSheetState extends State<VoiceNoteSheet> {
       ),
     );
   }
-}
-
-/// The level of the voice in the last seconds, newest at the right.
-class _LivePainter extends CustomPainter {
-  _LivePainter(this.levels, this.color);
-
-  final List<double> levels;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const bars = 60;
-    final step = size.width / bars;
-    final paint =
-        Paint()
-          ..color = color
-          ..strokeWidth = (step * 0.6).clamp(1.5, 4.0)
-          ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < bars; i++) {
-      final at = levels.length - bars + i;
-      final level = at < 0 ? 0.0 : levels[at];
-      final h = (level * size.height).clamp(paint.strokeWidth, size.height);
-      final x = step * (i + 0.5);
-      canvas.drawLine(
-        Offset(x, (size.height - h) / 2),
-        Offset(x, (size.height + h) / 2),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LivePainter old) => true;
 }

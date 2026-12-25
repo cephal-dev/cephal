@@ -8,35 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-late Database db;
+import 'support/support.dart';
 
-Future<void> _block(
-  String id,
-  String type,
-  String content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content, id],
-  );
-}
+late Database db;
 
 Future<void> _prop(String id, String key, String value) =>
     BlockPropertyDatabase.setValue(db, id, key, value);
@@ -126,25 +100,32 @@ void main() {
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
-      db = await databaseFactoryFfi.openDatabase(
-        inMemoryDatabasePath,
-        options: OpenDatabaseOptions(
-          version: BlockDatabase.schemaVersion,
-          onCreate: BlockDatabase.onCreate,
-        ),
-      );
+      db = await openTestDatabase();
       BlockDatabase.useDatabaseForTesting(db);
-      await _block('dune', 'note', 'Dune');
-      await _block('p1', 'paragraph', 'Arrakis and spice', parentId: 'dune');
-      await _block('hobbit', 'note', 'The Hobbit');
-      await _block(
+      await insertBlock(db, 'dune', 'note', 'Dune');
+      await insertBlock(
+        db,
+        'p1',
+        'paragraph',
+        'Arrakis and spice',
+        parentId: 'dune',
+      );
+      await insertBlock(db, 'hobbit', 'note', 'The Hobbit');
+      await insertBlock(
+        db,
         'p2',
         'paragraph',
         'a hole in the ground',
         parentId: 'hobbit',
       );
-      await _block('meeting', 'note', 'Monday meeting');
-      await _block('p3', 'paragraph', 'spice prices', parentId: 'meeting');
+      await insertBlock(db, 'meeting', 'note', 'Monday meeting');
+      await insertBlock(
+        db,
+        'p3',
+        'paragraph',
+        'spice prices',
+        parentId: 'meeting',
+      );
       await _prop('dune', 'type', 'Book');
       await _prop('dune', 'status', 'in progress');
       await _prop('hobbit', 'Type', 'book');
@@ -153,9 +134,9 @@ void main() {
       // Keys the app sets are never searched.
       await _prop('meeting', BlockPropertyDatabase.keyDaily, '2026-11-24');
       // A template's properties are not those of a real note.
-      await _block('tpl', 'folder', 'Templates');
+      await insertBlock(db, 'tpl', 'folder', 'Templates');
       await _prop('tpl', BlockPropertyDatabase.keySystem, 'templates');
-      await _block('bookTpl', 'note', 'Book', parentId: 'tpl');
+      await insertBlock(db, 'bookTpl', 'note', 'Book', parentId: 'tpl');
       await _prop('bookTpl', 'type', 'book');
     });
 

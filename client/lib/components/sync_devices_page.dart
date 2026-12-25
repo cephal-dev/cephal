@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:Cephal/components/sync_help.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/device_name.dart';
 import 'package:Cephal/sync/net/discovery.dart';
+import 'package:Cephal/sync/net/sync_errors.dart';
 import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_service.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
@@ -13,9 +16,16 @@ import 'package:intl/intl.dart';
 /// paired ones with their last sync, and the devices nearby to pair. While
 /// the page is open, another device may ask to pair with this one.
 class SyncDevicesPage extends StatefulWidget {
-  const SyncDevicesPage({super.key, required this.service});
+  const SyncDevicesPage({
+    super.key,
+    required this.service,
+    this.embedded = false,
+  });
 
   final SyncService service;
+
+  /// Inside the settings page (FR-14.6): the list alone, without a bar.
+  final bool embedded;
 
   static Future<void> show(BuildContext context) {
     final service = SyncService.instance;
@@ -39,10 +49,16 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
     super.initState();
     _incoming = _service.incomingPairings.listen(_showPairing);
     unawaited(_service.openPairing());
+    _long = Timer(SyncHelp.after, () => setState(() => _lookedLong = true));
   }
+
+  /// Whether the page has looked for devices long enough to help.
+  var _lookedLong = false;
+  Timer? _long;
 
   @override
   void dispose() {
+    _long?.cancel();
     _incoming?.cancel();
     unawaited(_service.closePairing());
     super.dispose();
@@ -156,168 +172,181 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.syncTitle)),
-      body: ListenableBuilder(
-        listenable: _service,
-        builder: (context, _) {
-          final identity = _service.identity;
-          final nearby = [
-            for (final d in _service.found.values)
-              if (!_service.isPaired(d.id)) d,
-          ];
-          final anyReachable = _service.peers.any(
-            (p) => _service.found.containsKey(p.id),
-          );
-          return ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
+    final body = ListenableBuilder(
+      listenable: _service,
+      builder: (context, _) {
+        final identity = _service.identity;
+        final canFind = _service.error == null && !_service.networkDenied;
+        final nearby = [
+          for (final d in _service.found.values)
+            if (!_service.isPaired(d.id)) d,
+        ];
+        return ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Text(l10n.syncIntro, style: theme.textTheme.bodyMedium),
+            ),
+            if (_service.newerVersion)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Text(l10n.syncIntro, style: theme.textTheme.bodyMedium),
-              ),
-              if (_service.error case final error?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    l10n.syncCannotStart(error),
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
-                ),
-              _Header(l10n.syncThisDevice),
-              ListTile(
-                key: const ValueKey('sync-this-device'),
-                leading: const Icon(Icons.devices_outlined),
-                title: Text(_service.deviceName()),
-                trailing: IconButton(
-                  key: const ValueKey('sync-rename-this'),
-                  tooltip: l10n.syncRenameThis,
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: _renameThis,
-                ),
-                subtitle:
-                    identity == null
-                        ? null
-                        : Text(
-                          '${_platformLabel(DeviceIdentity.platform)} · ${shortId(identity.id)}',
-                        ),
-              ),
-              _Header(l10n.syncPairedDevices),
-              if (_service.peers.isEmpty)
-                ListTile(
-                  title: Text(
-                    l10n.syncNoPaired,
-                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                ),
-              for (final peer in _service.peers)
-                ListTile(
-                  key: ValueKey('sync-peer-${peer.id}'),
-                  leading: Icon(
-                    _service.found.containsKey(peer.id)
-                        ? Icons.wifi_tethering
-                        : Icons.wifi_tethering_off,
-                    color:
-                        _service.found.containsKey(peer.id)
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
-                  ),
-                  title: Text(peer.name),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _service.syncing.contains(peer.id)
-                            ? l10n.syncRunning
-                            : peer.lastSync == null
-                            ? l10n.syncNever
-                            : l10n.syncLast(
-                              DateFormat.yMMMd(
-                                locale,
-                              ).add_Hm().format(peer.lastSync!),
-                            ),
+                key: const ValueKey('sync-newer-version'),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.upgrade, color: theme.colorScheme.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        l10n.syncNewerVersion,
+                        style: theme.textTheme.bodyMedium,
                       ),
-                      Text(
-                        _service.found.containsKey(peer.id)
-                            ? l10n.syncOnNetwork
-                            : l10n.syncOffNetwork,
-                      ),
-                      if (peer.lastError case final error?)
-                        Text(
-                          // Another protocol: one of the two is an older
-                          // version of Cephal.
-                          error.contains('protocol ')
-                              ? l10n.syncUpdateNeeded
-                              : l10n.syncLastError(error),
-                          style: TextStyle(color: theme.colorScheme.error),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                    ],
-                  ),
-                  isThreeLine: true,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        key: ValueKey('sync-rename-${peer.id}'),
-                        tooltip: l10n.syncRenamePeer,
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () => _renamePeer(peer),
-                      ),
-                      IconButton(
-                        tooltip: l10n.syncForget,
-                        icon: const Icon(Icons.link_off),
-                        onPressed: () => _forget(peer),
-                      ),
-                    ],
-                  ),
-                ),
-              if (_service.peers.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilledButton.tonalIcon(
-                      key: const ValueKey('sync-now'),
-                      onPressed:
-                          anyReachable && _service.syncing.isEmpty
-                              ? _service.syncNow
-                              : null,
-                      icon: const Icon(Icons.sync),
-                      label: Text(l10n.syncNow),
                     ),
+                  ],
+                ),
+              ),
+            if (_service.error case final error?)
+              SyncHelp.cannotStart(
+                context,
+                error,
+                onRetry: () => unawaited(_service.openPairing()),
+              )
+            else if (_service.networkDenied)
+              SyncHelp.denied(context),
+            _Header(l10n.syncThisDevice),
+            ListTile(
+              key: const ValueKey('sync-this-device'),
+              leading: const Icon(Icons.devices_outlined),
+              title: Text(_service.deviceName()),
+              trailing: IconButton(
+                key: const ValueKey('sync-rename-this'),
+                tooltip: l10n.syncRenameThis,
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: _renameThis,
+              ),
+              subtitle:
+                  identity == null
+                      ? null
+                      : Text(
+                        '${_platformLabel(DeviceIdentity.platform)} · ${shortId(identity.id)}',
+                      ),
+            ),
+            _Header(l10n.syncPairedDevices),
+            if (_service.peers.isEmpty)
+              ListTile(
+                title: Text(
+                  l10n.syncNoPaired,
+                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            for (final peer in _service.peers)
+              ListTile(
+                key: ValueKey('sync-peer-${peer.id}'),
+                leading: Icon(
+                  _service.found.containsKey(peer.id)
+                      ? Icons.wifi_tethering
+                      : Icons.wifi_tethering_off,
+                  color:
+                      _service.found.containsKey(peer.id)
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                ),
+                title: Text(peer.name),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _service.syncing.contains(peer.id)
+                          ? l10n.syncRunning
+                          : peer.lastSync == null
+                          ? l10n.syncNever
+                          : l10n.syncLast(
+                            DateFormat.yMMMd(
+                              locale,
+                            ).add_Hm().format(peer.lastSync!),
+                          ),
+                    ),
+                    Text(
+                      _service.found.containsKey(peer.id)
+                          ? l10n.syncOnNetwork
+                          : l10n.syncOffNetwork,
+                    ),
+                    if (peer.lastError case final error?)
+                      SyncErrorLine(error: error, peerName: peer.name),
+                  ],
+                ),
+                isThreeLine: true,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: ValueKey('sync-rename-${peer.id}'),
+                      tooltip: l10n.syncRenamePeer,
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => _renamePeer(peer),
+                    ),
+                    IconButton(
+                      tooltip: l10n.syncForget,
+                      icon: const Icon(Icons.link_off),
+                      onPressed: () => _forget(peer),
+                    ),
+                  ],
+                ),
+              ),
+            if (_service.peers.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    key: const ValueKey('sync-now'),
+                    // Also when a device is not on the network: it is
+                    // looked for again first (#236).
+                    onPressed:
+                        _service.syncing.isEmpty
+                            ? () => _service.syncNow(lookAgain: true)
+                            : null,
+                    icon: const Icon(Icons.sync),
+                    label: Text(l10n.syncNow),
                   ),
                 ),
-              _Header(l10n.syncNearby),
-              if (nearby.isEmpty)
-                ListTile(
-                  leading: const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  title: Text(
-                    l10n.syncLooking,
-                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                  ),
+              ),
+            // Nothing can be found: the card at the top says why.
+            if (nearby.isNotEmpty || canFind) _Header(l10n.syncNearby),
+            if (nearby.isEmpty && canFind) ...[
+              ListTile(
+                leading: const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-              for (final device in nearby)
-                ListTile(
-                  key: ValueKey('sync-nearby-${device.id}'),
-                  leading: Icon(_platformIcon(device.platform)),
-                  title: Text(_platformLabel(device.platform)),
-                  subtitle: Text(shortId(device.id)),
-                  trailing: FilledButton(
-                    onPressed: () => _pair(device),
-                    child: Text(l10n.syncPair),
-                  ),
+                title: Text(
+                  l10n.syncLooking,
+                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                 ),
+              ),
+              // Not when a paired device is there: the network works.
+              if (_lookedLong && _service.found.isEmpty)
+                SyncHelp.usualCauses(context),
             ],
-          );
-        },
-      ),
+            for (final device in nearby)
+              ListTile(
+                key: ValueKey('sync-nearby-${device.id}'),
+                leading: Icon(_platformIcon(device.platform)),
+                title: Text(_platformLabel(device.platform)),
+                subtitle: Text(shortId(device.id)),
+                trailing: FilledButton(
+                  onPressed: () => _pair(device),
+                  child: Text(l10n.syncPair),
+                ),
+              ),
+          ],
+        );
+      },
     );
+    if (widget.embedded) return body;
+    return Scaffold(appBar: AppBar(title: Text(l10n.syncTitle)), body: body);
   }
 }
 
@@ -482,6 +511,98 @@ class _NameDialogState extends State<_NameDialog> {
           child: Text(l10n.save),
         ),
       ],
+    );
+  }
+}
+
+/// The last error with a paired device, as a sentence (#189): red when it
+/// is a failure, plain when the device only did not answer. A tap shows the
+/// error as it was caught, which can be copied.
+class SyncErrorLine extends StatelessWidget {
+  const SyncErrorLine({super.key, required this.error, required this.peerName});
+
+  final String error;
+  final String peerName;
+
+  static String describe(SyncErrorKind kind, AppLocalizations l10n) =>
+      switch (kind) {
+        SyncErrorKind.unreachable => l10n.syncErrorUnreachable,
+        SyncErrorKind.timeout => l10n.syncErrorTimeout,
+        SyncErrorKind.unpaired => l10n.syncErrorUnpaired,
+        SyncErrorKind.otherVersion => l10n.syncUpdateNeeded,
+        SyncErrorKind.interrupted => l10n.syncErrorInterrupted,
+        SyncErrorKind.other => l10n.syncErrorOther,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final kind = SyncErrorKind.of(error);
+    return InkWell(
+      key: const ValueKey('sync-error'),
+      onTap: () => _showDetail(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: describe(kind, l10n)),
+              TextSpan(
+                text: ' · ${l10n.syncErrorDetail}',
+                style: const TextStyle(decoration: TextDecoration.underline),
+              ),
+            ],
+          ),
+          style: TextStyle(
+            color:
+                kind.isFailure
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showDetail(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return showDialog<void>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: Text(peerName),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(describe(SyncErrorKind.of(error), l10n)),
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    error,
+                    key: const ValueKey('sync-error-text'),
+                    style: Theme.of(
+                      ctx,
+                    ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: error));
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: Text(l10n.syncErrorCopy),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(l10n.syncErrorClose),
+              ),
+            ],
+          ),
     );
   }
 }

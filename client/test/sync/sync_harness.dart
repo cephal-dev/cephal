@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/sync/sync_applier.dart';
@@ -25,12 +26,18 @@ class Replica {
   SyncApplier get applier => SyncApplier.of(db);
 
   static Future<Replica> open(Directory dir, String name) async {
-    final db = await databaseFactoryFfi.openDatabase(
+    final db = await databaseFactoryFfiNoIsolate.openDatabase(
       p.join(dir.path, '$name.db'),
       options: OpenDatabaseOptions(
         version: BlockDatabase.schemaVersion,
         onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onConfigure: (db) async {
+          await db.execute('PRAGMA foreign_keys = ON');
+          // No wait for the disk after each write: a test never outlives a
+          // power cut, and the Windows runner takes tens of milliseconds per
+          // flush, which put the convergence test past its timeout (#180).
+          await db.execute('PRAGMA synchronous = OFF');
+        },
       ),
     );
     return Replica(name, db);
@@ -65,10 +72,13 @@ class Replica {
       'created_at': 1,
       'updated_at': 1,
     });
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
+    await SearchIndex.set(
+      db,
+      id,
       // A file's reference is not searchable: its extracted text is.
-      [type == 'image' || type == 'document' ? '' : content ?? '', id],
+      const {'image', 'document', 'file', 'audio'}.contains(type)
+          ? ''
+          : content ?? '',
     );
   }
 
@@ -101,12 +111,7 @@ class Replica {
       where: 'block_id = ?',
       whereArgs: [id],
     );
-    await db.delete(
-      'block_content_fts',
-      where: 'block_id = ?',
-      whereArgs: [id],
-    );
-    await db.insert('block_content_fts', {'content': text, 'block_id': id});
+    await SearchIndex.set(db, id, text);
   }
 
   /// Every note's title from its first block, as a save copies it.
@@ -132,15 +137,7 @@ class Replica {
         where: 'block_id = ?',
         whereArgs: [n['id']],
       );
-      await txn.delete(
-        'block_content_fts',
-        where: 'block_id = ?',
-        whereArgs: [n['id']],
-      );
-      await txn.insert('block_content_fts', {
-        'content': title,
-        'block_id': n['id'],
-      });
+      await SearchIndex.set(txn, n['id'] as String, title);
     }
   });
 
@@ -207,7 +204,7 @@ class Replica {
     ''');
     final properties = await db.rawQuery('''
       SELECT block_id, key, value FROM block_property
-      WHERE key != 'extracted_text' ORDER BY block_id, key, value
+      WHERE key != 'text_checked' ORDER BY block_id, key, value
     ''');
     final tags = await db.rawQuery(
       'SELECT block_id, tag FROM block_tags ORDER BY block_id, tag',
@@ -283,7 +280,7 @@ Future<int> sync(
 
 /// Syncs every pair until all are equal, then checks the recorders hold
 /// the live tables.
-Future<void> settle(List<Replica> replicas) async {
+Future<void> syncAll(List<Replica> replicas) async {
   for (var pass = 0; pass < 4; pass++) {
     var quiet = true;
     for (var i = 0; i < replicas.length; i++) {

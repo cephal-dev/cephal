@@ -1,4 +1,4 @@
-# whisper_ggml needs iOS 15.6 (IPHONEOS_DEPLOYMENT_TARGET of the Runner target).
+# The app needs iOS 15.6, also the IPHONEOS_DEPLOYMENT_TARGET of the Runner target.
 platform :ios, '15.6'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
@@ -35,6 +35,11 @@ target 'Runner' do
   pod 'share_handler_ios_models', :path => '.symlinks/plugins/share_handler_ios/ios/Models'
   target 'RunnerTests' do
     inherit! :search_paths
+  end
+  # The share extension (FR-9.2): the plugin's controller, from the same pod.
+  target 'ShareExtension' do
+    inherit! :search_paths
+    pod 'share_handler_ios_models', :path => '.symlinks/plugins/share_handler_ios/ios/Models'
   end
 end
 

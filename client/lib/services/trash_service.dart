@@ -7,6 +7,7 @@ import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
@@ -230,7 +231,7 @@ class TrashService {
       'parent_id': parentId,
       'parent_type': await _typeName(txn, parentId),
       'block_order': (root['order'] as num).toDouble(),
-      'type': type.name,
+      'type': root['type'],
       'title': title,
       'place': place,
       'block_count': rows.length,
@@ -254,10 +255,7 @@ class TrashService {
     // out again when it comes back.
     for (final chunk in _chunks(ids)) {
       final marks = List.filled(chunk.length, '?').join(',');
-      await txn.rawDelete(
-        'DELETE FROM block_content_fts WHERE block_id IN ($marks)',
-        chunk,
-      );
+      await SearchIndex.remove(txn, chunk);
       await txn.rawDelete(
         'DELETE FROM links WHERE source_block_id IN ($marks) '
         'OR target_note_id IN ($marks)',
@@ -412,6 +410,7 @@ class TrashService {
           id: id,
           parentId: isRoot ? parentId : b['parentId'] as String?,
           type: _typeOf(b['type'] as String?),
+          rawType: BlockType.rawOf(b['type'] as String?),
           order: isRoot ? order : (b['order'] as num).toDouble(),
           createdAt: DateTime.fromMillisecondsSinceEpoch(b['createdAt'] as int),
           updatedAt: DateTime.fromMillisecondsSinceEpoch(b['updatedAt'] as int),
@@ -439,7 +438,8 @@ class TrashService {
       // in the restored blocks, and the ones elsewhere that name a restored
       // note.
       for (final b in blocks) {
-        if (verbatimTypes.any((t) => t.name == b['type'])) continue;
+        final type = BlockType.parse(b['type'] as String?);
+        if (type.isVerbatim || type == BlockType.unknown) continue;
         final text = (b['content'] as String?) ?? '';
         if (text.contains('[[')) {
           await LinkDatabase.resyncLinks(txn, b['id'] as String, text);
@@ -569,10 +569,7 @@ class TrashService {
     }
   }
 
-  BlockType _typeOf(String? name) => BlockType.values.firstWhere(
-    (t) => t.name == name,
-    orElse: () => BlockType.paragraph,
-  );
+  BlockType _typeOf(String? name) => BlockType.parse(name);
 
   String _titleOf(BlockType type, String content) {
     final text = content.trim();

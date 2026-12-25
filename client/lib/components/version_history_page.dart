@@ -198,6 +198,7 @@ class _VersionDiffPageState extends State<VersionDiffPage> {
     if (b.type.isAttachment) {
       return b.text.split('/').last;
     }
+    if (b.type.isSecret) return AppLocalizations.of(context).secretCard;
     return b.text;
   }
 

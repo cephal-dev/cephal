@@ -2,7 +2,7 @@
 
 Cephal keeps your notes in open formats so that they stay readable for years, with or without Cephal (FR-11.7). This document describes every file Cephal writes: the Markdown export, the backup archive, `cephal.json` and the SQLite database.
 
-Everything here is plain text, zip, JSON or SQLite 3. Nothing is encrypted or compressed in a format of Cephal's own.
+Everything here is plain text, zip, JSON or SQLite 3. Nothing is encrypted or compressed in a format of Cephal's own, but the vault: its passwords and secrets are encrypted wherever they are, with standard methods (section 6).
 
 ## 1. The Markdown files
 
@@ -62,8 +62,10 @@ Then comes the note, one block per paragraph:
 | To-do | `- [ ] task`, `- [x] done` (the list block that holds them, FR-3.32, is not written) |
 | Quote | `> text` |
 | Code | a fenced block between three backticks |
+| Table (FR-3.24) | a Markdown table (GitHub's): the header row, the separator line (`---`, `:---`, `:---:`, `---:` for the alignment), then the rows; `\|` for a pipe inside a cell; cells are not padded. A run of `|` lines with no separator line under the first stays text |
 | Query (FR-8.6) | a fenced block opening with ```` ```query ````, holding the query as typed; its result is never written |
 | Bookmark | `<https://example.com>` |
+| Secret of the vault (FR-11.17) | `(secret in the Cephal vault)`: neither its name nor the secret |
 | Image | `![file.jpg](attachments/<id>/file.jpg)` |
 | PDF | `[file.pdf](attachments/<id>/file.pdf)` |
 | Any other file (FR-9.12) | `[report.docx](attachments/<id>/report.docx)` |
@@ -160,7 +162,7 @@ The complete block tree, with nothing left out (FR-11.5). Cephal can rebuild a w
 ```json
 block = {
   "id": "<uuid>",
-  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | todoList | quote | code | query | image | webbookmark | document | file | audio",
+  "type": "note | folder | paragraph | heading1 | heading2 | heading3 | listItem | numberedItem | todoItem | todoDone | todoList | table | tableColumn | tableRow | tableCell | quote | code | query | image | webbookmark | document | file | audio | vaultRef | vault | vaultItem | vaultRevision | vaultAccess",
   "order": 1.5,
   "createdAt": "<ISO 8601 UTC>",
   "updatedAt": "<ISO 8601 UTC>",
@@ -177,10 +179,16 @@ block = {
 - `content` holds a different thing for each type:
   - the title of a note or folder;
   - the text of a text block;
+  - nothing for a `table` (FR-3.24): its `children` are its columns, then its rows, each row's `children` its cells (`docs/TABLE_DESIGN.md`); the first row is the header;
+  - the settings of a `tableColumn` as JSON, such as `{"align":"center"}`, or nothing when it has none;
+  - nothing for a `tableRow`, the text of a `tableCell`; a cell's id is made from its row's and its column's (UUID v5 of `table-cell:<row id>:<column id>`), so a copy gives new ids to all three;
   - the URL of a bookmark;
+  - the id of an item of the vault for a `vaultRef`, a secret shown in a note;
+  - what section 6 says for `vault`, `vaultItem`, `vaultRevision` and `vaultAccess`, all encrypted or unreadable;
   - `attachments/<id>/<name>` for an image, a PDF or a file;
   - nothing for a `todoList`: the block that holds a run of to-dos (FR-3.32), its items as `children`.
 - A note's `children` are its blocks, the first one being the title. A folder's `children` are its notes and folders.
+- A `type` this version does not know comes from a newer version of Cephal (FR-12.9): it is restored as it is, with its content, and not searched or exported as Markdown until an update knows it.
 - `properties`, `tags`, `links`, `references` and `children` are left out when empty.
   - `tags` are lowercase and have no `#`.
   - `links` are the notes reached with `[[Title]]`.
@@ -191,13 +199,16 @@ block = {
 |---|---|
 | `system` | `inbox`, `journal` or `templates`: Cephal's own folders |
 | `extracted_text` | the text read from an image (OCR) or a PDF; for a file, its name and, for `.txt` / `.md` / `.csv`, its text |
+| `text_checked` | `1` on an image, PDF or file this device read and found no text in (not read again) |
 | `pinned` | the place of a pinned item |
 | `daily` | the day of a daily note |
 | `aliases` | a JSON list of the note's other names |
 | `collapsed` | `1` on a folded block |
 | `todo_view` | on a `todoList`: `hide` (ticked to-dos hidden), `bottom` (moved to the bottom), or both, comma separated |
+| `_name` | on an image, PDF, file or audio block: the name the user gave it, shown instead of its file's (the file keeps its name) |
+| `_width` | on an image of a note: the share of the text's width it is drawn at, in percent, from 10 to 99 (FR-3.33); without it, the full width |
 
-  Every other key is a property of the user's own.
+  A key starting with `_` is Cephal's too (the keys added since FR-12.9 start with it). Every other key is a property of the user's own.
 
 ## 5. The SQLite database
 
@@ -220,3 +231,55 @@ On desktop it lives in `data/` of the application support folder (Linux: `~/.loc
 | `sync_meta`, `sync_vv`, `block_clock`, `block_text`, `property_clock`, `sync_tombstone`, `sync_rename`, `sync_peer`, `attachment_meta`, `sync_dirty`, `sync_dirty_property` | sync (version 13; `block_clock.dead` and `block_clock.created_at` in version 14), empty while sync is off: the replica id and clock, the stamps of each block's position, type and content (a deleted block keeps its row, `dead = 1`), the text CRDT state of each text block (`docs/SYNC_DESIGN.md` §4.3), the stamps of properties, the deleted blocks, the size and SHA-256 of each attachment file sent or received (`attachment_meta`), and the writes not yet recorded. A file on its way from another device waits in `.sync_partial/` next to the database, never in a backup. Triggers on `block`, `block_content` and `block_property` fill `sync_dirty` and `sync_dirty_property` |
 
 The text of the blocks is the source of truth: the sync tables describe it but do not replace it (`cephal.json` and the Markdown files leave them out). `block_tags`, `links`, `block_references`, the semantic index and the full-text index can all be rebuilt from it. The semantic model itself is not in the database or the backup: it is downloaded again when needed.
+
+## 6. The vault
+
+The passwords and secrets of the vault (FR-11.17, `docs/VAULT_DESIGN.md`) are ordinary blocks whose content is encrypted. They are the same in `cephal.json`, in the database and in the sync. Their names, sites and user names are encrypted too: what can be read without the key is that there is a vault, how many items and versions it has, and when they changed.
+
+`client/tool/vault/open_vault.py` opens a vault from a backup, a `cephal.json` or a database, with the key of the recovery sheet and without Cephal. It is written from this section.
+
+| Block | Parent | Content |
+|---|---|---|
+| `vault` | none | the header, as JSON |
+| `vaultItem` | its `vault` | nothing; its id is the item's |
+| `vaultRevision` | its `vaultItem` | one version of the item: the envelope below, in base64 |
+| `vaultAccess` | its `vault` | JSON: a device that asks for the key, or the key sealed for that device. Erased once used |
+
+### 6.1 The key
+
+The vault key is 32 random bytes. It is in the header, encrypted by the recovery key:
+
+```json
+{"format": 1, "vault": "<vault id>", "key": "<key id, 16 hex digits>",
+ "recovery": {"nonce": "<base64, 12 bytes>", "box": "<base64, 48 bytes>"}}
+```
+
+- **The recovery key** is 16 bytes, printed as 28 letters of [Crockford's base 32](https://www.crockford.com/base32.html) (`0123456789ABCDEFGHJKMNPQRSTVWXYZ`): 26 letters hold the 128 bits, followed by two zero bits; the last 2 hold the first 10 bits of their SHA-256. `O` is read as `0`, `I` and `L` as `1`; case, spaces and dashes do not matter.
+- **`box`** is AES-256-GCM (ciphertext, then the 16-byte tag) of the vault key, with the key `HKDF-SHA256(recovery key, no salt, info "cephal vault wrap recovery v1")` and the associated data `cephal vault header v1|<vault id>|<key id>|recovery`.
+- **The key id** is `HKDF-SHA256(vault key, no salt, info "cephal vault key id v1")`, 8 bytes.
+
+A device keeps the vault key in the secure storage of its system. That copy is in no file of Cephal.
+
+### 6.2 One version
+
+```
+1 byte, 0x01 | key id, 8 bytes | salt, 32 | nonce, 12 | AES-256-GCM ciphertext and tag
+```
+
+- The key is `HKDF-SHA256(vault key, salt, info "cephal vault revision v1")`.
+- The associated data is four texts, each after its length on 4 bytes (big-endian): `cephal vault revision v1`, the vault's id, the item's id, the version's id.
+- The plaintext is the length of the text on 4 bytes, the text in UTF-8, then zeros up to a multiple of 256 bytes.
+
+The text is JSON:
+
+```json
+{"after": ["<version id>"], "at": 1798761600000, "device": "Phone",
+ "data": {"kind": "login", "name": "Bank", "username": "me", "password": "…",
+          "urls": ["https://bank.example"], "totp": "…", "note": "…"}}
+```
+
+- A version is never changed: saving adds one, whose `after` names those it follows. The item is the version that no other follows. When there are several, two devices changed it apart: Cephal merges them field by field, from the version they have in common.
+- `deleted` is `true` for a deletion. The older versions are the history of the passwords.
+- `kind` is `login`, `note` (a secure note, its text in `note`) or `vault`. `totp` is the secret of the one-time codes (RFC 6238), or its `otpauth://` address. A field with nothing in it is left out.
+- `apps`, in a login, lists the Android apps it is for: `{"package": "com.bank", "cert": "<SHA-256 of the signing certificate, hexadecimal>", "name": "Bank"}`.
+- A `vault` item joins another vault to this one: `vault` is its id, `key` its vault key in base64. The items of that vault stay under it, encrypted with its own key.

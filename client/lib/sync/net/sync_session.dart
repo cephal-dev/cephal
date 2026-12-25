@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -9,6 +10,7 @@ import 'package:Cephal/sync/net/secure_channel.dart';
 import 'package:Cephal/sync/net/wire.dart';
 import 'package:Cephal/sync/sync_applier.dart';
 import 'package:Cephal/sync/sync_changes.dart';
+import 'package:Cephal/sync/sync_model.dart';
 import 'package:Cephal/sync/sync_recorder.dart';
 
 /// What a session did.
@@ -17,6 +19,10 @@ class SessionResult {
 
   /// What the other device knows now: its vector at `hello`, and all this
   /// device sent.
+  /// The data level of the other device (sync design §7.7); null when it
+  /// did not say.
+  int? peerLevel;
+
   VersionVector peerVector;
   int sent = 0;
   int received = 0;
@@ -65,7 +71,26 @@ class SyncSession {
   // device would not show them, so it is refused (nesting design §8.2).
   // 4: lists of to-dos (`todoList` blocks, FR-3.32), a type an older device
   // cannot read.
-  static const protocol = 4;
+  // 5: tables (`table` blocks, FR-3.24), another type an older device
+  // cannot read.
+  // 6: a recording or a link in a note holds its derived text.
+  // 7: devices of different versions sync (sync design §7.7): the data
+  // level (`SyncModel.level`) goes up instead of the protocol, the content
+  // kind travels with each block, `hello` says the oldest format spoken,
+  // the data level and the highest level heard of.
+  static const protocol = 7;
+
+  /// The oldest message format this version still speaks. A version that
+  /// brings a new format keeps speaking the ones before (§7.7).
+  static const oldestProtocol = 7;
+
+  /// The newest message format both this device and the one that sent
+  /// [hello] speak, or null when they share none: one must be updated
+  /// (sync design §7.7).
+  static int? agreedProtocol(Hello hello) {
+    final agreed = min(protocol, hello.protocol);
+    return agreed < max(oldestProtocol, hello.oldest) ? null : agreed;
+  }
 
   /// Called after each batch received is applied: tests cut a session
   /// there.
@@ -105,21 +130,39 @@ class SyncSession {
     if (replica == null) throw StateError('sync is off');
     final mine = await applier.vector();
     await channel.send(
-      Wire.hello(Hello(protocol: protocol, replica: replica, vector: mine)),
+      Wire.hello(
+        Hello(
+          protocol: protocol,
+          oldest: oldestProtocol,
+          replica: replica,
+          vector: mine,
+          level: SyncModel.level,
+          seen: await SyncModel.seen(applier.db),
+        ),
+      ),
     );
     final first = Wire.read(await channel.receive());
     if (first is WireError) throw _PeerStopped(first.message);
     if (first is! Hello) throw const ChannelException('expected hello');
-    if (first.protocol != protocol) {
+    if (agreedProtocol(first) == null) {
       await _refuse('protocol ${first.protocol}');
     }
+    // A newer version heard of, from this device or through it (§7.7).
+    if (first.level case final level?) {
+      await SyncModel.hear(
+        applier.db,
+        ModelSeen(level, DateTime.now().millisecondsSinceEpoch),
+      );
+    }
+    if (first.seen case final seen?) await SyncModel.hear(applier.db, seen);
     if (first.replica == replica) {
       // A copy of this database (a restored backup on a second device
       // gets a new replica id, §8.3, so this is not that).
       await _refuse('same replica');
     }
 
-    final result = SessionResult(peerVector: first.vector);
+    final result = SessionResult(peerVector: first.vector)
+      ..peerLevel = first.level;
     final sending = _send(first.vector, result);
     var batches = 0;
     try {

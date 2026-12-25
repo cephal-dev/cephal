@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// The outline of a note (FR-4.13): its headings, indented by level, the one
 /// being read highlighted. A side panel on wide windows, a sheet on phones.
-class NoteOutlinePanel extends StatelessWidget {
+///
+/// It scrolls with the note: the heading being read stays in sight, near the
+/// middle when there is more above and below.
+class NoteOutlinePanel extends StatefulWidget {
   const NoteOutlinePanel({
     super.key,
     required this.outline,
@@ -48,37 +51,102 @@ class NoteOutlinePanel extends StatelessWidget {
   );
 
   @override
+  State<NoteOutlinePanel> createState() => _NoteOutlinePanelState();
+}
+
+class _NoteOutlinePanelState extends State<NoteOutlinePanel> {
+  final _scroll = ScrollController();
+
+  /// The row of each heading, by its block.
+  final _rows = <String, GlobalKey>{};
+  String? _followed;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.outline.addListener(_follow);
+    _follow(jump: true);
+  }
+
+  @override
+  void didUpdateWidget(NoteOutlinePanel old) {
+    super.didUpdateWidget(old);
+    if (old.outline == widget.outline) return;
+    old.outline.removeListener(_follow);
+    widget.outline.addListener(_follow);
+    _follow(jump: true);
+  }
+
+  @override
+  void dispose() {
+    widget.outline.removeListener(_follow);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Brings the heading being read to the middle, only when it is another
+  /// one: the user may be looking further down the outline meanwhile.
+  void _follow({bool jump = false}) {
+    final current = widget.outline.currentId;
+    if (current == _followed && !jump) return;
+    _followed = current;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      const time = Duration(milliseconds: 180);
+      final row = _rows[current]?.currentContext?.findRenderObject();
+      if (row != null) {
+        _scroll.position.ensureVisible(
+          row,
+          alignment: 0.45,
+          duration: jump ? Duration.zero : time,
+          curve: Curves.easeOut,
+        );
+      } else if (_scroll.offset > 0) {
+        // Above the first heading.
+        jump
+            ? _scroll.jumpTo(0)
+            : _scroll.animateTo(0, duration: time, curve: Curves.easeOut);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final outline = widget.outline;
     return ListenableBuilder(
       listenable: outline,
-      builder: (context, _) {
-        final headings = outline.headings;
-        return ListView(
-          key: const ValueKey('note-outline'),
-          shrinkWrap: true,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          children: [
-            if (showTitle)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Text(
-                  AppLocalizations.of(context).outlineTitle,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: scheme.onSurfaceVariant,
+      builder:
+          (context, _) => SingleChildScrollView(
+            key: const ValueKey('note-outline'),
+            controller: _scroll,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            // Every row is there: the one to bring in sight has a place.
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.showTitle)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Text(
+                      AppLocalizations.of(context).outlineTitle,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            for (final h in headings)
-              _HeadingRow(
-                heading: h,
-                current: h.blockId == outline.currentId,
-                onTap: () => onSelect(h.blockId),
-              ),
-          ],
-        );
-      },
+                for (final h in outline.headings)
+                  KeyedSubtree(
+                    key: _rows[h.blockId] ??= GlobalKey(),
+                    child: _HeadingRow(
+                      heading: h,
+                      current: h.blockId == outline.currentId,
+                      onTap: () => widget.onSelect(h.blockId),
+                    ),
+                  ),
+              ],
+            ),
+          ),
     );
   }
 }

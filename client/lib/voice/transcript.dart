@@ -15,11 +15,34 @@ class Transcript {
   /// A paragraph that reaches this length ends at the next sentence end.
   static const paragraphLength = 600;
 
-  // What Whisper writes for what is not speech: "[Music]", "(silence)",
-  // "[BLANK_AUDIO]".
+  // What a speech model may write for what is not speech: "[Music]",
+  // "(silence)", "[BLANK_AUDIO]".
   static final _noise = RegExp(r'\[[^\]]*\]|\([^)]*\)|\*[^*]*\*');
 
+  /// A stretch shorter than this that holds only hesitations ("Uh.",
+  /// "Uh-huh", "euh") is left out.
+  static const hesitationLength = Duration(seconds: 1);
+
+  static const _hesitations = {
+    'uh', 'huh', 'um', 'umm', 'hm', 'hmm', 'mm', 'mmm', 'mhm', 'er', 'erm', //
+    'euh', 'heu', 'hum', 'ah', 'oh', 'eh', 'ha',
+  };
+
+  /// Whether [segment], whose text is [text], is a breath or a click in a
+  /// pause rather than speech: the model writes such a sound as a
+  /// hesitation. Kept, it would cut a long pause into short ones, and the
+  /// paragraph it marks would be lost (#131).
+  static bool isHesitation(TranscriptSegment segment, String text) {
+    if (segment.end - segment.start >= hesitationLength) return false;
+    final words = text
+        .toLowerCase()
+        .split(RegExp(r'[^\p{L}]+', unicode: true))
+        .where((w) => w.isNotEmpty);
+    return words.isNotEmpty && words.every(_hesitations.contains);
+  }
+
   /// The paragraphs of [segments], in order; empty when nothing was said.
+  /// The pause before a segment is measured from the last one kept.
   static List<String> paragraphs(List<TranscriptSegment> segments) {
     final found = <String>[];
     final current = StringBuffer();
@@ -37,7 +60,7 @@ class Transcript {
               .replaceAll(_noise, ' ')
               .replaceAll(RegExp(r'\s+'), ' ')
               .trim();
-      if (text.isEmpty) continue;
+      if (text.isEmpty || isHesitation(segment, text)) continue;
       final pause =
           lastEnd != null && segment.start - lastEnd >= paragraphPause;
       final long =

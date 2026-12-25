@@ -11,7 +11,7 @@
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Cephal adds the audio files you pick to your notes. They stay on this device.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Face ID unlocks Cephal when the app lock is on.</string>
+	<string>Face ID unlocks Cephal when the app lock is on, and opens the vault.</string>
 	<!-- Cephal never asks for the location: flutter_timezone links CoreLocation (it reads only the
 	     time zone), and App Store Connect wants a purpose string for it all the same. -->
 	<key>NSLocationWhenInUseUsageDescription</key>
@@ -42,6 +42,27 @@
 		<string>LaunchScreen</string>
 		<key>UIMainStoryboardFile</key>
 		<string>Main</string>
+		<key>UIApplicationSceneManifest</key>
+		<dict>
+			<key>UIApplicationSupportsMultipleScenes</key>
+			<false/>
+			<key>UISceneConfigurations</key>
+			<dict>
+				<key>UIWindowSceneSessionRoleApplication</key>
+				<array>
+					<dict>
+						<key>UISceneClassName</key>
+						<string>UIWindowScene</string>
+						<key>UISceneConfigurationName</key>
+						<string>flutter</string>
+						<key>UISceneDelegateClassName</key>
+						<string>FlutterSceneDelegate</string>
+						<key>UISceneStoryboardFile</key>
+						<string>Main</string>
+					</dict>
+				</array>
+			</dict>
+		</dict>
 		<key>UISupportedInterfaceOrientations</key>
 		<array>
 			<string>UIInterfaceOrientationPortrait</string>
@@ -65,6 +86,19 @@
 		<false/>
 		<key>NSLocalNetworkUsageDescription</key>
 		<string>Cephal finds your other devices on the local network to keep your notes in sync.</string>
+		<key>CFBundleURLTypes</key>
+		<array>
+			<!-- The share extension opens the app through this scheme, then the app reads
+			     what was shared from the app group (share_handler, FR-9.2). -->
+			<dict>
+				<key>CFBundleTypeRole</key>
+				<string>Editor</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>ShareMedia-$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+				</array>
+			</dict>
+		</array>
 		<key>NSBonjourServices</key>
 		<array>
 			<string>_cephal._tcp</string>

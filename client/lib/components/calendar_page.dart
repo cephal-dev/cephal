@@ -185,10 +185,11 @@ class _CalendarPageState extends State<CalendarPage> {
     if (mounted) await _load();
   }
 
-  /// Opens the daily note of [day], made with the template if needed.
+  /// Opens the daily note of [day]: made with the template if there is one,
+  /// else a draft saved once something is written in it (#219).
   Future<void> _openDaily(DateTime day) => _making.run(() async {
     final locale = Localizations.localeOf(context).languageCode;
-    final id = await DailyNoteService.instance.today(now: day, locale: locale);
+    final id = await DailyNoteService.instance.open(now: day, locale: locale);
     if (!mounted) return;
     await _open(id);
   });

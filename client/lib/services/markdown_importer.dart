@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Cephal/models/table_model.dart';
+import 'package:Cephal/models/table_tree.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/task_reminders.dart';
 import 'package:Cephal/services/attachment_store.dart';
@@ -227,7 +229,8 @@ class MarkdownImporter {
     ];
     final media = <(String, BlockType, String)>[];
     // The id of each block of the body, for the ones nested under it
-    // (FR-3.28); a file holds none, so its children go to its parent.
+    // (FR-3.28); a file holds none, so its children go to its parent, but a
+    // recording keeps its transcript (derived text design §7).
     final made = <String>[];
     for (var j = 0; j < draft.body.length; j++) {
       final item = draft.body[j];
@@ -244,8 +247,33 @@ class MarkdownImporter {
         }
       }
       var parent = draft.parents[j];
-      while (parent != null && draft.body[parent].type.isAttachment) {
+      while (parent != null &&
+          draft.body[parent].type.isAttachment &&
+          !draft.body[parent].type.holdsDerivedText) {
         parent = draft.parents[parent];
+      }
+      if (type == BlockType.table) {
+        // A table is a block per column, row and cell (FR-3.24).
+        final nodes = TableTree.nodesFor(
+          TableModel.parse(text),
+          parentId: parent == null ? note.id : made[parent],
+          order: children.length.toDouble(),
+        );
+        made.add(nodes.first.id);
+        for (final n in nodes) {
+          children.add((
+            Block(
+              id: n.id,
+              parentId: n.parentId,
+              type: n.type,
+              order: n.order,
+              createdAt: created,
+              updatedAt: updated,
+            ),
+            n.blockContent.content ?? '',
+          ));
+        }
+        continue;
       }
       final child = block(
         type,
@@ -262,7 +290,13 @@ class MarkdownImporter {
     // Links, tags and references are read from the text, as a save does;
     // code is not read.
     String indexed(Block b, String text) =>
-        b.type.isVerbatim || b.type.isAttachment ? '' : text;
+        b.type.isVerbatim ||
+                b.type.isAttachment ||
+                b.type == BlockType.table ||
+                b.type == BlockType.tableColumn ||
+                b.type == BlockType.tableRow
+            ? ''
+            : text;
 
     await db.transaction((txn) async {
       await BlockDatabase.instance.insertBlock(note, txn: txn);

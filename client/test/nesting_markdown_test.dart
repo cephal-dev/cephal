@@ -16,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// Step 5 of the nesting design (`docs/NESTING_DESIGN.md` §7, FR-3.28):
 /// nested blocks in Markdown.
 BlockNode _node(
@@ -149,13 +151,7 @@ void main() {
     setUp(() async {
       dir = await Directory.systemTemp.createTemp('cephal_nest_md');
       AttachmentStore.instance = AttachmentStore(dir.path);
-      db = await databaseFactoryFfi.openDatabase(
-        inMemoryDatabasePath,
-        options: OpenDatabaseOptions(
-          version: BlockDatabase.schemaVersion,
-          onCreate: BlockDatabase.onCreate,
-        ),
-      );
+      db = await openTestDatabase();
       BlockDatabase.useDatabaseForTesting(db);
     });
 

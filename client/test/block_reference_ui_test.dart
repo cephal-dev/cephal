@@ -5,10 +5,13 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 late Database db;
 
@@ -34,10 +37,7 @@ Future<void> _block(
     'created_at': 1,
     'updated_at': 1,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content, id],
-  );
+  await SearchIndex.set(db, id, content);
   if (type != 'note') {
     await BlockReferenceDatabase.syncRefs(db, {
       id: BlockParser.extractBlockRefIds(content),
@@ -71,7 +71,7 @@ Future<void> _open(WidgetTester tester, BlockNode node) async {
   );
   // Real database I/O: let it finish, then paint.
   for (var i = 0; i < 20; i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 25));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
@@ -81,14 +81,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: 8,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 

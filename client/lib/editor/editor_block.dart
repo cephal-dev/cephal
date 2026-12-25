@@ -103,6 +103,24 @@ class EditorBlock {
   /// query block); true when it used the key. Set by that view.
   bool Function(LogicalKeyboardKey key)? onViewKey;
 
+  /// A view with fields of its own (a table's cells, FR-3.24) takes the
+  /// caret when the arrows bring it there, from the block below when
+  /// [fromBelow]. Set by that view.
+  void Function({required bool fromBelow})? onEnterView;
+
+  /// A cell of a table (FR-3.24) gets every key first, from its table's
+  /// view: a result ends the key there, null hands it on to the block's own
+  /// handling (undo, inline styles, moving the table).
+  KeyEventResult? Function(KeyEvent event)? onTableKey;
+
+  /// A column, a row or a cell of a table (FR-3.24): drawn by its table,
+  /// never as a row of the note.
+  bool get isTablePart => node.type.isTablePart;
+
+  /// Moves the caret to the block above or, when [down], below, as the
+  /// arrows of a field do; for views with fields of their own.
+  late final void Function(bool down) leave;
+
   /// The block this one is a transclusion of (FR-5.11), when its whole text
   /// is a single `((block-id))`; such a block is drawn as a card, not a field.
   String? get referenceId => BlockParser.wholeBlockRef(text);
@@ -165,6 +183,15 @@ class EditorBlock {
   /// Removes this block (the cross on an image or a PDF).
   final void Function(EditorBlock self)? onRemove;
 
+  /// The size the user gave this image (FR-3.33, `ResizableImage.percent`),
+  /// and what changes it.
+  final int? Function(EditorBlock self)? imageWidthOf;
+  final void Function(EditorBlock self, int? percent)? onImageWidth;
+
+  /// Puts the text of this image, PDF or text file in the note, as
+  /// paragraphs after it.
+  final Future<void> Function(EditorBlock self)? onInsertText;
+
   /// Gives the editor first refusal on a key press, so that note-wide
   /// shortcuts (select all blocks, copy as Markdown) can take over from the
   /// text field. [command] is true while Ctrl or Cmd is held. Return true when
@@ -194,6 +221,15 @@ class EditorBlock {
   final List<ContextMenuButtonItem> Function(EditorBlock self)?
   onContextMenuItems;
 
+  /// Keeps the page of this web bookmark as a note (FR-9.8).
+  final Future<void> Function(EditorBlock self)? onCapturePage;
+
+  /// Has the text of this recording written (FR-9.7).
+  final Future<void> Function(EditorBlock self)? onTranscribe;
+
+  /// Whether this recording has no text yet, so that its row offers it.
+  final bool Function(EditorBlock self)? lacksText;
+
   late final void Function(EditorBlock) onBackSpaceOrDelete;
   late final void Function(EditorBlock) _onMerge;
 
@@ -211,6 +247,9 @@ class EditorBlock {
     this.onPointerExit,
     this.onContentChanged,
     this.onContextMenuItems,
+    this.onCapturePage,
+    this.onTranscribe,
+    this.lacksText,
     this.onTagSearchStarted,
     this.onTagSearchEnded,
     this.onRefSearchStarted,
@@ -223,10 +262,14 @@ class EditorBlock {
     this.onSlashSearchStarted,
     this.onSlashSearchEnded,
     this.onRemove,
+    this.imageWidthOf,
+    this.onImageWidth,
+    this.onInsertText,
     this.onMarkdownPaste,
     required void Function(EditorBlock, int, int) onArrowChange,
   }) {
     this.onBackSpaceOrDelete = onBackSpaceOrDelete;
+    leave = (down) => onArrowChange(this, down ? 1 : -1, 0);
     _onMerge = onMerge;
     _onStyleChanged = onStyleChanged;
 
@@ -265,7 +308,7 @@ class EditorBlock {
         onContentChanged?.call();
       }
 
-      if (!isCode && isUrl(trimmed)) {
+      if (!isCode && !isTablePart && isUrl(trimmed)) {
         if (node.type != BlockType.webbookmark) {
           node.type = BlockType.webbookmark;
           node.updatedAt = DateTime.now();
@@ -348,6 +391,7 @@ class EditorBlock {
       // never in the title, in code, or while another search is open.
       ParsedToken? slash;
       if (!isCode &&
+          !isTablePart &&
           !foundLink &&
           !foundRef &&
           openTag == null &&
@@ -382,6 +426,8 @@ class EditorBlock {
         // A key from a hardware keyboard: the block is handled without its
         // sentinel (#164); it comes back after the key if needed.
         _disarm();
+
+        if (onTableKey?.call(event) case final result?) return result;
 
         final keyboard = HardwareKeyboard.instance;
         final command = keyboard.isControlPressed || keyboard.isMetaPressed;

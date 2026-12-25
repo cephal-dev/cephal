@@ -5,10 +5,13 @@ import 'package:Cephal/semantic/embedder.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/semantic/vectors.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 late Database db;
 
@@ -33,6 +36,11 @@ class GatedEmbedder implements Embedder {
       for (final _ in texts) Vectors.normalize(Float32List(384)..[0] = 1),
     ];
   }
+
+  @override
+  Future<List<int>> countTokens(List<String> texts) async => [
+    for (final t in texts) t.split(' ').length + 2,
+  ];
 
   @override
   Future<void> close() async {}
@@ -60,17 +68,14 @@ Future<void> _block(
     'created_at': now,
     'updated_at': now,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content, id],
-  );
+  await SearchIndex.set(db, id, content);
 }
 
 /// Waits until [done], for at most five seconds.
 Future<void> _until(bool Function() done) async {
   final end = DateTime.now().add(const Duration(seconds: 5));
   while (!done() && DateTime.now().isBefore(end)) {
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
   }
 }
 
@@ -83,14 +88,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     sqfliteFfiInit();
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     await _block('dune', 'note', 'Dune');
     await _block('dune-t', 'heading1', 'Dune', parentId: 'dune');

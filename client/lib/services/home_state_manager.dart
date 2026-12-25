@@ -42,7 +42,9 @@ class HomeStateManager with ChangeNotifier {
   bool _semanticSearching = false;
 
   bool _isSearching = false;
-  bool _isGridView = true;
+
+  /// Null until it is chosen, or read from the last launch.
+  bool? _grid;
   bool _isDragging = false;
   Timer? _searchDebounce;
   final List<String> _activeTags = [];
@@ -62,6 +64,7 @@ class HomeStateManager with ChangeNotifier {
   HomeSort _sort = HomeSort.manual;
 
   static const _sortKey = 'home.sort';
+  static const _gridKey = 'home.grid';
 
   // GETTERS
   List<BlockNode> get nodes => _nodes;
@@ -74,7 +77,10 @@ class HomeStateManager with ChangeNotifier {
   List<HybridResult>? get hybridResults => _hybridResults;
   bool get isSemanticSearching => _semanticSearching;
   bool get isSearching => _isSearching;
-  bool get isGridView => _isGridView;
+
+  /// The home list is shown as a grid, else as a list (FR-4.7); kept between
+  /// launches.
+  bool get isGridView => _grid ?? true;
   bool get isDragging => _isDragging;
   List<String> get activeTags => List.unmodifiable(_activeTags);
 
@@ -127,9 +133,26 @@ class HomeStateManager with ChangeNotifier {
   /// Full-text results are shown (otherwise the home list, tag-filtered or not).
   bool get isTextSearch => searchText.isNotEmpty;
 
-  void setDragging(bool value) {
-    if (_isDragging == value) return;
+  /// What is being dragged on the home screen, while [isDragging].
+  BlockNode? get dragged => _isDragging ? _dragged : null;
+  BlockNode? _dragged;
+
+  void setDragging(bool value, {BlockNode? node}) {
+    if (_isDragging == value && _dragged == node) return;
     _isDragging = value;
+    _dragged = value ? node : null;
+    _overFolder = null;
+    notifyListeners();
+  }
+
+  /// The name of the folder of the path what is dragged is over: let go, it
+  /// goes into it (FR-4.15). The tile under the finger hides that name.
+  String? get overFolder => _overFolder;
+  String? _overFolder;
+
+  void setOverFolder(String? name) {
+    if (_overFolder == name) return;
+    _overFolder = name;
     notifyListeners();
   }
 
@@ -154,8 +177,10 @@ class HomeStateManager with ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       _sort = HomeSort.fromName(prefs.getString(_sortKey));
+      // A choice made while this was read wins.
+      _grid ??= prefs.getBool(_gridKey);
     } catch (e) {
-      debugPrint('Could not read the sort of the home list: $e');
+      debugPrint('Could not read how the home list is shown: $e');
     }
     await loadBlocks();
   }
@@ -545,6 +570,26 @@ class HomeStateManager with ChangeNotifier {
     await refreshCurrentView();
   }
 
+  /// Moves [node] to the end of folder [parentId] (null for the root) and
+  /// returns what puts it back where it was.
+  Future<Future<void> Function()> moveWithUndo(
+    BlockNode node,
+    String? parentId,
+  ) async {
+    final database = BlockDatabase.instance;
+    final before = await database.getBlockById(node.id);
+    await moveNodeToParent(node, parentId);
+    return () async {
+      if (before == null) return;
+      await database.updateBlockParent(
+        node.id,
+        before.parentId,
+        order: before.order,
+      );
+      await refreshCurrentView();
+    };
+  }
+
   void onSearchChanged(String query) {
     // `OR` right after a chip: the chip goes back into the text, so that
     // the two sides of the `OR` are both there (FR-8.6).
@@ -815,16 +860,33 @@ class HomeStateManager with ChangeNotifier {
     super.dispose();
   }
 
-  void toggleViewMode() {
-    _isGridView = !_isGridView;
+  /// Shows the home list as a list or as a grid, and remembers the choice.
+  Future<void> toggleViewMode() async {
+    final grid = _grid = !isGridView;
     notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_gridKey, grid);
+    } catch (e) {
+      debugPrint('Could not save how the home list is shown: $e');
+    }
   }
 
-  void navigateBack() {
-    if (_folderStack.isNotEmpty) {
-      _folderStack.removeLast();
-      refreshCurrentView();
-    }
+  /// Back to the root folder: the Notes tab chosen again (FR-14.5).
+  void navigateToRoot() {
+    if (_folderStack.isEmpty) return;
+    _folderStack.clear();
+    refreshCurrentView();
+  }
+
+  void navigateBack() => navigateUp(1);
+
+  /// Shows the folder [levels] above.
+  void navigateUp(int levels) {
+    final keep = _folderStack.length - levels;
+    if (levels <= 0 || keep < 0) return;
+    _folderStack.removeRange(keep, _folderStack.length);
+    refreshCurrentView();
   }
 
   /// The note or folder [id]: from the list on screen when it is there, else

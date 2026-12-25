@@ -43,6 +43,9 @@ dependencies:
   sqflite_common_ffi: ^2.3.6
   uuid: ^4.5.2
   any_link_preview: ^3.0.3
+  # Web page capture (FR-9.8): the page's download and its HTML
+  http: ^1.6.0
+  html: ^0.15.7
   url_launcher: ^6.3.2
   pdfrx: ^3.2.0  # PDF viewer and text extraction (MIT, on PDFium)
   share_handler: ^0.0.25
@@ -73,13 +76,25 @@ dependencies:
   workmanager: ^0.10.10
   record: ^7.2.0
   audioplayers: ^6.8.1
-  # Our fork of 2.14.0 with one fix: its iOS and macOS code refused language
-  # "auto" (sk3llo/whisper_ggml#35). Back to pub.dev once it is released there.
-  whisper_ggml:
+  # Our package for the TranscribePsy speech model (FR-9.7): the engine of
+  # qvac-fabric-speech.cpp, built from source by its native-assets hook.
+  parakeet_ggml:
     git:
-      url: https://github.com/cephal-dev/whisper_ggml.git
-      ref: e04dab22afa774efe71aad6f81a0d6a3c1621a33
-
+      url: https://github.com/cephal-dev/parakeet_ggml.git
+      ref: fb30d22fc0f0b4efa691d9ef845a24fc0d6788c9
+  # The camera and the photo library of phones (FR-4.5). Not `image_picker` itself: it would bring
+  # the desktop's file dialogs, which `file_picker` already gives.
+  image_picker_platform_interface: ^2.11.2
+  image_picker_android: ^0.8.13+25
+  image_picker_ios: ^0.8.13+16
+  # The app's own native code (`hook/build.dart`): in C (`native/`), the inner
+  # loops of the semantic model (FR-7.8) and of the graph; in Rust (`rust/`),
+  # the encryption. Building the app needs rustup (https://rustup.rs).
+  code_assets: ^2.2.0
+  hooks: ^2.2.0
+  native_toolchain_c: ^0.19.6
+  native_toolchain_rust: 1.1.2
+  ffi: ^2.2.0
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   flutter_native_splash: ^2.4.7
@@ -116,6 +131,13 @@ flutter:
     - assets/dictionaries/
     # The tray icon of the global capture (FR-9.9).
     - assets/tray/
+    # What is new in each version, shown once after an update (FR-14.8).
+    - assets/whats_new/
+    # The Public Suffix List: what a site is, for the vault (FR-11.18), made by
+    # `dart run tool/public_suffixes.dart`.
+    - assets/vault/
+    # The licences of the Rust libraries, made by `dart run tool/rust_licences.dart`.
+    - assets/licences/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

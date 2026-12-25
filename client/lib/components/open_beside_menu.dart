@@ -3,8 +3,9 @@ import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A right click on [child] offers "Open" and "Open beside" (FR-4.12), on
-/// windows wide enough for two notes, and "Move to…" (FR-4.3) when
-/// [onMove] is given. Nothing to offer: no menu.
+/// windows wide enough for two notes, "Move to…" (FR-4.3) when [onMove] is
+/// given and "Rename" when [onRename] is (an image, a PDF or a file, #251).
+/// Nothing to offer: no menu.
 class OpenBesideMenu extends StatelessWidget {
   const OpenBesideMenu({
     super.key,
@@ -12,11 +13,13 @@ class OpenBesideMenu extends StatelessWidget {
     required this.onOpenBeside,
     required this.child,
     this.onMove,
+    this.onRename,
   });
 
   final VoidCallback onOpen;
   final VoidCallback? onOpenBeside;
   final VoidCallback? onMove;
+  final VoidCallback? onRename;
   final Widget child;
 
   bool _beside(BuildContext context) =>
@@ -50,6 +53,12 @@ class OpenBesideMenu extends StatelessWidget {
             value: _Choice.move,
             child: Text(l10n.moveTo),
           ),
+        if (onRename != null)
+          PopupMenuItem(
+            key: const ValueKey('menu-rename'),
+            value: _Choice.rename,
+            child: Text(l10n.rename),
+          ),
       ],
     );
     switch (picked) {
@@ -59,6 +68,8 @@ class OpenBesideMenu extends StatelessWidget {
         onOpenBeside?.call();
       case _Choice.move:
         onMove?.call();
+      case _Choice.rename:
+        onRename?.call();
       case null:
         break;
     }
@@ -66,7 +77,7 @@ class OpenBesideMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!_beside(context) && onMove == null) return child;
+    if (!_beside(context) && onMove == null && onRename == null) return child;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onSecondaryTapUp: (d) => _show(context, d.globalPosition),
@@ -75,4 +86,4 @@ class OpenBesideMenu extends StatelessWidget {
   }
 }
 
-enum _Choice { open, beside, move }
+enum _Choice { open, beside, move, rename }

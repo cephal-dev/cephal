@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 var _order = 0.0;
 
@@ -69,18 +71,15 @@ Set<String> _ids(NoteGraph g) => {for (final n in g.nodes) n.id};
 
 Future<Float32List> _inline(LayoutInput input) async => ForceLayout.run(input);
 
+/// What moves at each round of waiting: the menus and pages slide in.
+const _step = Duration(milliseconds: 100);
+
 void main() {
   sqfliteFfiInit();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     // a -> b, c -> a, d -> c, b ((ref)) e; f alone.
     for (final id in ['a', 'b', 'c', 'd', 'e', 'f']) {
@@ -373,7 +372,7 @@ void main() {
         ),
       );
       await tester.tap(find.text('go'));
-      await _settle(tester);
+      await settle(tester, step: _step);
     }
 
     Future<void> tapNode(WidgetTester tester, String id) async {
@@ -381,7 +380,7 @@ void main() {
       final at = state.screenPositionOf(id)!;
       final box = tester.getTopLeft(find.byType(GraphView));
       await tester.tapAt(box + at);
-      await _settle(tester);
+      await settle(tester, step: _step);
     }
 
     testWidgets('select, centre, go back, open', (tester) async {
@@ -395,7 +394,7 @@ void main() {
       expect(find.text('1 connection'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('graph-centre')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       // b at the centre: its reference to e shows.
       final view = tester.widget<GraphView>(find.byType(GraphView));
       expect(view.centerId, 'b');
@@ -403,12 +402,12 @@ void main() {
 
       // Back: the previous centre, not the page.
       await tester.binding.handlePopRoute();
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(tester.widget<GraphView>(find.byType(GraphView)).centerId, 'a');
 
       await tapNode(tester, 'c');
       await tester.tap(find.byKey(const ValueKey('graph-open')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(opened, ['c']);
       // Opening closed the graph.
       expect(find.byType(GraphView), findsNothing);
@@ -417,7 +416,7 @@ void main() {
     testWidgets('depth and kinds reload the graph', (tester) async {
       await pump(tester, []);
       await tester.tap(find.text('2 levels'));
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(_ids(tester.widget<GraphView>(find.byType(GraphView)).graph), {
         'a',
         'b',
@@ -426,7 +425,7 @@ void main() {
         'e',
       });
       await tester.tap(find.byKey(const ValueKey('graph-kind-reference')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(_ids(tester.widget<GraphView>(find.byType(GraphView)).graph), {
         'a',
         'b',
@@ -463,7 +462,7 @@ void _globalTests() {
           ),
         ),
       );
-      await _settle(tester);
+      await settle(tester, step: _step);
     }
 
     NoteGraph shown(WidgetTester tester) =>
@@ -473,7 +472,7 @@ void _globalTests() {
       final state = tester.state<GraphViewState>(find.byType(GraphView));
       final at = state.screenPositionOf(id)!;
       await tester.tapAt(tester.getTopLeft(find.byType(GraphView)) + at);
-      await _settle(tester);
+      await settle(tester, step: _step);
     }
 
     testWidgets('every note, open one, see its neighbours', (tester) async {
@@ -484,14 +483,14 @@ void _globalTests() {
 
       await tapNode(tester, 'a');
       await tester.tap(find.byKey(const ValueKey('graph-open')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(opened, ['a']);
       // The global graph stays below the note.
       expect(find.byType(GlobalGraphPage), findsOneWidget);
 
       await tapNode(tester, 'a');
       await tester.tap(find.byKey(const ValueKey('graph-neighbours')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(find.byType(LocalGraphPage), findsOneWidget);
       expect(
         _ids(tester.widget<GraphView>(find.byType(GraphView).last).graph),
@@ -518,52 +517,43 @@ void _globalTests() {
       });
       await pump(tester, []);
       await tester.tap(find.byKey(const ValueKey('graph-time')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       await tester.tap(find.byKey(const ValueKey('graph-time-week')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(_ids(shown(tester)), {'a', 'b'});
       expect(find.text('2 notes'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('graph-time')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       await tester.tap(find.byKey(const ValueKey('graph-time-any')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       await tester.tap(find.byKey(const ValueKey('graph-tags')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       await tester.tap(find.byKey(const ValueKey('graph-tag-x')));
       await tester.tap(find.byKey(const ValueKey('graph-tags-apply')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(_ids(shown(tester)), {'a', 'c', GraphNode.tagId('x')});
 
       // With the week too: c is older; a tag on one note joins nothing.
       await tester.tap(find.byKey(const ValueKey('graph-time')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       await tester.tap(find.byKey(const ValueKey('graph-time-week')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(_ids(shown(tester)), {'a'});
 
       // Nothing left: says so, and the filters can be cleared.
       await tester.runAsync(() => _tag('f', 'z'));
       await tester.tap(find.byKey(const ValueKey('graph-tags')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       await tester.tap(find.byKey(const ValueKey('graph-tag-z')));
       await tester.tap(find.byKey(const ValueKey('graph-tags-apply')));
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(find.text('No note matches these filters.'), findsOneWidget);
       await tester.tap(find.text('Clear the filters'));
-      await _settle(tester);
+      await settle(tester, step: _step);
       expect(find.text('6 notes'), findsOneWidget);
     });
   });
 }
 
 /// The database and the layout run outside the fake clock.
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 10; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    // The spinner turns while loading: pumpAndSettle would never end.
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-}

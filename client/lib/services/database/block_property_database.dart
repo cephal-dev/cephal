@@ -37,6 +37,19 @@ class BlockPropertyDatabase {
   static const keyCollapsed = 'collapsed'; // '1' on a folded block (FR-3.29)
   static const keyBoard = 'board_layout'; // order of a board (FR-8.8)
   static const keyTodoView = 'todo_view'; // ticked to-dos of a note (FR-3.32)
+  /// On a media block whose file this device read and found no text in
+  /// (a photo with no words): not tried again. Not synced: another device
+  /// may read more (#191).
+  static const keyTextChecked = 'text_checked';
+
+  /// On an image, PDF, file or audio block: the name the user gave it
+  /// (#251), shown instead of its stored file's. The file keeps its name on
+  /// disk: sync, the trash and the backup find it by its reference.
+  static const keyFileName = '_name';
+
+  /// On an image in a note: the share of the text's width it is drawn at, in
+  /// percent (FR-3.33). Without it, the full width.
+  static const keyImageWidth = '_width';
 
   /// Keys the app sets itself: not shown or edited in the property panel.
   static const internalKeys = {
@@ -48,7 +61,20 @@ class BlockPropertyDatabase {
     keyCollapsed,
     keyBoard,
     keyTodoView,
+    keyTextChecked,
   };
+
+  /// The start of every internal key added since sync design §7.7: a later
+  /// version's internal key is hidden by an older one, which does not know
+  /// it by name.
+  static const internalPrefix = '_';
+
+  /// Whether [key] is the app's own (any case): one of [internalKeys], or
+  /// one starting with [internalPrefix]. Not shown or edited in the
+  /// property panel, not a filter, a query or a calendar date.
+  static bool isInternal(String key) =>
+      key.startsWith(internalPrefix) ||
+      internalKeys.contains(key.toLowerCase());
 
   /// Sets [key] on [blockId], replacing any previous value.
   static Future<void> setValue(
@@ -116,7 +142,7 @@ class BlockPropertyDatabase {
     );
     return {
       for (final r in rows)
-        if (!internalKeys.contains(r['key']))
+        if (!isInternal(r['key'] as String))
           r['key'] as String: r['value'] as String,
     };
   }

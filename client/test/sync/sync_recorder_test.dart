@@ -19,43 +19,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../support/support.dart';
+
 late Database db;
 late Directory tmp;
 late SyncRecorder recorder;
 
-Future<void> _block(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
-}
-
 Future<void> _note(String id, String title, List<String> paragraphs) async {
-  await _block(id, 'note', title);
-  await _block('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < paragraphs.length; i++) {
-    await _block(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       'paragraph',
       paragraphs[i],
@@ -107,14 +82,7 @@ void main() {
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('cephal_sync_');
     AttachmentStore.instance = AttachmentStore(p.join(tmp.path, 'app'));
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     recorder = SyncRecorder.of(db);
   });
@@ -177,10 +145,11 @@ void main() {
 
   test('turning sync on records the workspace with the oldest stamp', () async {
     await _note('n', 'Title', ['one', 'two 😀']);
-    await _block('f', 'folder', 'Folder');
-    await _block('img', 'image', 'attachments/x/a.png', parentId: 'n');
+    await insertBlock(db, 'f', 'folder', 'Folder');
+    await insertBlock(db, 'img', 'image', 'attachments/x/a.png', parentId: 'n');
     await BlockPropertyDatabase.setValue(db, 'n', 'status', 'draft');
     await BlockPropertyDatabase.setValue(db, 'img', 'extracted_text', 'OCR');
+    await BlockPropertyDatabase.setValue(db, 'img', 'text_checked', '1');
     await recorder.enable();
     final replica = (await recorder.replicaId())!;
     final zero = Stamp.zero(replica);
@@ -193,9 +162,10 @@ void main() {
     expect((await _clock('img'))!['value'], 'attachments/x/a.png');
     expect(await _crdtText('img'), isNull);
     expect(await _crdtText('n'), isNull, reason: 'a note title is derived');
-    final props = await db.query('property_clock');
-    expect(props.map((r) => r['key']), ['status']);
-    expect(props.single['stamp'], zero);
+    // The text of a file is synced (#191); a device's "no text here" is not.
+    final props = await db.query('property_clock', orderBy: 'key');
+    expect(props.map((r) => r['key']), ['extracted_text', 'status']);
+    expect(props.map((r) => r['stamp']).toSet(), {zero});
     await _recorded();
 
     // Turning it on again changes nothing.
@@ -347,19 +317,19 @@ void main() {
 
   test('a block created and deleted before a flush leaves nothing', () async {
     await recorder.enable();
-    await _block('tmp', 'paragraph', 'x');
+    await insertBlock(db, 'tmp', 'paragraph', 'x');
     await db.delete('block', where: 'id = ?', whereArgs: ['tmp']);
     await recorder.flush();
     expect(await _count('sync_tombstone'), 0);
     expect(await _clock('tmp'), isNull);
   });
 
-  test('properties: set, changed, removed; OCR text is not synced', () async {
+  test('properties: set, changed, removed; "no text" is not synced', () async {
     await _note('n', 'Title', []);
     await recorder.enable();
     await PinService.instance.pin('n');
     await BlockPropertyDatabase.setValue(db, 'n', 'status', 'draft');
-    await BlockPropertyDatabase.setValue(db, 'n', 'extracted_text', 'OCR');
+    await BlockPropertyDatabase.setValue(db, 'n', 'text_checked', '1');
     await recorder.flush();
     Future<Map<String, Object?>> prop(String key) async =>
         (await db.query(
@@ -369,7 +339,7 @@ void main() {
         )).single;
     final first = (await prop('status'))['stamp'] as String;
     expect(
-      await db.query('property_clock', where: "key = 'extracted_text'"),
+      await db.query('property_clock', where: "key = 'text_checked'"),
       isEmpty,
     );
 

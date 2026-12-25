@@ -2,14 +2,17 @@ import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/factories/block_content_factory.dart';
 import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/utils/block_parser.dart';
+import 'package:Cephal/web/page_text.dart';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -99,6 +102,342 @@ class RefactoringService {
       newNoteId: null,
       blockCount: before.length,
       undo: () => _restore(before),
+    );
+  }
+
+  /// The kinds of home screen item that can go into a note: a link and the
+  /// attachments (an image, a PDF, any file, audio).
+  static bool canGoIntoNote(BlockType type) =>
+      type == BlockType.webbookmark || type.isAttachment;
+
+  /// Puts [blockId], an item of the home screen (a link or an attachment, in
+  /// a folder or at the root), at the end of [targetNoteId], where it becomes
+  /// one of the note's blocks (FR-4.3).
+  Future<RefactoringResult> moveIntoNote(
+    String blockId,
+    String targetNoteId,
+  ) async {
+    final db = await _db;
+    late final String? parentId;
+    late final double order;
+    await db.transaction((txn) async {
+      await _requireNote(txn, targetNoteId);
+      final rows = await txn.query(
+        'block',
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+      if (rows.isEmpty) {
+        throw const RefactoringException(RefactoringProblem.noBlocks);
+      }
+      final type = BlockType.parse(rows.first['type'] as String?);
+      parentId = rows.first['parent_id'] as String?;
+      order = (rows.first['order'] as num).toDouble();
+      final parentType =
+          parentId == null
+              ? null
+              : (await txn.query(
+                    'block',
+                    columns: ['type'],
+                    where: 'id = ?',
+                    whereArgs: [parentId],
+                  )).firstOrNull?['type'];
+      // Only an item of the home screen: one already in a note moves with
+      // [moveBlocks].
+      if (!canGoIntoNote(type) ||
+          (parentId != null && parentType != BlockType.folder.name)) {
+        throw const RefactoringException(RefactoringProblem.notANote);
+      }
+      await txn.update(
+        'block',
+        {
+          'parent_id': targetNoteId,
+          'order': await _nextOrder(txn, targetNoteId),
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+        },
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+      await _touch(txn, {targetNoteId});
+    });
+    _announce({targetNoteId});
+    return RefactoringResult(
+      newNoteId: null,
+      blockCount: 1,
+      undo: () async {
+        final db = await _db;
+        await db.transaction((txn) async {
+          await txn.update(
+            'block',
+            {
+              'parent_id': parentId,
+              'order': order,
+              'updated_at': DateTime.now().millisecondsSinceEpoch,
+            },
+            where: 'id = ?',
+            whereArgs: [blockId],
+          );
+          await _touch(txn, {targetNoteId});
+        });
+        _announce({targetNoteId});
+      },
+    );
+  }
+
+  /// Whether a block of a note can be taken out of it, to its folder: a
+  /// link, a PDF, an image or a file (derived text design §4). A recording
+  /// stays: the home screen has no tile for it.
+  static bool canLeaveNote(BlockType type) =>
+      canGoIntoNote(type) && type != BlockType.audio;
+
+  /// Takes [blockId], a link or an attachment of a note, out of it: it goes
+  /// to the end of the note's folder (the root for a note at the root), as
+  /// an item of the home screen. What is nested under it stays in the note,
+  /// where it was (derived text design §4).
+  Future<RefactoringResult> takeOutOfNote(String blockId) async {
+    final db = await _db;
+    late final String noteId;
+    late final String? parentId;
+    late final double order;
+    late final String? folderId;
+    final children = <_Position>[];
+    var wasFolded = false;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'block',
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+      if (rows.isEmpty) {
+        throw const RefactoringException(RefactoringProblem.noBlocks);
+      }
+      final type = BlockType.parse(rows.first['type'] as String?);
+      final note = await BlockDatabase.noteIdOf(txn, blockId);
+      if (!canLeaveNote(type) || note == null || note == blockId) {
+        throw const RefactoringException(RefactoringProblem.notANote);
+      }
+      noteId = note;
+      parentId = rows.first['parent_id'] as String?;
+      order = (rows.first['order'] as num).toDouble();
+      folderId =
+          (await _requireNote(txn, noteId))['parent_id'] as String?;
+      final now = DateTime.now().millisecondsSinceEpoch;
+
+      // Its children take its place, in their order.
+      final kids = await txn.query(
+        'block',
+        columns: ['id', 'order'],
+        where: 'parent_id = ?',
+        whereArgs: [blockId],
+        orderBy: '"order" ASC, id ASC',
+      );
+      if (kids.isNotEmpty) {
+        final next = await txn.rawQuery(
+          'SELECT MIN("order") AS m FROM block '
+          'WHERE parent_id = ? AND "order" > ?',
+          [parentId, order],
+        );
+        final end = (next.first['m'] as num?)?.toDouble() ?? order + 1;
+        final step = (end - order) / (kids.length + 1);
+        for (var i = 0; i < kids.length; i++) {
+          final id = kids[i]['id'] as String;
+          children.add(
+            _Position(id, blockId, (kids[i]['order'] as num).toDouble()),
+          );
+          await txn.update(
+            'block',
+            {'parent_id': parentId, 'order': order + step * (i + 1)},
+            where: 'id = ?',
+            whereArgs: [id],
+          );
+        }
+      }
+      wasFolded =
+          await txn.delete(
+            'block_property',
+            where: 'block_id = ? AND key = ?',
+            whereArgs: [blockId, BlockPropertyDatabase.keyCollapsed],
+          ) >
+          0;
+      await txn.update(
+        'block',
+        {
+          'parent_id': folderId,
+          'order': await _nextOrder(txn, folderId),
+          'updated_at': now,
+        },
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+      await _touch(txn, {noteId});
+    });
+    _announce({noteId});
+    return RefactoringResult(
+      newNoteId: null,
+      blockCount: 1,
+      undo: () async {
+        final db = await _db;
+        await db.transaction((txn) async {
+          await txn.update(
+            'block',
+            {
+              'parent_id': parentId,
+              'order': order,
+              'updated_at': DateTime.now().millisecondsSinceEpoch,
+            },
+            where: 'id = ?',
+            whereArgs: [blockId],
+          );
+          for (final c in children) {
+            await txn.update(
+              'block',
+              {'parent_id': c.parentId, 'order': c.order},
+              where: 'id = ?',
+              whereArgs: [c.id],
+            );
+          }
+          if (wasFolded) {
+            await BlockPropertyDatabase.setValue(
+              txn,
+              blockId,
+              BlockPropertyDatabase.keyCollapsed,
+              '1',
+            );
+          }
+          await _touch(txn, {noteId});
+        });
+        _announce({noteId});
+      },
+    );
+  }
+
+  /// Whether a note can be made around an item of the home screen: a PDF, an
+  /// image or a link to a web page (FR-4.3).
+  static bool canBecomeNote(BlockType type) =>
+      type == BlockType.document ||
+      type == BlockType.image ||
+      type == BlockType.webbookmark;
+
+  /// Makes a note called [title] (`title (2)` when taken, FR-2.6) holding
+  /// [blockId], a PDF, an image or a link of the home screen. The note takes the
+  /// item's place in its folder.
+  Future<RefactoringResult> noteFromItem(
+    String blockId,
+    String title, {
+    String? pageText,
+  }) async {
+    final db = await _db;
+    late final String noteId;
+    late final String? parentId;
+    late final double order;
+    var written = const <String>[];
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'block',
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+      if (rows.isEmpty) {
+        throw const RefactoringException(RefactoringProblem.noBlocks);
+      }
+      final type = BlockType.parse(rows.first['type'] as String?);
+      parentId = rows.first['parent_id'] as String?;
+      order = (rows.first['order'] as num).toDouble();
+      final parentType =
+          parentId == null
+              ? null
+              : (await txn.query(
+                    'block',
+                    columns: ['type'],
+                    where: 'id = ?',
+                    whereArgs: [parentId],
+                  )).firstOrNull?['type'];
+      if (!canBecomeNote(type) ||
+          (parentId != null && parentType != BlockType.folder.name)) {
+        throw const RefactoringException(RefactoringProblem.notANote);
+      }
+      var wanted = title.trim();
+      if (wanted.isEmpty) {
+        throw const RefactoringException(RefactoringProblem.emptyTitle);
+      }
+      wanted = await NoteTitles.uniqueTitle(txn, wanted);
+      final note = BlockFactory.create(
+        type: BlockType.note,
+        parent: parentId,
+        order: order,
+      );
+      noteId = note.id;
+      await _insert(txn, note, wanted);
+      await _insert(
+        txn,
+        BlockFactory.create(
+          type: BlockType.heading1,
+          parent: note.id,
+          order: 0,
+        ),
+        wanted,
+      );
+      await txn.update(
+        'block',
+        {
+          'parent_id': note.id,
+          'order': 1.0,
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+        },
+        where: 'id = ?',
+        whereArgs: [blockId],
+      );
+      // A link's page goes under it, folded (derived text design §1).
+      if (pageText != null && type == BlockType.webbookmark) {
+        written = await PageText.writeUnder(
+          txn,
+          blockId,
+          pageText,
+          folded: true,
+        );
+      }
+    });
+    return RefactoringResult(
+      newNoteId: noteId,
+      blockCount: 1,
+      undo: () async {
+        final db = await _db;
+        await db.transaction((txn) async {
+          await txn.update(
+            'block',
+            {
+              'parent_id': parentId,
+              'order': order,
+              'updated_at': DateTime.now().millisecondsSinceEpoch,
+            },
+            where: 'id = ?',
+            whereArgs: [blockId],
+          );
+          // The page's blocks go: a link of the home screen holds none.
+          for (final id in written.reversed) {
+            await BlockDatabase.instance.deleteBlock(id, txn: txn);
+          }
+          await txn.delete(
+            'block_property',
+            where: 'block_id = ? AND key = ?',
+            whereArgs: [blockId, BlockPropertyDatabase.keyCollapsed],
+          );
+          final rest = await txn.query(
+            'block',
+            columns: ['id'],
+            where: 'parent_id = ?',
+            whereArgs: [noteId],
+          );
+          for (final r in rest) {
+            await BlockDatabase.instance.deleteBlock(
+              r['id'] as String,
+              txn: txn,
+            );
+          }
+          await BlockDatabase.instance.deleteBlock(noteId, txn: txn);
+        });
+        _announce(const {}, deleted: {noteId});
+      },
     );
   }
 
@@ -608,7 +947,7 @@ class RefactoringService {
       where: 'id = ?',
       whereArgs: [blockId],
     );
-    return BlockType.values.byName(rows.first['type'] as String);
+    return BlockType.parse(rows.first['type'] as String?);
   }
 
   /// Sets a block's text and its full-text index entry.
@@ -623,13 +962,7 @@ class RefactoringService {
       where: 'block_id = ?',
       whereArgs: [blockId],
     );
-    await db.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-      blockId,
-    ]);
-    await db.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [text, blockId],
-    );
+    await SearchIndex.set(db, blockId, text);
   }
 }
 

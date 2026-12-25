@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 class FakeBackend implements ReminderBackend {
@@ -36,43 +38,16 @@ class FakeBackend implements ReminderBackend {
       plans.add(reminders);
 }
 
-Future<void> _row(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
-}
-
 Future<void> _note(
   String id,
   String title,
   List<(String, String)> blocks,
 ) async {
-  await _row(id, 'note', title);
-  await _row('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < blocks.length; i++) {
-    await _row(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       blocks[i].$1,
       blocks[i].$2,
@@ -102,14 +77,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     TaskReminders.current = null;
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 

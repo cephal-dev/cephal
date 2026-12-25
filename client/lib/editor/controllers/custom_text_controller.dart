@@ -171,7 +171,11 @@ class CustomTextController extends TextEditingController {
     final segments = _styledSegments(context, text, style);
     final misspelled = _currentMisspelled(text);
     if (_highlights.isEmpty && misspelled.isEmpty) {
-      if (segments.length == 1) return TextSpan(text: text, style: style);
+      // One piece may be a link or a tag that is the whole text: its own
+      // style, not the field's (#225).
+      if (segments.length == 1) {
+        return TextSpan(text: text, style: segments.single.$3);
+      }
       return TextSpan(
         style: style,
         children: [

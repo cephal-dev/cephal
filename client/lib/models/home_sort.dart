@@ -71,7 +71,7 @@ enum HomeSort {
   static String sortKey(BlockNode node) {
     final text = (node.blockContent.content ?? '').trim().split('\n').first;
     if (text.isEmpty) return '\u{10FFFF}';
-    return _foldAccents(text.toLowerCase());
+    return fold(text);
   }
 
   static const _accents = {
@@ -107,9 +107,10 @@ enum HomeSort {
     'ÿ': 'y',
   };
 
-  static String _foldAccents(String s) {
+  /// [text] as it is sorted: lower case, accents taken off.
+  static String fold(String text) {
     final out = StringBuffer();
-    for (final ch in s.split('')) {
+    for (final ch in text.toLowerCase().split('')) {
       out.write(_accents[ch] ?? ch);
     }
     return out.toString();

@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 BlockNode _node(String id, BlockType type, String text, double order) {
@@ -31,30 +33,14 @@ BlockNode _node(String id, BlockType type, String text, double order) {
   );
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
-/// The voice button of a note stays while the keyboard is up, above the
-/// backlinks, whose chevron sits just above the keyboard (#152, #184).
+/// The buttons of a note that add a photo or a dictation stay right above the
+/// keyboard, and never over the backlinks (#152, #184, #224).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -63,8 +49,8 @@ void main() {
     await db.close();
   });
 
-  testWidgets('the voice button stays above the backlinks while the '
-      'keyboard is up', (tester) async {
+  testWidgets('the voice button stays right above the keyboard, clear of the '
+      'backlinks', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -113,22 +99,74 @@ void main() {
         home: Editor(node: node),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     final voice = find.byKey(const ValueKey('editor-voice'));
     final backlinks = find.byType(ExpansionTile);
     expect(voice, findsOneWidget);
     expect(backlinks, findsOneWidget);
 
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-    await _settle(tester);
+    await settle(tester);
     expect(voice, findsOneWidget);
-    // Above the panel, clear of its row and chevron, and above the keyboard.
-    final panelTop = tester.getTopLeft(backlinks).dy;
-    expect(tester.getRect(voice).bottom, lessThanOrEqualTo(panelTop));
-    expect(tester.getRect(voice).bottom, lessThan(844 - 300));
+    expect(tester.getRect(voice).overlaps(tester.getRect(backlinks)), isFalse);
+    expect(tester.getRect(voice).bottom, inInclusiveRange(530, 544));
 
     tester.view.viewInsets = FakeViewPadding.zero;
-    await _settle(tester);
+    await settle(tester);
     expect(voice, findsOneWidget);
+  });
+
+  testWidgets('the voice button stays clear of the mentions\' Link button '
+      '(#224)', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final node = _node('n', BlockType.note, 'Plan', 0);
+    node.children!
+      ..add(_node('n-t', BlockType.heading1, 'Plan', 0))
+      ..add(_node('n-1', BlockType.paragraph, 'a line', 1));
+    // Another note mentions this one without a link.
+    await tester.runAsync(() async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final (id, parent, type, text, order) in [
+        ('n', null, 'note', 'Plan', 0),
+        ('n-t', 'n', 'heading1', 'Plan', 0),
+        ('n-1', 'n', 'paragraph', 'a line', 1),
+        ('m', null, 'note', 'Other', 1),
+        ('m-t', 'm', 'heading1', 'Other', 0),
+        ('m-1', 'm', 'listItem', 'Plan', 1),
+      ]) {
+        await db.insert('block', {
+          'id': id,
+          'parent_id': parent,
+          'type': type,
+          'order': order,
+          'created_at': now,
+          'updated_at': now,
+        });
+        await db.insert('block_content', {
+          'id': 'c-$id',
+          'block_id': id,
+          'content': text,
+          'created_at': now,
+          'updated_at': now,
+        });
+      }
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Editor(node: node),
+      ),
+    );
+    await settle(tester);
+    final voice = find.byKey(const ValueKey('editor-voice'));
+    final mentions = find.byType(ExpansionTile).first;
+    await tester.tap(mentions);
+    await settle(tester, rounds: 20);
+    final link = find.widgetWithText(TextButton, 'Link');
+    expect(link, findsOneWidget);
+    expect(tester.getRect(voice).overlaps(tester.getRect(link)), isFalse);
   });
 }

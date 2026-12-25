@@ -1,11 +1,14 @@
 import 'dart:io';
 
+import 'package:Cephal/models/table_tree.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/daily_note_service.dart';
+import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
+import 'package:Cephal/services/file_names.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/pin_service.dart';
 import 'package:Cephal/services/sample_content.dart';
@@ -254,6 +257,141 @@ void main() {
     expect(pf == null || pg == null, isTrue);
   });
 
+  group('tables (FR-3.24, table design §8)', () {
+    /// A table `tb` in a note `n`: columns `c0`.., rows `r0`.., cells by
+    /// `TableTree.cellId`.
+    Future<void> table(Replica r, List<List<String>> rows) async {
+      await r.note('n', 'Note', []);
+      await r.block('tb', 'table', '', parentId: 'n', order: 1);
+      final width = rows.first.length;
+      for (var c = 0; c < width; c++) {
+        await r.block('c$c', 'tableColumn', '', parentId: 'tb', order: c + 1);
+      }
+      for (var i = 0; i < rows.length; i++) {
+        await r.block(
+          'r$i',
+          'tableRow',
+          '',
+          parentId: 'tb',
+          order: width + i + 1.0,
+        );
+        for (var c = 0; c < width; c++) {
+          await r.block(
+            TableTree.cellId('r$i', 'c$c'),
+            'tableCell',
+            rows[i][c],
+            parentId: 'r$i',
+            order: c.toDouble(),
+          );
+        }
+      }
+    }
+
+    String cell(int row, int column) => TableTree.cellId('r$row', 'c$column');
+
+    Future<void> delete(Replica r, List<String> ids) => r.run(() async {
+      final db = await BlockDatabase.instance.database;
+      await db.transaction((txn) async {
+        for (final id in ids) {
+          await BlockDatabase.instance.deleteBlock(id, txn: txn);
+        }
+      });
+    });
+
+    test('a moved row keeps the edit made in it elsewhere', () async {
+      await table(a, [
+        ['A', 'B'],
+        ['1', '2'],
+        ['3', '4'],
+      ]);
+      await _start();
+      await a.move('r2', 'tb', 3.5);
+      await b.setText(cell(2, 1), '4 coffee');
+      await sync(a, b);
+      await expectConverged([a, b]);
+      expect(await a.text(cell(2, 1)), '4 coffee');
+      expect(await a.parentOf(cell(2, 1)), 'r2');
+    });
+
+    for (final deleter in ['a', 'b']) {
+      test('a column deleted on $deleter while a cell of it is edited '
+          'comes back whole', () async {
+        await table(a, [
+          ['A', 'B'],
+          ['1', '2'],
+        ]);
+        await _start();
+        final (del, edit) = deleter == 'a' ? (a, b) : (b, a);
+        await delete(del, ['c1', cell(0, 1), cell(1, 1)]);
+        await edit.setText(cell(1, 1), '2 green');
+        await sync(a, b, repair: true);
+        await expectConverged([a, b]);
+        for (final r in [a, b]) {
+          expect(await r.exists('c1'), isTrue);
+          expect(await r.text(cell(0, 1)), 'B');
+          expect(await r.text(cell(1, 1)), '2 green');
+        }
+      });
+
+      test('a row deleted on $deleter while a cell of it is edited '
+          'comes back whole', () async {
+        await table(a, [
+          ['A', 'B'],
+          ['1', '2'],
+          ['3', '4'],
+        ]);
+        await _start();
+        final (del, edit) = deleter == 'a' ? (a, b) : (b, a);
+        await delete(del, ['r2', cell(2, 0), cell(2, 1)]);
+        await edit.setText(cell(2, 0), '3 coffee');
+        await sync(a, b, repair: true);
+        await expectConverged([a, b]);
+        for (final r in [a, b]) {
+          expect(await r.parentOf(cell(2, 0)), 'r2');
+          expect(await r.parentOf('r2'), 'tb');
+          expect(await r.text(cell(2, 0)), '3 coffee');
+          expect(await r.text(cell(2, 1)), '4');
+        }
+      });
+
+      test('a row added while a column is deleted on $deleter keeps the '
+          'column', () async {
+        await table(a, [
+          ['A', 'B'],
+          ['1', '2'],
+        ]);
+        await _start();
+        final (del, add) = deleter == 'a' ? (a, b) : (b, a);
+        await delete(del, ['c1', cell(0, 1), cell(1, 1)]);
+        await add.block('r2', 'tableRow', '', parentId: 'tb', order: 9);
+        await add.block(cell(2, 0), 'tableCell', 'x', parentId: 'r2');
+        await add.block(cell(2, 1), 'tableCell', 'y', parentId: 'r2', order: 2);
+        await sync(a, b, repair: true);
+        await expectConverged([a, b]);
+        // The new row's cell in that column is an edit the delete did not
+        // see: the column stays, nothing typed is lost.
+        for (final r in [a, b]) {
+          expect(await r.exists('c1'), isTrue);
+          expect(await r.text(cell(0, 1)), 'B');
+          expect(await r.text(cell(2, 1)), 'y');
+        }
+      });
+    }
+
+    test('a block nested in a table moves out after it', () async {
+      await table(a, [
+        ['A'],
+        ['1'],
+      ]);
+      await _start();
+      await b.block('p', 'paragraph', 'lost?', parentId: 'r1', order: 5);
+      await sync(a, b, repair: true);
+      await expectConverged([a, b]);
+      expect(await a.parentOf('p'), 'n');
+      expect(await a.text('p'), 'lost?');
+    });
+  });
+
   group('nested blocks (FR-3.28, nesting design §8)', () {
     test('a nested block reaches the other device under its parent', () async {
       await a.note('n', 'Plan', ['steps', 'detail']);
@@ -305,21 +443,50 @@ void main() {
       () async {
         await a.note('n', 'Plan', ['x']);
         await a.block(
-          'img',
-          'image',
-          'attachments/i/a.png',
+          'pdf',
+          'document',
+          'attachments/i/a.pdf',
           parentId: 'n',
           order: 2,
         );
         await _start();
         // Something a device never makes: blocks nested under the title and
-        // under an image.
+        // under a PDF.
         await a.move('n-1', 'n-t', 0);
-        await b.block('k', 'paragraph', 'kid', parentId: 'img', order: 0);
+        await b.block('k', 'paragraph', 'kid', parentId: 'pdf', order: 0);
         await sync(a, b);
         await expectConverged([a, b]);
         expect(await a.parentOf('n-1'), 'n');
         expect(await a.parentOf('k'), 'n');
+      },
+    );
+
+    test(
+      'a recording keeps its transcript, a link its page, an image its '
+      'text, in a note; on the home screen they hold nothing (derived text §5)',
+      () async {
+        await a.note('n', 'Plan', ['x']);
+        await a.block('rec', 'audio', 'attachments/r/a.wav', parentId: 'n');
+        await a.block('web', 'webbookmark', 'https://x.example', parentId: 'n');
+        await a.block('pic', 'image', 'attachments/i/a.png', parentId: 'n');
+        await a.block('home', 'webbookmark', 'https://y.example');
+        await a.block('photo', 'image', 'attachments/j/b.png');
+        await _start();
+        await b.block('t', 'paragraph', 'transcript', parentId: 'rec');
+        await b.block('p', 'paragraph', 'page', parentId: 'web');
+        await b.block('s', 'paragraph', 'sign', parentId: 'pic');
+        await a.block('h', 'paragraph', 'stray', parentId: 'home');
+        await a.block('j', 'paragraph', 'stray too', parentId: 'photo');
+        await sync(a, b);
+        await expectConverged([a, b]);
+        for (final r in [a, b]) {
+          expect(await r.parentOf('t'), 'rec');
+          expect(await r.parentOf('p'), 'web');
+          expect(await r.parentOf('s'), 'pic');
+          expect(await r.parentOf('j'), isNot('photo'));
+          expect(await r.parentOf('h'), isNot('home'));
+          expect(await r.text('h'), 'stray');
+        }
       },
     );
   });
@@ -369,7 +536,7 @@ void main() {
         await r.note('n$id', 'Note $id', ['x'], parentId: id);
       }
       await _start();
-      await settle([a, b]);
+      await syncAll([a, b]);
       await expectConverged([a, b]);
       expect(await a.exists('ia'), isTrue);
       expect(await a.exists('ib'), isFalse);
@@ -430,6 +597,87 @@ void main() {
       await a.count('block_property', "block_id = 'n' AND key = 'pinned'"),
       0,
     );
+  });
+
+  test('the text of a file travels and is searchable on the other device '
+      '(#191)', () async {
+    await a.note('n', 'Note', ['x']);
+    await a.block('d', 'document', 'attachments/1/a.pdf', parentId: 'n');
+    await a.block('i', 'image', 'attachments/2/b.png', parentId: 'n');
+    await _start();
+    await a.run(
+      () => BlockContentDatabase.instance.indexExtractedText(
+        'd',
+        'quarterly zebra report',
+      ),
+    );
+    // A photo with no words: this device's note only.
+    await a.run(
+      () async => BlockPropertyDatabase.setValue(
+        a.db,
+        'i',
+        BlockPropertyDatabase.keyTextChecked,
+        '1',
+      ),
+    );
+    await sync(a, b);
+    await expectConverged([a, b]);
+    final found = await b.run(
+      () => BlockContentDatabase.instance.searchBlocks('zebra'),
+    );
+    expect(found.map((r) => r.blockId), ['d']);
+    expect(await b.count('block_property', "key = 'text_checked'"), 0);
+  });
+
+  test('a file renamed on a device is found by that name on the other '
+      '(#251)', () async {
+    await a.note('n', 'Note', ['x']);
+    await a.block('d', 'document', 'attachments/1/scan.pdf', parentId: 'n');
+    await a.block('new', 'image', 'attachments/2/IMG_1.jpg');
+    await _start();
+    await a.run(
+      () => BlockContentDatabase.instance.indexExtractedText('d', 'zebra'),
+    );
+    final names = FileNames();
+    addTearDown(names.dispose);
+    for (final (id, name) in [('d', 'Lease.pdf'), ('new', 'Beach.jpg')]) {
+      await a.run(() => names.rename(id, 'attachments/1/scan.pdf', name));
+    }
+    await sync(a, b);
+    Future<List<String>> found(String word) async => [
+      for (final r in await b.run(
+        () => BlockContentDatabase.instance.searchBlocks(word),
+      ))
+        r.blockId,
+    ];
+    expect(await found('lease'), ['d']);
+    expect(await found('zebra'), ['d']);
+    expect(await found('beach'), ['new']);
+  });
+
+  test('texts extracted before they were synced are sent once '
+      '(#191)', () async {
+    await a.note('n', 'Note', ['x']);
+    await a.block('d', 'document', 'attachments/1/a.pdf', parentId: 'n');
+    await _start();
+    // As an older version left it: the text written, never recorded.
+    await a.run(
+      () => BlockContentDatabase.instance.indexExtractedText('d', 'zebra'),
+    );
+    await a.db.delete('sync_dirty_property');
+    await a.db.delete('sync_meta', where: "key = 'extracted_text_recorded'");
+    await a.db.close();
+    a = await Replica.open(tmp, 'a');
+
+    await sync(a, b);
+    expect(
+      await b.count(
+        'block_property',
+        "block_id = 'd' AND key = 'extracted_text'",
+      ),
+      1,
+    );
+    expect(await a.recorder.mismatches(), isEmpty);
   });
 
   test('a note changed by a sync keeps a version first (§9)', () async {

@@ -13,36 +13,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 final tasks = TaskService.instance;
-
-Future<void> _row(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
-}
 
 /// A note with a title block and the given (type, text) blocks.
 Future<void> _note(
@@ -50,10 +24,11 @@ Future<void> _note(
   String title,
   List<(String, String)> blocks,
 ) async {
-  await _row(id, 'note', title);
-  await _row('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < blocks.length; i++) {
-    await _row(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       blocks[i].$1,
       blocks[i].$2,
@@ -79,14 +54,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -179,8 +147,8 @@ void main() {
     test(
       'a to-do item outside a note is not listed, nor one in the trash',
       () async {
-        await _row('f', 'folder', 'Folder');
-        await _row('stray', 'todoItem', 'stray', parentId: 'f');
+        await insertBlock(db, 'f', 'folder', 'Folder');
+        await insertBlock(db, 'stray', 'todoItem', 'stray', parentId: 'f');
         await _note('gone', 'Gone', [('todoItem', 'in the trash')]);
         await _note('a', 'A', [('todoItem', 'kept')]);
         await TrashService.instance.moveToTrash('gone');
@@ -246,15 +214,6 @@ void main() {
       supportedLocales: AppLocalizations.supportedLocales,
       home: TasksPage(navigationService: nav),
     );
-
-    Future<void> settle(WidgetTester tester, {int rounds = 10}) async {
-      for (var i = 0; i < rounds; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-    }
 
     setUp(() {
       opened.clear();

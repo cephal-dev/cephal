@@ -14,6 +14,7 @@ import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/media_indexer.dart';
 import 'package:Cephal/utils/block_parser.dart';
+import 'package:Cephal/web/web_capture.dart';
 
 import 'package:share_handler/share_handler.dart';
 import 'package:sqflite/sqflite.dart';
@@ -25,12 +26,29 @@ class CaptureResult {
   int files = 0;
   int skipped = 0;
 
+  /// The blocks of the images, PDFs and files saved, in order: the one
+  /// shared alone can be renamed at once (#251).
+  final fileIds = <String>[];
+
+  /// Shared pages kept as notes with their text (FR-9.8), counted in
+  /// [notes] too.
+  int pages = 0;
+
+  /// Shared pages that could not be read, kept as bookmarks; why the last
+  /// one failed is in [pageError].
+  int unreadPages = 0;
+  Object? pageError;
+
   int get saved => notes + bookmarks + files;
 }
 
 /// Capture workflow (FR-4.8, FR-9.2): content that comes from outside the app
 /// (system share sheet) lands in an **Inbox** folder, ready to be sorted later.
 class CaptureService {
+  CaptureService({WebCapture? webCapture}) : _webCapture = webCapture;
+
+  final WebCapture? _webCapture;
+
   static const inboxName = 'Inbox';
   static const _maxTitleLength = 80;
 
@@ -219,16 +237,31 @@ class CaptureService {
 
   /// Saves what another app shared into the Inbox: a URL becomes a bookmark,
   /// other text a note, images, PDFs and any other file attachment blocks
-  /// (FR-9.12).
+  /// (FR-9.12). A page shared by a browser, even with its title beside the
+  /// URL ([sharedPage]), becomes a note holding its text (FR-9.8), or a
+  /// bookmark when the page cannot be read or [WebCapture.capturesShared]
+  /// is off.
   Future<CaptureResult> handleShared(SharedMedia media) async {
     final result = CaptureResult();
     final inbox = await ensureInbox();
 
     final text = media.content?.trim() ?? '';
     if (text.isNotEmpty) {
-      if (BlockParser.isUrl(text)) {
-        await createBookmark(text, parentId: inbox);
-        result.bookmarks++;
+      if (sharedPage(text) case final url?) {
+        if (await WebCapture.capturesShared()) {
+          try {
+            await (_webCapture ?? WebCapture()).capture(url, parentId: inbox);
+            result.notes++;
+            result.pages++;
+          } catch (e) {
+            result.unreadPages++;
+            result.pageError = e;
+          }
+        }
+        if (result.pages == 0) {
+          await createBookmark(url, parentId: inbox);
+          result.bookmarks++;
+        }
       } else {
         await createNote(text, parentId: inbox);
         result.notes++;
@@ -243,13 +276,34 @@ class CaptureService {
         continue;
       }
       try {
-        await addMedia(attachment.path, type, parentId: inbox);
+        result.fileIds.add(
+          await addMedia(attachment.path, type, parentId: inbox),
+        );
         result.files++;
       } catch (_) {
         result.skipped++;
       }
     }
     return result;
+  }
+
+  /// The URL of a page shared by a browser, or null when [text] is
+  /// something else. Safari shares the URL alone; Firefox and Chrome on iOS
+  /// share the URL and the page's title, which the share extension joins
+  /// with a line break, in either order. So: one line that is a URL, and at
+  /// most two short lines without one beside it. A message that only holds
+  /// a link ("Look at this: https://…" on one line) stays a note.
+  static String? sharedPage(String text) {
+    final lines = [
+      for (final line in text.split(RegExp(r'\r?\n')))
+        if (line.trim().isNotEmpty) line.trim(),
+    ];
+    final urls = lines.where(BlockParser.isUrl).toList();
+    if (urls.length != 1) return null;
+    final others = lines.where((l) => !BlockParser.isUrl(l)).toList();
+    if (others.length > 2) return null;
+    if (others.any((l) => l.length > 200 || l.contains('://'))) return null;
+    return urls.single;
   }
 
   static BlockType? _mediaTypeOf(SharedAttachment attachment) {

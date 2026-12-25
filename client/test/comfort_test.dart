@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:Cephal/components/home_app_bar.dart';
 import 'package:Cephal/components/note_properties_sheet.dart';
 import 'package:Cephal/components/pinned_section.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
@@ -16,42 +17,18 @@ import 'package:Cephal/services/export/markdown_files.dart';
 import 'package:Cephal/services/export/workspace_snapshot.dart';
 import 'package:Cephal/services/markdown_importer.dart';
 import 'package:Cephal/services/pin_service.dart';
+import 'package:Cephal/services/refactoring_events.dart';
 import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-late Database db;
+import 'support/support.dart';
 
-Future<void> _block(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
-}
+late Database db;
 
 /// A note [id] titled [title], with a heading and these paragraphs.
 Future<void> _note(
@@ -60,10 +37,11 @@ Future<void> _note(
   List<String> paragraphs = const [],
   String? parentId,
 ]) async {
-  await _block(id, 'note', title, parentId: parentId);
-  await _block('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title, parentId: parentId);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < paragraphs.length; i++) {
-    await _block(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       'paragraph',
       paragraphs[i],
@@ -92,14 +70,7 @@ Future<List<String>> _linkTargets(String blockId) async => [
 ];
 
 Future<void> _open() async {
-  db = await databaseFactoryFfi.openDatabase(
-    inMemoryDatabasePath,
-    options: OpenDatabaseOptions(
-      version: BlockDatabase.schemaVersion,
-      onCreate: BlockDatabase.onCreate,
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-    ),
-  );
+  db = await openTestDatabase();
   BlockDatabase.useDatabaseForTesting(db);
 }
 
@@ -118,7 +89,7 @@ void main() {
 
     test('are listed in the order they were pinned, then reordered', () async {
       await _note('a', 'Alpha');
-      await _block('f', 'folder', 'Projects');
+      await insertBlock(db, 'f', 'folder', 'Projects');
       await _note('b', 'Beta');
 
       await PinService.instance.pin('b');
@@ -245,6 +216,121 @@ void main() {
       expect(await _text(id), '24/11/2026 (2)');
       expect(DailyTitleFormat.long.title(day, 'en'), contains('2026'));
     });
+
+    test('a new title format renames the notes of the journal and the links '
+        'to them', () async {
+      final service = DailyNoteService.instance;
+      final first = await service.today(now: day);
+      final next = await service.today(now: day.add(const Duration(days: 1)));
+      final after = await service.today(now: day.add(const Duration(days: 2)));
+      // One with words after its date, one with a title of its own.
+      for (final (id, title) in [
+        (next, '2026-11-25 Lyon'),
+        (after, 'My birthday'),
+      ]) {
+        await db.transaction(
+          (txn) => NoteTitles.setTitle(
+            txn,
+            id,
+            id == next ? '2026-11-25' : '2026-11-26',
+            title,
+          ),
+        );
+      }
+      // Not a daily note, though it is called like one.
+      await _note('x', '2026-01-01');
+      await _note('y', 'Links', [
+        '[[2026-11-24]], [[2026-11-25 Lyon#Food]] and [[2026-01-01]]',
+      ]);
+      Future<List<String?>> titles() async => [
+        for (final id in [first, next, after, 'x']) await _text(id),
+      ];
+
+      expect(await service.retitle(DailyTitleFormat.dayMonthYear), 2);
+      expect(await titles(), [
+        '24/11/2026',
+        '25/11/2026 Lyon',
+        'My birthday',
+        '2026-01-01',
+      ]);
+      expect(
+        await _text('y-1'),
+        '[[24/11/2026]], [[25/11/2026 Lyon#Food]] and [[2026-01-01]]',
+      );
+      // The title inside the note too, and it is still the note of its day.
+      final heading = await db.rawQuery(
+        "SELECT c.content FROM block b JOIN block_content c "
+        "ON c.block_id = b.id WHERE b.parent_id = ? AND b.type = 'heading1'",
+        [first],
+      );
+      expect(heading.single['content'], '24/11/2026');
+      expect(await service.today(now: day), first);
+
+      // Through the long date of another language, and back.
+      await initializeDateFormatting('fr');
+      expect(await service.retitle(DailyTitleFormat.long, locale: 'fr'), 2);
+      expect(await _text(first), 'Mardi 24 novembre 2026');
+      expect(await service.retitle(DailyTitleFormat.iso), 2);
+      expect((await titles()).take(2), ['2026-11-24', '2026-11-25 Lyon']);
+      expect(await service.retitle(DailyTitleFormat.iso), 0);
+    });
+
+    test('a new title format: a title already used gets a number, a day still '
+        'empty follows', () async {
+      final service = DailyNoteService.instance;
+      addTearDown(service.clearDrafts);
+      await _note('x', '24/11/2026');
+      final id = await service.today(now: day);
+      final draft = await service.open(now: day.add(const Duration(days: 1)));
+      expect(service.draftOf(draft)!.title, '2026-11-25');
+      final changed = <String>{};
+      final events = RefactoringEvents.stream.listen(
+        (e) => changed.addAll(e.changed),
+      );
+      addTearDown(events.cancel);
+
+      expect(await service.retitle(DailyTitleFormat.dayMonthYear), 1);
+      expect(await _text(id), '24/11/2026 (2)');
+      expect(await service.retitle(DailyTitleFormat.dayMonthYear), 0);
+      expect(service.draftOf(draft)!.title, '25/11/2026');
+      await pumpEventQueue();
+      expect(changed, {id, draft}, reason: 'the open editors load them again');
+      expect(await service.retitle(DailyTitleFormat.iso), 1);
+      expect(await _text(id), '2026-11-24', reason: 'the (2) goes');
+    });
+  });
+
+  testWidgets('choosing a title format renames the journal and says so', (
+    tester,
+  ) async {
+    late String id;
+    await tester.runAsync(() async {
+      await _open();
+      id = await DailyNoteService.instance.today(now: DateTime(2026, 11, 24));
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder:
+                (context) => TextButton(
+                  onPressed: () => CephalAppBar.pickDailyFormat(context),
+                  child: const Text('format'),
+                ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('format'));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('daily-format-dayMonthYear')));
+    await settle(tester);
+    expect(find.text('1 note of the journal renamed'), findsOneWidget);
+    expect(await tester.runAsync(() => _text(id)), '24/11/2026');
+    await closeApp(tester);
+    await tester.runAsync(_close);
   });
 
   group('aliases (FR-6.8)', () {
@@ -375,15 +461,6 @@ void main() {
   group('the property panel (FR-2.9)', () {
     setUp(_open);
     tearDown(_close);
-
-    Future<void> settle(WidgetTester tester) async {
-      for (var i = 0; i < 10; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-    }
 
     testWidgets('adds an alias, refuses a taken one, adds a property', (
       tester,

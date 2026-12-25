@@ -17,16 +17,11 @@ class SemanticMatchTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool dense;
 
-  /// The similarity as a percent. Cosines of bge-micro sit between about 0.5
-  /// (unrelated) and 1, so the figure is the cosine itself, not stretched.
-  static int percent(double similarity) =>
-      (similarity.clamp(0.0, 1.0) * 100).round();
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final value = percent(match.similarity);
+    final value = match.percent;
     final sameAsTitle =
         match.blockText.trim().toLowerCase() ==
         match.noteTitle.trim().toLowerCase();
@@ -64,7 +59,7 @@ class SemanticMatchTile extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(2),
                 child: LinearProgressIndicator(
-                  value: ((match.similarity - 0.5) / 0.5).clamp(0.05, 1.0),
+                  value: (value / 100).clamp(0.05, 1.0),
                   minHeight: 3,
                   backgroundColor: scheme.surfaceContainerHighest,
                 ),

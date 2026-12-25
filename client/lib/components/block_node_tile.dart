@@ -1,15 +1,22 @@
+import 'package:Cephal/components/bookmark_card.dart';
 import 'package:Cephal/components/attachment_presence.dart';
 import 'package:Cephal/components/file_attachment.dart';
+import 'package:Cephal/components/file_rename.dart';
+import 'package:Cephal/components/image_viewer_page.dart';
+import 'package:Cephal/services/file_names.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/components/pdf_viewer_page.dart';
 import 'package:Cephal/components/import_drop_region.dart';
 import 'package:Cephal/components/open_beside_menu.dart';
+import 'package:Cephal/components/move_dialog.dart';
+import 'package:Cephal/components/parent_edge_zone.dart';
+import 'package:Cephal/components/scaled_file_image.dart';
+import 'package:Cephal/services/refactoring_service.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_node.dart';
 
-import 'package:any_link_preview/any_link_preview.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
@@ -134,7 +141,12 @@ class BlockNodeTile extends StatelessWidget {
     this.onExport,
     this.onOpenBeside,
     this.onMove,
+    this.onCreateNote,
   });
+
+  /// Makes a note around this PDF or link (FR-4.3), as the "Create a note"
+  /// zone does; null hides the button.
+  final Future<void> Function(BlockNode item)? onCreateNote;
 
   /// Moves this tile to another folder (FR-4.3): "Move to…" in its
   /// right-click menu; null leaves it out.
@@ -160,9 +172,6 @@ class BlockNodeTile extends StatelessWidget {
     }
     return false;
   }
-
-  void _setDragging(BuildContext context, bool value) =>
-      context.read<HomeStateManager>().setDragging(value);
 
   // ---------------------------------------------------------------------------
   // Actions: pin (notes and folders) and delete. They show when the pointer
@@ -215,6 +224,22 @@ class BlockNodeTile extends StatelessWidget {
             onPressed: () => onExport!(node),
             visible: hovered,
           ),
+        if (_canCreateNote)
+          button(
+            key: ValueKey('create-note-${node.id}'),
+            icon: Icons.note_add_outlined,
+            tooltip: l10n.createNoteDrop,
+            onPressed: () => onCreateNote!(node),
+            visible: hovered,
+          ),
+        if (_movable)
+          button(
+            key: ValueKey('move-${node.id}'),
+            icon: Icons.drive_file_move_outline,
+            tooltip: l10n.moveTo,
+            onPressed: () => onMove!(node),
+            visible: hovered,
+          ),
         button(
           icon: Icons.delete_outline,
           tooltip: l10n.delete,
@@ -223,6 +248,33 @@ class BlockNodeTile extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  bool get _canCreateNote =>
+      onCreateNote != null && RefactoringService.canBecomeNote(node.type);
+
+  /// A link or an attachment has a button for "Move to…", which also puts it
+  /// into a note: a phone has no right click to reach the menu.
+  bool get _movable =>
+      onMove != null && RefactoringService.canGoIntoNote(node.type);
+
+  Widget _moveButton(BuildContext context, {bool tonal = false}) {
+    final l10n = AppLocalizations.of(context);
+    return tonal
+        ? IconButton.filledTonal(
+          key: ValueKey('move-${node.id}'),
+          icon: const Icon(Icons.drive_file_move_outline, size: 18),
+          tooltip: l10n.moveTo,
+          visualDensity: VisualDensity.compact,
+          onPressed: () => onMove!(node),
+        )
+        : IconButton(
+          key: ValueKey('move-${node.id}'),
+          icon: const Icon(Icons.drive_file_move_outline, size: 19),
+          tooltip: l10n.moveTo,
+          visualDensity: VisualDensity.compact,
+          onPressed: () => onMove!(node),
+        );
   }
 
   // ---------------------------------------------------------------------------
@@ -287,17 +339,23 @@ class BlockNodeTile extends StatelessWidget {
                             icon: icon,
                             open: highlight == 2,
                           ),
-                          const Spacer(),
-                          Text(
-                            title.isEmpty
-                                ? AppLocalizations.of(context).untitled
-                                : title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: scheme.onSurface,
-                              height: 1.25,
+                          // The title takes the room left under the badge:
+                          // on a phone's narrow card two lines may not fit.
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.bottomLeft,
+                              child: Text(
+                                title.isEmpty
+                                    ? AppLocalizations.of(context).untitled
+                                    : title,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: scheme.onSurface,
+                                  height: 1.25,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -343,6 +401,7 @@ class BlockNodeTile extends StatelessWidget {
     required VoidCallback onTap,
     int highlight = 0,
     bool withActions = true,
+    Widget? leading,
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -367,22 +426,28 @@ class BlockNodeTile extends StatelessWidget {
                 width: highlight == 2 ? 1.5 : 1,
               ),
             ),
-            child: ListTile(
-              leading: TileBadge(kind: kind, icon: icon, open: highlight == 2),
-              title: Text(
-                title.isEmpty ? AppLocalizations.of(context).untitled : title,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: scheme.onSurface,
+            // The tint of a folder during a drag would hide the ink.
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                leading:
+                    leading ??
+                    TileBadge(kind: kind, icon: icon, open: highlight == 2),
+                title: Text(
+                  title.isEmpty ? AppLocalizations.of(context).untitled : title,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: scheme.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                subtitle: subtitle == null ? null : Text(subtitle),
+                hoverColor: scheme.surfaceContainerHigh.withValues(alpha: 0.6),
+                trailing:
+                    withActions ? _actions(context, hovered: hovered) : null,
+                onTap: onTap,
               ),
-              subtitle: subtitle == null ? null : Text(subtitle),
-              hoverColor: scheme.surfaceContainerHigh.withValues(alpha: 0.6),
-              trailing:
-                  withActions ? _actions(context, hovered: hovered) : null,
-              onTap: onTap,
             ),
           ),
     );
@@ -406,12 +471,23 @@ class BlockNodeTile extends StatelessWidget {
         child: _DragFeedback(title: title, icon: icon),
       ),
     );
-    // Notes have their own menu, with "Open beside".
-    if (node.type != BlockType.note && onMove != null) {
+    // Notes have their own menu, with "Open beside". An image, a PDF or a
+    // file is renamed from it on a computer (#251).
+    final reference = node.blockContent.content ?? '';
+    final renamable = node.type.isAttachment && reference.isNotEmpty;
+    if (node.type != BlockType.note && (onMove != null || renamable)) {
       child = OpenBesideMenu(
         onOpen: () {},
         onOpenBeside: null,
-        onMove: () => onMove!(node),
+        onMove: onMove == null ? null : () => onMove!(node),
+        onRename:
+            renamable
+                ? () => FileRename.ask(
+                  context,
+                  blockId: node.id,
+                  reference: reference,
+                )
+                : null,
         child: child,
       );
     }
@@ -421,15 +497,23 @@ class BlockNodeTile extends StatelessWidget {
     final phone =
         defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS;
+    // Not the tile's context: it may be gone when the drag ends, in another
+    // folder (FR-4.15).
+    final manager = Provider.of<HomeStateManager>(context, listen: false);
+    Offset anchor(Draggable<Object> draggable, BuildContext c, Offset at) {
+      ParentEdgeZone.dragStart = at;
+      return pointerDragAnchorStrategy(draggable, c, at);
+    }
+
     if (longPress || phone) {
       return LongPressDraggable<BlockNode>(
         delay: delay,
         data: node,
         feedback: feedback,
-        dragAnchorStrategy: pointerDragAnchorStrategy,
-        onDragStarted: () => _setDragging(context, true),
-        onDragEnd: (_) => _setDragging(context, false),
-        onDraggableCanceled: (_, __) => _setDragging(context, false),
+        dragAnchorStrategy: anchor,
+        onDragStarted: () => manager.setDragging(true, node: node),
+        onDragCompleted: () => manager.setDragging(false),
+        onDraggableCanceled: (_, __) => manager.setDragging(false),
         childWhenDragging: Opacity(opacity: 0.3, child: dragging),
         child: child,
       );
@@ -437,10 +521,10 @@ class BlockNodeTile extends StatelessWidget {
     return Draggable<BlockNode>(
       data: node,
       feedback: feedback,
-      dragAnchorStrategy: pointerDragAnchorStrategy,
-      onDragStarted: () => _setDragging(context, true),
-      onDragEnd: (_) => _setDragging(context, false),
-      onDraggableCanceled: (_, __) => _setDragging(context, false),
+      dragAnchorStrategy: anchor,
+      onDragStarted: () => manager.setDragging(true, node: node),
+      onDragCompleted: () => manager.setDragging(false),
+      onDraggableCanceled: (_, __) => manager.setDragging(false),
       childWhenDragging: Opacity(opacity: 0.3, child: dragging),
       child: child,
     );
@@ -459,15 +543,64 @@ class BlockNodeTile extends StatelessWidget {
         return _buildNote(context);
       case BlockType.webbookmark:
         return _buildBookmark(context);
+      // Their names may change (#251).
       case BlockType.image:
-        return _buildImage(context);
+        return ListenableBuilder(
+          listenable: FileNames.instance,
+          builder: (context, _) => _buildImage(context),
+        );
       case BlockType.document:
-        return _buildDocument(context);
+        return ListenableBuilder(
+          listenable: FileNames.instance,
+          builder: (context, _) => _buildDocument(context),
+        );
       case BlockType.file:
-        return _buildFile(context);
+        return ListenableBuilder(
+          listenable: FileNames.instance,
+          builder: (context, _) => _buildFile(context),
+        );
+      case BlockType.unknown:
+        return _buildNewer(context);
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  /// An item made by a newer version of the app (sync design §7.7): it can
+  /// be moved and deleted, not opened.
+  Widget _buildNewer(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    void open() {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.newerItemOpen)));
+    }
+
+    final tile =
+        isGridView
+            ? _gridCard(
+              context,
+              kind: TileKind.file,
+              icon: Icons.upgrade,
+              title: l10n.newerItem,
+              subtitle: _date(context),
+              onTap: open,
+            )
+            : _listRow(
+              context,
+              kind: TileKind.file,
+              icon: Icons.upgrade,
+              title: l10n.newerItem,
+              subtitle: l10n.newerItemOpen,
+              onTap: open,
+            );
+    return _draggable(
+      context,
+      child: tile,
+      dragging: tile,
+      title: l10n.newerItem,
+      icon: Icons.upgrade,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -476,7 +609,7 @@ class BlockNodeTile extends StatelessWidget {
 
   Widget _buildNote(BuildContext context) {
     void open() => onTap(context, order, node: node);
-    final tile =
+    Widget tileOf(int highlight) =>
         isGridView
             ? _gridCard(
               context,
@@ -484,6 +617,7 @@ class BlockNodeTile extends StatelessWidget {
               title: _title,
               subtitle: _date(context),
               onTap: open,
+              highlight: highlight,
             )
             : _listRow(
               context,
@@ -491,7 +625,18 @@ class BlockNodeTile extends StatelessWidget {
               title: _title,
               subtitle: AppLocalizations.of(context).updatedOn(_date(context)),
               onTap: open,
+              highlight: highlight,
             );
+    // A link or an attachment dropped on a note becomes its last block.
+    final tile = DragTarget<BlockNode>(
+      onWillAcceptWithDetails:
+          (details) => RefactoringService.canGoIntoNote(details.data.type),
+      onAcceptWithDetails:
+          (details) => MoveDialog.intoNote(context, details.data, node.id),
+      builder:
+          (context, candidateData, _) =>
+              tileOf(candidateData.isNotEmpty ? 2 : 0),
+    );
     final menu = OpenBesideMenu(
       onOpen: open,
       onOpenBeside: onOpenBeside == null ? null : () => onOpenBeside!(node),
@@ -505,7 +650,9 @@ class BlockNodeTile extends StatelessWidget {
       title: _title,
       icon: Icons.article_outlined,
       longPress: isGridView,
-      delay: const Duration(milliseconds: 100),
+      // A row of the list also slides under the finger (FR-4.16): it is held
+      // as long as a folder before it is moved.
+      delay: isGridView ? const Duration(milliseconds: 100) : kLongPressTimeout,
     );
   }
 
@@ -568,15 +715,16 @@ class BlockNodeTile extends StatelessWidget {
 
   Widget _buildImage(BuildContext context) {
     final path = node.blockContent.content ?? '';
-    final fileName = path.split('/').last;
+    final fileName = FileNames.instance.of(node.id, path);
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
+    if (!isGridView) return _imageRow(context, path, fileName);
 
     final tile = _Hover(
       builder:
           (hovered) => Card(
             clipBehavior: Clip.antiAlias,
-            margin: isGridView ? EdgeInsets.zero : const EdgeInsets.all(4),
+            margin: EdgeInsets.zero,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -587,9 +735,9 @@ class BlockNodeTile extends StatelessWidget {
                         (context, state) =>
                             state == AttachmentState.waiting
                                 ? const WaitingForSync(compact: true)
-                                : Image.file(
+                                : ScaledFileImage(
                                   File(AttachmentStore.instance.resolve(path)),
-                                  fit: BoxFit.cover,
+                                  cropped: true,
                                   errorBuilder:
                                       (_, __, ___) => Center(
                                         child: Icon(
@@ -649,6 +797,22 @@ class BlockNodeTile extends StatelessWidget {
                     ),
                   ),
                 ),
+                // A tap opens the image whole, its name renamable (#251).
+                if (path.isNotEmpty)
+                  Positioned.fill(
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        key: ValueKey('open-image-${node.id}'),
+                        onTap:
+                            () => ImageViewerPage.open(
+                              context,
+                              blockId: node.id,
+                              reference: path,
+                            ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   top: 6,
                   right: 6,
@@ -658,6 +822,7 @@ class BlockNodeTile extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (_movable) _moveButton(context, tonal: true),
                         IconButton.filledTonal(
                           icon: const Icon(Icons.delete_outline, size: 18),
                           tooltip: l10n.delete,
@@ -682,13 +847,59 @@ class BlockNodeTile extends StatelessWidget {
     );
   }
 
+  /// An image in the list: a row like the others, with a small picture
+  /// where they have their badge (#272).
+  Widget _imageRow(BuildContext context, String path, String fileName) {
+    final l10n = AppLocalizations.of(context);
+    const badge = TileBadge(kind: TileKind.file, icon: Icons.image_outlined);
+    Widget row(AttachmentState state) => _listRow(
+      context,
+      kind: TileKind.file,
+      leading:
+          state == AttachmentState.here
+              ? ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: ScaledFileImage(
+                    File(AttachmentStore.instance.resolve(path)),
+                    cropped: true,
+                    errorBuilder: (_, __, ___) => badge,
+                  ),
+                ),
+              )
+              : badge,
+      title: fileName,
+      subtitle: switch (state) {
+        AttachmentState.waiting => l10n.attachmentWaitingForSync,
+        AttachmentState.missing => l10n.attachmentMissing,
+        AttachmentState.here => l10n.updatedOn(_date(context)),
+      },
+      onTap: () {
+        if (path.isEmpty) return;
+        ImageViewerPage.open(context, blockId: node.id, reference: path);
+      },
+    );
+    final tile = AttachmentPresence(
+      reference: path,
+      builder: (context, state) => row(state),
+    );
+    return _draggable(
+      context,
+      child: tile,
+      dragging: tile,
+      title: fileName,
+      icon: Icons.image_outlined,
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Document (PDF)
   // ---------------------------------------------------------------------------
 
   Widget _buildDocument(BuildContext context) {
     final path = node.blockContent.content ?? '';
-    final fileName = path.split('/').last;
+    final fileName = FileNames.instance.of(node.id, path);
     return AttachmentPresence(
       reference: path,
       builder:
@@ -713,6 +924,8 @@ class BlockNodeTile extends StatelessWidget {
         context,
         AttachmentStore.instance.resolve(path),
         fileName,
+        blockId: node.id,
+        reference: path,
       );
     }
 
@@ -751,8 +964,8 @@ class BlockNodeTile extends StatelessWidget {
 
   Widget _buildFile(BuildContext context) {
     final reference = node.blockContent.content ?? '';
-    final name = FileAttachment.nameOf(reference);
-    final icon = FileAttachment.iconOf(name);
+    final name = FileNames.instance.of(node.id, reference);
+    final icon = FileAttachment.iconOf(FileAttachment.nameOf(reference));
     return AttachmentPresence(
       reference: reference,
       builder: (context, state) {
@@ -800,35 +1013,37 @@ class BlockNodeTile extends StatelessWidget {
   // ---------------------------------------------------------------------------
 
   Widget _buildBookmark(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    return AnyLinkPreview(
-      link: node.blockContent.content!,
-      displayDirection: UIDirection.uiDirectionHorizontal,
-      showMultimedia: true,
-      bodyMaxLines: 10,
-      bodyTextOverflow: TextOverflow.ellipsis,
-      titleStyle: theme.textTheme.titleSmall?.copyWith(color: scheme.onSurface),
-      bodyStyle: theme.textTheme.bodySmall?.copyWith(
-        color: scheme.onSurfaceVariant,
-      ),
-      errorBody: l10n.previewUnavailable,
-      errorTitle: l10n.previewUnavailable,
-      errorWidget: Container(
-        color: scheme.surfaceContainerHigh,
-        padding: const EdgeInsets.all(12),
-        child: Text(
-          l10n.previewError,
-          style: TextStyle(color: scheme.onSurfaceVariant),
+    final url = node.blockContent.content ?? '';
+    final card = BookmarkCard(
+      url: url,
+      actions: [
+        if (_canCreateNote)
+          IconButton(
+            key: ValueKey('create-note-${node.id}'),
+            icon: const Icon(Icons.note_add_outlined, size: 19),
+            tooltip: l10n.createNoteDrop,
+            visualDensity: VisualDensity.compact,
+            onPressed: () => onCreateNote!(node),
+          ),
+        if (_movable) _moveButton(context),
+        IconButton(
+          icon: const Icon(Icons.delete_outline, size: 19),
+          tooltip: l10n.delete,
+          visualDensity: VisualDensity.compact,
+          onPressed: () => onDelete(node),
         ),
-      ),
-      errorImage: "https://google.com/",
-      cache: const Duration(days: 7),
-      backgroundColor: scheme.surfaceContainerLow,
-      borderRadius: 14,
-      removeElevation: true,
-      onTap: () {},
+      ],
+    );
+    // Moved like a note: to a folder, or into a note where it becomes a
+    // block (FR-4.3).
+    return _draggable(
+      context,
+      child: card,
+      dragging: card,
+      title: BookmarkCard.hostOf(url),
+      icon: Icons.link,
+      longPress: isGridView,
     );
   }
 }

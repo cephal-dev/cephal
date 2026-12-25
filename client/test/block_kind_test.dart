@@ -107,13 +107,19 @@ void main() {
       expect(SlashCommand.filter('zzzz', l10n), isEmpty);
     });
 
-    test('image, PDF, file and voice are the media commands', () {
+    test('image, PDF, file, voice and secret put a block of their own', () {
       expect(
         [
           for (final c in SlashCommand.all)
             if (c.isMedia) c.type,
         ],
-        [BlockType.image, BlockType.document, BlockType.file, BlockType.audio],
+        [
+          BlockType.image,
+          BlockType.document,
+          BlockType.file,
+          BlockType.audio,
+          BlockType.vaultRef,
+        ],
       );
     });
   });

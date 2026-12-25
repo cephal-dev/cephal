@@ -1,0 +1,77 @@
+{
+ "vault": "5b0c1f8e-1111-4222-8333-444455556666",
+ "vaultKey": "7WC2995XgMa1vdjbLqFSEUjxA7FyrjpQcB7Ke5TLc5Y=",
+ "keyId": "6dfb602318b47cda",
+ "revisions": [
+  {
+   "item": "item-0",
+   "revision": "revision-0",
+   "text": "",
+   "salt": "+4HlMBt8wiac8VYq94DjFE1Y4XjZMWOUpljuO1RwCbE=",
+   "nonce": "2orUWe5UYeci2ZAw",
+   "envelope": "AW37YCMYtHza+4HlMBt8wiac8VYq94DjFE1Y4XjZMWOUpljuO1RwCbHaitRZ7lRh5yLZkDCqaIaw9j5QapIJSK/imU79GUuSCjJZfxnrFcrkxYmNsQauzREEfO1Zf6oRUQAfQVu/AKq254re/+DUPsCRxFx8CTtxRjv9cYRDNdvnHdcP9RipVvxK40MeeCU8a6r2O0ZwepqLfXn4ctMNKUhN7LLGNsxuazzcySX/mX4E7YjNy/9lw3M1DuE0BShRhMFhcvgwA+2uGH48CVrTg5XKZpldroTcab2KInRa4oUe052l1lZ89TqMkdFRkZIapXoVBiVSZccO4/Afv3HXGRPLxreSkTWevwhG8ITNfbCbFouSu1MILKdz9to4dH2jmhBlSSd7Tbnfyf6ET3FEOXgqL8Rup4ZdWynP7Lhl09EgR5bBew=="
+  },
+  {
+   "item": "item-1",
+   "revision": "revision-1",
+   "text": "{\"type\":\"login\",\"name\":\"Exemple\",\"password\":\"Pa$$w0rd é 🔑\"}",
+   "salt": "WDU3HoIZSVU3yCrcL+c2CakysF27KlC/BB/0d7mdLoc=",
+   "nonce": "UuNZRk+C7AIvbUzt",
+   "envelope": "AW37YCMYtHzaWDU3HoIZSVU3yCrcL+c2CakysF27KlC/BB/0d7mdLodS41lGT4LsAi9tTO3/gGDRAxNw5JRcUrP/NWYwQwldo6+ZEbhjTCWjpil+mTmNPfkcw/mYlu+A8y/76uIP4jjhD+qWfW1FEhCpIrOeOuhIKT40klk5cYS7sbDXcoDPoAq6pGnVta0OBLvehp/E3wmdVPfUWh7POQYDJiKFcOcH8UKD5R4kgJ8aAGhOB/g8wtfRJedtWrZXUWetV/wAnrQs2zO1E9j1kyHOStpjPKurS71294pv8IIJv0S621XzQaeeCeOjFQE/WfEbkHKOqIOTAp25hCnnWFYdgOOXB/xkvQaUWwoQXrerMeb89bx3GENuZDE9QkwbgNDbsMuFBb2haM90HvHOHS2pwlnrLfZjVPtaytevMhbg5bGAEw=="
+  },
+  {
+   "item": "item-2",
+   "revision": "revision-2",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "salt": "qS68Mv4lvT0OVLdgLcFwsqp9tH4sRhZmIgk/hSPKCXo=",
+   "nonce": "99STM33kcijG2Ej+",
+   "envelope": "AW37YCMYtHzaqS68Mv4lvT0OVLdgLcFwsqp9tH4sRhZmIgk/hSPKCXr31JMzfeRyKMbYSP51ipyc5aow9JC+/9NuF8IyYJkJX6Gim9GRpLodHtU1SQHe2AjHHjptwIQitxJrSs0NSZWlHqbwBZzEMMeAa1goScb1Pig8xdSED4epq32DygqQRGyzKk7YwyVUfYOVFiLDsJjKAH/yW6ERZM1OmVuiApnl7bpWiY3qBFr0HmABQPoP/fnwf9nYK9H5qDZKAJRRPeivmP9PDZQS5E1iDw8X5M3qff26UI2umd0fKLL9WhvvNY3S2clQkMrOetvgcAgOGh2zs8BEbZTUMLpOWOwamw1tNSJiRYcKY8Q1jtChnNNXKXEkJ+THx3DPJwW34khYGxb3iTbt0yBGf2NK/OYi9qoLjX2j/Y3eF4DuO8hq0g=="
+  },
+  {
+   "item": "item-3",
+   "revision": "revision-3",
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "salt": "llok9lKyoYVrZc+QRaRsPHGV0P/hvN8ZtNMmStOTxK4=",
+   "nonce": "eW2edna3AQBEZH4Z",
+   "envelope": "AW37YCMYtHzallok9lKyoYVrZc+QRaRsPHGV0P/hvN8ZtNMmStOTxK55bZ52drcBAERkfhmox6PoN6od1ykXCBi0+1FFePRpj14nmQt8l3nx8G0tdP0jMAtzpHkZnwhp+JYSMT4QJUGoeqFGEcF7TPNR7QCarfmZwBjrd15QtuxGkp14eJF2u23agcV5sE+l0GPOVkfr+AyxJD3AVCGpzD36O94nbnHJMgsafSGS+3II88h0NN/V9fqGv/ZYbCgzGCStjMMpT4sURJrj8XzmjvDuLkDmaQ1S2ORYT8Uzy1QiMo2CBkqdfJ+i/1pfdbne5QdiogJn/TQM4o95v6Mrrcy2J0UhiEM9qrGNcC5dBbg1rLA51x7Jlk8UceRjGOVZuyOJoNjQFoVW9mULua/l4H3IUi0l+YZGA3ojwbllVmdgI12MXpg2lUe1FDGp0mN6bgR7adPyPoENiaCn4CZie34Asrf4hfDcDGMonIRrTFLQ68b4HWzykf1aPOcqGRox/kwLDwTv4qu2L4py/9wUBW78AAY7Q4gzqu7T2J8q8kpbJv1+i+0XJwugxcWI/H0WOHhCeUnUs0JBBQwVTdsexBPwvgcbfTsbPcr69j0qgFwUXqY+fqxsLE7ANumbKF7ZOgXUKR5x9S0o4q2IbofBCbeQZizWw43ZLEuNlbeTIApBohy6wvk63NepAlBCzApsaiWfrOM+fCYl9xF84QUGyzG9tYqI8oCMKjjOmlHfj1gmvN/uJzKyqt5EBc7y4Vm0dY0d4Ac="
+  }
+ ],
+ "header": "{\"format\":1,\"vault\":\"5b0c1f8e-1111-4222-8333-444455556666\",\"key\":\"6dfb602318b47cda\",\"recovery\":{\"nonce\":\"eDgHR6N9J6+wM6+Z\",\"box\":\"HwRXztr1zrcwxmLcNhbl2byhSbgEQtVXBdaMl2MBz1s0mlR3WZw698PVF6nzauUK\"}}",
+ "devicePrivateKey": "LUHoGFrOsVszQuXJvO8FZp4w4ITxVtj5LG1KBn73afQ=",
+ "grant": {
+  "to": "11c91a2d270831c8",
+  "vault": "5b0c1f8e-1111-4222-8333-444455556666",
+  "key": "6dfb602318b47cda",
+  "ephemeral": "q/da0jo6HJY8Rw9Vw5uA0lIetmSm1JPP55s0c86kYDg=",
+  "nonce": "LXV9w1lrX5BqihpQ",
+  "box": "MRM18goLWsRDrCyKJP/qrJ5Ng47YDnc5sGp+g0/OaVumtnSNDeNB3psanHrgHrV5"
+ },
+ "recoveryKey": "G9kAetz767r+GUlyoatNXQ==",
+ "recoveryLetters": "3FCG-0YPW-ZFNV-NZGS-95SA-3ATD-BM08",
+ "argon2id": [
+  {
+   "password": "correct horse battery staple",
+   "salt": "3SE9VQ92LIB2J/oxAqCCjw==",
+   "m": 19456,
+   "t": 2,
+   "p": 1,
+   "key": "JdhlrTQNMroUtAEyubGAWrD8s96bGtqurBIHwpfd5Pc="
+  },
+  {
+   "password": "été à Noël",
+   "salt": "BbUqRAgWxET2PZ7vulfRfQ==",
+   "m": 32768,
+   "t": 3,
+   "p": 1,
+   "key": "o2ojO5BZ7rc1+6LUL36JutZo4qbt7ubG1+tQuMYolAo="
+  },
+  {
+   "password": "two lanes",
+   "salt": "31yyf+G0OE4NmeA1VIHR/w==",
+   "m": 19456,
+   "t": 2,
+   "p": 2,
+   "key": "6i1cEnjY72/y19TXCuPZZMCcmgHOkcLMXpnUKEp90ps="
+  }
+ ]
+}

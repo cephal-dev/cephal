@@ -2,6 +2,7 @@ import 'package:Cephal/components/global_capture_settings.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/global_capture.dart';
+import 'package:Cephal/voice/background_voice_note.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,13 +44,23 @@ class _FakeBackend implements CaptureBackend {
     required TrayLabels labels,
     required VoidCallback onOpen,
     required VoidCallback onNewNote,
+    VoidCallback? onVoiceNote,
+    String? voiceLabel,
     required VoidCallback onQuit,
   }) async {
     keepRunning = on;
     this.labels = labels;
     trayNewNote = onNewNote;
+    trayVoiceNote = onVoiceNote;
+    this.voiceLabel = voiceLabel;
     trayQuit = onQuit;
   }
+
+  VoidCallback? trayVoiceNote;
+  String? voiceLabel;
+
+  @override
+  void setVoiceLabel(String label) => voiceLabel = label;
 
   @override
   Future<void> quit() async => events.add('quit');
@@ -58,23 +69,44 @@ class _FakeBackend implements CaptureBackend {
   VoidCallback? command;
 
   @override
-  Future<bool> listenForCommands(VoidCallback onCapture) async {
+  Future<bool> listenForCommands(
+    VoidCallback onCapture, {
+    VoidCallback? onVoiceNote,
+  }) async {
     command = onCapture;
     return startedByCommand;
   }
+
+  @override
+  Future<bool> showRecorderWindow({required VoidCallback onClose}) async =>
+      false;
+
+  @override
+  Future<void> leaveRecorderWindow({required bool show}) async {}
 }
+
+const TrayLabels _labels = (
+  open: 'Open',
+  newNote: 'New note',
+  voiceNote: 'Voice note',
+  stopVoiceNote: 'Stop the voice note',
+  savingVoiceNote: 'Saving…',
+  quit: 'Quit',
+);
 
 GlobalCapture _capture(
   _FakeBackend backend, {
   TargetPlatform? platform,
   Map<String, String> environment = const {},
+  BackgroundVoiceNote? voice,
 }) => GlobalCapture(
   environment: environment,
   executable: '/opt/cephal/cephal',
   backend: backend,
-  labels: () => (open: 'Open', newNote: 'New note', quit: 'Quit'),
+  labels: () => _labels,
   desktop: true,
   platform: platform ?? TargetPlatform.linux,
+  voice: voice,
 );
 
 void main() {
@@ -192,6 +224,50 @@ void main() {
     expect(notes, 1);
   });
 
+  test('a second shortcut, Ctrl+Alt+V, records a voice note', () async {
+    final backend = _FakeBackend()..refused = {PhysicalKeyboardKey.keyV};
+    final capture = _capture(
+      backend,
+      environment: const {'XDG_SESSION_TYPE': 'wayland'},
+      voice: BackgroundVoiceNote(title: (_) => 'Voice note'),
+    );
+    await capture.load();
+    await capture.start();
+    final voice = capture.voiceShortcut!;
+    expect(
+      GlobalCapture.label(voice.hotKey, platform: TargetPlatform.linux),
+      'Ctrl+Alt+V',
+    );
+    // Refused alone: the note's shortcut still works.
+    expect(voice.status, CaptureStatus.failed);
+    expect(capture.status, CaptureStatus.ready);
+    expect(capture.voiceFallbackCommand, '/opt/cephal/cephal --voice-note');
+
+    await capture.setShortcut(
+      voice,
+      HotKey(
+        key: PhysicalKeyboardKey.keyR,
+        modifiers: [HotKeyModifier.control, HotKeyModifier.shift],
+      ),
+    );
+    expect(voice.status, CaptureStatus.ready);
+    expect(backend.registered.map((k) => k.key), [
+      PhysicalKeyboardKey.keyN,
+      PhysicalKeyboardKey.keyR,
+    ]);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(GlobalCapture.voiceHotKeyKey), isNotNull);
+    expect(prefs.getString(GlobalCapture.hotKeyKey), isNull);
+
+    final again = _capture(
+      _FakeBackend(),
+      voice: BackgroundVoiceNote(title: (_) => 'Voice note'),
+    );
+    await again.load();
+    expect(again.voiceShortcut!.hotKey.key, PhysicalKeyboardKey.keyR);
+    expect(again.hotKey.key, PhysicalKeyboardKey.keyN);
+  });
+
   test('the command is offered on Linux under Wayland only', () {
     const wayland = {'XDG_SESSION_TYPE': 'wayland'};
     expect(
@@ -273,7 +349,7 @@ void main() {
     final backend = _FakeBackend();
     final capture = GlobalCapture(
       backend: backend,
-      labels: () => (open: '', newNote: '', quit: ''),
+      labels: () => _labels,
       desktop: false,
     );
     await capture.load();

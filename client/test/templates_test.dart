@@ -12,35 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-late Database db;
+import 'support/support.dart';
 
-Future<void> _block(
-  String id,
-  String type,
-  String? content, {
-  String? parentId,
-  double order = 1,
-}) async {
-  await db.insert('block', {
-    'id': id,
-    'parent_id': parentId,
-    'type': type,
-    'order': order,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.insert('block_content', {
-    'id': 'c-$id',
-    'block_id': id,
-    'content': content,
-    'created_at': 1,
-    'updated_at': 1,
-  });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
-}
+late Database db;
 
 /// A note [id] titled [title], with a heading and these paragraphs.
 Future<void> _note(
@@ -49,10 +23,11 @@ Future<void> _note(
   List<String> paragraphs = const [],
   String? parentId,
 ]) async {
-  await _block(id, 'note', title, parentId: parentId);
-  await _block('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title, parentId: parentId);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < paragraphs.length; i++) {
-    await _block(
+    await insertBlock(
+      db,
       '$id-${i + 1}',
       'paragraph',
       paragraphs[i],
@@ -72,14 +47,7 @@ Future<String?> _text(String id) async {
 }
 
 Future<void> _open() async {
-  db = await databaseFactoryFfi.openDatabase(
-    inMemoryDatabasePath,
-    options: OpenDatabaseOptions(
-      version: BlockDatabase.schemaVersion,
-      onCreate: BlockDatabase.onCreate,
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-    ),
-  );
+  db = await openTestDatabase();
   BlockDatabase.useDatabaseForTesting(db);
 }
 
@@ -95,11 +63,18 @@ Future<String> _template(
   List<(String, String)> blocks,
 ) async {
   final folder = await TemplateService.instance.ensureFolder();
-  await _block(id, 'note', title, parentId: folder);
-  await _block('$id-t', 'heading1', title, parentId: id, order: 0);
+  await insertBlock(db, id, 'note', title, parentId: folder);
+  await insertBlock(db, '$id-t', 'heading1', title, parentId: id, order: 0);
   for (var i = 0; i < blocks.length; i++) {
     final (type, text) = blocks[i];
-    await _block('$id-${i + 1}', type, text, parentId: id, order: i + 1.0);
+    await insertBlock(
+      db,
+      '$id-${i + 1}',
+      type,
+      text,
+      parentId: id,
+      order: i + 1.0,
+    );
   }
   return folder;
 }
@@ -149,7 +124,7 @@ void main() {
 
     test('lists the notes of the folder and its sub-folders', () async {
       final folder = await _template('t1', 'Meeting', []);
-      await _block('sub', 'folder', 'Work', parentId: folder);
+      await insertBlock(db, 'sub', 'folder', 'Work', parentId: folder);
       await _note('t2', 'Book', [], 'sub');
       await _note('x', 'Not a template');
       expect(
@@ -175,7 +150,7 @@ void main() {
         BlockPropertyDatabase.keyPinned,
         '0',
       );
-      await _block('dest', 'folder', 'Work');
+      await insertBlock(db, 'dest', 'folder', 'Work');
 
       final id = await TemplateService.instance.createNote(
         't',
@@ -284,7 +259,8 @@ void main() {
         ('todoItem', 'Plan the week @2026-12-01'),
       ]);
       await _note('n', 'Real');
-      await _block(
+      await insertBlock(
+        db,
         'n-todo',
         'todoItem',
         'Buy milk @2026-12-01',
@@ -310,15 +286,6 @@ void main() {
       await _open();
     });
     tearDown(_close);
-
-    Future<void> settle(WidgetTester tester) async {
-      for (var i = 0; i < 10; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-    }
 
     Future<TemplateChoice?> Function() host(WidgetTester tester) {
       TemplateChoice? result;

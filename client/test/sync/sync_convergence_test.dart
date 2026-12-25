@@ -258,7 +258,7 @@ void main() {
         for (final r in replicas) {
           await r.recorder.enable();
         }
-        await settle(replicas);
+        await syncAll(replicas);
 
         final random = Random(seed);
         final fuzz = _Fuzz(random, replicas);
@@ -306,7 +306,7 @@ void main() {
             await trace('step ${r.name}');
           }
         }
-        await settle(replicas);
+        await syncAll(replicas);
         if (Platform.environment['CEPHAL_SYNC_FUZZ_DUMP'] case final id?) {
           for (final r in replicas) {
             // ignore: avoid_print

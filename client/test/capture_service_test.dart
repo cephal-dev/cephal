@@ -6,12 +6,20 @@ import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/capture_service.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/media_indexer.dart';
+import 'package:Cephal/web/page_fetcher.dart';
+import 'package:Cephal/web/web_capture.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart' show pdfrxInitialize;
 import 'package:share_handler/share_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 late Database db;
 late Directory tmp;
@@ -75,15 +83,10 @@ void main() {
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('cephal_capture_');
     AttachmentStore.instance = AttachmentStore(p.join(tmp.path, 'app'));
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: 7,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
+    // Shared pages stay bookmarks unless a test turns the capture on.
+    SharedPreferences.setMockInitialValues({'webCapture.shared': false});
   });
 
   tearDown(() async {
@@ -285,6 +288,131 @@ void main() {
       expect(types, ['webbookmark', 'note']);
     });
 
+    test('a page shared with its title, as Firefox and Chrome do, is a '
+        'bookmark', () async {
+      for (final shared in [
+        'https://example.com/a\nExample page',
+        'Example page\nhttps://example.com/a',
+        'https://example.com/a\r\nExample page\n',
+      ]) {
+        expect(CaptureService.sharedPage(shared), 'https://example.com/a');
+      }
+      final result = await capture.handleShared(
+        SharedMedia(content: 'https://example.com/a\nExample page'),
+      );
+      expect((result.bookmarks, result.notes), (1, 0));
+      final inbox = await capture.ensureInbox();
+      final bookmark = (await _children(inbox)).last;
+      expect(bookmark['type'], 'webbookmark');
+      expect(await _content(bookmark['id'] as String), 'https://example.com/a');
+    });
+
+    group('web page capture (FR-9.8)', () {
+      const article =
+          '<html><head><title>Tardigrades</title></head><body>'
+          '<nav><a href="/">Menu</a></nav><article>'
+          '<p>Les tardigrades résistent au vide, au froid et aux radiations, '
+          'selon une étude publiée cette semaine.</p>'
+          '<p>Placés en orbite pendant dix jours, ils ont repris vie, ce qui '
+          'surprend encore les biologistes.</p>'
+          '</article></body></html>';
+
+      CaptureService serving(int status, String body) => CaptureService(
+        webCapture: WebCapture(
+          fetcher: PageFetcher(
+            client: MockClient(
+              (_) async => http.Response(
+                body,
+                status,
+                headers: {'content-type': 'text/html; charset=utf-8'},
+              ),
+            ),
+          ),
+          indexMedia: false,
+        ),
+      );
+
+      setUp(() => WebCapture.setCapturesShared(true));
+
+      test('a shared page becomes a note holding its text', () async {
+        final result = await serving(200, article).handleShared(
+          SharedMedia(content: 'https://example.com/t\nTardigrades'),
+        );
+        expect((result.notes, result.pages, result.bookmarks), (1, 1, 0));
+
+        final inbox = await capture.ensureInbox();
+        final note = (await _children(inbox)).single;
+        expect(note['type'], 'note');
+        final blocks = await _children(note['id'] as String);
+        expect(
+          [for (final b in blocks) b['type']],
+          ['heading1', 'webbookmark'],
+        );
+        expect(await _content(blocks[0]['id'] as String), 'Tardigrades');
+        final link = blocks[1]['id'] as String;
+        expect(await _content(link), 'https://example.com/t');
+        // The page's text is under the link, folded (derived text §1).
+        final page = await _children(link);
+        expect([for (final b in page) b['type']], ['paragraph', 'paragraph']);
+        expect(
+          await _content(page[0]['id'] as String),
+          startsWith('Les tardigrades résistent'),
+        );
+        final folded = await db.query(
+          'block_property',
+          where: 'block_id = ? AND key = ?',
+          whereArgs: [link, BlockPropertyDatabase.keyCollapsed],
+        );
+        expect(folded, hasLength(1));
+        final source = await db.query(
+          'block_property',
+          where: 'block_id = ? AND key = ?',
+          whereArgs: [note['id'], WebCapture.sourceKey],
+        );
+        expect(source.single['value'], 'https://example.com/t');
+      });
+
+      test(
+        'a page that cannot be read stays a bookmark, and says why',
+        () async {
+          final result = await serving(
+            403,
+            'no',
+          ).handleShared(SharedMedia(content: 'https://example.com/t'));
+          expect(
+            (result.notes, result.bookmarks, result.unreadPages),
+            (0, 1, 1),
+          );
+          expect(
+            (result.pageError as FetchException).failure,
+            FetchFailure.status,
+          );
+          final inbox = await capture.ensureInbox();
+          expect((await _children(inbox)).single['type'], 'webbookmark');
+        },
+      );
+
+      test('turned off, a shared page stays a bookmark', () async {
+        await WebCapture.setCapturesShared(false);
+        final result = await serving(
+          200,
+          article,
+        ).handleShared(SharedMedia(content: 'https://example.com/t'));
+        expect((result.pages, result.bookmarks), (0, 1));
+      });
+    });
+
+    test('text that only holds links stays a note', () {
+      for (final shared in [
+        'Look at this: https://example.com/a',
+        'https://example.com/a\nhttps://example.com/b',
+        'Title\nhttps://example.com/a\nSecond line\nThird line',
+        'Hello\nworld',
+      ]) {
+        expect(CaptureService.sharedPage(shared), isNull, reason: shared);
+      }
+    });
+
     test(
       'images and PDFs become media blocks, other files file blocks',
       () async {
@@ -338,6 +466,50 @@ void main() {
       expect(text, contains('zebra'));
       final results = await BlockContentDatabase.instance.searchBlocks('zebra');
       expect(results.map((r) => r.blockId), contains(id));
+    });
+
+    test('catching up indexes the media still waiting for their text, once '
+        '(#191)', () async {
+      Future<String> add(String name, String text) async => capture.addMedia(
+        (await _pdfWithText(name, text)).path,
+        BlockType.document,
+        index: false,
+      );
+      final waiting = await add('a.pdf', 'Quarterly zebra report');
+      final blank = await add('blank.pdf', '');
+      final gone = await add('gone.pdf', 'Missing giraffe');
+      await File(
+        AttachmentStore.instance.resolve((await _content(gone))!),
+      ).delete();
+
+      expect(await MediaIndexer.catchUp(pause: Duration.zero), 1);
+      final found = await BlockContentDatabase.instance.searchBlocks('zebra');
+      expect(found.map((r) => r.blockId), [waiting]);
+      Future<int> marked(String id) async =>
+          (await db.query(
+            'block_property',
+            where: 'block_id = ? AND key = ?',
+            whereArgs: [id, BlockPropertyDatabase.keyTextChecked],
+          )).length;
+      // No text in it: not tried again. No file here: tried when it comes.
+      expect(await marked(blank), 1);
+      expect(await marked(gone), 0);
+      expect(await MediaIndexer.catchUp(pause: Duration.zero), 0);
+    });
+
+    test('a file that arrives by sync is indexed (#191)', () async {
+      final pdf = await _pdfWithText('late.pdf', 'Arrived okapi');
+      final id = await capture.addMedia(
+        pdf.path,
+        BlockType.document,
+        index: false,
+      );
+      final reference = (await _content(id))!;
+      expect(await MediaIndexer.indexArrived(reference), 1);
+      final found = await BlockContentDatabase.instance.searchBlocks('okapi');
+      expect(found.map((r) => r.blockId), [id]);
+      // Its text is here now: nothing more to do.
+      expect(await MediaIndexer.indexArrived(reference), 0);
     });
 
     test('a result shows the file name, not the extracted text', () async {

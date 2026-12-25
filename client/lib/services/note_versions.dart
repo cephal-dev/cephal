@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Cephal/models/table_tree.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
@@ -10,6 +11,7 @@ import 'package:Cephal/services/database/note_tree_sql.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
 import 'package:Cephal/services/database/link_database.dart';
 import 'package:Cephal/services/database/note_titles.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/database/tag_database.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/note_rename_events.dart';
@@ -47,6 +49,7 @@ class VersionBlock {
   const VersionBlock({
     required this.id,
     required this.type,
+    this.rawType,
     required this.order,
     required this.text,
     this.parent,
@@ -54,6 +57,12 @@ class VersionBlock {
 
   final String id;
   final BlockType type;
+
+  /// The stored name of a type of a newer version (`Block.rawType`).
+  final String? rawType;
+
+  /// The type as stored.
+  String get typeName => typeNameOf(type, rawType);
   final double order;
   final String text;
 
@@ -189,7 +198,7 @@ class NoteVersions {
       for (final b in blocks)
         {
           'id': b.id,
-          'type': b.type.name,
+          'type': b.typeName,
           'order': b.order,
           'text': b.text,
           if (b.parent != null) 'parent': b.parent,
@@ -323,6 +332,7 @@ class NoteVersions {
         VersionBlock(
           id: b['id'] as String,
           type: _typeOf(b['type'] as String?),
+          rawType: BlockType.rawOf(b['type'] as String?),
           order: (b['order'] as num).toDouble(),
           text: (b['text'] as String?) ?? '',
           parent: b['parent'] as String?,
@@ -363,6 +373,7 @@ class NoteVersions {
         VersionBlock(
           id: r['id'] as String,
           type: _typeOf(r['type'] as String?),
+          rawType: BlockType.rawOf(r['type'] as String?),
           order: (r['ord'] as num).toDouble(),
           text: (r['text'] as String?) ?? '',
           parent: r['parent_id'] == noteId ? null : r['parent_id'] as String?,
@@ -370,10 +381,7 @@ class NoteVersions {
     ];
   }
 
-  BlockType _typeOf(String? name) => BlockType.values.firstWhere(
-    (t) => t.name == name,
-    orElse: () => BlockType.paragraph,
-  );
+  BlockType _typeOf(String? name) => BlockType.parse(name);
 
   // ---------------------------------------------------------------------------
   // Comparing
@@ -391,7 +399,7 @@ class NoteVersions {
       for (final v in version)
         if (now[v.id] == null)
           DiffEntry(DiffKind.onlyInVersion, version: v)
-        else if (now[v.id]!.text == v.text && now[v.id]!.type == v.type)
+        else if (now[v.id]!.text == v.text && now[v.id]!.typeName == v.typeName)
           DiffEntry(DiffKind.same, version: v, current: now[v.id])
         else
           DiffEntry(DiffKind.changed, version: v, current: now[v.id]),
@@ -464,10 +472,32 @@ class NoteVersions {
       final types = <String, BlockType>{};
       // The id each block of the version has now, for its children's parent.
       final ids = <String, String>{};
+      // A table's columns, by table: a cell's id comes from its row and its
+      // column (FR-3.24), so it follows theirs.
+      final parentOfVersion = {for (final v in wanted) v.id: v.parent};
+      final columnsOf = <String, List<String>>{};
+      for (final v in wanted) {
+        if (v.type == BlockType.tableColumn && v.parent != null) {
+          (columnsOf[v.parent!] ??= []).add(v.id);
+        }
+      }
+      String? cellIdOf(VersionBlock v) {
+        final row = v.parent;
+        final table = row == null ? null : parentOfVersion[row];
+        for (final column in columnsOf[table] ?? const <String>[]) {
+          if (TableTree.cellId(row!, column) != v.id) continue;
+          return TableTree.cellId(ids[row] ?? row, ids[column] ?? column);
+        }
+        return null;
+      }
+
       for (var i = 0; i < wanted.length; i++) {
         final v = wanted[i];
         var id = v.id;
-        if (!currentIds.contains(id)) {
+        final cellId = v.type == BlockType.tableCell ? cellIdOf(v) : null;
+        if (cellId != null) {
+          id = cellId;
+        } else if (!currentIds.contains(id)) {
           // Back in the note; another id if this one lives elsewhere now.
           final used = await txn.query(
             'block',
@@ -485,6 +515,7 @@ class NoteVersions {
           // (it comes first: the version is in document order, FR-3.28).
           parentId: ids[v.parent] ?? noteId,
           type: v.type,
+          rawType: v.rawType,
           order: v.order,
           createdAt: stamp,
           updatedAt: stamp,
@@ -554,13 +585,7 @@ class NoteVersions {
         where: 'block_id = ?',
         whereArgs: [noteId],
       );
-      await txn.rawDelete('DELETE FROM block_content_fts WHERE block_id = ?', [
-        noteId,
-      ]);
-      await txn.rawInsert(
-        'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-        [title, noteId],
-      );
+      await SearchIndex.set(txn, noteId, title);
       if (oldTitle!.isNotEmpty && title.isNotEmpty && oldTitle != title) {
         await LinkDatabase.rewriteLinkText(txn, oldTitle!, title);
       }

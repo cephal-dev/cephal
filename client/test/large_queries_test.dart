@@ -1,8 +1,11 @@
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 /// A workspace large enough that one `IN (...)` per id would pass SQLite's
 /// limit on parameters (FR-15.3).
@@ -12,16 +15,10 @@ void main() {
 
   setUp(() async {
     sqfliteFfiInit();
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
     final batch = db.batch();
+    final searchable = <String, String>{};
     for (var i = 0; i < notes; i++) {
       final text = i.isEven ? 'apple pie number $i' : 'pear tart number $i';
       batch.insert('block', {
@@ -39,12 +36,10 @@ void main() {
         'created_at': 1,
         'updated_at': 1,
       });
-      batch.rawInsert(
-        'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-        [text, 'n$i'],
-      );
+      searchable['n$i'] = text;
     }
     await batch.commit(noResult: true);
+    await SearchIndex.setAll(db, searchable);
   });
 
   tearDown(() async {
@@ -112,10 +107,7 @@ void main() {
           'created_at': 1,
           'updated_at': 1,
         });
-        await db.rawInsert(
-          'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-          [text, id],
-        );
+        await SearchIndex.set(db, id, text);
       }
 
       await row('space', null, 'folder', 'Space');

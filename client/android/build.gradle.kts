@@ -21,14 +21,14 @@ subprojects {
         }
     }
 }
-// whisper_ggml asks for NDK 29.0.13113456, a beta: installing it means accepting
-// the preview SDK license, which the CI machines have not. It builds with the
-// stable r29, the app's own version. Must stay above evaluationDependsOn.
+// The lint of a release build ends with an error on Java 17 when it reads the
+// comments of this plugin (List.removeLast, a method of Java 21): leave out
+// the two checks that read comments, for the plugin alone.
 subprojects {
-    if (name == "whisper_ggml") {
-        afterEvaluate {
-            extensions.getByName("android").withGroovyBuilder {
-                setProperty("ndkVersion", "29.0.14206865")
+    if (name == "image_picker_android") {
+        pluginManager.withPlugin("com.android.library") {
+            extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
+                lint { disable += setOf("EasterEgg", "StopShip") }
             }
         }
     }

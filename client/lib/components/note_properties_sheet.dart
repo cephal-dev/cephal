@@ -350,7 +350,11 @@ class _PropertyDialogState extends State<_PropertyDialog> {
       setState(() => _error = l10n.propertyKeyEmpty);
       return;
     }
-    if (BlockPropertyDatabase.internalKeys.contains(key.toLowerCase()) ||
+    if (key.startsWith(BlockPropertyDatabase.internalPrefix)) {
+      setState(() => _error = l10n.propertyKeyReserved);
+      return;
+    }
+    if (BlockPropertyDatabase.isInternal(key) ||
         widget.taken.contains(key.toLowerCase())) {
       setState(() => _error = l10n.propertyKeyTaken);
       return;

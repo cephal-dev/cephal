@@ -45,10 +45,7 @@ class NoteSections {
       for (final r in ordered)
         SectionBlock(
           r['id'] as String,
-          BlockType.values.firstWhere(
-            (t) => t.name == r['type'],
-            orElse: () => BlockType.paragraph,
-          ),
+          BlockType.parse(r['type'] as String?),
           (r['content'] as String?) ?? '',
         ),
     ];

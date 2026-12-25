@@ -6,15 +6,17 @@ import 'package:Cephal/editor/editor.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/models/block.dart';
-import 'package:Cephal/models/block_content.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/quick_note_shortcut.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 late Database db;
 
@@ -41,63 +43,21 @@ Future<void> _row(
     'created_at': 1,
     'updated_at': updatedAt,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content ?? '', id],
-  );
-}
-
-BlockNode _node(String id, BlockType type, String text, double order) {
-  final now = DateTime.now();
-  return BlockNode(
-    id: id,
-    parentId: null,
-    type: type,
-    order: order,
-    blockContent: BlockContent(
-      id: 'c-$id',
-      blockId: id,
-      content: text,
-      createdAt: now,
-      updatedAt: now,
-    ),
-    children: type == BlockType.note ? [] : null,
-    createdAt: now,
-    updatedAt: now,
-  );
+  await SearchIndex.set(db, id, content ?? '');
 }
 
 /// A saved note `id` with a title block and the paragraphs `id-1`, `id-2`...
 Future<BlockNode> _savedNote(String id, String title, List<String> text) async {
   await _row(id, 'note', title);
   await _row('$id-t', 'heading1', title, parentId: id, order: 0);
-  final note = _node(id, BlockType.note, title, 0);
-  note.children!.add(_node('$id-t', BlockType.heading1, title, 0));
+  final note = blockNode(id, BlockType.note, title, 0);
+  note.children!.add(blockNode('$id-t', BlockType.heading1, title, 0));
   for (var i = 0; i < text.length; i++) {
     final child = '$id-${i + 1}';
     await _row(child, 'paragraph', text[i], parentId: id, order: i + 1.0);
-    note.children!.add(_node(child, BlockType.paragraph, text[i], i + 1.0));
+    note.children!.add(blockNode(child, BlockType.paragraph, text[i], i + 1.0));
   }
   return note;
-}
-
-Future<void> _settle(WidgetTester tester, {int rounds = 20}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
-Future<void> _settleUntil(
-  WidgetTester tester,
-  bool Function() done, {
-  int maxRounds = 200,
-}) async {
-  for (var i = 0; i < maxRounds && !done(); i++) {
-    await _settle(tester, rounds: 1);
-  }
 }
 
 Widget _app(Widget home) => MaterialApp(
@@ -105,11 +65,6 @@ Widget _app(Widget home) => MaterialApp(
   supportedLocales: AppLocalizations.supportedLocales,
   home: home,
 );
-
-Future<void> _finish(WidgetTester tester) async {
-  await tester.pumpWidget(const SizedBox());
-  await _settle(tester, rounds: 8);
-}
 
 Future<List<String>> _texts(String noteId) async {
   final rows = await db.rawQuery(
@@ -138,14 +93,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -217,25 +165,21 @@ void main() {
     // Once the dialog is up, each round of real time is slow in tests: wait
     // for what is expected rather than a number of rounds.
     Future<void> until(Finder f) =>
-        _settleUntil(tester, () => f.evaluate().isNotEmpty, maxRounds: 30);
+        settleUntil(tester, () => f.evaluate().isNotEmpty);
 
     await tester.tap(find.text('open'));
     await until(find.text('Changed last'));
     expect(find.text('Changed last'), findsOneWidget);
 
     await _type(tester, 'alph');
-    await _settleUntil(
-      tester,
-      () => find.text('Gamma').evaluate().isEmpty,
-      maxRounds: 30,
-    );
+    await settleUntil(tester, () => find.text('Gamma').evaluate().isEmpty);
     expect(find.text('Gamma'), findsNothing);
     expect(find.byKey(const ValueKey('switcher-a')), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await _settleUntil(tester, () => picked != 'none', maxRounds: 30);
+    await settleUntil(tester, () => picked != 'none');
     // "Alphabet" is shorter: first; the arrow chose the second.
     expect(picked, 'a');
 
@@ -299,6 +243,32 @@ void main() {
     expect(find.text('Move the block up or down'), findsOneWidget);
   });
 
+  testWidgets('on a phone each shortcut keeps a readable description (#212)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder:
+              (context) => TextButton(
+                onPressed: () => ShortcutsHelp.show(context),
+                child: const Text('open'),
+              ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final description = tester.getRect(find.text('Go to a note by its name'));
+    expect(description.width, greaterThan(150));
+    // The keys stand above their description, not beside it.
+    final keys = tester.getRect(find.text('Ctrl + K'));
+    expect(keys.bottom, lessThanOrEqualTo(description.top));
+  });
+
   testWidgets('Ctrl+Shift+arrows move the block; the title stays; undo', (
     tester,
   ) async {
@@ -307,7 +277,7 @@ void main() {
       node = await _savedNote('a', 'Alpha', ['one', 'two', 'three']);
     });
     await tester.pumpWidget(_app(Editor(node: node)));
-    await _settle(tester);
+    await settle(tester);
 
     Future<void> move(LogicalKeyboardKey arrow, {bool alt = false}) async {
       final modifier =
@@ -317,7 +287,7 @@ void main() {
       await tester.sendKeyEvent(arrow);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.sendKeyUpEvent(modifier);
-      await _settle(tester, rounds: 3);
+      await settle(tester, rounds: 3);
     }
 
     List<String> shown() => [
@@ -346,9 +316,9 @@ void main() {
     expect(two.focusNode?.hasFocus, isTrue);
 
     await tester.tap(find.byKey(const ValueKey('undo')));
-    await _settle(tester, rounds: 3);
+    await settle(tester, rounds: 3);
     expect(shown().sublist(0, 2), ['Alpha', 'one']);
-    await _finish(tester);
+    await closeApp(tester);
   });
 
   group('drag a block to another note (FR-3.4)', () {
@@ -378,10 +348,9 @@ void main() {
       await gesture.moveBy(const Offset(-20, 10));
       await tester.pump(const Duration(milliseconds: 50));
       await gesture.moveBy(const Offset(-40, 20));
-      await _settleUntil(
+      await settleUntil(
         tester,
         () => find.byKey(const ValueKey('drop-target-b')).evaluate().isNotEmpty,
-        maxRounds: 40,
       );
       return gesture;
     }
@@ -389,7 +358,7 @@ void main() {
     testWidgets('dropped on a note: moved there, with undo', (tester) async {
       final node = await notes(tester);
       await tester.pumpWidget(_app(Editor(node: node)));
-      await _settle(tester);
+      await settle(tester);
 
       final gesture = await startDrag(tester, 2);
       expect(find.byKey(const ValueKey('block-drop-panel')), findsOneWidget);
@@ -403,11 +372,11 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 50));
       await gesture.up();
-      await _settleUntil(
+      await settleUntil(
         tester,
         () => find.textContaining('Moved').evaluate().isNotEmpty,
       );
-      await _settle(tester);
+      await settle(tester);
 
       await tester.runAsync(() async {
         expect(await _texts('a'), ['Alpha', 'one', 'three']);
@@ -416,7 +385,7 @@ void main() {
       expect(find.byKey(const ValueKey('block-drop-panel')), findsNothing);
 
       await tester.tap(find.text('Undo'));
-      await _settleUntil(
+      await settleUntil(
         tester,
         () => find.textContaining('undone').evaluate().isNotEmpty,
       );
@@ -424,13 +393,13 @@ void main() {
         expect(await _texts('a'), ['Alpha', 'one', 'two', 'three']);
         expect(await _texts('b'), ['Beta', 'b text']);
       });
-      await _finish(tester);
+      await closeApp(tester);
     }, variant: linux);
 
     testWidgets('dropped in the note: reordered as before', (tester) async {
       final node = await notes(tester);
       await tester.pumpWidget(_app(Editor(node: node)));
-      await _settle(tester);
+      await settle(tester);
 
       final gesture = await startDrag(tester, 3);
       await gesture.moveTo(tester.getCenter(find.text('one')));
@@ -438,7 +407,7 @@ void main() {
       await gesture.moveBy(const Offset(0, -10));
       await tester.pump(const Duration(milliseconds: 100));
       await gesture.up();
-      await _settle(tester);
+      await settle(tester);
       expect(find.byKey(const ValueKey('block-drop-panel')), findsNothing);
       await tester.runAsync(() async {
         // Still in Alpha, in a new place.
@@ -450,7 +419,7 @@ void main() {
           if (f.controller != null) f.controller!.text,
       ];
       expect(shown.indexOf('three'), lessThan(shown.indexOf('two')));
-      await _finish(tester);
+      await closeApp(tester);
     }, variant: linux);
   });
 }

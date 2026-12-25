@@ -17,8 +17,8 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "fr.cephal.cephal"
     compileSdk = 37
-    // whisper_ggml (voice notes) asks for NDK 29, newer than Flutter default. The stable r29: the one it
-    // names is a beta (see ../build.gradle.kts).
+    // The stable NDK r29, newer than Flutter's default: it builds the speech engine of the voice notes
+    // (parakeet_ggml's native-assets hook), its libraries aligned on 16 KB pages.
     ndkVersion = "29.0.14206865"
 
     compileOptions {
@@ -69,6 +69,8 @@ dependencies {
     // AppCompat launch themes: the biometric prompt of local_auth crashes on
     // Android 8 and below without them (FR-11.11).
     implementation("androidx.appcompat:appcompat:1.7.0")
+    // The rules of the vault's filling (src/test), without a phone.
+    testImplementation("junit:junit:4.13.2")
 }
 
 kotlin {

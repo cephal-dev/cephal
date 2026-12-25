@@ -5,6 +5,7 @@ import 'package:Cephal/models/property_filter.dart';
 import 'package:Cephal/query/query_syntax.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_property_database.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/utils/search_syntax.dart';
 import 'package:Cephal/utils/search_tokens.dart';
@@ -12,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 late Database db;
 
@@ -37,10 +40,7 @@ Future<void> _block(
     'created_at': created,
     'updated_at': created,
   });
-  await db.rawInsert(
-    'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-    [content, id],
-  );
+  await SearchIndex.set(db, id, content);
 }
 
 /// Waits until [done], for at most five seconds.
@@ -184,13 +184,7 @@ void main() {
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
-      db = await databaseFactoryFfi.openDatabase(
-        inMemoryDatabasePath,
-        options: OpenDatabaseOptions(
-          version: BlockDatabase.schemaVersion,
-          onCreate: BlockDatabase.onCreate,
-        ),
-      );
+      db = await openTestDatabase();
       BlockDatabase.useDatabaseForTesting(db);
       final now = DateTime.now().millisecondsSinceEpoch;
       await _block('dune', 'note', 'Dune', created: now);
@@ -230,7 +224,7 @@ void main() {
 
         manager.onSearchChanged('-#scifi ');
         await _until(() => manager.excludedTags.isNotEmpty);
-        await _until(() => _ids(manager).length == 2);
+        await _until(() => !_ids(manager).contains('dune'));
         expect(manager.excludedTags, ['scifi']);
         expect(manager.searchQuery, '');
         expect(_ids(manager), {'hobbit', 'meeting'});
@@ -238,7 +232,7 @@ void main() {
         manager.clearSearch();
         manager.onSearchChanged('-type:book ');
         await _until(() => manager.activeProperties.isNotEmpty);
-        await _until(() => _ids(manager).length == 1);
+        await _until(() => !_ids(manager).contains('hobbit'));
         expect(manager.activeProperties, [
           const PropertyFilter('type', 'book', true),
         ]);
@@ -247,6 +241,8 @@ void main() {
         manager.clearSearch();
         manager.onSearchChanged('pages:>350 ');
         await _until(() => manager.activeProperties.isNotEmpty);
+        // The list before also holds one note: its number says nothing.
+        await _until(() => _ids(manager).contains('dune'));
         await _until(() => _ids(manager).length == 1);
         expect(_ids(manager), {'dune'});
         manager.dispose();

@@ -8,6 +8,26 @@ import 'package:material_ui/material_ui.dart';
 class ShortcutsHelp extends StatelessWidget {
   const ShortcutsHelp({super.key});
 
+  /// Below this width the keys go above their description.
+  static const narrowWidth = 480.0;
+
+  /// Below this shortest side a phone or tablet counts as a phone.
+  static const phoneSide = 600.0;
+
+  /// Whether the settings offer the list: not on a phone, which seldom has
+  /// a keyboard. A tablet often has one, and Ctrl/Cmd+/ still opens the list
+  /// wherever a keyboard is.
+  static bool get offered {
+    final mobile =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (!mobile) return true;
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    if (view == null) return true;
+    return (view.physicalSize / view.devicePixelRatio).shortestSide >=
+        phoneSide;
+  }
+
   static Future<void> show(BuildContext context) =>
       showDialog<void>(context: context, builder: (_) => const ShortcutsHelp());
 
@@ -28,6 +48,13 @@ class ShortcutsHelp extends StatelessWidget {
         (
           GlobalCapture.label(capture.hotKey).replaceAll('+', ' + '),
           l10n.shortcutGlobalCapture,
+        ),
+      if (capture != null && capture.desktop && capture.voiceShortcut != null)
+        (
+          GlobalCapture.label(
+            capture.voiceShortcut!.hotKey,
+          ).replaceAll('+', ' + '),
+          l10n.shortcutGlobalVoiceNote,
         ),
       (keys([cmd, 'D']), l10n.shortcutToday),
       (keys([cmd, 'K']), l10n.shortcutGoTo),
@@ -55,38 +82,63 @@ class ShortcutsHelp extends StatelessWidget {
       (l10n.keySwipeRight, l10n.shortcutParentFolder),
     ];
     final theme = Theme.of(context);
+    final keyStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontFamily: 'monospace',
+      fontWeight: FontWeight.w600,
+    );
     return AlertDialog(
       title: Text(l10n.shortcutsTitle),
       content: SizedBox(
         width: 520,
-        child: SingleChildScrollView(
-          child: Table(
-            columnWidths: const {0: IntrinsicColumnWidth()},
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            children: [
-              for (final (k, action) in rows)
-                TableRow(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // On a phone the longest keys would take the whole width and
+            // leave the descriptions a few pixels (#212): each shortcut
+            // then shows its keys above its description.
+            if (constraints.maxWidth < narrowWidth) {
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        0,
-                        6,
-                        16,
-                        6,
-                      ),
-                      child: Text(
-                        k,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w600,
+                    for (final (k, action) in rows)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(k, style: keyStyle),
+                            Text(action),
+                          ],
                         ),
                       ),
-                    ),
-                    Text(action),
                   ],
                 ),
-            ],
-          ),
+              );
+            }
+            return SingleChildScrollView(
+              child: Table(
+                columnWidths: const {0: IntrinsicColumnWidth()},
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                children: [
+                  for (final (k, action) in rows)
+                    TableRow(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            0,
+                            6,
+                            16,
+                            6,
+                          ),
+                          child: Text(k, style: keyStyle),
+                        ),
+                        Text(action),
+                      ],
+                    ),
+                ],
+              ),
+            );
+          },
         ),
       ),
       actions: [

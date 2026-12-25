@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 Future<int> _noteCount() async =>
@@ -38,8 +40,9 @@ Future<void> _openAndLeave(WidgetTester tester, BlockNode node) async {
   await tester.pumpAndSettle();
   await tester.pageBack();
   // The editor pops itself once the save has finished (real I/O).
-  for (var i = 0; i < 100 && find.byType(Editor).evaluate().isNotEmpty; i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+  // Already in real time: the test runs in `runAsync`.
+  for (var i = 0; i < 500 && find.byType(Editor).evaluate().isNotEmpty; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 2));
     await tester.pump(const Duration(milliseconds: 50));
   }
   await tester.pumpAndSettle();
@@ -51,14 +54,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: 7,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 

@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 BlockNode _node(String id, BlockType type, String text, double order) {
@@ -32,29 +34,13 @@ BlockNode _node(String id, BlockType type, String text, double order) {
   );
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 /// On a phone a note opens with the caret at its end (FR-3.31).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -87,7 +73,7 @@ void main() {
         home: Editor(node: node, scrollToBlockId: scrollToBlockId),
       ),
     );
-    await _settle(tester, rounds: 20);
+    await settle(tester, rounds: 20);
   }
 
   TextEditingController? focused() {
@@ -108,10 +94,19 @@ void main() {
     );
   }
 
-  testWidgets('opened for a block, the note keeps the caret out', (
+  testWidgets('opened for a block, the caret goes to that block\'s end', (
     tester,
   ) async {
     await open(tester, scrollToBlockId: 'n-5');
+    final controller = focused();
+    expect(controller?.text, 'line 5');
+    expect(controller?.selection.baseOffset, 'line 5'.length);
+  });
+
+  testWidgets('on a desktop, opened for a block, the caret stays out', (
+    tester,
+  ) async {
+    await open(tester, platform: TargetPlatform.linux, scrollToBlockId: 'n-5');
     expect(focused(), isNull);
   });
 

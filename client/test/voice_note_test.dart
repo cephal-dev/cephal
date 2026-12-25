@@ -20,15 +20,20 @@ import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/utils/file_kinds.dart';
 import 'package:Cephal/voice/audio_playback.dart';
+import 'package:Cephal/voice/transcribepsy_transcriber.dart';
 import 'package:Cephal/voice/transcriber.dart';
 import 'package:Cephal/voice/transcript.dart';
+import 'package:Cephal/voice/transcription_queue.dart';
 import 'package:Cephal/voice/voice_note_service.dart';
 import 'package:Cephal/voice/voice_recorder.dart';
 import 'package:Cephal/voice/wav.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/support.dart';
 
 /// Voice notes (FR-9.7): the WAV file, the transcript's paragraphs, the note
 /// made, the recorder sheet and the audio block.
@@ -98,9 +103,14 @@ class _FakeRecorder implements VoiceRecorder {
 }
 
 class _FakeTranscriber implements Transcriber {
-  _FakeTranscriber({this.ready = false, this.failures = 0});
+  _FakeTranscriber({
+    this.ready = false,
+    this.failures = 0,
+    this.bytes = 60000000,
+  });
 
   bool ready;
+  final int bytes;
 
   /// How many transcriptions fail before one works.
   int failures;
@@ -108,7 +118,7 @@ class _FakeTranscriber implements Transcriber {
   String? heard;
 
   @override
-  int get downloadBytes => 60000000;
+  int get downloadBytes => bytes;
 
   @override
   Future<bool> isReady() async => ready;
@@ -129,6 +139,7 @@ class _FakeTranscriber implements Transcriber {
   Future<List<TranscriptSegment>> transcribe(
     String wavPath, {
     void Function(int percent)? onProgress,
+    Future<void>? cancelled,
   }) async {
     heard = wavPath;
     expect(File(wavPath).existsSync(), isTrue);
@@ -187,19 +198,33 @@ class _FakePlayback implements AudioPlayback {
 late Database db;
 late Directory dir;
 
+/// The blocks of a note in document order: each block, then what is
+/// nested under it (the transcript under its recording).
 Future<List<(BlockType, String)>> _childrenOf(String noteId) async {
   final rows = await db.rawQuery(
-    'SELECT b.type, c.content FROM block b JOIN block_content c '
+    'SELECT b.id, b.type, c.content FROM block b JOIN block_content c '
     'ON c.block_id = b.id WHERE b.parent_id = ? ORDER BY b."order"',
     [noteId],
   );
   return [
-    for (final r in rows)
+    for (final r in rows) ...[
       (
         BlockType.values.byName(r['type'] as String),
         r['content'] as String? ?? '',
       ),
+      ...await _childrenOf(r['id'] as String),
+    ],
   ];
+}
+
+/// The type of the parent of the block whose text is [content].
+Future<String?> _parentTypeOf(String content) async {
+  final rows = await db.rawQuery(
+    'SELECT p.type FROM block_content c JOIN block b ON b.id = c.block_id '
+    'JOIN block p ON p.id = b.parent_id WHERE c.content = ?',
+    [content],
+  );
+  return rows.firstOrNull?['type'] as String?;
 }
 
 Widget _app(void Function(String?) onDone) => MaterialApp(
@@ -216,32 +241,27 @@ Widget _app(void Function(String?) onDone) => MaterialApp(
   ),
 );
 
-Future<void> _settle(
-  WidgetTester tester, {
-  int rounds = 10,
-  Finder? until,
-}) async {
-  // With [until], waits for it instead (a slow machine, the Windows runner,
-  // may need more than the usual rounds for the files to be written).
-  for (var i = 0; i < (until == null ? rounds : 200); i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-    if (until != null && until.evaluate().isNotEmpty) return;
-  }
-}
+/// Waits for [until], or a few rounds.
+Future<void> _settle(WidgetTester tester, {int rounds = 10, Finder? until}) =>
+    until == null
+        ? settle(tester, rounds: rounds)
+        : settleUntil(tester, () => until.evaluate().isNotEmpty);
 
 /// Lets the sheet finish its work (files, database) until it closes.
 Future<void> _untilClosed(WidgetTester tester) async {
-  for (
-    var i = 0;
-    i < 100 && find.byType(VoiceNoteSheet).evaluate().isNotEmpty;
-    i++
-  ) {
-    await _settle(tester, rounds: 1);
-  }
+  await settleUntil(
+    tester,
+    () => find.byType(VoiceNoteSheet).evaluate().isEmpty,
+  );
   await _settle(tester, rounds: 2);
+}
+
+/// Lets the background write the text of the recordings.
+Future<void> _written(WidgetTester tester) async {
+  var done = false;
+  unawaited(TranscriptionQueue.instance.idle.then((_) => done = true));
+  await settleUntil(tester, () => done);
+  await _settle(tester, rounds: 3);
 }
 
 void main() {
@@ -249,21 +269,16 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
+    SharedPreferences.setMockInitialValues({});
     dir = await Directory.systemTemp.createTemp('cephal-voice-test-');
     AttachmentStore.instance = AttachmentStore(dir.path);
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
   tearDown(() async {
+    TranscriptionQueue.instance = TranscriptionQueue();
     Transcriber.current = null;
     VoiceRecorder.create = MicrophoneRecorder.new;
     AudioPlayback.create = SystemAudioPlayback.new;
@@ -355,6 +370,34 @@ void main() {
       );
     });
 
+    test('a breath in a pause, written as a hesitation, does not hide the '
+        'pause (#131)', () {
+      // The times of a real note: a pause of 4 s with three short sounds
+      // the model wrote "Uh.", "Uh-huh." and "Uh".
+      expect(
+        Transcript.paragraphs([
+          s(100, 32400, 'First part.'),
+          s(32700, 42600, 'End of the first part.'),
+          s(43400, 43500, 'Uh.'),
+          s(44200, 44500, 'Uh-huh.'),
+          s(45400, 45500, 'Uh'),
+          s(46600, 73700, 'Second part.'),
+          s(74700, 78500, 'Afterthought.'),
+        ]),
+        ['First part. End of the first part.', 'Second part. Afterthought.'],
+      );
+    });
+
+    test('a hesitation is speech when it is long or among words', () {
+      expect(Transcript.isHesitation(s(0, 400, 'Euh…'), 'Euh…'), isTrue);
+      expect(Transcript.isHesitation(s(0, 1500, 'Euh'), 'Euh'), isFalse);
+      expect(Transcript.isHesitation(s(0, 400, 'Oui.'), 'Oui.'), isFalse);
+      expect(
+        Transcript.isHesitation(s(0, 600, 'Euh, oui.'), 'Euh, oui.'),
+        isFalse,
+      );
+    });
+
     test('nothing said gives no paragraph', () {
       expect(Transcript.paragraphs([s(0, 1000, '[BLANK_AUDIO]')]), isEmpty);
       expect(Transcript.paragraphs(const []), isEmpty);
@@ -375,16 +418,20 @@ void main() {
       final wav = '${dir.path}/rec.wav';
       await _writeWav(wav, 1);
 
-      final id = await VoiceNoteService.create(
+      final (noteId: id, :audioId) = await VoiceNoteService.create(
         wavPath: wav,
         title: 'Voice note',
-        paragraphs: ['First #idea.', 'Second.'],
       );
-      final again = await VoiceNoteService.create(
+      final (noteId: again, audioId: _) = await VoiceNoteService.create(
         wavPath: wav,
         title: 'Voice note',
-        paragraphs: const [],
       );
+      await VoiceNoteService.addTranscript(audioId, [
+        'First #idea.',
+        'Second.',
+      ]);
+      // Written once: the text may come from another device meanwhile.
+      await VoiceNoteService.addTranscript(audioId, ['Again.']);
 
       final note = await BlockDatabase.instance.getBlockById(id);
       expect(note!.parentId, await CaptureService().ensureInbox());
@@ -396,15 +443,21 @@ void main() {
           BlockType.audio,
           BlockType.paragraph,
           BlockType.paragraph,
+          // To write in.
+          BlockType.paragraph,
         ],
       );
       expect(children[0].$2, 'Voice note');
       expect(children[2].$2, 'First #idea.');
+      // The transcript is nested under its recording (derived text §1).
+      expect(await _parentTypeOf('First #idea.'), 'audio');
+      expect(await _parentTypeOf('Second.'), 'audio');
       expect(AttachmentStore.instance.has(children[1].$2), isTrue);
       final tags = await db.rawQuery('SELECT tag FROM block_tags');
       expect(tags.single['tag'], 'idea');
 
-      // A second one gets its own title and one empty paragraph to write in.
+      // A second one gets its own title and one empty paragraph to write in,
+      // after the recording.
       final second = await _childrenOf(again);
       expect(second[0].$2, isNot('Voice note'));
       expect(
@@ -438,6 +491,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('voice-download')));
       await _untilClosed(tester);
+      await _written(tester);
 
       expect(transcriber.downloads, 1);
       expect(made, isNotNull);
@@ -448,6 +502,7 @@ void main() {
           AttachmentStore.folderName,
           'Buy bread and milk #shopping.',
           'Call the plumber.',
+          '',
         ],
       );
       // The recording left the temporary folder for the attachments.
@@ -458,7 +513,8 @@ void main() {
     testWidgets('the settings download the speech model, then delete it', (
       tester,
     ) async {
-      final transcriber = _FakeTranscriber();
+      SharedPreferences.setMockInitialValues({});
+      final transcriber = _FakeTranscriber(bytes: 220000000);
       Transcriber.current = transcriber;
       await tester.pumpWidget(
         MaterialApp(
@@ -470,7 +526,7 @@ void main() {
       await _settle(tester);
       final download = find.byKey(const ValueKey('voice-model-download'));
       expect(download, findsOneWidget);
-      expect(find.textContaining('60 MB'), findsOneWidget);
+      expect(find.text('Download the model (220 MB)'), findsOneWidget);
 
       // Asked first; Cancel downloads nothing.
       await tester.tap(download);
@@ -493,14 +549,32 @@ void main() {
       expect(transcriber.ready, isFalse);
       expect(download, findsOneWidget);
     });
+
     for (final retry in [true, false]) {
-      testWidgets('a failed transcription says why, then '
+      testWidgets('a dictation that fails says why, then '
           '${retry ? 'tries again' : 'keeps the audio only'}', (tester) async {
         VoiceRecorder.create = _FakeRecorder.new;
-        final transcriber = _FakeTranscriber(ready: true, failures: 1);
-        Transcriber.current = transcriber;
-        String? made;
-        await tester.pumpWidget(_app((id) => made = id));
+        Transcriber.current = _FakeTranscriber(ready: true, failures: 1);
+        List<String>? got;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder:
+                    (context) => TextButton(
+                      onPressed:
+                          () => VoiceNoteSheet.recordInto(
+                            context,
+                            (_, paragraphs) async => got = paragraphs,
+                          ),
+                      child: const Text('record'),
+                    ),
+              ),
+            ),
+          ),
+        );
 
         await tester.tap(find.text('record'));
         await _settle(tester);
@@ -511,20 +585,18 @@ void main() {
           find.textContaining('symbol not found: request'),
           findsOneWidget,
         );
-        expect(made, isNull);
+        expect(got, isNull);
 
         await tester.tap(
           find.byKey(ValueKey(retry ? 'voice-retry' : 'voice-keep-audio')),
         );
         await _untilClosed(tester);
-        final children = await tester.runAsync(() => _childrenOf(made!));
         expect(
-          [for (final c in children!) c.$1],
+          got,
           retry
-              ? hasLength(4)
-              : [BlockType.heading1, BlockType.audio, BlockType.paragraph],
+              ? ['Buy bread and milk #shopping.', 'Call the plumber.']
+              : isEmpty,
         );
-        if (retry) expect(children[2].$2, 'Buy bread and milk #shopping.');
       });
     }
 
@@ -735,11 +807,14 @@ void main() {
       await tester.runAsync(() => _writeWav(wav, 1));
 
       await tester.runAsync(
-        () => editor.insertVoiceRecording(wav, [
-          'First idea.',
-          'Second idea.',
-        ], after: editor.editorBlocks[1]),
+        () =>
+            editor.insertVoiceRecording(wav, after: editor.editorBlocks[1]),
       );
+      await tester.pump();
+      editor.addTranscript(editor.editorBlocks[2].node.id, [
+        'First idea.',
+        'Second idea.',
+      ]);
       await tester.pump();
 
       final blocks = [
@@ -762,12 +837,25 @@ void main() {
         [for (final b in blocks.skip(3)) b.$2],
         ['First idea.', 'Second idea.', 'After'],
       );
-      // Every block sits at the top level, in order.
+      // The transcript is nested under the recording (derived text §1), the
+      // rest stays at the top level.
+      final audioId = editor.editorBlocks[2].node.id;
       expect(
-        {for (final b in editor.editorBlocks.skip(1)) b.node.parentId},
-        {'n1'},
+        [for (final b in editor.editorBlocks.skip(1)) b.node.parentId],
+        ['n1', 'n1', audioId, audioId, 'n1'],
       );
       expect(find.byType(AudioCard), findsOneWidget);
+      // A labeled row folds and unfolds the transcript.
+      final row = find.byKey(ValueKey('derived-$audioId'));
+      expect(row, findsOneWidget);
+      expect(find.text('First idea.'), findsOneWidget);
+      await tester.tap(row);
+      await tester.pump();
+      expect(find.text('First idea.'), findsNothing);
+      expect(find.textContaining('Transcript · 2'), findsOneWidget);
+      await tester.tap(row);
+      await tester.pump();
+      expect(find.text('First idea.'), findsOneWidget);
     });
 
     Future<RichTextEditorState> openNote(
@@ -942,10 +1030,10 @@ void main() {
         return path;
       });
       await tester.runAsync(
-        () => editor.insertVoiceRecording(wav!, [
-          'Said.',
-        ], after: editor.editorBlocks[1]),
+        () =>
+            editor.insertVoiceRecording(wav!, after: editor.editorBlocks[1]),
       );
+      editor.addTranscript(editor.editorBlocks[2].node.id, ['Said.']);
       await _settle(tester);
       expect(
         [for (final b in editor.editorBlocks) b.node.type],
@@ -1113,10 +1201,79 @@ void main() {
   });
 
   test('the speech model is pinned by its checksum', () {
-    final store = WhisperTranscriber.store('/data');
-    expect(store.directory, p.join('/data', 'models', 'whisper-base-q5_1'));
-    expect(store.modelFiles.single.url, contains('/resolve/5359861c'));
-    expect(store.totalBytes, 59707625);
+    final accurate = SpeechModel.store('/data');
+    expect(
+      accurate.directory,
+      p.join('/data', 'models', 'transcribepsy2-250m-eu-sub-q5_0'),
+    );
+    expect(
+      accurate.modelFiles.single.url,
+      'https://huggingface.co/qvac/TranscribePsy2-250M-EU-sub-ggufs/resolve/'
+      'f1e93df6b578d31f9f48a74b588f3de6c7206cab/'
+      'transcribepsy2-250m-eu-sub-q5_0-imat.gguf',
+    );
+    expect(accurate.totalBytes, 221505216);
     expect(ModelStore('/data').totalBytes, ModelStore.downloadBytes);
   });
+
+  test('the Whisper models offered before are removed', () async {
+    SharedPreferences.setMockInitialValues({
+      SpeechModel.retiredPrefsKey: 'fast',
+    });
+    final base = await Directory.systemTemp.createTemp('retired');
+    addTearDown(() => base.delete(recursive: true));
+    final small = Directory(p.join(base.path, 'models', 'whisper-small-q5_1'));
+    await File(
+      p.join(small.path, 'ggml-small-q5_1.bin'),
+    ).create(recursive: true);
+    final light = Directory(p.join(base.path, 'models', 'whisper-base-q5_1'));
+    await File(
+      p.join(light.path, 'ggml-base-q5_1.bin'),
+    ).create(recursive: true);
+    final kept = Directory(p.join(base.path, 'models', SpeechModel.folder));
+    await kept.create(recursive: true);
+
+    await SpeechModel.removeRetired(base.path);
+
+    expect(small.existsSync(), isFalse);
+    expect(light.existsSync(), isFalse);
+    expect(kept.existsSync(), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey(SpeechModel.retiredPrefsKey), isFalse);
+  });
+
+  test('the samples of a WAV are read after its data header', () {
+    final pcm = Int16List.fromList([0, 1000, -1000, 32767]);
+    final bytes =
+        BytesBuilder()
+          ..add(WavFormat.header(pcm.lengthInBytes))
+          ..add(pcm.buffer.asUint8List());
+    expect(
+      TranscribePsyTranscriber.samplesOfWav(bytes.toBytes()),
+      orderedEquals(pcm),
+    );
+    expect(TranscribePsyTranscriber.samplesOfWav(Uint8List(10)), isEmpty);
+  });
+
+  test(
+    'TranscribePsy2 transcribes a recording piece by piece',
+    () async {
+      final found = await TranscribePsyTranscriber.transcribeFile(
+        Platform.environment['CEPHAL_SPEECH_MODEL']!,
+        Platform.environment['CEPHAL_SPEECH_WAV']!,
+        threads: 4,
+      );
+      expect(found, isNotEmpty);
+      for (final (start, end, text) in found) {
+        expect(end, greaterThan(start));
+        expect(text.trim(), isNotEmpty);
+      }
+    },
+    // A TranscribePsy GGUF and a 16 kHz mono WAV of speech.
+    skip:
+        Platform.environment['CEPHAL_SPEECH_MODEL'] == null ||
+                Platform.environment['CEPHAL_SPEECH_WAV'] == null
+            ? 'no model or WAV given'
+            : false,
+  );
 }

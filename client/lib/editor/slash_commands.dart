@@ -14,7 +14,8 @@ class SlashCommand {
   final BlockType type;
 
   /// Image, PDF and file are inserted as a new block from a file the user
-  /// picks, a voice recording from the microphone; the others change the
+  /// picks, a voice recording from the microphone, a secret from the vault;
+  /// the others change the
   /// block being typed in.
   final bool isMedia;
 
@@ -102,6 +103,13 @@ class SlashCommand {
       keywords: ['query', 'search', 'filter', 'requête', 'recherche'],
     ),
     SlashCommand(
+      (l) => l.slashTable,
+      (l) => l.slashTableHint,
+      Icons.table_chart_outlined,
+      BlockType.table,
+      keywords: ['table', 'grid', 'tableau', 'grille', 'colonnes'],
+    ),
+    SlashCommand(
       (l) => l.slashImage,
       (l) => l.slashImageHint,
       Icons.image_outlined,
@@ -140,6 +148,21 @@ class SlashCommand {
         'enregistrer',
         'micro',
         'dictée',
+      ],
+    ),
+    SlashCommand(
+      (l) => l.slashSecret,
+      (l) => l.slashSecretHint,
+      Icons.lock_outline,
+      BlockType.vaultRef,
+      isMedia: true,
+      keywords: [
+        'secret',
+        'password',
+        'vault',
+        'code',
+        'mot de passe',
+        'coffre',
       ],
     ),
   ];

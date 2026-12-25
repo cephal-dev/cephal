@@ -4,15 +4,14 @@ import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/services/add_button_settings.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
-import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
-import 'package:Cephal/services/factories/block_content_factory.dart';
-import 'package:Cephal/services/factories/block_factory.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
 import 'package:Cephal/services/navigation_service.dart';
+import 'package:Cephal/services/photo_capture.dart';
 import 'package:Cephal/services/share_handler_service.dart';
 import 'package:Cephal/theme/theme_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,27 +20,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// What the add button offers on phones and desktop (FR-4.5).
 late Database db;
-
-Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
-Future<String> _add(BlockType type, String title, String? parent) async {
-  final block = BlockFactory.create(type: type, parent: parent);
-  await BlockDatabase.instance.insertBlock(block);
-  await BlockContentDatabase.instance.insertBlockContent(
-    BlockContentFactory.create(content: title, blockId: block.id),
-    block,
-  );
-  return block.id;
-}
 
 /// The home screen showing Outer / Inner, which holds [notes] notes.
 Future<HomeStateManager> _open(WidgetTester tester, {int notes = 1}) async {
@@ -50,10 +32,10 @@ Future<HomeStateManager> _open(WidgetTester tester, {int notes = 1}) async {
   addTearDown(tester.view.reset);
   late HomeStateManager manager;
   await tester.runAsync(() async {
-    final outer = await _add(BlockType.folder, 'Outer', null);
-    final inner = await _add(BlockType.folder, 'Inner', outer);
+    final outer = await addBlock(BlockType.folder, 'Outer', null);
+    final inner = await addBlock(BlockType.folder, 'Inner', outer);
     for (var i = 0; i < notes; i++) {
-      await _add(BlockType.note, 'Note $i', inner);
+      await addBlock(BlockType.note, 'Note $i', inner);
     }
     manager = HomeStateManager();
     await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -77,14 +59,9 @@ Future<HomeStateManager> _open(WidgetTester tester, {int notes = 1}) async {
       ),
     ),
   );
-  await _settle(tester);
+  await settle(tester);
   expect(manager.currentPath, ['Outer', 'Inner']);
   return manager;
-}
-
-Future<void> _close(WidgetTester tester) async {
-  await tester.pumpWidget(const SizedBox());
-  await _settle(tester, rounds: 8);
 }
 
 void main() {
@@ -93,37 +70,31 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
     AttachmentStore.instance = AttachmentStore('/nowhere');
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
   tearDown(() async {
+    AddButtonSettings.instance.reset();
     BlockDatabase.useDatabaseForTesting(null);
     await db.close();
   });
 
   testWidgets(
-    'two buttons and no menu of actions, on phones and desktop',
+    'two buttons, and the list on a long press, on phones and desktop',
     (tester) async {
       await _open(tester);
 
       expect(find.byKey(const ValueKey('fab-add')), findsOneWidget);
       expect(find.byKey(const ValueKey('fab-voice')), findsOneWidget);
       await tester.longPress(find.byKey(const ValueKey('fab-add')));
-      await _settle(tester, rounds: 20);
-      expect(find.byTooltip('Add image'), findsNothing);
-      expect(find.byTooltip('New note from a template'), findsNothing);
+      await settle(tester, rounds: 20);
+      expect(find.text('Create folder'), findsOneWidget);
+      expect(find.text('Note from a template'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await _close(tester);
+      await closeApp(tester);
     },
     variant: TargetPlatformVariant({
       TargetPlatform.android,
@@ -131,15 +102,13 @@ void main() {
     }),
   );
 
-  testWidgets('a tap opens a new note in the folder shown', (
-    tester,
-  ) async {
+  testWidgets('a tap opens a new note in the folder shown', (tester) async {
     final manager = await _open(tester);
     tester.view.physicalSize = const Size(480, 844);
-    await _settle(tester);
+    await settle(tester);
 
     await tester.tap(find.byKey(const ValueKey('fab-add')));
-    await _settle(tester, rounds: 20);
+    await settle(tester, rounds: 20);
 
     expect(find.byType(Editor), findsOneWidget);
     expect(
@@ -147,20 +116,107 @@ void main() {
       manager.currentFolderId,
     );
     expect(tester.takeException(), isNull);
-    await _close(tester);
+    await closeApp(tester);
   });
 
-  testWidgets('a long press on a phone opens a quick note, ready to type', (
+  testWidgets('a folder is made from the add button, in the folder shown', (
     tester,
   ) async {
+    final manager = await _open(tester);
+    await tester.longPress(find.byKey(const ValueKey('fab-add')));
+    await settle(tester);
+    await tester.tap(find.text('Create folder'));
+    await settle(tester);
+    final name = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    expect(
+      tester.widget<TextField>(name).textCapitalization,
+      TextCapitalization.sentences,
+    );
+    await tester.enterText(name, 'Trips');
+    await tester.tap(find.text('Create'));
+    await settle(tester, rounds: 20);
+
+    final made =
+        (await tester.runAsync(
+          () => db.rawQuery(
+            'SELECT b.parent_id FROM block b JOIN block_content c '
+            "ON c.block_id = b.id WHERE b.type = 'folder' AND c.content = 'Trips'",
+          ),
+        ))!;
+    expect(made.single['parent_id'], manager.currentFolderId);
+    expect(find.text('Trips'), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  testWidgets('the strip makes folders when the add button does not', (
+    tester,
+  ) async {
+    // In a folder, the bar leaves its room to the name.
+    expect(find.byKey(const ValueKey('open-vault')), findsNothing);
+    final settings = AddButtonSettings.instance;
+    final folder = find.byKey(const ValueKey('bar-folder'));
+    final template = find.byKey(const ValueKey('bar-template'));
+    await _open(tester);
+    expect(folder, findsNothing, reason: 'the add button makes them');
+    expect(template, findsNothing);
+
+    await settings.setAction(AddButtonAction.folder, shown: false);
+    await settings.setAction(AddButtonAction.template, shown: false);
+    await settle(tester);
+    expect(folder, findsOneWidget);
+    expect(template, findsNothing, reason: 'taken out: not wanted');
+
+    await settings.setAction(AddButtonAction.folder, shown: true);
+    await settle(tester);
+    expect(folder, findsNothing);
+
+    await settings.setLongPress(AddButtonLongPress.inbox);
+    await settle(tester);
+    expect(template, findsOneWidget);
+    await tester.tap(folder);
+    await settle(tester);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await closeApp(tester);
+  });
+
+  testWidgets('the whole list is on the screen of a small phone', (
+    tester,
+  ) async {
+    PhotoCapture.availableForTesting = true;
+    addTearDown(() => PhotoCapture.availableForTesting = null);
+    await _open(tester);
+    for (final size in const [Size(320, 568), Size(640, 320)]) {
+      tester.view.physicalSize = size;
+      await settle(tester);
+      await tester.longPress(find.byKey(const ValueKey('fab-add')));
+      await settle(tester);
+      final template = find.text('Note from a template');
+      await tester.ensureVisible(template);
+      await settle(tester);
+      expect(tester.getTopLeft(template).dy, greaterThanOrEqualTo(0));
+      await tester.tap(find.byKey(const ValueKey('fab-close')));
+      await settle(tester);
+      expect(template, findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+    await closeApp(tester);
+  });
+
+  testWidgets('a long press on a phone opens a quick note, ready to type, '
+      'when chosen', (tester) async {
+    await AddButtonSettings.instance.setLongPress(AddButtonLongPress.inbox);
     await _open(tester);
 
     // Wide enough for the editor's bar, which overflows below about 440 px.
     tester.view.physicalSize = const Size(480, 844);
-    await _settle(tester);
+    await settle(tester);
 
     await tester.longPress(find.byKey(const ValueKey('fab-add')));
-    await _settle(tester, rounds: 20);
+    await settle(tester, rounds: 20);
 
     expect(find.byType(Editor), findsOneWidget);
     final focused = tester
@@ -168,32 +224,19 @@ void main() {
         .where((field) => field.focusNode.hasFocus);
     expect(focused, hasLength(1));
     expect(tester.takeException(), isNull);
-    await _close(tester);
+    await closeApp(tester);
   });
 
-  testWidgets('a phone makes a note from a template from the menu', (
-    tester,
-  ) async {
+  testWidgets('a note from a template, from the add button', (tester) async {
     await _open(tester);
 
-    await tester.tap(find.byKey(const ValueKey('more-actions')));
-    await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('menu-template')));
-    await _settle(tester);
+    await tester.longPress(find.byKey(const ValueKey('fab-add')));
+    await settle(tester);
+    await tester.tap(find.text('Note from a template'));
+    await settle(tester);
 
     expect(find.byType(Dialog), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await _close(tester);
+    await closeApp(tester);
   });
-
-  testWidgets('a computer makes a note from a template from the menu too', (
-    tester,
-  ) async {
-    await _open(tester);
-
-    await tester.tap(find.byKey(const ValueKey('more-actions')));
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('menu-template')), findsOneWidget);
-    await _close(tester);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

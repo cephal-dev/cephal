@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_fill_row">Remplir avec Cephal</string>
+    <string name="vault_save_failed">Le mot de passe n\'a pas pu être enregistré</string>
+</resources>

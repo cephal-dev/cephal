@@ -2,7 +2,6 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -31,6 +30,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rename => 'Rename';
+
+  @override
+  String get renameFile => 'Rename the file';
 
   @override
   String get link => 'Link';
@@ -87,7 +89,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moveTo => 'Move to…';
 
   @override
+  String movedToFolder(String folder) {
+    return 'Moved to “$folder”';
+  }
+
+  @override
+  String get edgeZoneHint => 'Let go to put it here, or hold to open';
+
+  @override
+  String edgeDropHere(String folder) {
+    return 'Let go to put it in “$folder”';
+  }
+
+  @override
   String get moveToTitle => 'Move to a folder';
+
+  @override
+  String get moveToFolderOrNote => 'Move to a folder or a note';
+
+  @override
+  String get moveIntoNote => 'Into a note…';
+
+  @override
+  String get moveIntoNoteHint => 'Put it in which note?';
+
+  @override
+  String get createNoteDrop => 'Create a note';
+
+  @override
+  String get createNoteDone => 'Note created';
 
   @override
   String get newNote => 'New note';
@@ -123,9 +153,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get previewUnavailable => 'Preview unavailable';
-
-  @override
-  String get previewError => 'Oops!';
 
   @override
   String get backlinks => 'Backlinks';
@@ -703,9 +730,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String movedToTrash(String title) {
-    return '“$title” moved to the trash';
-  }
+  String get movedToTrash => 'Moved to the trash';
 
   @override
   String get undo => 'Undo';
@@ -1004,6 +1029,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pin => 'Pin to the top';
 
   @override
+  String get pinShort => 'Pin';
+
+  @override
   String get unpin => 'Unpin';
 
   @override
@@ -1023,7 +1051,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dailyFormatHint =>
-      'Used for the next days; the notes already made keep their title.';
+      'The notes of the journal already made change too, with the links to them. A title of your own stays.';
+
+  @override
+  String dailyFormatDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes of the journal renamed',
+      one: '1 note of the journal renamed',
+      zero: 'Title changed for the next days',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get save => 'Save';
@@ -1158,6 +1198,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortModified => 'Last modified';
 
   @override
+  String get sortManualShort => 'Manual';
+
+  @override
+  String get sortTitleShort => 'Title';
+
+  @override
+  String get sortCreatedShort => 'Created';
+
+  @override
+  String get sortModifiedShort => 'Modified';
+
+  @override
   String get viewAsList => 'List view';
 
   @override
@@ -1183,6 +1235,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Create a note with the button at the bottom right, or drag notes and folders here.';
 
   @override
+  String get emptyFolderHintList =>
+      'Write a note with the button at the bottom right. Hold it (or right-click it) for a folder, a file and more. You can also drag notes and folders here.';
+
+  @override
   String removePropertyFilter(String filter) {
     return 'Remove the filter $filter';
   }
@@ -1205,11 +1261,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String semanticDownloadBody(String size, String host) {
-    return 'Semantic search needs a language model of $size MB (bge-micro), downloaded once from $host. After that it works without a network, and no text leaves your device.';
+    return 'Semantic search needs a language model of $size MB (granite-embedding, by IBM, reads French and English), downloaded once from $host. After that it works without a network, and no text leaves your device.';
   }
 
   @override
   String get semanticDownloadAction => 'Download and turn on';
+
+  @override
+  String semanticModelChanged(String size) {
+    return 'Search by meaning has a new model that understands French as well as English. The old one and its index were removed. Turn it on again to download the new model ($size MB).';
+  }
 
   @override
   String semanticDownloading(int percent) {
@@ -1617,11 +1678,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncOffNetwork => 'Not on this network';
 
   @override
-  String syncLastError(String error) {
-    return 'Last error: $error';
-  }
-
-  @override
   String get syncForget => 'Forget this device';
 
   @override
@@ -1653,9 +1709,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncPairFailed => 'Pairing did not complete.';
 
   @override
-  String syncCannotStart(String error) {
-    return 'Sync could not start: $error';
-  }
+  String get syncCannotStart => 'The sync could not start';
+
+  @override
+  String get syncNoAvahi =>
+      'Cephal finds your other devices through Avahi, a service of Linux that is missing or stopped on this computer. To install it, type this in a terminal, then try again:';
+
+  @override
+  String get syncRetry => 'Try again';
+
+  @override
+  String get syncDeniedTitle => 'Cephal may not use the local network';
+
+  @override
+  String get syncDeniedIos =>
+      'Without it, this device finds no other, and none finds it. Allow “Local Network” in Cephal\'s settings, then come back here.';
+
+  @override
+  String get syncDeniedMac =>
+      'Without it, this Mac finds no other device, and none finds it. Allow Cephal in System Settings › Privacy & Security › Local Network.';
+
+  @override
+  String get syncOpenSettings => 'Open the settings';
+
+  @override
+  String get syncHelpTitle => 'Nothing found yet?';
+
+  @override
+  String get syncHelpPage =>
+      'Open this same page in Cephal on the other device, and keep both open.';
+
+  @override
+  String get syncHelpNetwork =>
+      'Put both on the same Wi-Fi or network. A guest network often keeps devices from seeing each other.';
+
+  @override
+  String get syncHelpVpn => 'Turn off the VPN, if one of them uses one.';
+
+  @override
+  String get syncHelpThisIphone =>
+      'Check that “Local Network” is on in Cephal\'s settings.';
+
+  @override
+  String get syncHelpOtherIphone =>
+      'On an iPhone or iPad: Settings › Privacy & Security › Local Network, turn on Cephal.';
+
+  @override
+  String get syncHelpFirewall =>
+      'If this computer has a firewall, let Cephal through.';
 
   @override
   String get syncRecovered => 'Recovered blocks';
@@ -1836,10 +1937,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get captureIntro =>
-      'A shortcut that opens a new note in the Inbox from any app, even when Cephal is behind other windows or minimised.';
+      'Shortcuts that work from any app, even when Cephal is behind other windows or minimised.';
 
   @override
-  String get captureShortcut => 'Shortcut';
+  String get captureShortcut => 'New note';
 
   @override
   String get captureChange => 'Change';
@@ -1888,7 +1989,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureTrayQuit => 'Quit Cephal';
 
   @override
+  String get captureTrayVoiceNote => 'Voice note';
+
+  @override
+  String get captureTrayStopVoiceNote => 'Stop the voice note';
+
+  @override
+  String get captureTraySavingVoiceNote => 'Saving the voice note…';
+
+  @override
+  String get captureVoiceShortcut => 'Voice note';
+
+  @override
+  String get captureVoiceHint =>
+      'Starts a voice note from any app, in a small window that shows the time and your voice. Press it again, or Enter, to stop and save; Esc cancels.';
+
+  @override
+  String get captureVoiceCommandHint =>
+      'You can make this shortcut in the system settings instead. On GNOME: Settings › Keyboard › View and Customize Shortcuts › Custom Shortcuts, add one with this command. It starts a voice note, or stops the one going on and saves it.';
+
+  @override
+  String get recorderRecording => 'Recording';
+
+  @override
+  String get recorderStop => 'Stop and save';
+
+  @override
+  String get recorderKeys => 'Enter: stop and save · Esc: cancel';
+
+  @override
+  String get recorderSaved => 'Saved in the Inbox';
+
+  @override
+  String get recorderOpen => 'Open the note';
+
+  @override
+  String get recorderDoneKeys => 'Enter: open the note · Esc: close';
+
+  @override
+  String get recorderCloseKey => 'Esc: close';
+
+  @override
   String get shortcutGlobalCapture => 'New note from any app';
+
+  @override
+  String get shortcutGlobalVoiceNote => 'Voice note from any app';
 
   @override
   String get addFile => 'Add file';
@@ -1989,6 +2134,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'Up to the parent folder (home list: one finger, or two on the trackpad)';
 
   @override
+  String get syncErrorUnreachable =>
+      'Does not answer: open Cephal on that device, on the same Wi-Fi network';
+
+  @override
+  String get syncErrorTimeout => 'Did not answer in time: try again';
+
+  @override
+  String get syncErrorUnpaired =>
+      'No longer knows this device: forget it, then pair them again';
+
+  @override
+  String get syncErrorInterrupted =>
+      'The connection broke during sync: it will start again on its own';
+
+  @override
+  String get syncErrorOther => 'Sync failed';
+
+  @override
+  String get syncErrorDetail => 'details';
+
+  @override
+  String get syncErrorClose => 'Close';
+
+  @override
+  String get syncErrorCopy => 'Copy';
+
+  @override
   String get syncUpdateNeeded =>
       'This device and this one run different versions of Cephal: update both to sync';
 
@@ -2048,7 +2220,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceModelExplain =>
-      'The text of a voice note is written out on this device by a speech model (Whisper). It is downloaded once from huggingface.co; the recordings and their text never leave the device.';
+      'The text of a voice note is written out on this device by a speech model. It is downloaded once from huggingface.co; the recordings and their text never leave the device.';
 
   @override
   String voiceModelInstalled(String size) {
@@ -2105,6 +2277,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get slashQueryHint => 'A live list of notes, tasks or blocks';
+
+  @override
+  String get slashTable => 'Table';
+
+  @override
+  String get slashTableHint => 'A grid of rows and columns';
+
+  @override
+  String get tableRowAbove => 'Insert row above';
+
+  @override
+  String get tableRowBelow => 'Insert row below';
+
+  @override
+  String get tableRowUp => 'Move row up';
+
+  @override
+  String get tableRowDown => 'Move row down';
+
+  @override
+  String get tableRowDelete => 'Delete row';
+
+  @override
+  String get tableColumnLeft => 'Insert column left';
+
+  @override
+  String get tableColumnRight => 'Insert column right';
+
+  @override
+  String get tableColumnMoveLeft => 'Move column left';
+
+  @override
+  String get tableColumnMoveRight => 'Move column right';
+
+  @override
+  String get tableColumnDelete => 'Delete column';
+
+  @override
+  String get tableAlignLeft => 'Align left';
+
+  @override
+  String get tableAlignCenter => 'Center';
+
+  @override
+  String get tableAlignRight => 'Align right';
+
+  @override
+  String get tableDelete => 'Delete table';
+
+  @override
+  String get tableAddRow => 'Add a row';
+
+  @override
+  String get tableAddColumn => 'Add a column';
 
   @override
   String get queryHint => 'Type a query: #tag is:open due:week sort:due';
@@ -2230,8 +2456,103 @@ class AppLocalizationsEn extends AppLocalizations {
       'is:block needs a word, a phrase or a #tag to look for.';
 
   @override
-  String get addButtonTooltip =>
-      'New note in this folder · long press: quick note in the Inbox';
+  String addButtonTooltip(String tap, String longPress) {
+    return '$tap · long press: $longPress';
+  }
+
+  @override
+  String get addButtonTitle => 'Capture button';
+
+  @override
+  String get addButtonNoteHere => 'Note in the folder shown';
+
+  @override
+  String get addButtonNoteInbox => 'Note in the Inbox';
+
+  @override
+  String get addButtonTap => 'Tap';
+
+  @override
+  String get addButtonLongPress => 'Long press';
+
+  @override
+  String get addButtonLongPressMouse => 'Long press or right click';
+
+  @override
+  String get addButtonList => 'List of actions';
+
+  @override
+  String get addButtonListHint => 'Opens above the button';
+
+  @override
+  String get addButtonInList => 'In the list';
+
+  @override
+  String get addButtonInListHint =>
+      'New folders, photos, voice notes, files and notes from a template go into the folder shown.';
+
+  @override
+  String get addButtonTemplate => 'Note from a template';
+
+  @override
+  String get addButtonFile => 'Choose a file';
+
+  @override
+  String get addButtonPhoto => 'Take a photo';
+
+  @override
+  String get addButtonChoosePhoto => 'Choose photos';
+
+  @override
+  String get addButtonMicrophone => 'Microphone button';
+
+  @override
+  String get addButtonMicrophoneHint =>
+      'Above the capture button: a voice note in one tap, in the Inbox';
+
+  @override
+  String photoAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos added to the folder shown',
+      one: 'Photo added to the folder shown',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String photosPartly(int added, int failed) {
+    return '$added added, $failed could not be';
+  }
+
+  @override
+  String get photoFailed => 'The photo could not be added';
+
+  @override
+  String get photoRefused =>
+      'Cephal may not use the camera. Allow it in the system settings.';
+
+  @override
+  String photoRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos added',
+      one: 'Photo added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileAdded => 'File added to the folder shown';
+
+  @override
+  String get fileAddFailed => 'The file could not be added';
+
+  @override
+  String get settingsKeywordsAddButton =>
+      'add button, floating button, pencil, new note, new folder, create folder, quick note, Inbox, long press, swap, photo, camera, photo library, gallery, voice, microphone, file, template';
 
   @override
   String get queryHintKind => 'tasks (task, open, done) or blocks';
@@ -2249,31 +2570,130 @@ class AppLocalizationsEn extends AppLocalizations {
   String get queryHelpTitle => 'Query help';
 
   @override
+  String get queryGuideTitle => 'Query syntax';
+
+  @override
+  String get queryGuideIntro =>
+      'A query lists the notes, tasks or blocks that match it, and stays up to date. Write one in a query block: type / in a note, then Query. The search bar of the home screen reads the same words, tags, properties, -, OR, parentheses, created: and modified:.';
+
+  @override
+  String get queryGuideExamplesCopy => 'Examples (tap one to copy it)';
+
+  @override
+  String get queryGuideCopied => 'Query copied';
+
+  @override
+  String get queryGuideBasics => 'Combining terms';
+
+  @override
+  String get queryGuideContent => 'What the notes hold';
+
+  @override
+  String get queryGuideTasks => 'Tasks and blocks';
+
+  @override
+  String get queryGuidePlace => 'Where';
+
+  @override
+  String get queryGuideDates => 'When';
+
+  @override
+  String get queryGuideDisplay => 'How the results are shown';
+
+  @override
+  String get queryGuideDisplayIntro =>
+      'These options go at the top level of the query: not inside parentheses, not after a -.';
+
+  @override
+  String get queryGuideAnd =>
+      'Notes that hold both words: terms separated by spaces must all match.';
+
+  @override
+  String get queryGuidePhrase => 'These words together, in this order.';
+
+  @override
+  String get queryGuideOr =>
+      'Either one. OR, in capitals, binds tighter than a space: tea OR coffee cake reads (tea OR coffee) and cake.';
+
+  @override
+  String get queryGuideNot => 'A - before a term leaves out what matches it.';
+
+  @override
+  String get queryGuideGroup => 'Parentheses group terms.';
+
+  @override
+  String get queryGuideTag =>
+      'Notes with this tag or a tag nested in it (#idea/later). A tag in the title covers the whole note; a tag in a block covers the blocks nested under it.';
+
+  @override
+  String get queryGuideProperty =>
+      'Notes whose property status contains done, capitals or not.';
+
+  @override
+  String get queryGuideCompare =>
+      'Numbers, dates and text compare with >, >=, <, <=, or a range a..b; * leaves an end open (10..*).';
+
+  @override
+  String get queryGuideIsTask => 'Tasks instead of notes, ticked or not.';
+
+  @override
+  String get queryGuideIsOpen => 'Tasks still to do, or done.';
+
+  @override
+  String get queryGuideDueWords =>
+      'Tasks by due date: due today; from today to six days on; past their date and not done; with no date.';
+
+  @override
+  String get queryGuideDueDays =>
+      'Tasks due on that day (year-month-day), before or after it, or between two days (2026-12-01..2026-12-31). A due: term lists tasks even without is:task.';
+
+  @override
+  String get queryGuideIsBlock =>
+      'The matching blocks themselves rather than their notes. It needs a word, a phrase or a tag.';
+
+  @override
+  String get queryGuideIn =>
+      'Notes in this folder and in its subfolders. Quotes are needed when the name has spaces.';
+
+  @override
+  String get queryGuideInRoot => 'Notes outside any folder.';
+
+  @override
+  String get queryGuideLastDays =>
+      'Created, or last changed, today or in the days before: 30d is the last 30 days.';
+
+  @override
+  String get queryGuideOnDay => 'On that day (year-month-day).';
+
+  @override
+  String get queryGuideDayRange =>
+      'After or before a day (>, >=, <, <=), or between two days; * leaves an end open.';
+
+  @override
+  String get queryGuideSort =>
+      'The order of the list: dates newest first, titles from A to Z. Add -asc or -desc to turn it (sort:due-desc). sort:due needs tasks.';
+
+  @override
+  String get queryGuideLimit => 'At most this many results.';
+
+  @override
+  String get queryGuideView =>
+      'A board: columns of cards. Dragging a card to another column changes its note (the property, the tag, the state or the date). view:list is the default.';
+
+  @override
+  String get queryGuideGroupBy =>
+      'The columns of a board: one per value of a property, or one per tag nested in a tag (#project/…).';
+
+  @override
+  String get queryGuideGroupTasks =>
+      'For tasks: to do and done (the default of a board of tasks), or overdue, today, this week, later and no date.';
+
+  @override
+  String get queryGuideShow =>
+      'Up to three values written on each card of a board: properties, created, modified, due.';
+
+  @override
   String get queryHelpExamples => 'Examples (tap to use)';
-
-  @override
-  String get queryHelpSyntax => 'Everything a query can hold';
-
-  @override
-  String get queryHelpWord => 'a word';
-
-  @override
-  String get queryHelpPhrase => 'an exact phrase';
-
-  @override
-  String get queryHelpTag => 'a tag';
-
-  @override
-  String get queryHelpProperty => 'a property and its value';
-
-  @override
-  String get queryHelpExclude => 'a - leaves out what matches';
-
-  @override
-  String get queryHelpOr => 'one or the other';
-
-  @override
-  String get queryHelpGroup => 'terms grouped together';
 
   @override
   String get queryExampleWeek => 'tasks to do this week';
@@ -2464,4 +2884,950 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get mediaInsertText => 'Insert the text';
+
+  @override
+  String get mediaTextNone => 'No text found in this file';
+
+  @override
+  String mediaInsertTextMany(int count) {
+    return 'This text makes $count paragraphs. Insert them all in the note?';
+  }
+
+  @override
+  String get settingsGeneral => 'General';
+
+  @override
+  String get settingsJournal => 'Journal and calendar';
+
+  @override
+  String get settingsWriting => 'Writing';
+
+  @override
+  String get settingsData => 'Backup and data';
+
+  @override
+  String get settingsSecurity => 'Security';
+
+  @override
+  String get settingsAbout => 'Help and about';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeLightName => 'Light';
+
+  @override
+  String get themeDarkName => 'Dark';
+
+  @override
+  String get settingsSearchHint => 'Search the settings';
+
+  @override
+  String get settingsNoMatch => 'No setting matches';
+
+  @override
+  String get settingsOn => 'On';
+
+  @override
+  String get settingsOff => 'Off';
+
+  @override
+  String get settingsLockOn => 'Locked by a code';
+
+  @override
+  String get settingsLockOff => 'No lock';
+
+  @override
+  String settingsDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count devices paired',
+      one: '1 device paired',
+      zero: 'No device paired',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsLicence => 'Licence: AGPL-3.0-or-later';
+
+  @override
+  String get settingsNotices => 'Open source licences';
+
+  @override
+  String get settingsPrivacy => 'Privacy policy';
+
+  @override
+  String get settingsSource => 'Source code';
+
+  @override
+  String get settingsVersion => 'Version';
+
+  @override
+  String get settingsVersionUnknown => 'Unknown';
+
+  @override
+  String get settingsKeywordsGeneral =>
+      'language, theme, dark, light, appearance, colours, night mode';
+
+  @override
+  String get settingsKeywordsJournal =>
+      'daily note, journal, date, title format, template, calendar, week';
+
+  @override
+  String get settingsKeywordsWriting =>
+      'spell check, spelling, dictionary, mistakes';
+
+  @override
+  String get settingsKeywordsSemantic =>
+      'semantic search, meaning, AI, model, related notes, embeddings';
+
+  @override
+  String get settingsKeywordsVoice =>
+      'voice, dictation, transcription, microphone, speech model, transcribepsy';
+
+  @override
+  String get settingsKeywordsSync => 'sync, devices, pairing, phone, computer';
+
+  @override
+  String get settingsKeywordsData =>
+      'backup, restore, export, import, Markdown, archive, web page, link, capture, clipper';
+
+  @override
+  String get settingsKeywordsSecurity =>
+      'lock, code, password, biometrics, fingerprint, privacy';
+
+  @override
+  String get settingsKeywordsCapture =>
+      'global shortcut, hotkey, tray, capture';
+
+  @override
+  String get settingsKeywordsAbout =>
+      'help, query syntax, query, keyboard shortcuts, licence, privacy, source, about, version, release, build';
+
+  @override
+  String get tabNotes => 'Notes';
+
+  @override
+  String get tabToday => 'Today';
+
+  @override
+  String get settingsWaiting => 'Something in the settings waits for you';
+
+  @override
+  String whatsNewTitle(String version) {
+    return 'What\'s new in Cephal $version';
+  }
+
+  @override
+  String get whatsNewClose => 'Got it';
+
+  @override
+  String get whatsNewMenu => 'What\'s new, version by version';
+
+  @override
+  String get whatsNewHistory => 'Every version';
+
+  @override
+  String get whatsNewInstalled => 'installed';
+
+  @override
+  String get webCaptureReading => 'Reading the page…';
+
+  @override
+  String webCaptureFailed(String reason) {
+    return 'The page could not be read: $reason';
+  }
+
+  @override
+  String webCaptureKeptAsLink(String reason) {
+    return 'The page could not be read ($reason): kept as a link';
+  }
+
+  @override
+  String get webCaptureNoAnswer => 'the site did not answer';
+
+  @override
+  String webCaptureRefused(String code) {
+    return 'the site refused (error $code)';
+  }
+
+  @override
+  String get webCaptureNotPage => 'it is not a web page';
+
+  @override
+  String get webCaptureTooBig => 'it is too big';
+
+  @override
+  String get webCaptureSetting => 'Keep the text of shared pages';
+
+  @override
+  String get webCaptureSettingHint =>
+      'A link shared from another app becomes a note with the page\'s text, readable offline. Off, it stays a link.';
+
+  @override
+  String get derivedTranscript => 'Transcript';
+
+  @override
+  String get derivedPageText => 'Page text';
+
+  @override
+  String get derivedImageText => 'Image text';
+
+  @override
+  String get transcribe => 'Transcribe';
+
+  @override
+  String get transcribeWaiting => 'Waiting for its turn…';
+
+  @override
+  String get transcribeNothingHeard => 'Nothing was heard in this recording.';
+
+  @override
+  String get pageTextAdd => 'Add the page text';
+
+  @override
+  String get imageTextAdd => 'Add the image text';
+
+  @override
+  String get takeOutOfNote => 'Take out of the note';
+
+  @override
+  String get takeOutOfNoteDone => 'Taken out of the note, into its folder';
+
+  @override
+  String get newerNoteTitle => 'Made with a newer version of Cephal';
+
+  @override
+  String get newerNoteBody =>
+      'This note holds something this version of Cephal cannot show. Update Cephal on this device to edit it. Meanwhile you can read it, and nothing in it is lost.';
+
+  @override
+  String get newerBlock =>
+      'Made with a newer version of Cephal: update the app to see it';
+
+  @override
+  String get newerItem => 'Item from a newer version of Cephal';
+
+  @override
+  String get newerItemOpen => 'Update Cephal on this device to open it';
+
+  @override
+  String get syncNewerVersion =>
+      'Another device runs a newer version of Cephal. Sync goes on; update this device to see and edit everything.';
+
+  @override
+  String get propertyKeyReserved =>
+      'Names starting with _ are kept for the app';
+
+  @override
+  String get vaultTitle => 'Vault';
+
+  @override
+  String get vaultIntroTitle => 'A vault for your passwords';
+
+  @override
+  String get vaultIntroBody =>
+      'Passwords and secrets, encrypted, on your devices only.';
+
+  @override
+  String get vaultIntroOpen =>
+      'It opens with Face ID, your fingerprint or your phone\'s code.';
+
+  @override
+  String get vaultIntroOpenCode => 'It opens with a code you choose.';
+
+  @override
+  String get vaultIntroSync =>
+      'Your paired devices can have it too, once you allow each of them.';
+
+  @override
+  String get vaultIntroSheet =>
+      'A recovery sheet to print opens it if you lose everything.';
+
+  @override
+  String get vaultBeta =>
+      'New in this version: keep a copy of your important passwords elsewhere for now.';
+
+  @override
+  String get vaultCreate => 'Create the vault';
+
+  @override
+  String vaultOutdated(String devices) {
+    return 'Update Cephal first on: $devices. Then sync them with this device.';
+  }
+
+  @override
+  String get vaultNoKeyring =>
+      'This computer has no open keyring, the place where the system keeps secrets. Cephal does not put the key of the vault anywhere else. Open or install one (GNOME Keyring, KWallet), then try again.';
+
+  @override
+  String get vaultReason => 'Open the vault of Cephal';
+
+  @override
+  String get vaultCodeTitle => 'Choose a code';
+
+  @override
+  String get vaultCodeHint =>
+      'At least 6 characters: digits, or a word. It opens the vault on this device only.';
+
+  @override
+  String get vaultCode => 'Code';
+
+  @override
+  String get vaultCodeAgain => 'The same code again';
+
+  @override
+  String get vaultCodeShort => 'At least 6 characters';
+
+  @override
+  String get vaultCodeDiffers => 'The two codes are not the same';
+
+  @override
+  String get vaultContinue => 'Continue';
+
+  @override
+  String get vaultSheetTitle => 'Your recovery sheet';
+
+  @override
+  String get vaultSheetBody =>
+      'If you lose all your devices, this key opens the vault from a backup. Nobody can give you another. Print it or copy it by hand, and put it away.';
+
+  @override
+  String get vaultSheetSave => 'Save the sheet to print it (PDF)';
+
+  @override
+  String get vaultSheetSaved => 'Sheet saved. Once printed, delete the file.';
+
+  @override
+  String get vaultSheetSaveFailed => 'The sheet could not be saved';
+
+  @override
+  String get vaultSheetFile => 'Cephal recovery sheet.pdf';
+
+  @override
+  String get vaultSheetDone => 'I have it';
+
+  @override
+  String get vaultSheetLater => 'Later';
+
+  @override
+  String get vaultSheetCheckTitle => 'Check your sheet';
+
+  @override
+  String vaultSheetCheck(int number) {
+    return 'Type group $number of the key.';
+  }
+
+  @override
+  String get vaultSheetCheckWrong => 'That is not what the sheet says';
+
+  @override
+  String get vaultSheetCheckBack => 'See the key again';
+
+  @override
+  String get vaultSheetReady => 'Your vault is ready';
+
+  @override
+  String get vaultSheetMissing =>
+      'You have not put a recovery sheet away yet. Without it, losing your devices is losing your passwords.';
+
+  @override
+  String get vaultSheetMake => 'Make the sheet';
+
+  @override
+  String get vaultSheetNew => 'New recovery sheet';
+
+  @override
+  String get vaultSheetNewHint => 'The one before no longer opens the vault';
+
+  @override
+  String get vaultSheetNewConfirm =>
+      'Make a new sheet? The one before will no longer open the vault. A backup made until now still opens with it.';
+
+  @override
+  String get vaultPdfTitle => 'Recovery sheet - Cephal vault';
+
+  @override
+  String get vaultPdfBody =>
+      'This key opens the vault of Cephal if every device that has it is lost. Keep it in a safe place, away from your devices.';
+
+  @override
+  String get vaultPdfHow =>
+      'To use it: install Cephal, restore a backup or pair a device, open the vault, choose \"I have the recovery sheet\", then type the key or take a photo of this sheet. Capitals, spaces and dashes do not matter.';
+
+  @override
+  String get vaultPdfAlone =>
+      'The key alone is not enough: a device or a backup is needed too. But whoever has both can read everything.';
+
+  @override
+  String vaultPdfDate(String date) {
+    return 'Made on $date.';
+  }
+
+  @override
+  String get vaultAwayTitle => 'Your vault is on another device';
+
+  @override
+  String get vaultAwayBody =>
+      'Ask for access: you allow it on a device where the vault is open.';
+
+  @override
+  String get vaultAsk => 'Ask for access';
+
+  @override
+  String get vaultAskedTitle => 'Waiting for your other device';
+
+  @override
+  String get vaultAskedBody =>
+      'Open the vault there, both devices on the same network, and tap “Allow”.';
+
+  @override
+  String get vaultGivenTitle => 'Access allowed';
+
+  @override
+  String get vaultGivenBody => 'Your other device let this one in.';
+
+  @override
+  String get vaultAccept => 'Open on this device';
+
+  @override
+  String get vaultHaveSheet => 'I have the recovery sheet';
+
+  @override
+  String get vaultSheetEnter => 'Type the key of the sheet';
+
+  @override
+  String get vaultLockedTitle => 'The vault is locked';
+
+  @override
+  String get vaultUnlock => 'Open';
+
+  @override
+  String get vaultLock => 'Lock';
+
+  @override
+  String get vaultWrongCode => 'Wrong code';
+
+  @override
+  String vaultWait(String time) {
+    return 'Too many wrong codes. Try again in $time.';
+  }
+
+  @override
+  String get vaultWrongSheet => 'This key does not open this vault';
+
+  @override
+  String get vaultBadSheet => 'A letter is wrong or missing';
+
+  @override
+  String get vaultKeyLost =>
+      'This device no longer has the key of the vault. Ask another device for access, or use the recovery sheet.';
+
+  @override
+  String get vaultDamaged => 'The vault cannot be read';
+
+  @override
+  String get vaultNewer =>
+      'This vault was made by a newer version of Cephal: update this device.';
+
+  @override
+  String get vaultFailed => 'It did not work';
+
+  @override
+  String vaultRequest(String name) {
+    return '$name asks to open the vault';
+  }
+
+  @override
+  String get vaultRequestHint =>
+      'Allow it only if you have it at hand and just asked.';
+
+  @override
+  String get vaultAllow => 'Allow';
+
+  @override
+  String get vaultRefuse => 'Refuse';
+
+  @override
+  String vaultAllowed(String name) {
+    return '$name can open the vault at the next sync';
+  }
+
+  @override
+  String get vaultOnlyHere => 'This vault is only on this device.';
+
+  @override
+  String vaultUnreadable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count versions of items cannot be read',
+      one: '1 version of an item cannot be read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultSearch => 'Search in the vault…';
+
+  @override
+  String get vaultEmpty => 'Nothing in the vault yet';
+
+  @override
+  String get vaultEmptyHint =>
+      'Add your first password with the button at the bottom right.';
+
+  @override
+  String get vaultNoResult => 'Nothing found';
+
+  @override
+  String get vaultAdd => 'Add';
+
+  @override
+  String get vaultLogin => 'Password';
+
+  @override
+  String get vaultLoginHint => 'A site or an app: name, user, password';
+
+  @override
+  String get vaultNote => 'Secure note';
+
+  @override
+  String get vaultNoteHint => 'A code, a licence key, anything secret';
+
+  @override
+  String get vaultFieldName => 'Name';
+
+  @override
+  String get vaultFieldNameMissing => 'Give it a name';
+
+  @override
+  String get vaultFieldNameHint => 'Example: the electricity company';
+
+  @override
+  String get vaultFieldUser => 'User name or e-mail';
+
+  @override
+  String get vaultFieldPassword => 'Password';
+
+  @override
+  String get vaultFieldSite => 'Site';
+
+  @override
+  String get vaultFieldTotp => 'One-time code secret';
+
+  @override
+  String get vaultFieldTotpHint =>
+      'The letters the site shows under its QR code';
+
+  @override
+  String get vaultFieldTotpBad => 'This is not such a secret';
+
+  @override
+  String get vaultFieldNote => 'Note';
+
+  @override
+  String get vaultFieldSecret => 'Secret text';
+
+  @override
+  String get vaultTotp => 'One-time code';
+
+  @override
+  String vaultTotpLeft(int seconds) {
+    return '$seconds s left';
+  }
+
+  @override
+  String get vaultCopy => 'Copy';
+
+  @override
+  String get vaultCopied => 'Copied';
+
+  @override
+  String get vaultCopiedSecret => 'Copied, for 30 seconds';
+
+  @override
+  String get vaultShow => 'Show';
+
+  @override
+  String get vaultHide => 'Hide';
+
+  @override
+  String get vaultOpenSite => 'Open';
+
+  @override
+  String get vaultCopyPassword => 'Copy the password';
+
+  @override
+  String get vaultEdit => 'Edit';
+
+  @override
+  String get vaultSave => 'Save';
+
+  @override
+  String get vaultDelete => 'Put in the vault\'s trash';
+
+  @override
+  String get vaultDeleted => 'In the vault\'s trash for 30 days';
+
+  @override
+  String get vaultRestore => 'Restore';
+
+  @override
+  String get vaultTrash => 'Vault\'s trash';
+
+  @override
+  String get vaultTrashEmpty => 'The vault\'s trash is empty';
+
+  @override
+  String get vaultTrashHint =>
+      'Items are erased 30 days after they were deleted.';
+
+  @override
+  String get vaultHistory => 'Older passwords';
+
+  @override
+  String vaultSince(String date) {
+    return 'since $date';
+  }
+
+  @override
+  String vaultOther(String device, String date) {
+    return 'Another password was saved on $device on $date';
+  }
+
+  @override
+  String get vaultOtherUse => 'Use it';
+
+  @override
+  String get vaultOtherKeep => 'Keep the current one';
+
+  @override
+  String get vaultGenerate => 'Make a password';
+
+  @override
+  String vaultGenerateLength(int count) {
+    return '$count characters';
+  }
+
+  @override
+  String get vaultGenerateSymbols => 'With symbols';
+
+  @override
+  String get vaultGenerateAnother => 'Another one';
+
+  @override
+  String get vaultGenerateUse => 'Use this one';
+
+  @override
+  String get vaultLeave => 'Leave without saving?';
+
+  @override
+  String get vaultLeaveYes => 'Leave';
+
+  @override
+  String get vaultSettings => 'Vault settings';
+
+  @override
+  String get vaultChangeCode => 'Change the code of this device';
+
+  @override
+  String get vaultUseDevice => 'Open with Face ID or the fingerprint';
+
+  @override
+  String get vaultWayDevice =>
+      'This device opens the vault with Face ID, the fingerprint or its own code.';
+
+  @override
+  String get vaultWayCode => 'This device opens the vault with a code.';
+
+  @override
+  String get vaultChanged => 'Done';
+
+  @override
+  String get vaultTwo =>
+      'There are two vaults: this one, and an older one made on another device.';
+
+  @override
+  String get vaultTwoHint =>
+      'If you made both, join them to have everything in one place.';
+
+  @override
+  String get vaultJoin => 'Join the vaults';
+
+  @override
+  String get vaultJoinAsked =>
+      'To join the two vaults, open the vault on the other device and tap \"Allow\".';
+
+  @override
+  String get vaultJoinGiven =>
+      'The other device agreed: the two vaults can be joined.';
+
+  @override
+  String get vaultOtherApart =>
+      'Another vault was made on another device. Open it there: it will offer to join them.';
+
+  @override
+  String get vaultJoinedTitle => 'Your vaults are joined';
+
+  @override
+  String get vaultJoinedBody =>
+      'The recovery sheet made on this device no longer opens everything. Keep the other device\'s, or make a new one.';
+
+  @override
+  String get vaultJoinedKeep => 'I have the other one';
+
+  @override
+  String get vaultSheetPhoto => 'Take a photo of the sheet';
+
+  @override
+  String get vaultSheetPhotoUnread =>
+      'The key could not be read. Take the photo closer, or type it.';
+
+  @override
+  String get vaultSheetPhotoCheck =>
+      'Check the letters read: one of them is wrong';
+
+  @override
+  String get vaultAutoLockHour => 'After 1 hour';
+
+  @override
+  String get vaultAutoLock => 'Lock when not used';
+
+  @override
+  String vaultAutoLockAfter(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'After $minutes minutes',
+      one: 'After 1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultSearchFor(String query) {
+    return 'Search \"$query\" in the vault';
+  }
+
+  @override
+  String get slashSecret => 'Secret';
+
+  @override
+  String get slashSecretHint => 'A password or a code, kept in the vault';
+
+  @override
+  String get secretPick => 'Choose in the vault';
+
+  @override
+  String get secretNew => 'New secret';
+
+  @override
+  String get secretCard => 'Secret in the vault';
+
+  @override
+  String get secretGone => 'This secret is no longer in the vault';
+
+  @override
+  String get secretOpen => 'Details';
+
+  @override
+  String get secretRemoved =>
+      'Taken out of the note. The secret stays in the vault.';
+
+  @override
+  String get imageResize => 'Drag to resize';
+
+  @override
+  String get imageSize => 'Size of the image';
+
+  @override
+  String get imageSmall => 'Small';
+
+  @override
+  String get imageMedium => 'Medium';
+
+  @override
+  String get imageLarge => 'Large';
+
+  @override
+  String get imageFull => 'Full width';
+
+  @override
+  String get vaultFillTitle => 'Fill with Cephal';
+
+  @override
+  String get vaultFillSaveTitle => 'Save in the vault';
+
+  @override
+  String vaultFillSaveFor(String place) {
+    return 'Password typed for $place';
+  }
+
+  @override
+  String vaultFillFor(String place) {
+    return 'For $place';
+  }
+
+  @override
+  String vaultFillNothing(String place) {
+    return 'Nothing in the vault for $place';
+  }
+
+  @override
+  String get vaultFillOthers => 'Other passwords';
+
+  @override
+  String vaultFillLocked(String place) {
+    return 'Open it to fill $place.';
+  }
+
+  @override
+  String vaultFillLockedSave(String place) {
+    return 'Open it to save the password typed for $place.';
+  }
+
+  @override
+  String get vaultFillKnown => 'Already in the vault';
+
+  @override
+  String vaultFillSaved(String name) {
+    return '$name is in the vault';
+  }
+
+  @override
+  String vaultFillUpdated(String name) {
+    return '$name is up to date in the vault';
+  }
+
+  @override
+  String vaultFillChange(String name) {
+    return 'Update “$name”';
+  }
+
+  @override
+  String get vaultFillNew => 'Keep as a new one';
+
+  @override
+  String get vaultFillChangeHint =>
+      'The one before stays in its “Older passwords”.';
+
+  @override
+  String get vaultFillUpdateButton => 'Update';
+
+  @override
+  String get vaultFillOpenApp => 'Open Cephal';
+
+  @override
+  String get vaultFillNone =>
+      'There is no vault on this device yet. Make it in Cephal.';
+
+  @override
+  String get vaultFillAway =>
+      'This device cannot open the vault yet. Ask for access in Cephal.';
+
+  @override
+  String get vaultFillUpdate =>
+      'Open Cephal once to finish its update, then try again.';
+
+  @override
+  String vaultFillOtherTitle(String name, String place) {
+    return 'Fill “$name” on $place?';
+  }
+
+  @override
+  String get vaultFillOtherNone =>
+      'This password is not linked to any site or app yet.';
+
+  @override
+  String vaultFillOtherSite(String places, String place) {
+    return 'This password is for $places, and the page is $place. A fake site can look like the real one: if this surprises you, do not fill it.';
+  }
+
+  @override
+  String vaultFillOtherApp(String places, String place) {
+    return 'This password is for $places, and $place asks for it. If this surprises you, do not fill it.';
+  }
+
+  @override
+  String get vaultFillOnce => 'Fill this time';
+
+  @override
+  String get vaultFillAlways => 'Fill and remember';
+
+  @override
+  String vaultFillDoubtBrowser(String app, String place) {
+    return '$app says this page is $place, which Cephal cannot check.';
+  }
+
+  @override
+  String vaultFillDoubtFrame(String page, String place) {
+    return 'The page is $page, but it is $place that asks for the password.';
+  }
+
+  @override
+  String get vaultFillDoubtApp => 'Cephal cannot check which app this is.';
+
+  @override
+  String get vaultFieldApp => 'App';
+
+  @override
+  String get vaultFillSetting => 'Fill and save passwords';
+
+  @override
+  String get vaultFillSettingOn => 'On, in apps and sites';
+
+  @override
+  String get vaultFillSettingOff => 'In apps and sites, on this phone';
+
+  @override
+  String get vaultFillIntroTitle => 'Passwords without copying';
+
+  @override
+  String get vaultFillIntro =>
+      'When you sign in, Cephal offers to save the password you typed, then fills it the next time. It stays on your devices.';
+
+  @override
+  String get vaultFillStepPhone => 'Choose Cephal on this phone';
+
+  @override
+  String get vaultFillStepPhoneHint =>
+      'Cephal then replaces the service in use, such as Google\'s or Samsung Pass.';
+
+  @override
+  String get vaultFillStepChrome => 'Allow it in Chrome';
+
+  @override
+  String get vaultFillStepChromeHint =>
+      'In the page that opens, choose “Autofill using another service”. Chrome then stops offering to save passwords itself.';
+
+  @override
+  String get vaultFillStepDo => 'Set up';
+
+  @override
+  String get vaultFillStepDone => 'Done';
+
+  @override
+  String get vaultFillReady => 'Ready. Sign in somewhere to try it.';
+
+  @override
+  String get vaultFillTurnOff => 'Stop using Cephal';
+
+  @override
+  String get vaultAppForget => 'Unlink';
+
+  @override
+  String get vaultFillOfferNo => 'Not now';
+
+  @override
+  String get vaultFillPageTitle => 'Autofill';
 }

@@ -1,4 +1,5 @@
 import 'package:Cephal/models/block.dart';
+import 'package:Cephal/semantic/model_store.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/database/block_reference_database.dart';
@@ -108,6 +109,8 @@ class SampleContent {
   ) {
     String t(String en, String french) => fr ? french : en;
     final titles = _titles(fr ? 'fr' : 'en');
+    // The size of the model downloaded today: it changes with the model.
+    final mb = (ModelStore.downloadBytes / 1000000).round();
     final items = <(BlockType, String)>[
       (BlockType.heading1, titles.welcome),
       (
@@ -251,11 +254,38 @@ class SampleContent {
           'Type a slash at the start of a word to open a menu: choose a block '
               'type with the arrow keys and Enter, or insert an image or a PDF '
               'straight into the note. A cross on the image or the PDF removes '
-              'it again, and its file with it.',
+              'it again, and its file with it; the button next to it, or the '
+              'corner of the image, changes its size (on a phone, pinch it). "Table" makes a grid: Tab goes '
+              'from cell to cell, and a right click (a long press on a phone) '
+              'on a cell adds, moves or deletes rows and columns.',
           'Tape une barre oblique au début d\'un mot pour ouvrir un menu : '
               'choisis un type de bloc avec les flèches et Entrée, ou insère '
               'une image ou un PDF directement dans la note. Une croix sur '
-              'l\'image ou le PDF le retire, avec son fichier.',
+              'l\'image ou le PDF le retire, avec son fichier ; le bouton à '
+              'côté, ou le coin de l\'image, change sa taille (sur un téléphone, pince-la). « Tableau » '
+              'crée une grille : Tab passe d\'une case à l\'autre, et un clic '
+              'droit (un appui long sur téléphone) sur une case ajoute, déplace '
+              'ou supprime lignes et colonnes.',
+        ),
+      ),
+      (
+        BlockType.heading2,
+        t('Passwords and secrets', 'Mots de passe et secrets'),
+      ),
+      (
+        BlockType.paragraph,
+        t(
+          'Your notes are not encrypted on the device. The vault (the padlock '
+              'at the top, or in the side menu) is: it keeps passwords, '
+              'one-time codes and secret notes, and opens with Face ID, a '
+              'fingerprint or a code. "Secret" in the slash menu puts one in a '
+              'note, hidden until you ask to see it.',
+          'Tes notes ne sont pas chiffrées sur l\'appareil. Le coffre (le '
+              'cadenas en haut, ou dans le menu de gauche) l\'est : il garde '
+              'mots de passe, codes à usage unique et notes secrètes, et '
+              's\'ouvre avec Face ID, une empreinte ou un code. « Secret » dans '
+              'le menu slash en met un dans une note, masqué tant que tu ne '
+              'demandes pas à le voir.',
         ),
       ),
       (
@@ -265,23 +295,36 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'The folder button creates a folder. Drag a note onto a folder to '
+          'Drag a note onto a folder to '
               'move it in. In a folder, drag it onto a parent folder in the '
-              'path at the top to move it up, or, on a computer, right-click it '
+              'path at the top, or to the left edge, to move it up, or, on a computer, right-click it '
               'and choose "Move to…". Swipe right (two fingers on a trackpad) to go back up. '
+              'On a phone, in the list view, swipe a row right to pin it, or left '
+              'all the way to delete it, and go back up from the left edge. '
               'A tap on the + button opens a new note in this folder; holding '
-              'it (or a right click) opens a quick note in the Inbox; the '
-              'microphone above it records a voice note. What you delete is not lost: it '
+              'it (or a right click) lists what else you can add: a folder, a '
+              'photo, a file, a quick note in the Inbox…; the '
+              'microphone above it records a voice note. Settings › Capture '
+              'button changes what each does. In a note, the buttons at the '
+              'bottom add photos or write what you say. What you delete is not lost: it '
               'waits 30 days in the trash (the bin button), from where you '
               'can restore it.',
-          'Le bouton dossier crée un dossier. Glisse une note sur un dossier '
+          'Glisse une note sur un dossier '
               'pour l\'y ranger. Dans un dossier, glisse-la sur un dossier '
-              'parent du chemin, en haut, pour la remonter, ou, sur ordinateur, '
+              'parent du chemin, en haut, ou vers le bord gauche, pour la '
+              'remonter, ou, sur ordinateur, '
               'fais un clic droit et choisis « Déplacer vers… ». Balaie vers la droite (à '
-              'deux doigts sur le pavé tactile) pour remonter. Un appui sur le '
+              'deux doigts sur le pavé tactile) pour remonter. Sur un téléphone, '
+              'en vue liste, balaie une ligne vers la droite pour l\'épingler, ou '
+              'vers la gauche jusqu\'au bout pour la supprimer, et remonte depuis '
+              'le bord gauche. Un appui sur le '
               'bouton + ouvre une nouvelle note dans ce dossier ; un '
-              'appui long (ou un clic droit) ouvre une note rapide dans '
-              'l\'Inbox ; le micro au-dessus enregistre une note vocale. Ce que tu '
+              'appui long (ou un clic droit) montre ce que tu peux ajouter '
+              'd\'autre : un dossier, une photo, un fichier, une note rapide '
+              'dans l\'Inbox… ; le micro au-dessus enregistre une note vocale. '
+              'Réglages › Bouton de capture change ce que fait chacun. Dans une '
+              'note, les boutons du bas ajoutent des photos ou écrivent ce que '
+              'tu dis. Ce que tu '
               'supprimes n\'est pas perdu : il attend 30 jours dans la '
               'corbeille (le bouton poubelle), d\'où tu peux le restaurer.',
         ),
@@ -295,21 +338,29 @@ class SampleContent {
         t(
           'Quick note (also Ctrl/Cmd+N on desktop, or the app-icon shortcut on '
               'a phone) opens an empty note in the Inbox. Text, links, images '
-              'and PDFs shared from other apps land in the Inbox too. On a '
+              'and PDFs shared from other apps land in the Inbox too; a shared '
+              'web page becomes a note holding its text, readable offline. On a '
               'computer, Ctrl+Alt+N (Cmd+Option+N on a Mac) does the same from '
-              'any other app; change it in Settings › Global capture. A note '
+              'any other app, and Ctrl+Alt+V (Cmd+Option+V) starts a voice '
+              'note in a small window: Enter stops and saves it. Change them '
+              'in Settings › Global capture. A note '
               'you leave empty is not kept. Voice note, in the + button, '
               'records you and writes out what you said, on the device: the '
-              'note keeps the recording and its text.',
+              'note keeps the recording, with its text under it.',
           'Note rapide (aussi Ctrl/Cmd+N sur ordinateur, ou le raccourci de '
               'l\'icône sur téléphone) ouvre une note vide dans l\'Inbox. Les '
               'textes, liens, images et PDF partagés depuis d\'autres '
-              'applications arrivent aussi dans l\'Inbox. Sur ordinateur, '
+              'applications arrivent aussi dans l\'Inbox ; une page web '
+              'partagée devient une note avec son texte, lisible hors ligne. '
+              'Sur ordinateur, '
               'Ctrl+Alt+N (Cmd+Option+N sur Mac) fait de même depuis '
-              'n\'importe quelle autre app ; à changer dans Réglages › Capture '
+              'n\'importe quelle autre app, et Ctrl+Alt+V (Cmd+Option+V) lance '
+              'une note vocale dans une petite fenêtre : Entrée l\'arrête et '
+              'l\'enregistre. À changer dans Réglages › Capture '
               'globale. Une note laissée vide n\'est pas conservée. Note '
               'vocale, dans le bouton +, t\'enregistre et écrit ce que tu as '
-              'dit, sur l\'appareil : la note garde l\'audio et son texte.',
+              'dit, sur l\'appareil : la note garde l\'audio, avec son texte '
+              'en dessous.',
         ),
       ),
       (
@@ -323,13 +374,23 @@ class SampleContent {
         BlockType.paragraph,
         t(
           'Paste a web address alone in a block and it becomes a bookmark with '
-              'a preview. Images and PDFs are copied into the app, and the text '
+              'a preview; "Add the page text" under it puts the page\'s text '
+              'under the link, and "Page text" folds it. On the home screen, '
+              'drag a link, a PDF or an image onto "Create a note" to give it a '
+              'note of its own. "Add the image text" puts the text of an image '
+              'under it. Images and PDFs are copied into the app, and the text '
               'they contain is read in the background so that search can find '
               'it. Any other file can be attached too, with "File" in the slash '
               'menu or by dropping it on the note on a computer: a tap opens it '
               'with its usual app, and the download button saves a copy.',
           'Colle une adresse web seule dans un bloc et elle devient un '
-              'favori avec un aperçu. Les images et les PDF sont copiés dans '
+              'favori avec un aperçu ; « Ajouter le texte de la page » en '
+              'dessous range le texte de la page sous le lien, et « Texte de '
+              'la page » le replie. Sur l\'écran d\'accueil, glisse un lien, '
+              'un PDF ou une image sur « Créer une note » pour lui donner sa '
+              'propre note. « Ajouter le texte de l\'image » range le texte '
+              'd\'une image en dessous. '
+              'Les images et les PDF sont copiés dans '
               'l\'application, et le texte qu\'ils contiennent est lu en '
               'arrière-plan pour que la recherche le trouve. Tu peux aussi '
               'joindre n\'importe quel autre fichier, avec « Fichier » dans le '
@@ -466,13 +527,13 @@ class SampleContent {
           'Turn on Settings → Semantic search to find notes by what they mean, '
               'not only by their words: "how do I grow vegetables" finds a note '
               'about tomatoes. Each note then lists its related notes, and '
-              'typing [[ suggests close ones. A 35 MB model is downloaded once; '
+              'typing [[ suggests close ones. A $mb MB model is downloaded once; '
               'after that everything stays on this device.',
           'Active Réglages → Recherche sémantique pour trouver les notes par ce '
               'qu\'elles veulent dire, pas seulement par leurs mots : « comment '
               'faire pousser des légumes » trouve une note sur les tomates. '
               'Chaque note montre alors ses notes proches, et taper [[ en '
-              'suggère. Un modèle de 35 Mo est téléchargé une fois ; ensuite '
+              'suggère. Un modèle de $mb Mo est téléchargé une fois ; ensuite '
               'tout reste sur cet appareil.',
         ),
       ),
@@ -501,12 +562,15 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'The Sort menu of the home bar orders notes and folders by hand, by '
+          'The strip under the home bar orders notes and folders by hand, by '
               'title, by creation or by last change; folders come first. The '
-              'choice is kept.',
-          'Le menu Trier de la barre d\'accueil range les notes et les dossiers '
+              'choice is kept. The button at its end shows the list as a grid '
+              'or as rows. On a wide window, both are in the menu at the left.',
+          'Le bandeau sous la barre d\'accueil range les notes et les dossiers '
               'à la main, par titre, par création ou par dernière modification ; '
-              'les dossiers viennent en premier. Le choix est conservé.',
+              'les dossiers viennent en premier. Le choix est conservé. Le '
+              'bouton au bout montre la liste en grille ou en lignes. Sur une '
+              'fenêtre large, les deux sont dans le menu à gauche.',
         ),
       ),
       (BlockType.heading2, t('Select and copy', 'Sélectionner et copier')),
@@ -532,12 +596,12 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'Settings > App lock asks for a code (and, if the device has them, '
+          'Settings > Security asks for a code (and, if the device has them, '
               'your fingerprint or face) when the app opens and when it comes '
               'back. It hides your notes from others on this screen but does '
               'not encrypt them. A forgotten code cannot be recovered: only '
               'restoring a backup opens the app again, so keep a recent one.',
-          'Réglages > Verrouillage demande un code (et, si l\'appareil le '
+          'Réglages > Sécurité demande un code (et, si l\'appareil le '
               'permet, ton empreinte ou ton visage) à l\'ouverture de l\'app et à '
               'son retour. Il cache tes notes aux autres sur cet écran mais ne '
               'les chiffre pas. Un code oublié ne peut pas être retrouvé : seule '
@@ -568,7 +632,8 @@ class SampleContent {
               'screen, whatever folder is shown; drag the pinned items to order '
               'them. The today button of the home bar (Ctrl/Cmd+D) opens the '
               'note of today in the Journal folder, made the first time; its '
-              'title format is in the settings menu. The calendar shows a month: '
+              'title format is in the settings, and changing it renames the '
+              'notes already made. The calendar shows a month: '
               'a dot for each daily note, the tasks due each day, the notes '
               'written and the notes whose date property names the day; tap a '
               'day to see them, or to write its daily note. It can be turned '
@@ -583,7 +648,7 @@ class SampleContent {
               'éléments épinglés pour les ordonner. Le bouton aujourd\'hui de la '
               'barre d\'accueil (Ctrl/Cmd+D) ouvre la note du jour dans le dossier '
               'Journal, créée la première fois ; le format de son titre est dans '
-              'le menu des réglages. Le calendrier montre un mois : un point '
+              'les réglages, et en changer renomme les notes déjà créées. Le calendrier montre un mois : un point '
               'pour chaque note du jour, les tâches à faire chaque jour, les '
               'notes écrites et celles dont la propriété date nomme le jour ; '
               'touche un jour pour les voir, ou pour écrire sa note du jour. On '
@@ -601,15 +666,15 @@ class SampleContent {
       (
         BlockType.paragraph,
         t(
-          'A template is a note of the Templates folder. The page button of '
-              'the + menu (on a phone, "New note from a template" in the More '
-              'menu) makes a new note from one: its blocks and properties '
+          'A template is a note of the Templates folder. Hold the + '
+              'button and choose "Note from a template" to make a new note '
+              'from one: its blocks and properties '
               'are copied, and {{date}}, {{time}} and {{title}} are filled in. '
               'The settings menu can also choose the template of the daily '
               'note.',
-          'Un modèle est une note du dossier Templates. Le bouton page du menu '
-              '+ (sur téléphone, « Nouvelle note depuis un modèle » dans le '
-              'menu Plus) crée une note à partir d\'un modèle : ses blocs et ses '
+          'Un modèle est une note du dossier Templates. Garde le doigt '
+              'sur le bouton + et choisis « Note depuis un modèle » pour créer '
+              'une note à partir d\'un modèle : ses blocs et ses '
               'propriétés sont copiés, et {{date}}, {{time}} et {{title}} sont '
               'remplis. Le menu des réglages peut aussi choisir le modèle de la '
               'note du jour.',

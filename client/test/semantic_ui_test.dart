@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:Cephal/components/related_notes_panel.dart';
 import 'package:Cephal/components/search_results.dart';
@@ -17,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'semantic_index_test.dart' show BagOfWords;
+import 'support/support.dart';
 
 Widget _app(Widget child) => MaterialApp(
   localizationsDelegates: appLocalizationsDelegates,
@@ -25,29 +27,13 @@ Widget _app(Widget child) => MaterialApp(
   home: Scaffold(body: child),
 );
 
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 10; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 void main() {
   late Database db;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     sqfliteFfiInit();
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -64,16 +50,16 @@ void main() {
     );
     final index = SemanticIndex()..store = ModelStore(dir!.path);
     await tester.pumpWidget(_app(SemanticSettings(index: index)));
-    await _settle(tester);
+    await settle(tester);
 
     await tester.tap(find.byKey(const ValueKey('semantic-switch')));
-    await _settle(tester);
-    expect(find.textContaining('35 MB'), findsOneWidget);
+    await settle(tester);
+    expect(find.textContaining('73 MB'), findsOneWidget);
     expect(find.textContaining('huggingface.co'), findsOneWidget);
 
     // Cancelled: nothing downloaded, still off.
     await tester.tap(find.text('Cancel'));
-    await _settle(tester);
+    await settle(tester);
     expect(index.enabled, isFalse);
     expect(
       tester
@@ -83,6 +69,71 @@ void main() {
     );
     await tester.runAsync(() => dir.delete(recursive: true));
   });
+
+  testWidgets(
+    'a new model removes the old one and its vectors, and says so (FR-7.8)',
+    (tester) async {
+      // Semantic search was on with bge-micro.
+      SharedPreferences.setMockInitialValues({SemanticIndex.prefsKey: true});
+      final dir = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('cephal_model'),
+      );
+      final old = File('${dir!.path}/models/bge-micro-v2/model.safetensors');
+      Future<void> addVector() async {
+        await db.insert('block', {
+          'id': 'n1',
+          'type': 'note',
+          'order': 1.0,
+          'created_at': 0,
+          'updated_at': 0,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        await db.insert('chunk_embedding', {
+          'note_id': 'n1',
+          'seq': 0,
+          'block_ids': 'p1',
+          'hash': 1,
+          'scale': 1.0,
+          'vector': Uint8List(384),
+        });
+      }
+
+      await tester.runAsync(() async {
+        await old.create(recursive: true);
+        await old.writeAsString('weights');
+        await addVector();
+      });
+      expect(
+        await tester.runAsync(() => db.query('chunk_embedding')),
+        hasLength(1),
+      );
+      final index = SemanticIndex()..store = ModelStore(dir.path);
+      await tester.runAsync(index.init);
+
+      expect(old.parent.existsSync(), isFalse);
+      expect(await tester.runAsync(() => db.query('chunk_embedding')), isEmpty);
+      expect(index.enabled, isFalse);
+      expect(index.modelChanged, isTrue);
+      final prefs = await tester.runAsync(SharedPreferences.getInstance);
+      expect(prefs!.getString(SemanticIndex.modelKey), SemanticIndex.version);
+
+      await tester.pumpWidget(_app(SemanticSettings(index: index)));
+      await settle(tester);
+      expect(
+        find.byKey(const ValueKey('semantic-model-changed')),
+        findsOneWidget,
+      );
+
+      // The next start keeps the vectors of the same model.
+      await tester.runAsync(addVector);
+      final again = SemanticIndex()..store = ModelStore(dir.path);
+      await tester.runAsync(again.init);
+      expect(
+        await tester.runAsync(() => db.query('chunk_embedding')),
+        hasLength(1),
+      );
+      await tester.runAsync(() => dir.delete(recursive: true));
+    },
+  );
 
   testWidgets('one list of notes, each saying how it was found', (
     tester,
@@ -105,8 +156,8 @@ void main() {
     final fused = HybridSearch.fuse(
       [hit('a', 'Bread', 'a hot oven'), hit('b', 'Kitchen', 'oven cleaning')],
       [
-        near('a', 'Bread', 'bake at 250 degrees', 0.81),
-        near('c', 'Pizza', 'wood-fired dough', 0.77),
+        near('a', 'Bread', 'bake at 250 degrees', 0.87),
+        near('c', 'Pizza', 'wood-fired dough', 0.83),
       ],
     );
     SearchResult? opened;
@@ -129,7 +180,7 @@ void main() {
     expect(titles, ['Bread', 'Kitchen', 'Pizza']);
     expect(find.text('Words + meaning'), findsOneWidget);
     expect(find.text('Words'), findsOneWidget);
-    expect(find.text('Meaning · 77 %'), findsOneWidget);
+    expect(find.text('Meaning · 69 %'), findsOneWidget);
     expect(find.text('a hot oven'), findsOneWidget);
     expect(find.text('Closest passage: wood-fired dough'), findsOneWidget);
 
@@ -169,9 +220,19 @@ void main() {
     await tester.runAsync(() async {
       index = SemanticIndex(pause: Duration.zero)..useEmbedder(BagOfWords());
       await row('a', null, 'note', 'Bread');
-      await row('a1', 'a', 'paragraph', 'bake bread flour water oven salt');
+      await row(
+        'a1',
+        'a',
+        'paragraph',
+        'flour water oven salt yeast sugar butter milk',
+      );
       await row('b', null, 'note', 'Pizza');
-      await row('b1', 'b', 'paragraph', 'pizza flour water oven salt');
+      await row(
+        'b1',
+        'b',
+        'paragraph',
+        'flour water oven salt yeast sugar butter milk',
+      );
       await row('c', null, 'note', 'Stars');
       await row('c1', 'c', 'paragraph', 'telescope galaxy neutron');
       await index.update();
@@ -187,10 +248,10 @@ void main() {
         ),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     expect(find.byKey(const ValueKey('related-notes')), findsOneWidget);
     await tester.tap(find.textContaining('Related notes'));
-    await _settle(tester);
+    await settle(tester);
     expect(find.text('Pizza'), findsOneWidget);
     expect(find.text('Stars'), findsNothing);
     await tester.tap(find.text('Pizza'));
@@ -245,7 +306,7 @@ void main() {
           ),
         ),
       );
-      await _settle(tester);
+      await settle(tester);
       // No title holds these words: only the semantic section has notes.
       expect(find.text('Close in meaning'), findsOneWidget);
       expect(find.byKey(const ValueKey('semantic-link-b')), findsOneWidget);

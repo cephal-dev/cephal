@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:Cephal/components/parent_edge_zone.dart';
 import 'package:Cephal/models/block_node.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +17,9 @@ class BreadcrumbItem extends StatefulWidget {
   final VoidCallback? onTap;
   final Future<void> Function(BlockNode)? onDrop;
 
+  /// Opens the folder when something is held over it.
+  final VoidCallback? onHold;
+
   /// Shown before the label (the root has a home icon).
   final IconData? icon;
 
@@ -22,6 +29,7 @@ class BreadcrumbItem extends StatefulWidget {
     required this.isLast,
     this.onTap,
     this.onDrop,
+    this.onHold,
     this.icon,
   });
 
@@ -31,6 +39,31 @@ class BreadcrumbItem extends StatefulWidget {
 
 class BreadcrumbItemState extends State<BreadcrumbItem> {
   bool _hover = false;
+  Timer? _hold;
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    super.dispose();
+  }
+
+  /// Something came over the item.
+  void _enter(HomeStateManager manager) {
+    manager.setOverFolder(widget.label);
+    if (widget.isLast || widget.onHold == null) return;
+    HapticFeedback.selectionClick();
+    _hold = Timer(ParentEdgeZone.hold, () {
+      if (!mounted || !manager.isDragging) return;
+      HapticFeedback.mediumImpact();
+      widget.onHold?.call();
+    });
+  }
+
+  void _leave(HomeStateManager manager) {
+    _hold?.cancel();
+    _hold = null;
+    manager.setOverFolder(null);
+  }
 
   Widget _content(ThemeData theme, Color color) {
     final style =
@@ -63,8 +96,9 @@ class BreadcrumbItemState extends State<BreadcrumbItem> {
     required Color background,
     required Color foreground,
     Border? border,
+    bool opening = false,
   }) {
-    return AnimatedContainer(
+    final box = AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       constraints: const BoxConstraints(maxWidth: 240),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -74,6 +108,31 @@ class BreadcrumbItemState extends State<BreadcrumbItem> {
         border: border ?? Border.all(color: Colors.transparent, width: 1.5),
       ),
       child: _content(theme, foreground),
+    );
+    // The same tree in every state: only what is drawn over it changes.
+    return Stack(
+      children: [
+        box,
+        // Fills until the folder opens.
+        if (opening)
+          Positioned(
+            left: 6,
+            right: 6,
+            bottom: 2,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: ParentEdgeZone.hold,
+              builder:
+                  (context, value, _) => LinearProgressIndicator(
+                    value: value,
+                    minHeight: 3,
+                    borderRadius: BorderRadius.circular(2),
+                    color: theme.colorScheme.primary,
+                    backgroundColor: Colors.transparent,
+                  ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -89,8 +148,8 @@ class BreadcrumbItemState extends State<BreadcrumbItem> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    // The folder being shown: no interactions.
-    if (widget.isLast) {
+    // The folder being shown: no interactions, but to take what is dragged.
+    if (widget.isLast && widget.onDrop == null) {
       return _box(
         theme: theme,
         background: Colors.transparent,
@@ -107,10 +166,22 @@ class BreadcrumbItemState extends State<BreadcrumbItem> {
       );
     }
 
-    final isDragging = context.watch<HomeStateManager>().isDragging;
+    final manager = context.watch<HomeStateManager>();
+    final isDragging = manager.isDragging;
     return DragTarget<BlockNode>(
-      onWillAcceptWithDetails: (_) => true,
-      onAcceptWithDetails: (details) => widget.onDrop!(details.data),
+      onWillAcceptWithDetails: (details) {
+        // Already in the folder shown: nothing to do there.
+        if (widget.isLast && details.data.parentId == manager.currentFolderId) {
+          return false;
+        }
+        _enter(manager);
+        return true;
+      },
+      onLeave: (_) => _leave(manager),
+      onAcceptWithDetails: (details) {
+        _leave(manager);
+        widget.onDrop!(details.data);
+      },
       builder: (ctx, candidateData, _) {
         final isDragHovered = candidateData.isNotEmpty;
         if (isDragHovered) {
@@ -120,7 +191,15 @@ class BreadcrumbItemState extends State<BreadcrumbItem> {
               background: scheme.primaryContainer,
               foreground: scheme.onPrimaryContainer,
               border: Border.all(color: scheme.primary, width: 1.5),
+              opening: !widget.isLast && widget.onHold != null,
             ),
+          );
+        }
+        if (widget.isLast) {
+          return _box(
+            theme: theme,
+            background: Colors.transparent,
+            foreground: scheme.onSurface,
           );
         }
         if (isDragging) {

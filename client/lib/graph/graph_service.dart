@@ -65,6 +65,11 @@ class GraphService {
               : null;
 
       if (centerTag != null) {
+        await _ownersUp(
+          txn,
+          "SELECT block_id FROM block_tags WHERE tag = ? OR tag LIKE ? ESCAPE '\\'",
+          [centerTag, '${_escapeLike(centerTag)}/%'],
+        );
         await txn.rawInsert(
           '''
           INSERT OR IGNORE INTO temp.graph_note
@@ -96,6 +101,8 @@ class GraphService {
       for (var step = 0; step < depth; step++) {
         if (!await _walk(txn, kinds)) break;
       }
+      // The blocks of the last notes reached: where their edges start.
+      await _ownersDown(txn, 'SELECT id FROM temp.graph_note');
 
       await _fillEdges(
         txn,
@@ -125,6 +132,7 @@ class GraphService {
   }) => db.transaction((txn) async {
     try {
       await _prepare(txn);
+      await _fillOwners(txn);
       final where = StringBuffer();
       final args = <Object?>[];
       for (final tag in filter.tags) {
@@ -202,12 +210,63 @@ class GraphService {
 
   /// The note of every block a graph edge can start from or point to (link
   /// sources, reference ends, tagged blocks), at any depth (FR-3.28): read
-  /// once per graph into `graph_owner(block_id, note)`, so the steps below
-  /// join a table instead of walking the tree each time.
-  static Future<void> _fillOwners(Transaction txn) => txn.execute('''
-    WITH RECURSIVE ${NoteTreeSql.blockNote('SELECT source_block_id FROM links UNION SELECT source_block_id FROM block_references UNION SELECT target_block_id FROM block_references UNION SELECT block_id FROM block_tags')}
-    INSERT OR IGNORE INTO temp.graph_owner SELECT block_id, note_id FROM block_note
-  ''');
+  /// once into `graph_owner(block_id, note)`, so the steps below join a table
+  /// instead of walking the tree each time. For the global graph only: the
+  /// one of a note reads what is around it ([_ownersDown], [_ownersUp]).
+  ///
+  /// Most blocks are right under their note: one step for all of them, and
+  /// the walk for the others alone.
+  static Future<void> _fillOwners(Transaction txn) async {
+    await txn.execute('''
+      INSERT INTO temp.graph_parent
+      SELECT b.id, b.parent_id, p.type
+      FROM (SELECT source_block_id AS id FROM links
+            UNION SELECT source_block_id FROM block_references
+            UNION SELECT target_block_id FROM block_references
+            UNION SELECT block_id FROM block_tags) s
+      CROSS JOIN block b ON b.id = s.id
+      CROSS JOIN block p ON p.id = b.parent_id
+      WHERE b.type NOT IN ('note', 'folder')
+    ''');
+    await txn.execute('''
+      INSERT INTO temp.graph_owner
+      SELECT block_id, parent FROM temp.graph_parent
+      WHERE parent_type = 'note'
+    ''');
+    await txn.execute('''
+      WITH RECURSIVE walk(block_id, at, at_type, depth) AS (
+        SELECT block_id, parent, parent_type, 1 FROM temp.graph_parent
+        WHERE parent_type NOT IN ('note', 'folder')
+        UNION ALL
+        SELECT w.block_id, p.parent_id, q.type, w.depth + 1 FROM walk w
+        CROSS JOIN block p ON p.id = w.at
+        CROSS JOIN block q ON q.id = p.parent_id
+        WHERE w.at_type NOT IN ('note', 'folder')
+          AND w.depth < ${NoteTreeSql.maxDepth}
+      )
+      INSERT OR IGNORE INTO temp.graph_owner
+      SELECT block_id, at FROM walk WHERE at_type = 'note'
+    ''');
+  }
+
+  /// Adds every block of the notes [notes] selects to `graph_owner`.
+  static Future<void> _ownersDown(Transaction txn, String notes) =>
+      txn.execute('''
+        WITH RECURSIVE ${NoteTreeSql.blocksOfNotes(notes)}
+        INSERT OR IGNORE INTO temp.graph_owner
+        SELECT block_id, note_id FROM block_note
+      ''');
+
+  /// Adds the blocks [blocks] selects, with their notes, to `graph_owner`.
+  static Future<void> _ownersUp(
+    Transaction txn,
+    String blocks, [
+    List<Object?> args = const [],
+  ]) => txn.rawInsert('''
+        WITH RECURSIVE ${NoteTreeSql.blockNote(blocks)}
+        INSERT OR IGNORE INTO temp.graph_owner
+        SELECT block_id, note_id FROM block_note
+      ''', args);
 
   static const _tables = [
     'graph_note',
@@ -238,13 +297,16 @@ class GraphService {
     ''');
     await txn.execute(
       'CREATE TEMP TABLE IF NOT EXISTS graph_owner '
-      '(block_id TEXT PRIMARY KEY, note TEXT NOT NULL)',
+      '(block_id TEXT PRIMARY KEY, note TEXT NOT NULL) WITHOUT ROWID',
     );
     await txn.execute(
       'CREATE INDEX IF NOT EXISTS temp.graph_owner_note ON graph_owner(note)',
     );
+    await txn.execute(
+      'CREATE TEMP TABLE IF NOT EXISTS graph_parent (block_id TEXT PRIMARY KEY, '
+      'parent TEXT NOT NULL, parent_type TEXT NOT NULL) WITHOUT ROWID',
+    );
     await _clear(txn);
-    await _fillOwners(txn);
   }
 
   static Future<void> _clear(Transaction txn) async {
@@ -254,6 +316,7 @@ class GraphService {
       'graph_degree',
       'graph_tag',
       'graph_owner',
+      'graph_parent',
     ]) {
       await txn.execute('DELETE FROM temp.$t');
     }
@@ -264,6 +327,25 @@ class GraphService {
   /// join `graph_note` and become the next front. False when there are none.
   static Future<bool> _walk(Transaction txn, Set<GraphEdgeKind> kinds) async {
     await txn.execute('DELETE FROM temp.graph_next');
+    await _ownersDown(txn, 'SELECT id FROM temp.graph_front');
+    if (kinds.contains(GraphEdgeKind.link)) {
+      await _ownersUp(txn, '''
+        SELECT l.source_block_id FROM temp.graph_front f
+        CROSS JOIN links l ON l.target_note_id = f.id
+      ''');
+    }
+    if (kinds.contains(GraphEdgeKind.reference)) {
+      for (final (from, to) in const [
+        ('source_block_id', 'target_block_id'),
+        ('target_block_id', 'source_block_id'),
+      ]) {
+        await _ownersUp(txn, '''
+          SELECT r.$to FROM temp.graph_front f
+          CROSS JOIN temp.graph_owner o ON o.note = f.id
+          CROSS JOIN block_references r ON r.$from = o.block_id
+        ''');
+      }
+    }
     final steps = <String>[
       if (kinds.contains(GraphEdgeKind.link)) ...[
         '''SELECT l.target_note_id FROM temp.graph_front f

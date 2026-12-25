@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// Step 2 of the nesting design (`docs/NESTING_DESIGN.md` §4, FR-3.28):
 /// nesting blocks in the editor.
 late Database db;
@@ -38,15 +40,6 @@ BlockNode _node(
     createdAt: now,
     updatedAt: now,
   );
-}
-
-Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
 }
 
 Future<void> _key(
@@ -82,14 +75,7 @@ void main() {
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -98,10 +84,7 @@ void main() {
     await db.close();
   });
 
-  Future<BlockNode> open(
-    WidgetTester tester, {
-    List<BlockNode>? blocks,
-  }) async {
+  Future<BlockNode> open(WidgetTester tester, {List<BlockNode>? blocks}) async {
     final note = _node('n', BlockType.note, 'Plan', 0);
     note.children!.addAll(
       blocks ??
@@ -119,7 +102,7 @@ void main() {
         home: Editor(node: note),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     return note;
   }
 
@@ -133,11 +116,6 @@ void main() {
       offset: at ?? text.length,
     );
     await tester.pump();
-  }
-
-  Future<void> close(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox());
-    await _settle(tester, rounds: 6);
   }
 
   testWidgets('Tab nests under the previous sibling, Shift+Tab takes out', (
@@ -172,7 +150,7 @@ void main() {
     // Undo puts the structure back, one step per change.
     await _key(tester, LogicalKeyboardKey.keyZ, control: true);
     expect(_tree(note), ['Plan@0', 'alpha@0', 'beta@1', 'gamma@2']);
-    await close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('Shift+Tab keeps the younger siblings with the old parent', (
@@ -190,14 +168,8 @@ void main() {
     );
     await focus(tester, 'beta');
     await _key(tester, LogicalKeyboardKey.tab, shift: true);
-    expect(_tree(note), [
-      'Plan@0',
-      'alpha@0',
-      'gamma@1',
-      'beta@0',
-      'delta@0',
-    ]);
-    await close(tester);
+    expect(_tree(note), ['Plan@0', 'alpha@0', 'gamma@1', 'beta@0', 'delta@0']);
+    await closeApp(tester);
   });
 
   testWidgets('Enter: first child of a parent, outdent on an empty nested', (
@@ -220,7 +192,7 @@ void main() {
     expect(_tree(note).first, 'Plan@0');
     expect(_tree(note), contains('@0'));
     expect(_tree(note).where((t) => t == '@1'), isEmpty);
-    await close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('Backspace on an empty parent: its children take its place', (
@@ -236,16 +208,15 @@ void main() {
         _node('c', BlockType.paragraph, 'gamma', 1, parent: 'e'),
       ],
     );
-    final empty = tester
-        .widgetList<TextField>(find.byType(TextField))
-        .toList()[2];
+    final empty =
+        tester.widgetList<TextField>(find.byType(TextField)).toList()[2];
     await tester.tap(find.byWidget(empty));
     await tester.pump();
     await _key(tester, LogicalKeyboardKey.backspace);
     // It looks for references to the block first (FR-5.14).
-    await _settle(tester);
+    await settle(tester);
     expect(_tree(note), ['Plan@0', 'alpha@0', 'beta@1', 'gamma@1']);
-    await close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('a merge hands the children to the block merged into', (
@@ -262,9 +233,9 @@ void main() {
     );
     await focus(tester, 'beta', at: 0);
     await _key(tester, LogicalKeyboardKey.backspace);
-    await _settle(tester);
+    await settle(tester);
     expect(_tree(note), ['Plan@0', 'alphabeta@0', 'gamma@1']);
-    await close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('moving a block takes its children and stays among siblings', (
@@ -303,7 +274,7 @@ void main() {
       'alpha one@0',
       'alpha@0',
     ]);
-    await close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('numbered items count among their siblings', (tester) async {
@@ -321,7 +292,7 @@ void main() {
     String marker(String id) =>
         tester.widget<Text>(find.byKey(ValueKey('list-marker-$id'))).data!;
     expect(['a', 'a1', 'a2', 'b'].map(marker), ['1.', '1.', '2.', '2.']);
-    await close(tester);
+    await closeApp(tester);
   });
 
   testWidgets('the save writes the parents', (tester) async {
@@ -333,7 +304,7 @@ void main() {
     await _key(tester, LogicalKeyboardKey.tab);
     // The autosave runs 2 s after the last change.
     await tester.pump(const Duration(seconds: 3));
-    await _settle(tester);
+    await settle(tester);
     await tester.runAsync(() async {
       final parents = {
         for (final r in await db.query('block', where: 'parent_id IS NOT NULL'))
@@ -346,6 +317,6 @@ void main() {
       expect(loaded.map((b) => b.id), ['t', 'a', 'b', 'c']);
     });
     expect(_tree(note), ['Plan@0', 'alpha@0', 'beta@1', 'gamma@2']);
-    await close(tester);
+    await closeApp(tester);
   });
 }

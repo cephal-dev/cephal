@@ -16,7 +16,9 @@ class PropertySearch {
 
   static final _internal = BlockPropertyDatabase.internalKeys.toList();
   static String get _notInternal =>
-      'p.key NOT IN (${List.filled(_internal.length, '?').join(',')})';
+      'p.key NOT IN (${List.filled(_internal.length, '?').join(',')}) '
+      // Not LIKE: `_` is its wildcard.
+      "AND substr(p.key, 1, 1) != '${BlockPropertyDatabase.internalPrefix}'";
 
   /// The user properties of notes, outside the Templates folder, whose key
   /// is [key] (any case), or every one when [key] is null.

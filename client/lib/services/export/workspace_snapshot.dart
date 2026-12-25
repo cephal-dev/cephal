@@ -8,6 +8,7 @@ class SnapshotBlock {
     required this.id,
     required this.parentId,
     required this.type,
+    this.rawType,
     required this.order,
     required this.createdAt,
     required this.updatedAt,
@@ -21,6 +22,12 @@ class SnapshotBlock {
   final String id;
   final String? parentId;
   final BlockType type;
+
+  /// The stored name of a type of a newer version (`Block.rawType`).
+  final String? rawType;
+
+  /// The type as stored.
+  String get typeName => typeNameOf(type, rawType);
   final double order;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -102,6 +109,7 @@ class WorkspaceSnapshot {
         id: id,
         parentId: r['parent_id'] as String?,
         type: _typeOf(r['type'] as String?),
+        rawType: BlockType.rawOf(r['type'] as String?),
         order: (r['ord'] as num).toDouble(),
         createdAt: DateTime.fromMillisecondsSinceEpoch(
           r['created_at'] as int,
@@ -130,8 +138,5 @@ class WorkspaceSnapshot {
     return WorkspaceSnapshot._(roots, byId);
   }
 
-  static BlockType _typeOf(String? name) => BlockType.values.firstWhere(
-    (t) => t.name == name,
-    orElse: () => BlockType.paragraph,
-  );
+  static BlockType _typeOf(String? name) => BlockType.parse(name);
 }

@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 late Database db;
 
 BlockNode _node(String id, BlockType type, String text, double order) {
@@ -32,29 +34,13 @@ BlockNode _node(String id, BlockType type, String text, double order) {
   );
 }
 
-Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 /// A swipe down over a note hides the keyboard; a swipe up keeps it.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
 
   setUp(() async {
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
 
@@ -82,10 +68,10 @@ void main() {
         home: Editor(node: node),
       ),
     );
-    await _settle(tester);
+    await settle(tester);
     // On a phone the note opens with the caret at its end (FR-3.31).
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-    await _settle(tester);
+    await settle(tester);
     expect(_typing(tester), isTrue);
   }
 
@@ -99,14 +85,14 @@ void main() {
         final at = tester.getCenter(find.byType(Editor));
 
         await tester.dragFrom(at, const Offset(0, -120));
-        await _settle(tester);
+        await settle(tester);
         expect(_typing(tester), isTrue);
 
         await tester.dragFrom(
           tester.getCenter(find.byType(Editor)),
           const Offset(0, 120),
         );
-        await _settle(tester);
+        await settle(tester);
         expect(_typing(tester), isFalse);
       });
     }

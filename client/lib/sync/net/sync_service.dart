@@ -4,11 +4,15 @@ import 'dart:io';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/sync/net/device_identity.dart';
 import 'package:Cephal/sync/net/discovery.dart';
+import 'package:Cephal/sync/net/peer_addresses.dart';
 import 'package:Cephal/sync/net/secure_channel.dart';
+import 'package:Cephal/sync/net/sync_errors.dart';
 import 'package:Cephal/sync/net/sync_peers.dart';
 import 'package:Cephal/sync/net/sync_session.dart';
 import 'package:Cephal/sync/net/wire.dart';
 import 'package:Cephal/sync/sync_applier.dart';
+import 'package:Cephal/sync/sync_changes.dart';
+import 'package:Cephal/sync/sync_model.dart';
 import 'package:Cephal/sync/sync_recorder.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
@@ -127,7 +131,45 @@ class SyncService extends ChangeNotifier {
     this.interval = const Duration(seconds: 30),
     this.attachments,
     this.createKey = true,
-  });
+    this.firstRetry = const Duration(seconds: 5),
+    this.portPool = defaultPortPool,
+    this.answerWait = const Duration(seconds: 4),
+    this.networkCheck = const Duration(seconds: 10),
+    Future<String> Function()? networkState,
+  }) : networkState = networkState ?? _addressesOfThisDevice;
+
+  /// The ports this device listens on, the first one free; a port the
+  /// system picks when none is. Kept from one start to the next, so that
+  /// what another device has in its cache stays right after a restart
+  /// (#236); a device not reached on its announced port is also tried on
+  /// these.
+  final List<int> portPool;
+  static const defaultPortPool = [26430, 26431, 26432, 26433, 26434];
+
+  /// How long the device with the larger id waits, once it sees a paired
+  /// device, for that one to start the session, before starting it itself:
+  /// it may not be able to reach this one (a firewall, #236).
+  final Duration answerWait;
+
+  /// How often the network is checked for a change (another Wi-Fi, a new
+  /// address), after which devices are looked for again.
+  final Duration networkCheck;
+
+  /// This device's addresses, as one text: a change is a network change.
+  final Future<String> Function() networkState;
+
+  static Future<String> _addressesOfThisDevice() async {
+    final addresses = [
+      for (final i in await NetworkInterface.list())
+        for (final a in i.addresses) '${i.name}=${a.address}',
+    ]..sort();
+    return addresses.join(',');
+  }
+
+  /// How long after a device found does not answer it is looked for again;
+  /// doubled at each failure in a row, up to [lastRetry].
+  final Duration firstRetry;
+  static const lastRetry = Duration(minutes: 5);
 
   /// Whether [start] may make this device's key. False in the background
   /// (§7.4): no key there means nothing is paired.
@@ -182,9 +224,62 @@ class SyncService extends ChangeNotifier {
   /// The last error of the service itself (the port, the network).
   String? error;
 
+  /// Whether the system keeps this device from the local network: it finds
+  /// no other and none finds it, until the user allows it.
+  bool networkDenied = false;
+
+  /// The user may allow it at any moment, and nothing tells: this device is
+  /// announced again now and then until it goes through.
+  void _onDenied(bool denied) {
+    _deniedTimer?.cancel();
+    _deniedTimer =
+        denied && running
+            ? Timer(
+              pairingOpen ? deniedRetry : interval,
+              () => unawaited(refreshDiscovery()),
+            )
+            : null;
+    if (denied == networkDenied) return;
+    networkDenied = denied;
+    notifyListeners();
+  }
+
+  Timer? _deniedTimer;
+  static const deniedRetry = Duration(seconds: 3);
+
   bool get running => _server != null;
 
+  /// The port the other devices connect to.
+  int? get port => _server?.port;
+
+  /// Closes the socket the other devices connect to, as iOS does to an app
+  /// in the background.
+  @visibleForTesting
+  Future<void> loseServerForTesting() async => _server?.close();
+
+  /// The socket itself: a new one may be given the same port.
+  @visibleForTesting
+  Object? get serverForTesting => _server;
+
+  /// How long "Sync now" waits for a paired device it looks for again.
+  static const lookAgainFor = Duration(seconds: 5);
+
   DeviceIdentity? get identity => _identity;
+
+  /// This device's key pair, read once: the sync and the vault asking for it
+  /// at the same time, the first time, must not make two.
+  Future<DeviceIdentity> loadIdentity() async {
+    final loading = _loading ??= DeviceIdentity.load(keys, create: createKey);
+    try {
+      return await loading;
+    } catch (_) {
+      // The keyring may open later.
+      if (identical(_loading, loading)) _loading = null;
+      rethrow;
+    }
+  }
+
+  Future<DeviceIdentity>? _loading;
 
   /// Pairings another device asks for while [pairingOpen].
   Stream<Pairing> get incomingPairings => _incoming.stream;
@@ -201,20 +296,12 @@ class SyncService extends ChangeNotifier {
   Future<void> start() async {
     if (running) return;
     try {
-      final identity =
-          _identity ??= await DeviceIdentity.load(keys, create: createKey);
-      ServerSocket server;
-      try {
-        server = await ServerSocket.bind(
-          InternetAddress.anyIPv6,
-          0,
-          v6Only: false,
-        );
-      } on SocketException {
-        server = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
-      }
-      _server = server;
-      server.listen(_onSocket, onError: (Object e) => debugPrint('sync: $e'));
+      final identity = _identity = await loadIdentity();
+      final server = await _bind();
+      _serve(server);
+      _retryDelay = firstRetry;
+      // Before the search: a paired device found at once is known as one.
+      await _reloadPeers();
       _subscriptions
         ..add(discovery.found.listen(_onFound))
         ..add(
@@ -222,13 +309,17 @@ class SyncService extends ChangeNotifier {
             found.remove(id);
             notifyListeners();
           }),
-        );
+        )
+        ..add(discovery.denied.listen(_onDenied));
       await discovery.start(
         id: identity.id,
         platform: DeviceIdentity.platform,
         port: server.port,
       );
       _timer = Timer.periodic(interval, (_) => _tick());
+      _networkTimer = Timer.periodic(networkCheck, (_) => _checkNetwork());
+      _network = null;
+      unawaited(_checkNetwork());
       error = null;
       await _reloadPeers();
     } catch (e) {
@@ -239,16 +330,160 @@ class SyncService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A listening socket on the first free port of [portPool], else on a
+  /// port the system picks; IPv6 and IPv4 when it can, IPv4 only else.
+  Future<ServerSocket> _bind() async {
+    for (final port in [...portPool, 0]) {
+      try {
+        return await ServerSocket.bind(
+          InternetAddress.anyIPv6,
+          port,
+          v6Only: false,
+        );
+      } on SocketException {
+        try {
+          return await ServerSocket.bind(InternetAddress.anyIPv4, port);
+        } on SocketException {
+          if (port == 0) rethrow;
+        }
+      }
+    }
+    throw StateError('unreachable');
+  }
+
+  void _serve(ServerSocket server) {
+    _server = server;
+    server.listen(
+      _onSocket,
+      onError: (Object e) {
+        debugPrint('sync: $e');
+        _serverLost(server);
+      },
+      onDone: () => _serverLost(server),
+    );
+  }
+
+  /// The socket the other devices connect to closed while sync runs: iOS
+  /// takes it back from an app in the background (Apple's TN2277). A new
+  /// one is opened and announced.
+  void _serverLost(ServerSocket server) {
+    if (identical(_server, server) && !identical(_replacing, server)) {
+      unawaited(refreshDiscovery(rebind: true));
+    }
+  }
+
+  /// The socket being closed by a rebind, whose closing is not a loss.
+  ServerSocket? _replacing;
+
+  /// Starts the search for devices and this device's announcement again
+  /// (#236). A phone suspends both while the app is in the background, and
+  /// a device that restarted meanwhile is then kept at its old address and
+  /// port, and does not see this one either, until the app is quit. With
+  /// [rebind], the socket the other devices connect to is opened anew, on
+  /// the same port of [portPool] when it is free: iOS takes it back from an
+  /// app in the background, and the other devices could no longer reach
+  /// this one. Called with [rebind] when the app comes back to the front on
+  /// a phone.
+  Future<void> refreshDiscovery({bool rebind = false}) {
+    if (rebind) _rebindWanted = true;
+    return _refreshing ??= _refreshAll().whenComplete(() => _refreshing = null);
+  }
+
+  Future<void>? _refreshing;
+  bool _rebindWanted = false;
+
+  Future<void> _refreshAll() async {
+    do {
+      final rebind = _rebindWanted;
+      _rebindWanted = false;
+      await _refreshDiscovery(rebind: rebind);
+    } while (_rebindWanted);
+  }
+
+  Future<void> _refreshDiscovery({required bool rebind}) async {
+    final identity = _identity;
+    final old = _server;
+    if (identity == null || old == null) return;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retryDelay = firstRetry;
+    try {
+      if (rebind) {
+        // Closed first, so that its port of the pool is free again.
+        _replacing = old;
+        await old.close();
+        final fresh = await _bind();
+        if (!identical(_server, old)) {
+          // Stopped meanwhile.
+          await fresh.close();
+          return;
+        }
+        _serve(fresh);
+      }
+      await discovery.stop();
+      found.clear();
+      notifyListeners();
+      final server = _server;
+      if (server == null) return;
+      await discovery.start(
+        id: identity.id,
+        platform: DeviceIdentity.platform,
+        port: server.port,
+      );
+    } catch (e) {
+      debugPrint('sync: discovery restart failed: $e');
+    }
+  }
+
+  /// After a device found does not answer, the search starts again after
+  /// [_retryDelay], doubled at each failure in a row, up to [lastRetry].
+  /// What a phone resolves first may be the address the device had before
+  /// it restarted, kept in the system's cache; the next search gets the
+  /// new one.
+  void _searchAgainLater() {
+    if (_retryTimer != null || !running) return;
+    final wait = _retryDelay;
+    final doubled = _retryDelay * 2;
+    _retryDelay = doubled > lastRetry ? lastRetry : doubled;
+    _retryTimer = Timer(wait, () {
+      _retryTimer = null;
+      if (!running) return;
+      discovery.searchAgain().catchError((Object e) {
+        debugPrint('sync: search failed: $e');
+      });
+    });
+  }
+
+  Timer? _retryTimer;
+  late Duration _retryDelay = firstRetry;
+
   Future<void> stop() async {
     _timer?.cancel();
     _timer = null;
-    for (final s in _subscriptions) {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _networkTimer?.cancel();
+    _networkTimer = null;
+    _deniedTimer?.cancel();
+    _deniedTimer = null;
+    networkDenied = false;
+    for (final t in [..._answerTimers.values, ..._busyTimers.values]) {
+      t.cancel();
+    }
+    _answerTimers.clear();
+    _busyTimers.clear();
+    _busyWait.clear();
+    // Emptied first: leaving the pairing screen may stop at the same time.
+    final subscriptions = [..._subscriptions];
+    _subscriptions.clear();
+    for (final s in subscriptions) {
       await s.cancel();
     }
-    _subscriptions.clear();
     await discovery.stop();
-    await _server?.close();
+    // Cleared first, so that its closing is not taken for a loss.
+    final server = _server;
     _server = null;
+    await server?.close();
     await Future.wait([..._sessions]);
     found.clear();
     pairingOpen = false;
@@ -258,6 +493,8 @@ class SyncService extends ChangeNotifier {
   Future<void> openPairing() async {
     await start();
     pairingOpen = running;
+    // Refused while it started: tried again sooner now that it is watched.
+    if (networkDenied) _onDenied(true);
     notifyListeners();
   }
 
@@ -269,9 +506,16 @@ class SyncService extends ChangeNotifier {
   }
 
   Future<void> _reloadPeers() async {
-    peers = await SyncPeers(await database()).all();
+    final db = await database();
+    peers = await SyncPeers(db).all();
+    _remembered = await PeerAddresses(db).all();
+    newerVersion = await SyncModel.newerAround(db);
     notifyListeners();
   }
+
+  /// Whether a device runs a newer version of the app, as heard in a
+  /// session lately (FR-12.9): the devices page says to update this one.
+  bool newerVersion = false;
 
   bool isPaired(String id) => peers.any((p) => p.id == id);
 
@@ -321,9 +565,11 @@ class SyncService extends ChangeNotifier {
     if (syncing.isNotEmpty) {
       return SyncStatus(SyncState.syncing, lastSync: last);
     }
+    // A device that did not answer is not a failure (#189).
     final failing = [
       for (final p in peers)
-        if (p.lastError != null) p.name,
+        if (p.lastError case final e? when SyncErrorKind.of(e).isFailure)
+          p.name,
     ];
     if (error != null || failing.isNotEmpty) {
       return SyncStatus(SyncState.error, lastSync: last, failing: failing);
@@ -334,39 +580,143 @@ class SyncService extends ChangeNotifier {
   /// "Forget this device" (§7.2).
   Future<void> forget(String id) async {
     await SyncPeers(await database()).forget(id);
+    await PeerAddresses(await database()).forget(id);
+    found.remove(id);
     await _reloadPeers();
     if (peers.isEmpty && !pairingOpen) await stop();
   }
 
-  /// A session with every paired device found.
-  Future<void> syncNow() async {
+  /// A session with every paired device that can be tried: found, or
+  /// reached before at an address this device remembers. With [lookAgain]
+  /// ("Sync now"), a paired device not found is looked for first, this
+  /// device announced anew.
+  Future<void> syncNow({bool lookAgain = false}) async {
+    if (lookAgain && running && peers.any((p) => !found.containsKey(p.id))) {
+      await refreshDiscovery(rebind: true);
+      final end = DateTime.now().add(lookAgainFor);
+      while (running &&
+          peers.any((p) => !found.containsKey(p.id)) &&
+          DateTime.now().isBefore(end)) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
     await Future.wait([
       for (final p in peers)
-        if (found.containsKey(p.id)) syncWith(p.id),
+        if (canTry(p.id)) syncWith(p.id),
     ]);
   }
 
+  /// Whether a session with paired device [id] can be tried: it is found,
+  /// or this device remembers where it reached it.
+  bool canTry(String id) =>
+      found.containsKey(id) || (_remembered[id]?.addresses.isNotEmpty ?? false);
+
   Future<void> _tick() async {
     if (peers.isEmpty) return;
-    final db = await database();
-    if (await SyncRecorder.of(db).enabled && await SyncRecorder.of(db).dirty) {
-      await syncNow();
+    final recorder = SyncRecorder.of(await database());
+    if (await recorder.enabled) {
+      if (await recorder.dirty) {
+        await syncNow();
+      } else {
+        final known = await recorder.vector();
+        await Future.wait([
+          for (final p in peers)
+            if (_isBehind(p, known) && canTry(p.id)) syncWith(p.id),
+        ]);
+      }
+    }
+    _tryAbsent();
+  }
+
+  /// Whether [peer] lacked something this device knows ([known]) at the end
+  /// of their last session (#254): what is written while a session runs is
+  /// recorded by its end, too late to be sent, and is no longer dirty. After
+  /// a failure, the device is tried again when it is found again or when
+  /// something is written.
+  static bool _isBehind(SyncPeer peer, VersionVector known) {
+    final vector = peer.vector;
+    return vector != null &&
+        peer.lastError == null &&
+        known.values.any((stamp) => !coveredBy(stamp, vector));
+  }
+
+  /// Paired devices not found are tried at the addresses this device
+  /// remembers: their announcement may not come (#236). Tried again after
+  /// [interval], doubled at each failure, up to [lastRetry].
+  void _tryAbsent() {
+    final now = DateTime.now();
+    for (final p in peers) {
+      if (found.containsKey(p.id) || syncing.contains(p.id)) continue;
+      if (!canTry(p.id)) continue;
+      final next = _absentNext[p.id];
+      if (next != null && now.isBefore(next)) continue;
+      final wait = _absentWait[p.id] ?? interval;
+      _absentNext[p.id] = now.add(wait);
+      final doubled = wait * 2;
+      _absentWait[p.id] = doubled > lastRetry ? lastRetry : doubled;
+      unawaited(syncWith(p.id));
     }
   }
 
+  final _absentNext = <String, DateTime>{};
+  final _absentWait = <String, Duration>{};
+
+  /// Where each paired device was last reached (`sync_meta`).
+  Map<String, PeerAddress> _remembered = const {};
+
+  /// When a session with each device last started, from either side.
+  final _contactAt = <String, DateTime>{};
+  final _answerTimers = <String, Timer>{};
+
+  Timer? _networkTimer;
+  String? _network;
+
+  /// Another Wi-Fi, a new address: the devices are looked for again, those
+  /// not found tried at once where they were last reached.
+  Future<void> _checkNetwork() async {
+    String now;
+    try {
+      now = await networkState();
+    } catch (_) {
+      return;
+    }
+    final before = _network;
+    _network = now;
+    if (before == null || before == now || !running) return;
+    _absentNext.clear();
+    _absentWait.clear();
+    await refreshDiscovery();
+    _tryAbsent();
+  }
+
   void _onFound(FoundDevice device) {
-    final known = found.containsKey(device.id);
+    final before = found[device.id];
     found[device.id] = device;
     notifyListeners();
-    // When a paired device appears, one of the two starts a session: the
-    // one with the smaller id, so that they do not both start at once.
+    final id = device.id;
     final me = _identity?.id;
-    if (!known &&
-        me != null &&
-        isPaired(device.id) &&
-        me.compareTo(device.id) < 0) {
-      unawaited(syncWith(device.id));
+    if (before != null && before.port == device.port) return;
+    if (me == null || !isPaired(id)) return;
+    _absentNext.remove(id);
+    _absentWait.remove(id);
+    // When a paired device appears, or comes back on another port (it
+    // restarted), the one with the smaller id starts a session, so that
+    // they do not both start at once. The other starts it itself if none
+    // came after [answerWait]: the first one may not be able to reach it
+    // (a firewall that lets only this side connect, #236).
+    if (me.compareTo(id) < 0) {
+      unawaited(syncWith(id));
+      return;
     }
+    final seen = DateTime.now();
+    _answerTimers.remove(id)?.cancel();
+    _answerTimers[id] = Timer(answerWait, () {
+      _answerTimers.remove(id);
+      final contact = _contactAt[id];
+      if (!running || syncing.contains(id)) return;
+      if (contact != null && !contact.isBefore(seen)) return;
+      unawaited(syncWith(id));
+    });
   }
 
   Future<Socket> _connect(FoundDevice device) =>
@@ -448,21 +798,16 @@ class SyncService extends ChangeNotifier {
   Future<void> _syncWith(String id) async {
     if (!running) return;
     final identity = _identity;
-    final device = found[id];
     final peer = peers.where((p) => p.id == id).firstOrNull;
-    if (identity == null || device == null || peer == null) return;
+    if (identity == null || peer == null || !canTry(id)) return;
     if (syncing.contains(id)) return;
     syncing.add(id);
+    _contactAt[id] = DateTime.now();
     notifyListeners();
     SecureChannel? channel;
     try {
-      channel = await SecureChannel.connect(
-        await _connect(device),
-        mode: ChannelMode.sync,
-        staticKey: identity.keyPair,
-        remoteStatic: peer.publicKey,
-      );
-      await _session(id, channel);
+      channel = await _open(id, identity, peer);
+      await _session(id, channel, outgoing: true);
     } catch (e) {
       await _failed(id, e);
     } finally {
@@ -472,7 +817,113 @@ class SyncService extends ChangeNotifier {
     }
   }
 
-  Future<void> _session(String id, SecureChannel channel) async {
+  /// Opens a session's channel to paired device [peer]: at its announced
+  /// address and port, at the addresses this device remembers, and on the
+  /// ports of the pool, all tried at once (#236). A socket that connects
+  /// may be another program, or another Cephal on the same machine: the
+  /// handshake, which only the paired device completes, is tried on each
+  /// in turn until one does.
+  Future<SecureChannel> _open(
+    String id,
+    DeviceIdentity identity,
+    SyncPeer peer,
+  ) async {
+    final announced = found[id];
+    final remembered = _remembered[id];
+    final targets = <(String, int, bool)>[];
+    final seen = <String>{};
+    void add(List<String> hosts, int? port, {required bool announced}) {
+      if (port == null || port <= 0) return;
+      for (final host in hosts) {
+        if (seen.add('$host|$port')) targets.add((host, port, announced));
+      }
+    }
+
+    final announcedHosts =
+        announced == null
+            ? const <String>[]
+            : await candidates(announced.addresses);
+    final rememberedHosts =
+        remembered == null
+            ? const <String>[]
+            : await candidates(remembered.addresses);
+    add(announcedHosts, announced?.port, announced: true);
+    add(rememberedHosts, remembered?.port, announced: false);
+    for (final port in portPool) {
+      add(announcedHosts, port, announced: false);
+      add(rememberedHosts, port, announced: false);
+    }
+    if (targets.isEmpty) throw const ChannelException('no address');
+
+    final connected = StreamController<(Socket, bool)>();
+    // Every socket that connected: all but the one kept are closed, so that
+    // the other side does not wait for a handshake that never comes.
+    final opened = <Socket>[];
+    var pending = targets.length;
+    Object? lastConnectError;
+    for (final (host, port, isAnnounced) in targets) {
+      Socket.connect(
+            host,
+            port,
+            timeout: Duration(seconds: isAnnounced ? 5 : 3),
+          )
+          .then(
+            (socket) {
+              if (connected.isClosed) {
+                socket.destroy();
+              } else {
+                opened.add(socket);
+                connected.add((socket, isAnnounced));
+              }
+            },
+            onError: (Object e) {
+              lastConnectError = e;
+            },
+          )
+          .whenComplete(() {
+            if (--pending == 0 && !connected.isClosed) connected.close();
+          });
+    }
+
+    Object? announcedError;
+    final queue = StreamIterator(connected.stream);
+    try {
+      while (await queue.moveNext()) {
+        final (socket, isAnnounced) = queue.current;
+        try {
+          final channel = await SecureChannel.connect(
+            socket,
+            mode: ChannelMode.sync,
+            staticKey: identity.keyPair,
+            remoteStatic: peer.publicKey,
+            handshakeTimeout: Duration(seconds: isAnnounced ? 15 : 3),
+          );
+          for (final other in opened) {
+            if (!identical(other, socket)) other.destroy();
+          }
+          return channel;
+        } catch (e) {
+          socket.destroy();
+          // Only what the announced address answers is the device's own
+          // refusal; a guess may have reached another program.
+          if (isAnnounced) announcedError ??= e;
+        }
+      }
+    } finally {
+      // Not awaited: its done event waits for a reader, and there is none
+      // once a channel is kept. Sockets that connect later are closed.
+      await queue.cancel();
+      if (!connected.isClosed) unawaited(connected.close());
+    }
+    throw announcedError ??
+        ChannelException('cannot reach the device: $lastConnectError');
+  }
+
+  Future<void> _session(
+    String id,
+    SecureChannel channel, {
+    required bool outgoing,
+  }) async {
     final db = await database();
     final result =
         await SyncSession(
@@ -482,17 +933,98 @@ class SyncService extends ChangeNotifier {
           attachments: attachments,
         ).run();
     await SyncPeers(db).recordSession(id, result.peerVector, DateTime.now());
+    await SyncModel.recordPeer(db, id, result.peerLevel);
+    _retryDelay = firstRetry;
+    _absentNext.remove(id);
+    _absentWait.remove(id);
+    _busyWait.remove(id);
+    await _remember(id, channel, outgoing: outgoing);
     _synced.add(id);
   }
 
+  /// Keeps where [id] was reached, for when its announcement does not come;
+  /// a device reached that way is shown on the network.
+  Future<void> _remember(
+    String id,
+    SecureChannel channel, {
+    required bool outgoing,
+  }) async {
+    final announced = found[id];
+    final address = channel.remoteAddress;
+    // The port it listens on: the one connected to, or the announced one
+    // (a session it started comes from another port).
+    final port = outgoing ? channel.remotePort : announced?.port;
+    final addresses = [if (address != null) address, ...?announced?.addresses];
+    try {
+      final now = await PeerAddresses(
+        await database(),
+      ).remember(id, addresses, port);
+      _remembered = {..._remembered, id: now};
+      if (announced == null && outgoing && address != null && port != null) {
+        found[id] = FoundDevice(
+          id: id,
+          platform: '',
+          addresses: [address],
+          port: port,
+        );
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('sync: address not kept: $e');
+    }
+  }
+
   Future<void> _failed(String id, Object e) async {
-    // Both started at once: the other's session runs, nothing failed.
-    if (e is ChannelException && e.message == _busy) return;
+    // Both started at once and refused each other's session: the one with
+    // the smaller id tries again at once, the other later if nothing came
+    // meanwhile. Not a failure.
+    if (e is ChannelException && e.message == _busy) {
+      _afterBusy(id);
+      return;
+    }
+    _busyWait.remove(id);
     debugPrint('sync with $id failed: $e');
     await SyncPeers(await database()).recordError(id, '$e');
+    // Found but not answering: its announcement is stale (it was closed, or
+    // restarted on another port). It is no longer shown on the network, and
+    // its next announcement starts a session again (#189).
+    if (SyncErrorKind.of('$e') == SyncErrorKind.unreachable &&
+        found.remove(id) != null) {
+      notifyListeners();
+      // The address may be one the device had before it restarted (#236):
+      // look again.
+      _searchAgainLater();
+    }
   }
 
   static const _busy = 'busy';
+
+  void _afterBusy(String id) {
+    final me = _identity?.id;
+    if (me == null) return;
+    final at = DateTime.now();
+    final first = me.compareTo(id) < 0 ? answerWait ~/ 8 : answerWait;
+    // Longer each time: the other may be busy for long, or stuck (a version
+    // before 0.7.6), and was then asked twice a second, for hours.
+    final wait = _busyWait[id] ?? first;
+    final doubled = wait * 2;
+    _busyWait[id] = doubled > lastRetry ? lastRetry : doubled;
+    _busyTimers.remove(id)?.cancel();
+    _busyTimers[id] = Timer(wait, () {
+      _busyTimers.remove(id);
+      if (!running || syncing.contains(id)) return;
+      final contact = _contactAt[id];
+      // The one with the smaller id always tries again; the other only if
+      // the first did not come back.
+      if (me.compareTo(id) > 0 && contact != null && contact.isAfter(at)) {
+        return;
+      }
+      unawaited(syncWith(id));
+    });
+  }
+
+  final _busyTimers = <String, Timer>{};
+  final _busyWait = <String, Duration>{};
 
   void _onSocket(Socket socket) => unawaited(_track(_answer(socket)));
 
@@ -520,6 +1052,7 @@ class SyncService extends ChangeNotifier {
       return;
     }
     final id = deviceIdOf(channel.remoteStatic);
+    _contactAt[id] = DateTime.now();
     if (syncing.contains(id)) {
       try {
         await channel.send(Wire.error(_busy));
@@ -530,7 +1063,7 @@ class SyncService extends ChangeNotifier {
     syncing.add(id);
     notifyListeners();
     try {
-      await _session(id, channel);
+      await _session(id, channel, outgoing: false);
     } catch (e) {
       await _failed(id, e);
     } finally {

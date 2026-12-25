@@ -12,12 +12,18 @@ name: iOS
 #   APP_STORE_CONNECT_KEY_ID       the key's id (App Store Connect → Users and Access → Integrations)
 #   APP_STORE_CONNECT_ISSUER_ID    the issuer id shown above the keys
 #   APP_STORE_CONNECT_KEY          the content of the AuthKey_<id>.p8 file
+# Xcode makes a new Apple Development certificate on each signed run (the runner starts empty), and
+# Apple refuses one more once the team holds the maximum: the run revokes its own at the end
+# (.github/scripts/revoke_dev_certificates.py), the build uploaded being signed for distribution.
 on:
   push:
     tags: ['v*']
   pull_request:
     paths:
       - 'client/ios/**'
+      - 'client/native/**'
+      - 'client/rust/**'
+      - 'client/hook/**'
       - 'client/pubspec.yaml'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
@@ -29,7 +35,9 @@ on:
 
 jobs:
   ios:
-    runs-on: macos-26
+    # Xcode 27 (iOS 27 SDK, required by App Store Connect from April 2027);
+    # the app uses the UIScene life cycle that SDK requires (#171).
+    runs-on: xcode-27
     timeout-minutes: 60
     defaults:
       run:
@@ -54,6 +62,13 @@ jobs:
           # TestFlight refuses a build number it has already seen: the run number always grows.
           echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - run: flutter pub get
+
+      # A build alone would not show that an image cannot be read (#259). The runner, a virtual Mac, has
+      # only Vision's fast level: the accurate one, tried first on a phone, is not checked here.
+      - name: Text of an image
+        run: |
+          swiftc ios/Runner/TextReader.swift ios/text_reader_check/main.swift -o "$RUNNER_TEMP/text_reader_check"
+          "$RUNNER_TEMP/text_reader_check"
 
       - name: Unsigned build
         if: env.UPLOAD != 'true'
@@ -101,6 +116,15 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - name: Revoke this run's development certificate
+        if: always() && env.UPLOAD == 'true'
+        continue-on-error: true
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          [ -f "$KEY_PATH" ] || exit 0
+          python3 ../.github/scripts/revoke_dev_certificates.py "$KEY_PATH" "$KEY_ID" "$ISSUER_ID"
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"

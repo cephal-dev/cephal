@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:Cephal/models/table_tree.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/semantic/semantic_index.dart';
 import 'package:Cephal/services/database/block_content_database.dart';
@@ -10,6 +11,7 @@ import 'package:Cephal/services/database/block_property_database.dart';
 import 'package:Cephal/services/database/note_aliases.dart';
 import 'package:Cephal/services/database/note_titles.dart';
 import 'package:Cephal/services/database/note_tree_sql.dart';
+import 'package:Cephal/services/database/search_index.dart';
 import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/services/note_versions.dart';
 import 'package:Cephal/services/task_reminders.dart';
@@ -17,6 +19,7 @@ import 'package:Cephal/services/trash_service.dart';
 import 'package:Cephal/sync/fugue_text.dart';
 import 'package:Cephal/sync/stamp.dart';
 import 'package:Cephal/sync/sync_changes.dart';
+import 'package:Cephal/sync/sync_model.dart';
 import 'package:Cephal/sync/sync_recorder.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:flutter/foundation.dart';
@@ -45,6 +48,13 @@ class SyncEvents {
   static final _controller = StreamController<RemoteChanges>.broadcast();
 
   static Stream<RemoteChanges> get stream => _controller.stream;
+
+  /// Something of the vault came (FR-11.17): it is in no note.
+  static Stream<void> get vault => _vault.stream;
+  static final _vault = StreamController<void>.broadcast();
+
+  /// The vault changed under its reader: a sync, a backup restored.
+  static void vaultChanged() => _vault.add(null);
 
   static void emit(RemoteChanges event) {
     if (!event.isEmpty) _controller.add(event);
@@ -145,6 +155,10 @@ class SyncApplier {
       rethrow;
     }
     _announce(result);
+    if (changes.blocks.any((b) => BlockType.parse(b.type).isVault) ||
+        changes.tombstones.any((t) => BlockType.parse(t.block?.type).isVault)) {
+      SyncEvents.vaultChanged();
+    }
     return result;
   }
 
@@ -161,6 +175,8 @@ class SyncApplier {
           SELECT b.id, b.type, b.parent_id FROM block b
           LEFT JOIN block p ON p.id = b.parent_id
           WHERE b.parent_id IS NOT NULL AND p.id IS NULL
+            -- A version of an item erased meanwhile: never shown in a note.
+            AND b.type NOT IN ('vaultItem', 'vaultRevision', 'vaultAccess')
           ORDER BY b.parent_id, b."order", b.id
         ''');
         if (orphans.isEmpty) return 0;
@@ -218,6 +234,38 @@ class SyncApplier {
     );
     _announce(result);
     return moved;
+  }
+
+  /// After an update that knows block types the version before did not
+  /// (sync design §7.7): the blocks of those types, received while they
+  /// were unknown, get their search entries, tags, references and links.
+  /// Returns how many blocks were indexed.
+  Future<int> catchUpAfterUpdate() async {
+    final types = await SyncModel.typesLearnedByUpdate(db);
+    if (types.isEmpty) return 0;
+    final result = ApplyResult();
+    final ids = await _recorder.exclusive(
+      () => db.transaction((txn) async {
+        final list = types.toList();
+        final ids = [
+          for (final r in await txn.query(
+            'block',
+            columns: ['id'],
+            where: 'type IN (${List.filled(list.length, '?').join(',')})',
+            whereArgs: list,
+          ))
+            r['id'] as String,
+        ];
+        if (ids.isEmpty) return ids;
+        final merge = _Merge(txn, _recorder, result);
+        merge._reindex.addAll(ids);
+        await merge._rebuildDerived(const {});
+        result.changed.addAll(await merge._owningNotes(ids.toSet()));
+        return ids;
+      }),
+    );
+    _announce(result);
+    return ids.length;
   }
 
   void _announce(ApplyResult result) {
@@ -301,10 +349,7 @@ class SyncApplier {
       'created_at': now,
       'updated_at': now,
     });
-    await txn.rawInsert(
-      'INSERT INTO block_content_fts(content, block_id) VALUES (?, ?)',
-      [content, id],
-    );
+    await SearchIndex.set(txn, id, content);
   }
 }
 
@@ -323,8 +368,12 @@ class _Merge {
   /// Blocks whose text changed: their derived rows are rebuilt.
   final _reindex = <String>{};
 
-  /// Blocks this merge put in the live tables: they have no search entry
-  /// to remove (deleting from the full-text index by block id scans it).
+  /// Whether a newer version of the app was heard of: the repairs that
+  /// depend on what a type means are then left to it (sync design §7.7).
+  var _newerAround = false;
+
+  /// Blocks this merge put in the live tables: they have no derived rows
+  /// to remove.
   final _inserted = <String>{};
 
   /// Notes whose title this merge wrote, search entry included.
@@ -352,6 +401,9 @@ class _Merge {
   /// about 0.1 ms in sqflite, the most of a first sync).
   final _inserts =
       <(String, ConflictAlgorithm?, String), List<Map<String, Object?>>>{};
+
+  /// Search entries of the phase, written after the inserts.
+  final _searchable = <String, String>{};
 
   void _insert(
     String table,
@@ -393,6 +445,9 @@ class _Merge {
         );
       }
     }
+    final searchable = {..._searchable};
+    _searchable.clear();
+    await SearchIndex.setAll(txn, searchable);
   }
 
   final _watch = Stopwatch();
@@ -414,6 +469,18 @@ class _Merge {
     }
 
     await _phase('snapshots', () => _snapshotNotes(changes));
+    // The kinds of the types of a newer version, before their blocks are
+    // merged (sync design §7.7).
+    for (final b in [
+      ...changes.blocks,
+      for (final t in changes.tombstones)
+        if (t.block case final b?) b,
+    ]) {
+      if (BlockType.parse(b.type) == BlockType.unknown) {
+        await SyncModel.learnKind(txn, b.type, b.kind);
+      }
+    }
+    _newerAround = await SyncModel.newerAround(txn);
     await _phase('blocks', () => _mergeBlocks(changes.blocks));
     await _phase('blocks commit', _commit);
     await _phase('properties', () async {
@@ -449,6 +516,8 @@ class _Merge {
     await _phase('systemFolders', () => _foldSystemFolders());
     await _phase('cycles', () => _breakCycles());
     await _phase('nesting', () => _repairNesting());
+    // What a type may hold is the newest version's to repair (§7.7).
+    if (!_newerAround) await _phase('tables', () => _repairTables());
     if (titles.isNotEmpty) {
       await _phase('dedupe', () => _dedupeTitles(titles));
     }
@@ -919,6 +988,13 @@ class _Merge {
           'updated_at': now,
         });
       }
+      // The text of a file read on another device (#191) and the name given
+      // to it there (#251): searchable here.
+      if ((p.key == BlockPropertyDatabase.keyExtractedText ||
+              p.key == BlockPropertyDatabase.keyFileName) &&
+          _attachmentTypeNames.contains(block['type'])) {
+        _reindex.add(p.blockId);
+      }
       if (block['type'] == 'note' || block['type'] == 'folder') {
         result.changed.add(p.blockId);
         // An alias names the note too.
@@ -1005,7 +1081,58 @@ class _Merge {
     }
     String typeOf(String id) => clocks[id]!['type'] as String;
 
-    // A block kept keeps its parent; a note kept is kept whole (§5.2).
+    // A table's cells and columns (FR-3.24, table design §8.4): a cell's
+    // row, the row's table, the columns of each table.
+    final rowOfCell = <String, String>{
+      for (final id in candidates.keys)
+        if (typeOf(id) == 'tableCell' && clocks[id]!['parent_id'] != null)
+          id: clocks[id]!['parent_id'] as String,
+    };
+    final tableOfRow = <String, String?>{};
+    for (final row in rowOfCell.values.toSet()) {
+      tableOfRow[row] =
+          clocks[row]?['parent_id'] as String? ??
+          (await txn.query(
+                'block',
+                columns: ['parent_id'],
+                where: 'id = ?',
+                whereArgs: [row],
+              )).firstOrNull?['parent_id']
+              as String?;
+    }
+    final columnsOf = <String, List<String>>{};
+    for (final id in candidates.keys) {
+      final table = clocks[id]!['parent_id'] as String?;
+      if (typeOf(id) == 'tableColumn' && table != null) {
+        (columnsOf[table] ??= []).add(id);
+      }
+    }
+    // A column's cells are not its children, but count as such: one that
+    // stays keeps it.
+    for (final MapEntry(key: table, value: columns) in columnsOf.entries) {
+      final rows = await txn.query(
+        'block',
+        columns: ['id'],
+        where: "parent_id = ? AND type = 'tableRow'",
+        whereArgs: [table],
+      );
+      final cellColumn = {
+        for (final column in columns)
+          for (final r in rows)
+            TableTree.cellId(r['id'] as String, column): column,
+      };
+      for (final r in await _byIdMany(
+        'SELECT id FROM block WHERE id IN (?)',
+        cellColumn.keys,
+      )) {
+        final cell = r['id'] as String;
+        (children[cellColumn[cell]!] ??= []).add(cell);
+      }
+    }
+
+    // A block kept keeps its parent; a note kept is kept whole (§5.2), and
+    // so are a table and a row; a cell kept keeps its column, a column kept
+    // its cells (table design §8.4).
     var changed = true;
     while (changed) {
       changed = false;
@@ -1020,7 +1147,28 @@ class _Merge {
         }
       }
       for (final id in [...refused]) {
-        if (typeOf(id) != 'note') continue;
+        final type = typeOf(id);
+        if (type == 'tableCell') {
+          final row = rowOfCell[id];
+          for (final column in columnsOf[tableOfRow[row]] ?? const []) {
+            if (row != null &&
+                TableTree.cellId(row, column) == id &&
+                refused.add(column)) {
+              changed = true;
+            }
+          }
+        }
+        if (type == 'tableColumn') {
+          final table = clocks[id]!['parent_id'] as String?;
+          for (final MapEntry(key: cell, value: row) in rowOfCell.entries) {
+            if (tableOfRow[row] == table &&
+                TableTree.cellId(row, id) == cell &&
+                refused.add(cell)) {
+              changed = true;
+            }
+          }
+        }
+        if (type != 'note' && type != 'table' && type != 'tableRow') continue;
         final stack = [...?children[id]];
         while (stack.isNotEmpty) {
           final k = stack.removeLast();
@@ -1102,11 +1250,7 @@ class _Merge {
 
   /// One block of a note out of the live tables, with what is derived from it.
   Future<void> _deleteRows(String id) async {
-    await txn.delete(
-      'block_content_fts',
-      where: 'block_id = ?',
-      whereArgs: [id],
-    );
+    await SearchIndex.remove(txn, [id]);
     await txn.delete('links', where: 'source_block_id = ?', whereArgs: [id]);
     await txn.delete(
       'block_references',
@@ -1360,14 +1504,29 @@ class _Merge {
       );
       if (first.isNotEmpty) wrongParents.add(first.first['id'] as String);
     }
-    final mediaTypes = [..._attachmentTypeNames, 'webbookmark'];
-    for (final r in await txn.rawQuery(
-      'SELECT DISTINCT p.id AS id FROM block p '
-      'CROSS JOIN block c ON c.parent_id = p.id '
-      'WHERE p.type IN (${List.filled(mediaTypes.length, '?').join(',')})',
-      mediaTypes,
-    )) {
-      wrongParents.add(r['id'] as String);
+    // A recording or a link holds its derived text, but only inside a note
+    // (derived text design §2, §5): on the home screen it holds nothing.
+    // What a type may hold is the newest version's to say (§7.7).
+    final holders = [
+      for (final t in BlockType.values)
+        if (t.holdsDerivedText) t.name,
+    ];
+    final mediaTypes = [
+      for (final t in [..._attachmentTypeNames, 'webbookmark', 'vaultRef'])
+        if (!holders.contains(t)) t,
+    ];
+    if (!_newerAround) {
+      for (final r in await txn.rawQuery(
+        'SELECT DISTINCT p.id AS id FROM block p '
+        'CROSS JOIN block c ON c.parent_id = p.id '
+        'LEFT JOIN block g ON g.id = p.parent_id '
+        'WHERE p.type IN (${List.filled(mediaTypes.length, '?').join(',')}) '
+        'OR (p.type IN (${List.filled(holders.length, '?').join(',')}) '
+        "AND (p.parent_id IS NULL OR g.type = 'folder'))",
+        [...mediaTypes, ...holders],
+      )) {
+        wrongParents.add(r['id'] as String);
+      }
     }
     for (final parent in wrongParents) {
       final kids = await txn.query(
@@ -1404,6 +1563,107 @@ class _Merge {
         );
       }
       if (level != null) result.changed.add(level);
+    }
+  }
+
+  /// Tables after a merge (FR-3.24, table design §8.3): parts under the wrong
+  /// parent, blocks nested in a table, and cells whose column is gone.
+  Future<void> _repairTables() async {
+    for (final note in _notes) {
+      final rows = await txn.rawQuery(
+        '''
+        WITH RECURSIVE ${NoteTreeSql.noteBlocks()}
+        SELECT b.id AS id, b.parent_id AS parent_id, b.type AS type,
+               b."order" AS ord, p.type AS parent_type,
+               p.parent_id AS grandparent_id
+        FROM note_blocks nb CROSS JOIN block b ON b.id = nb.id
+        LEFT JOIN block p ON p.id = b.parent_id
+        ''',
+        [note],
+      );
+      if (!rows.any((r) => r['type'] == 'table')) continue;
+      final byId = {for (final r in rows) r['id'] as String: r};
+      var touched = false;
+
+      // 1. A part under the wrong parent is a paragraph; a block that is
+      // not a part goes out of the table, right after it.
+      const parts = {'tableColumn', 'tableRow', 'tableCell'};
+      for (final r in rows) {
+        final type = r['type'] as String;
+        final parentType = r['parent_type'] as String?;
+        final wrongPart =
+            (type == 'tableColumn' || type == 'tableRow')
+                ? parentType != 'table'
+                : type == 'tableCell' && parentType != 'tableRow';
+        if (wrongPart) {
+          await txn.update(
+            'block',
+            {'type': 'paragraph'},
+            where: 'id = ?',
+            whereArgs: [r['id']],
+          );
+          touched = true;
+          continue;
+        }
+        if (parts.contains(type)) continue;
+        if (parentType != 'table' && !parts.contains(parentType)) continue;
+        // Up to the table.
+        var table = byId[r['parent_id']];
+        while (table != null && table['type'] != 'table') {
+          table = byId[table['parent_id']];
+        }
+        if (table == null) continue;
+        final from = (table['ord'] as num).toDouble();
+        final next = await txn.rawQuery(
+          'SELECT MIN("order") AS m FROM block '
+          'WHERE parent_id IS ? AND "order" > ?',
+          [table['parent_id'], from],
+        );
+        final to = (next.first['m'] as num?)?.toDouble() ?? from + 1;
+        await txn.update(
+          'block',
+          {'parent_id': table['parent_id'], 'order': (from + to) / 2},
+          where: 'id = ?',
+          whereArgs: [r['id']],
+        );
+        touched = true;
+      }
+
+      // 2. A cell whose id is not that of its row and a live column of the
+      // row's table.
+      final columnsOf = <String, List<String>>{};
+      for (final r in rows) {
+        if (r['type'] == 'tableColumn' && r['parent_type'] == 'table') {
+          (columnsOf[r['parent_id'] as String] ??= []).add(r['id'] as String);
+        }
+      }
+      final deadColumnsOf = <String?, List<String>>{};
+      for (final r in rows) {
+        if (r['type'] != 'tableCell' || r['parent_type'] != 'tableRow') {
+          continue;
+        }
+        final row = r['parent_id'] as String;
+        final columns = columnsOf[r['grandparent_id']] ?? const <String>[];
+        if (columns.any((c) => TableTree.cellId(row, c) == r['id'])) continue;
+        // Its column deleted here: the delete and this cell meet on the
+        // device that made or edited the cell, which keeps the column
+        // (§8.4); it comes back with that device's next batch.
+        final table = r['grandparent_id'] as String?;
+        final dead =
+            deadColumnsOf[table] ??= [
+              for (final c in await txn.query(
+                'block_clock',
+                columns: ['block_id'],
+                where: "parent_id = ? AND type = 'tableColumn' AND dead = 1",
+                whereArgs: [table],
+              ))
+                c['block_id'] as String,
+            ];
+        if (dead.any((c) => TableTree.cellId(row, c) == r['id'])) continue;
+        await _deleteRows(r['id'] as String);
+        touched = true;
+      }
+      if (touched) result.changed.add(note);
     }
   }
 
@@ -1520,12 +1780,7 @@ class _Merge {
       where: 'block_id = ?',
       whereArgs: [id],
     );
-    // A note this merge made has no search entry yet, unless its title was
-    // already written once.
-    if (!_inserted.contains(id) || _titleWritten.contains(id)) {
-      _w.delete('block_content_fts', where: 'block_id = ?', whereArgs: [id]);
-    }
-    _insert('block_content_fts', {'content': content, 'block_id': id});
+    _searchable[id] = content;
     _titleWritten.add(id);
   }
 
@@ -1571,6 +1826,7 @@ class _Merge {
               );
       for (final r in linking) {
         if (r['type'] == 'note' ||
+            !_indexed(r['type'] as String?) ||
             verbatimTypes.any((t) => t.name == r['type'])) {
           continue;
         }
@@ -1586,15 +1842,16 @@ class _Merge {
 
     final media = {
       for (final r in await _byIdMany(
-        "SELECT block_id, value FROM block_property "
-        "WHERE key = '${BlockPropertyDatabase.keyExtractedText}' "
+        'SELECT block_id, key, value FROM block_property '
+        "WHERE key IN ('${BlockPropertyDatabase.keyFileName}', "
+        "'${BlockPropertyDatabase.keyExtractedText}') "
         'AND block_id IN (?)',
         [
           for (final r in rows.values)
             if (_attachmentTypeNames.contains(r['type'])) r['id'] as String,
         ],
       ))
-        r['block_id'] as String: (r['value'] as String?) ?? '',
+        (r['block_id'] as String, r['key'] as String): r['value'] as String?,
     };
     for (final r in rows.values) {
       final id = r['id'] as String;
@@ -1603,20 +1860,20 @@ class _Merge {
         // Its title is _updateTitles's; a new note whose title it did not
         // change still needs its search entry.
         if (_inserted.contains(id) && !_titleWritten.contains(id)) {
-          _insert('block_content_fts', {
-            'content': (r['content'] as String?) ?? '',
-            'block_id': id,
-          });
+          _searchable[id] = (r['content'] as String?) ?? '';
         }
         continue;
       }
-      final text = (r['content'] as String?) ?? '';
-      final searchable =
-          _attachmentTypeNames.contains(type) ? media[id] ?? '' : text;
-      if (!_inserted.contains(id)) {
-        _w.delete('block_content_fts', where: 'block_id = ?', whereArgs: [id]);
-      }
-      _insert('block_content_fts', {'content': searchable, 'block_id': id});
+      // A block of a newer version is not indexed: its text may not mean
+      // what it seems (§7.7).
+      final text = _indexed(type) ? (r['content'] as String?) ?? '' : '';
+      _searchable[id] =
+          _attachmentTypeNames.contains(type)
+              ? SearchIndex.attachmentText(
+                name: media[(id, BlockPropertyDatabase.keyFileName)],
+                extracted: media[(id, BlockPropertyDatabase.keyExtractedText)],
+              )
+              : text;
       if (!_inserted.contains(id)) {
         _w
           ..delete('block_tags', where: 'block_id = ?', whereArgs: [id])
@@ -1648,6 +1905,13 @@ class _Merge {
     await _resolveLinks(names);
     _writeLinks();
     await _commit();
+  }
+
+  /// Whether a block of [type] gets search entries, tags, links and
+  /// references: not one of a newer version (§7.7), nor of the vault.
+  static bool _indexed(String? type) {
+    final known = BlockType.parse(type);
+    return known != BlockType.unknown && !known.isVault;
   }
 
   /// The `links` rows of one block from its [text], in the batch, as

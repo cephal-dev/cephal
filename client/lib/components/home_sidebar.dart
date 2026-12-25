@@ -1,14 +1,15 @@
 import 'package:Cephal/components/home_app_bar.dart';
+import 'package:Cephal/components/settings_page.dart';
 import 'package:Cephal/components/sync_devices_page.dart';
 import 'package:Cephal/components/sync_status.dart';
 import 'package:Cephal/components/tags_page.dart';
 import 'package:Cephal/components/tasks_page.dart';
 import 'package:Cephal/components/trash_page.dart';
+import 'package:Cephal/components/vault/vault_page.dart';
 import 'package:Cephal/graph/global_graph_page.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
-import 'package:Cephal/theme/theme_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,7 +86,6 @@ class _HomeSidebarState extends State<HomeSidebar> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final stateManager = widget.stateManager;
-    final themeProvider = context.watch<ThemeProvider>();
 
     return Material(
       color: theme.colorScheme.surfaceContainerLow,
@@ -165,6 +165,12 @@ class _HomeSidebarState extends State<HomeSidebar> {
                   label: l10n.trashTitle,
                   onTap: () => TrashPage.open(context, stateManager),
                 ),
+                _SidebarItem(
+                  key: const ValueKey('open-vault'),
+                  icon: Icons.lock_outline,
+                  label: l10n.vaultTitle,
+                  onTap: () => VaultPage.open(context),
+                ),
                 // When a device is paired: when the last sync was (FR-12.7).
                 SyncStatusBuilder(
                   builder:
@@ -212,36 +218,13 @@ class _HomeSidebarState extends State<HomeSidebar> {
                       (value) =>
                           CephalAppBar.onSortSelected(stateManager, value),
                 ),
+                // The theme and the backups are on the settings page
+                // (FR-14.6), at the foot of the menu.
                 _SidebarItem(
-                  icon:
-                      themeProvider.isDarkMode
-                          ? Icons.brightness_7
-                          : Icons.brightness_4,
-                  label:
-                      themeProvider.isDarkMode
-                          ? l10n.themeLight
-                          : l10n.themeDark,
-                  onTap: themeProvider.toggleTheme,
-                ),
-                _SidebarMenu(
-                  icon: Icons.backup_outlined,
-                  label: l10n.backupMenu,
-                  items: CephalAppBar.backupMenuItems(l10n),
-                  onSelected:
-                      (action) => CephalAppBar.onBackupSelected(
-                        context,
-                        stateManager,
-                        action,
-                      ),
-                ),
-                _SidebarMenu(
                   key: const ValueKey('settings-menu'),
                   icon: Icons.settings_outlined,
                   label: l10n.settingsMenu,
-                  items: CephalAppBar.settingsMenuItems(l10n),
-                  onSelected:
-                      (value) =>
-                          CephalAppBar.onSettingsSelected(context, value),
+                  onTap: () => SettingsPage.open(context),
                 ),
                 const SizedBox(height: 8),
               ],

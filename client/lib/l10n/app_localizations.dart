@@ -141,6 +141,12 @@ abstract class AppLocalizations {
   /// **'Rename'**
   String get rename;
 
+  /// No description provided for @renameFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename the file'**
+  String get renameFile;
+
   /// No description provided for @link.
   ///
   /// In en, this message translates to:
@@ -237,11 +243,59 @@ abstract class AppLocalizations {
   /// **'Move to…'**
   String get moveTo;
 
+  /// No description provided for @movedToFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to “{folder}”'**
+  String movedToFolder(String folder);
+
+  /// No description provided for @edgeZoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Let go to put it here, or hold to open'**
+  String get edgeZoneHint;
+
+  /// No description provided for @edgeDropHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Let go to put it in “{folder}”'**
+  String edgeDropHere(String folder);
+
   /// No description provided for @moveToTitle.
   ///
   /// In en, this message translates to:
   /// **'Move to a folder'**
   String get moveToTitle;
+
+  /// No description provided for @moveToFolderOrNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to a folder or a note'**
+  String get moveToFolderOrNote;
+
+  /// No description provided for @moveIntoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Into a note…'**
+  String get moveIntoNote;
+
+  /// No description provided for @moveIntoNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Put it in which note?'**
+  String get moveIntoNoteHint;
+
+  /// No description provided for @createNoteDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a note'**
+  String get createNoteDrop;
+
+  /// No description provided for @createNoteDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Note created'**
+  String get createNoteDone;
 
   /// No description provided for @newNote.
   ///
@@ -308,12 +362,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview unavailable'**
   String get previewUnavailable;
-
-  /// No description provided for @previewError.
-  ///
-  /// In en, this message translates to:
-  /// **'Oops!'**
-  String get previewError;
 
   /// No description provided for @backlinks.
   ///
@@ -1098,8 +1146,8 @@ abstract class AppLocalizations {
   /// No description provided for @movedToTrash.
   ///
   /// In en, this message translates to:
-  /// **'“{title}” moved to the trash'**
-  String movedToTrash(String title);
+  /// **'Moved to the trash'**
+  String get movedToTrash;
 
   /// No description provided for @undo.
   ///
@@ -1581,6 +1629,12 @@ abstract class AppLocalizations {
   /// **'Pin to the top'**
   String get pin;
 
+  /// No description provided for @pinShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get pinShort;
+
   /// No description provided for @unpin.
   ///
   /// In en, this message translates to:
@@ -1620,8 +1674,14 @@ abstract class AppLocalizations {
   /// No description provided for @dailyFormatHint.
   ///
   /// In en, this message translates to:
-  /// **'Used for the next days; the notes already made keep their title.'**
+  /// **'The notes of the journal already made change too, with the links to them. A title of your own stays.'**
   String get dailyFormatHint;
+
+  /// No description provided for @dailyFormatDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Title changed for the next days} =1{1 note of the journal renamed} other{{count} notes of the journal renamed}}'**
+  String dailyFormatDone(int count);
 
   /// No description provided for @save.
   ///
@@ -1869,6 +1929,30 @@ abstract class AppLocalizations {
   /// **'Last modified'**
   String get sortModified;
 
+  /// No description provided for @sortManualShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get sortManualShort;
+
+  /// No description provided for @sortTitleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get sortTitleShort;
+
+  /// No description provided for @sortCreatedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get sortCreatedShort;
+
+  /// No description provided for @sortModifiedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get sortModifiedShort;
+
   /// No description provided for @viewAsList.
   ///
   /// In en, this message translates to:
@@ -1917,6 +2001,12 @@ abstract class AppLocalizations {
   /// **'Create a note with the button at the bottom right, or drag notes and folders here.'**
   String get emptyFolderHint;
 
+  /// No description provided for @emptyFolderHintList.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note with the button at the bottom right. Hold it (or right-click it) for a folder, a file and more. You can also drag notes and folders here.'**
+  String get emptyFolderHintList;
+
   /// No description provided for @removePropertyFilter.
   ///
   /// In en, this message translates to:
@@ -1956,7 +2046,7 @@ abstract class AppLocalizations {
   /// No description provided for @semanticDownloadBody.
   ///
   /// In en, this message translates to:
-  /// **'Semantic search needs a language model of {size} MB (bge-micro), downloaded once from {host}. After that it works without a network, and no text leaves your device.'**
+  /// **'Semantic search needs a language model of {size} MB (granite-embedding, by IBM, reads French and English), downloaded once from {host}. After that it works without a network, and no text leaves your device.'**
   String semanticDownloadBody(String size, String host);
 
   /// No description provided for @semanticDownloadAction.
@@ -1964,6 +2054,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Download and turn on'**
   String get semanticDownloadAction;
+
+  /// No description provided for @semanticModelChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by meaning has a new model that understands French as well as English. The old one and its index were removed. Turn it on again to download the new model ({size} MB).'**
+  String semanticModelChanged(String size);
 
   /// No description provided for @semanticDownloading.
   ///
@@ -2619,12 +2715,6 @@ abstract class AppLocalizations {
   /// **'Not on this network'**
   String get syncOffNetwork;
 
-  /// No description provided for @syncLastError.
-  ///
-  /// In en, this message translates to:
-  /// **'Last error: {error}'**
-  String syncLastError(String error);
-
   /// No description provided for @syncForget.
   ///
   /// In en, this message translates to:
@@ -2676,8 +2766,86 @@ abstract class AppLocalizations {
   /// No description provided for @syncCannotStart.
   ///
   /// In en, this message translates to:
-  /// **'Sync could not start: {error}'**
-  String syncCannotStart(String error);
+  /// **'The sync could not start'**
+  String get syncCannotStart;
+
+  /// No description provided for @syncNoAvahi.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal finds your other devices through Avahi, a service of Linux that is missing or stopped on this computer. To install it, type this in a terminal, then try again:'**
+  String get syncNoAvahi;
+
+  /// No description provided for @syncRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get syncRetry;
+
+  /// No description provided for @syncDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal may not use the local network'**
+  String get syncDeniedTitle;
+
+  /// No description provided for @syncDeniedIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Without it, this device finds no other, and none finds it. Allow “Local Network” in Cephal\'s settings, then come back here.'**
+  String get syncDeniedIos;
+
+  /// No description provided for @syncDeniedMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Without it, this Mac finds no other device, and none finds it. Allow Cephal in System Settings › Privacy & Security › Local Network.'**
+  String get syncDeniedMac;
+
+  /// No description provided for @syncOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the settings'**
+  String get syncOpenSettings;
+
+  /// No description provided for @syncHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found yet?'**
+  String get syncHelpTitle;
+
+  /// No description provided for @syncHelpPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this same page in Cephal on the other device, and keep both open.'**
+  String get syncHelpPage;
+
+  /// No description provided for @syncHelpNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Put both on the same Wi-Fi or network. A guest network often keeps devices from seeing each other.'**
+  String get syncHelpNetwork;
+
+  /// No description provided for @syncHelpVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off the VPN, if one of them uses one.'**
+  String get syncHelpVpn;
+
+  /// No description provided for @syncHelpThisIphone.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that “Local Network” is on in Cephal\'s settings.'**
+  String get syncHelpThisIphone;
+
+  /// No description provided for @syncHelpOtherIphone.
+  ///
+  /// In en, this message translates to:
+  /// **'On an iPhone or iPad: Settings › Privacy & Security › Local Network, turn on Cephal.'**
+  String get syncHelpOtherIphone;
+
+  /// No description provided for @syncHelpFirewall.
+  ///
+  /// In en, this message translates to:
+  /// **'If this computer has a firewall, let Cephal through.'**
+  String get syncHelpFirewall;
 
   /// No description provided for @syncRecovered.
   ///
@@ -2994,13 +3162,13 @@ abstract class AppLocalizations {
   /// No description provided for @captureIntro.
   ///
   /// In en, this message translates to:
-  /// **'A shortcut that opens a new note in the Inbox from any app, even when Cephal is behind other windows or minimised.'**
+  /// **'Shortcuts that work from any app, even when Cephal is behind other windows or minimised.'**
   String get captureIntro;
 
   /// No description provided for @captureShortcut.
   ///
   /// In en, this message translates to:
-  /// **'Shortcut'**
+  /// **'New note'**
   String get captureShortcut;
 
   /// No description provided for @captureChange.
@@ -3087,11 +3255,95 @@ abstract class AppLocalizations {
   /// **'Quit Cephal'**
   String get captureTrayQuit;
 
+  /// No description provided for @captureTrayVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note'**
+  String get captureTrayVoiceNote;
+
+  /// No description provided for @captureTrayStopVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the voice note'**
+  String get captureTrayStopVoiceNote;
+
+  /// No description provided for @captureTraySavingVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving the voice note…'**
+  String get captureTraySavingVoiceNote;
+
+  /// No description provided for @captureVoiceShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note'**
+  String get captureVoiceShortcut;
+
+  /// No description provided for @captureVoiceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts a voice note from any app, in a small window that shows the time and your voice. Press it again, or Enter, to stop and save; Esc cancels.'**
+  String get captureVoiceHint;
+
+  /// No description provided for @captureVoiceCommandHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can make this shortcut in the system settings instead. On GNOME: Settings › Keyboard › View and Customize Shortcuts › Custom Shortcuts, add one with this command. It starts a voice note, or stops the one going on and saves it.'**
+  String get captureVoiceCommandHint;
+
+  /// No description provided for @recorderRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get recorderRecording;
+
+  /// No description provided for @recorderStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and save'**
+  String get recorderStop;
+
+  /// No description provided for @recorderKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter: stop and save · Esc: cancel'**
+  String get recorderKeys;
+
+  /// No description provided for @recorderSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in the Inbox'**
+  String get recorderSaved;
+
+  /// No description provided for @recorderOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the note'**
+  String get recorderOpen;
+
+  /// No description provided for @recorderDoneKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter: open the note · Esc: close'**
+  String get recorderDoneKeys;
+
+  /// No description provided for @recorderCloseKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Esc: close'**
+  String get recorderCloseKey;
+
   /// No description provided for @shortcutGlobalCapture.
   ///
   /// In en, this message translates to:
   /// **'New note from any app'**
   String get shortcutGlobalCapture;
+
+  /// No description provided for @shortcutGlobalVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note from any app'**
+  String get shortcutGlobalVoiceNote;
 
   /// No description provided for @addFile.
   ///
@@ -3261,6 +3513,54 @@ abstract class AppLocalizations {
   /// **'Up to the parent folder (home list: one finger, or two on the trackpad)'**
   String get shortcutParentFolder;
 
+  /// No description provided for @syncErrorUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Does not answer: open Cephal on that device, on the same Wi-Fi network'**
+  String get syncErrorUnreachable;
+
+  /// No description provided for @syncErrorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Did not answer in time: try again'**
+  String get syncErrorTimeout;
+
+  /// No description provided for @syncErrorUnpaired.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer knows this device: forget it, then pair them again'**
+  String get syncErrorUnpaired;
+
+  /// No description provided for @syncErrorInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection broke during sync: it will start again on its own'**
+  String get syncErrorInterrupted;
+
+  /// No description provided for @syncErrorOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed'**
+  String get syncErrorOther;
+
+  /// No description provided for @syncErrorDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'details'**
+  String get syncErrorDetail;
+
+  /// No description provided for @syncErrorClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get syncErrorClose;
+
+  /// No description provided for @syncErrorCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get syncErrorCopy;
+
   /// No description provided for @syncUpdateNeeded.
   ///
   /// In en, this message translates to:
@@ -3366,7 +3666,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceModelExplain.
   ///
   /// In en, this message translates to:
-  /// **'The text of a voice note is written out on this device by a speech model (Whisper). It is downloaded once from huggingface.co; the recordings and their text never leave the device.'**
+  /// **'The text of a voice note is written out on this device by a speech model. It is downloaded once from huggingface.co; the recordings and their text never leave the device.'**
   String get voiceModelExplain;
 
   /// No description provided for @voiceModelInstalled.
@@ -3464,6 +3764,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A live list of notes, tasks or blocks'**
   String get slashQueryHint;
+
+  /// No description provided for @slashTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get slashTable;
+
+  /// No description provided for @slashTableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A grid of rows and columns'**
+  String get slashTableHint;
+
+  /// No description provided for @tableRowAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert row above'**
+  String get tableRowAbove;
+
+  /// No description provided for @tableRowBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert row below'**
+  String get tableRowBelow;
+
+  /// No description provided for @tableRowUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move row up'**
+  String get tableRowUp;
+
+  /// No description provided for @tableRowDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move row down'**
+  String get tableRowDown;
+
+  /// No description provided for @tableRowDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete row'**
+  String get tableRowDelete;
+
+  /// No description provided for @tableColumnLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert column left'**
+  String get tableColumnLeft;
+
+  /// No description provided for @tableColumnRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert column right'**
+  String get tableColumnRight;
+
+  /// No description provided for @tableColumnMoveLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Move column left'**
+  String get tableColumnMoveLeft;
+
+  /// No description provided for @tableColumnMoveRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Move column right'**
+  String get tableColumnMoveRight;
+
+  /// No description provided for @tableColumnDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete column'**
+  String get tableColumnDelete;
+
+  /// No description provided for @tableAlignLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Align left'**
+  String get tableAlignLeft;
+
+  /// No description provided for @tableAlignCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Center'**
+  String get tableAlignCenter;
+
+  /// No description provided for @tableAlignRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Align right'**
+  String get tableAlignRight;
+
+  /// No description provided for @tableDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete table'**
+  String get tableDelete;
+
+  /// No description provided for @tableAddRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a row'**
+  String get tableAddRow;
+
+  /// No description provided for @tableAddColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a column'**
+  String get tableAddColumn;
 
   /// No description provided for @queryHint.
   ///
@@ -3630,8 +4038,152 @@ abstract class AppLocalizations {
   /// No description provided for @addButtonTooltip.
   ///
   /// In en, this message translates to:
-  /// **'New note in this folder · long press: quick note in the Inbox'**
-  String get addButtonTooltip;
+  /// **'{tap} · long press: {longPress}'**
+  String addButtonTooltip(String tap, String longPress);
+
+  /// No description provided for @addButtonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture button'**
+  String get addButtonTitle;
+
+  /// No description provided for @addButtonNoteHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Note in the folder shown'**
+  String get addButtonNoteHere;
+
+  /// No description provided for @addButtonNoteInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Note in the Inbox'**
+  String get addButtonNoteInbox;
+
+  /// No description provided for @addButtonTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap'**
+  String get addButtonTap;
+
+  /// No description provided for @addButtonLongPress.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press'**
+  String get addButtonLongPress;
+
+  /// No description provided for @addButtonLongPressMouse.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press or right click'**
+  String get addButtonLongPressMouse;
+
+  /// No description provided for @addButtonList.
+  ///
+  /// In en, this message translates to:
+  /// **'List of actions'**
+  String get addButtonList;
+
+  /// No description provided for @addButtonListHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens above the button'**
+  String get addButtonListHint;
+
+  /// No description provided for @addButtonInList.
+  ///
+  /// In en, this message translates to:
+  /// **'In the list'**
+  String get addButtonInList;
+
+  /// No description provided for @addButtonInListHint.
+  ///
+  /// In en, this message translates to:
+  /// **'New folders, photos, voice notes, files and notes from a template go into the folder shown.'**
+  String get addButtonInListHint;
+
+  /// No description provided for @addButtonTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Note from a template'**
+  String get addButtonTemplate;
+
+  /// No description provided for @addButtonFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file'**
+  String get addButtonFile;
+
+  /// No description provided for @addButtonPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get addButtonPhoto;
+
+  /// No description provided for @addButtonChoosePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose photos'**
+  String get addButtonChoosePhoto;
+
+  /// No description provided for @addButtonMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone button'**
+  String get addButtonMicrophone;
+
+  /// No description provided for @addButtonMicrophoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Above the capture button: a voice note in one tap, in the Inbox'**
+  String get addButtonMicrophoneHint;
+
+  /// No description provided for @photoAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Photo added to the folder shown} other{{count} photos added to the folder shown}}'**
+  String photoAdded(int count);
+
+  /// No description provided for @photosPartly.
+  ///
+  /// In en, this message translates to:
+  /// **'{added} added, {failed} could not be'**
+  String photosPartly(int added, int failed);
+
+  /// No description provided for @photoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo could not be added'**
+  String get photoFailed;
+
+  /// No description provided for @photoRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal may not use the camera. Allow it in the system settings.'**
+  String get photoRefused;
+
+  /// No description provided for @photoRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Photo added} other{{count} photos added}}'**
+  String photoRecovered(int count);
+
+  /// No description provided for @fileAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'File added to the folder shown'**
+  String get fileAdded;
+
+  /// No description provided for @fileAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be added'**
+  String get fileAddFailed;
+
+  /// No description provided for @settingsKeywordsAddButton.
+  ///
+  /// In en, this message translates to:
+  /// **'add button, floating button, pencil, new note, new folder, create folder, quick note, Inbox, long press, swap, photo, camera, photo library, gallery, voice, microphone, file, template'**
+  String get settingsKeywordsAddButton;
 
   /// No description provided for @queryHintKind.
   ///
@@ -3663,59 +4215,221 @@ abstract class AppLocalizations {
   /// **'Query help'**
   String get queryHelpTitle;
 
+  /// No description provided for @queryGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Query syntax'**
+  String get queryGuideTitle;
+
+  /// No description provided for @queryGuideIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A query lists the notes, tasks or blocks that match it, and stays up to date. Write one in a query block: type / in a note, then Query. The search bar of the home screen reads the same words, tags, properties, -, OR, parentheses, created: and modified:.'**
+  String get queryGuideIntro;
+
+  /// No description provided for @queryGuideExamplesCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Examples (tap one to copy it)'**
+  String get queryGuideExamplesCopy;
+
+  /// No description provided for @queryGuideCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Query copied'**
+  String get queryGuideCopied;
+
+  /// No description provided for @queryGuideBasics.
+  ///
+  /// In en, this message translates to:
+  /// **'Combining terms'**
+  String get queryGuideBasics;
+
+  /// No description provided for @queryGuideContent.
+  ///
+  /// In en, this message translates to:
+  /// **'What the notes hold'**
+  String get queryGuideContent;
+
+  /// No description provided for @queryGuideTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks and blocks'**
+  String get queryGuideTasks;
+
+  /// No description provided for @queryGuidePlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Where'**
+  String get queryGuidePlace;
+
+  /// No description provided for @queryGuideDates.
+  ///
+  /// In en, this message translates to:
+  /// **'When'**
+  String get queryGuideDates;
+
+  /// No description provided for @queryGuideDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'How the results are shown'**
+  String get queryGuideDisplay;
+
+  /// No description provided for @queryGuideDisplayIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'These options go at the top level of the query: not inside parentheses, not after a -.'**
+  String get queryGuideDisplayIntro;
+
+  /// No description provided for @queryGuideAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes that hold both words: terms separated by spaces must all match.'**
+  String get queryGuideAnd;
+
+  /// No description provided for @queryGuidePhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'These words together, in this order.'**
+  String get queryGuidePhrase;
+
+  /// No description provided for @queryGuideOr.
+  ///
+  /// In en, this message translates to:
+  /// **'Either one. OR, in capitals, binds tighter than a space: tea OR coffee cake reads (tea OR coffee) and cake.'**
+  String get queryGuideOr;
+
+  /// No description provided for @queryGuideNot.
+  ///
+  /// In en, this message translates to:
+  /// **'A - before a term leaves out what matches it.'**
+  String get queryGuideNot;
+
+  /// No description provided for @queryGuideGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Parentheses group terms.'**
+  String get queryGuideGroup;
+
+  /// No description provided for @queryGuideTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes with this tag or a tag nested in it (#idea/later). A tag in the title covers the whole note; a tag in a block covers the blocks nested under it.'**
+  String get queryGuideTag;
+
+  /// No description provided for @queryGuideProperty.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes whose property status contains done, capitals or not.'**
+  String get queryGuideProperty;
+
+  /// No description provided for @queryGuideCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers, dates and text compare with >, >=, <, <=, or a range a..b; * leaves an end open (10..*).'**
+  String get queryGuideCompare;
+
+  /// No description provided for @queryGuideIsTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks instead of notes, ticked or not.'**
+  String get queryGuideIsTask;
+
+  /// No description provided for @queryGuideIsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks still to do, or done.'**
+  String get queryGuideIsOpen;
+
+  /// No description provided for @queryGuideDueWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks by due date: due today; from today to six days on; past their date and not done; with no date.'**
+  String get queryGuideDueWords;
+
+  /// No description provided for @queryGuideDueDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks due on that day (year-month-day), before or after it, or between two days (2026-12-01..2026-12-31). A due: term lists tasks even without is:task.'**
+  String get queryGuideDueDays;
+
+  /// No description provided for @queryGuideIsBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'The matching blocks themselves rather than their notes. It needs a word, a phrase or a tag.'**
+  String get queryGuideIsBlock;
+
+  /// No description provided for @queryGuideIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes in this folder and in its subfolders. Quotes are needed when the name has spaces.'**
+  String get queryGuideIn;
+
+  /// No description provided for @queryGuideInRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes outside any folder.'**
+  String get queryGuideInRoot;
+
+  /// No description provided for @queryGuideLastDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Created, or last changed, today or in the days before: 30d is the last 30 days.'**
+  String get queryGuideLastDays;
+
+  /// No description provided for @queryGuideOnDay.
+  ///
+  /// In en, this message translates to:
+  /// **'On that day (year-month-day).'**
+  String get queryGuideOnDay;
+
+  /// No description provided for @queryGuideDayRange.
+  ///
+  /// In en, this message translates to:
+  /// **'After or before a day (>, >=, <, <=), or between two days; * leaves an end open.'**
+  String get queryGuideDayRange;
+
+  /// No description provided for @queryGuideSort.
+  ///
+  /// In en, this message translates to:
+  /// **'The order of the list: dates newest first, titles from A to Z. Add -asc or -desc to turn it (sort:due-desc). sort:due needs tasks.'**
+  String get queryGuideSort;
+
+  /// No description provided for @queryGuideLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'At most this many results.'**
+  String get queryGuideLimit;
+
+  /// No description provided for @queryGuideView.
+  ///
+  /// In en, this message translates to:
+  /// **'A board: columns of cards. Dragging a card to another column changes its note (the property, the tag, the state or the date). view:list is the default.'**
+  String get queryGuideView;
+
+  /// No description provided for @queryGuideGroupBy.
+  ///
+  /// In en, this message translates to:
+  /// **'The columns of a board: one per value of a property, or one per tag nested in a tag (#project/…).'**
+  String get queryGuideGroupBy;
+
+  /// No description provided for @queryGuideGroupTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'For tasks: to do and done (the default of a board of tasks), or overdue, today, this week, later and no date.'**
+  String get queryGuideGroupTasks;
+
+  /// No description provided for @queryGuideShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to three values written on each card of a board: properties, created, modified, due.'**
+  String get queryGuideShow;
+
   /// No description provided for @queryHelpExamples.
   ///
   /// In en, this message translates to:
   /// **'Examples (tap to use)'**
   String get queryHelpExamples;
-
-  /// No description provided for @queryHelpSyntax.
-  ///
-  /// In en, this message translates to:
-  /// **'Everything a query can hold'**
-  String get queryHelpSyntax;
-
-  /// No description provided for @queryHelpWord.
-  ///
-  /// In en, this message translates to:
-  /// **'a word'**
-  String get queryHelpWord;
-
-  /// No description provided for @queryHelpPhrase.
-  ///
-  /// In en, this message translates to:
-  /// **'an exact phrase'**
-  String get queryHelpPhrase;
-
-  /// No description provided for @queryHelpTag.
-  ///
-  /// In en, this message translates to:
-  /// **'a tag'**
-  String get queryHelpTag;
-
-  /// No description provided for @queryHelpProperty.
-  ///
-  /// In en, this message translates to:
-  /// **'a property and its value'**
-  String get queryHelpProperty;
-
-  /// No description provided for @queryHelpExclude.
-  ///
-  /// In en, this message translates to:
-  /// **'a - leaves out what matches'**
-  String get queryHelpExclude;
-
-  /// No description provided for @queryHelpOr.
-  ///
-  /// In en, this message translates to:
-  /// **'one or the other'**
-  String get queryHelpOr;
-
-  /// No description provided for @queryHelpGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'terms grouped together'**
-  String get queryHelpGroup;
 
   /// No description provided for @queryExampleWeek.
   ///
@@ -4046,6 +4760,1626 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 ticked task hidden} other{{count} ticked tasks hidden}}'**
   String todoHiddenCount(int count);
+
+  /// No description provided for @mediaInsertText.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert the text'**
+  String get mediaInsertText;
+
+  /// No description provided for @mediaTextNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No text found in this file'**
+  String get mediaTextNone;
+
+  /// No description provided for @mediaInsertTextMany.
+  ///
+  /// In en, this message translates to:
+  /// **'This text makes {count} paragraphs. Insert them all in the note?'**
+  String mediaInsertTextMany(int count);
+
+  /// No description provided for @settingsGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsGeneral;
+
+  /// No description provided for @settingsJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'Journal and calendar'**
+  String get settingsJournal;
+
+  /// No description provided for @settingsWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing'**
+  String get settingsWriting;
+
+  /// No description provided for @settingsData.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup and data'**
+  String get settingsData;
+
+  /// No description provided for @settingsSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get settingsSecurity;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Help and about'**
+  String get settingsAbout;
+
+  /// No description provided for @settingsTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
+  /// No description provided for @themeLightName.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLightName;
+
+  /// No description provided for @themeDarkName.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDarkName;
+
+  /// No description provided for @settingsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the settings'**
+  String get settingsSearchHint;
+
+  /// No description provided for @settingsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No setting matches'**
+  String get settingsNoMatch;
+
+  /// No description provided for @settingsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get settingsOn;
+
+  /// No description provided for @settingsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsOff;
+
+  /// No description provided for @settingsLockOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked by a code'**
+  String get settingsLockOn;
+
+  /// No description provided for @settingsLockOff.
+  ///
+  /// In en, this message translates to:
+  /// **'No lock'**
+  String get settingsLockOff;
+
+  /// No description provided for @settingsDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No device paired} =1{1 device paired} other{{count} devices paired}}'**
+  String settingsDevices(int count);
+
+  /// No description provided for @settingsLicence.
+  ///
+  /// In en, this message translates to:
+  /// **'Licence: AGPL-3.0-or-later'**
+  String get settingsLicence;
+
+  /// No description provided for @settingsNotices.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source licences'**
+  String get settingsNotices;
+
+  /// No description provided for @settingsPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get settingsPrivacy;
+
+  /// No description provided for @settingsSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source code'**
+  String get settingsSource;
+
+  /// No description provided for @settingsVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get settingsVersion;
+
+  /// No description provided for @settingsVersionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get settingsVersionUnknown;
+
+  /// No description provided for @settingsKeywordsGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'language, theme, dark, light, appearance, colours, night mode'**
+  String get settingsKeywordsGeneral;
+
+  /// No description provided for @settingsKeywordsJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'daily note, journal, date, title format, template, calendar, week'**
+  String get settingsKeywordsJournal;
+
+  /// No description provided for @settingsKeywordsWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'spell check, spelling, dictionary, mistakes'**
+  String get settingsKeywordsWriting;
+
+  /// No description provided for @settingsKeywordsSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'semantic search, meaning, AI, model, related notes, embeddings'**
+  String get settingsKeywordsSemantic;
+
+  /// No description provided for @settingsKeywordsVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'voice, dictation, transcription, microphone, speech model, transcribepsy'**
+  String get settingsKeywordsVoice;
+
+  /// No description provided for @settingsKeywordsSync.
+  ///
+  /// In en, this message translates to:
+  /// **'sync, devices, pairing, phone, computer'**
+  String get settingsKeywordsSync;
+
+  /// No description provided for @settingsKeywordsData.
+  ///
+  /// In en, this message translates to:
+  /// **'backup, restore, export, import, Markdown, archive, web page, link, capture, clipper'**
+  String get settingsKeywordsData;
+
+  /// No description provided for @settingsKeywordsSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'lock, code, password, biometrics, fingerprint, privacy'**
+  String get settingsKeywordsSecurity;
+
+  /// No description provided for @settingsKeywordsCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'global shortcut, hotkey, tray, capture'**
+  String get settingsKeywordsCapture;
+
+  /// No description provided for @settingsKeywordsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'help, query syntax, query, keyboard shortcuts, licence, privacy, source, about, version, release, build'**
+  String get settingsKeywordsAbout;
+
+  /// No description provided for @tabNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get tabNotes;
+
+  /// No description provided for @tabToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get tabToday;
+
+  /// No description provided for @settingsWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Something in the settings waits for you'**
+  String get settingsWaiting;
+
+  /// No description provided for @whatsNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new in Cephal {version}'**
+  String whatsNewTitle(String version);
+
+  /// No description provided for @whatsNewClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get whatsNewClose;
+
+  /// No description provided for @whatsNewMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new, version by version'**
+  String get whatsNewMenu;
+
+  /// No description provided for @whatsNewHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Every version'**
+  String get whatsNewHistory;
+
+  /// No description provided for @whatsNewInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'installed'**
+  String get whatsNewInstalled;
+
+  /// No description provided for @webCaptureReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the page…'**
+  String get webCaptureReading;
+
+  /// No description provided for @webCaptureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The page could not be read: {reason}'**
+  String webCaptureFailed(String reason);
+
+  /// No description provided for @webCaptureKeptAsLink.
+  ///
+  /// In en, this message translates to:
+  /// **'The page could not be read ({reason}): kept as a link'**
+  String webCaptureKeptAsLink(String reason);
+
+  /// No description provided for @webCaptureNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'the site did not answer'**
+  String get webCaptureNoAnswer;
+
+  /// No description provided for @webCaptureRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'the site refused (error {code})'**
+  String webCaptureRefused(String code);
+
+  /// No description provided for @webCaptureNotPage.
+  ///
+  /// In en, this message translates to:
+  /// **'it is not a web page'**
+  String get webCaptureNotPage;
+
+  /// No description provided for @webCaptureTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'it is too big'**
+  String get webCaptureTooBig;
+
+  /// No description provided for @webCaptureSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the text of shared pages'**
+  String get webCaptureSetting;
+
+  /// No description provided for @webCaptureSettingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A link shared from another app becomes a note with the page\'s text, readable offline. Off, it stays a link.'**
+  String get webCaptureSettingHint;
+
+  /// No description provided for @derivedTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get derivedTranscript;
+
+  /// No description provided for @derivedPageText.
+  ///
+  /// In en, this message translates to:
+  /// **'Page text'**
+  String get derivedPageText;
+
+  /// No description provided for @derivedImageText.
+  ///
+  /// In en, this message translates to:
+  /// **'Image text'**
+  String get derivedImageText;
+
+  /// No description provided for @transcribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe'**
+  String get transcribe;
+
+  /// No description provided for @transcribeWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for its turn…'**
+  String get transcribeWaiting;
+
+  /// No description provided for @transcribeNothingHeard.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was heard in this recording.'**
+  String get transcribeNothingHeard;
+
+  /// No description provided for @pageTextAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the page text'**
+  String get pageTextAdd;
+
+  /// No description provided for @imageTextAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the image text'**
+  String get imageTextAdd;
+
+  /// No description provided for @takeOutOfNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Take out of the note'**
+  String get takeOutOfNote;
+
+  /// No description provided for @takeOutOfNoteDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken out of the note, into its folder'**
+  String get takeOutOfNoteDone;
+
+  /// No description provided for @newerNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Made with a newer version of Cephal'**
+  String get newerNoteTitle;
+
+  /// No description provided for @newerNoteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This note holds something this version of Cephal cannot show. Update Cephal on this device to edit it. Meanwhile you can read it, and nothing in it is lost.'**
+  String get newerNoteBody;
+
+  /// No description provided for @newerBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Made with a newer version of Cephal: update the app to see it'**
+  String get newerBlock;
+
+  /// No description provided for @newerItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item from a newer version of Cephal'**
+  String get newerItem;
+
+  /// No description provided for @newerItemOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Cephal on this device to open it'**
+  String get newerItemOpen;
+
+  /// No description provided for @syncNewerVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device runs a newer version of Cephal. Sync goes on; update this device to see and edit everything.'**
+  String get syncNewerVersion;
+
+  /// No description provided for @propertyKeyReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Names starting with _ are kept for the app'**
+  String get propertyKeyReserved;
+
+  /// No description provided for @vaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get vaultTitle;
+
+  /// No description provided for @vaultIntroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A vault for your passwords'**
+  String get vaultIntroTitle;
+
+  /// No description provided for @vaultIntroBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords and secrets, encrypted, on your devices only.'**
+  String get vaultIntroBody;
+
+  /// No description provided for @vaultIntroOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'It opens with Face ID, your fingerprint or your phone\'s code.'**
+  String get vaultIntroOpen;
+
+  /// No description provided for @vaultIntroOpenCode.
+  ///
+  /// In en, this message translates to:
+  /// **'It opens with a code you choose.'**
+  String get vaultIntroOpenCode;
+
+  /// No description provided for @vaultIntroSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Your paired devices can have it too, once you allow each of them.'**
+  String get vaultIntroSync;
+
+  /// No description provided for @vaultIntroSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'A recovery sheet to print opens it if you lose everything.'**
+  String get vaultIntroSheet;
+
+  /// No description provided for @vaultBeta.
+  ///
+  /// In en, this message translates to:
+  /// **'New in this version: keep a copy of your important passwords elsewhere for now.'**
+  String get vaultBeta;
+
+  /// No description provided for @vaultCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create the vault'**
+  String get vaultCreate;
+
+  /// No description provided for @vaultOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Cephal first on: {devices}. Then sync them with this device.'**
+  String vaultOutdated(String devices);
+
+  /// No description provided for @vaultNoKeyring.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has no open keyring, the place where the system keeps secrets. Cephal does not put the key of the vault anywhere else. Open or install one (GNOME Keyring, KWallet), then try again.'**
+  String get vaultNoKeyring;
+
+  /// No description provided for @vaultReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the vault of Cephal'**
+  String get vaultReason;
+
+  /// No description provided for @vaultCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a code'**
+  String get vaultCodeTitle;
+
+  /// No description provided for @vaultCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 6 characters: digits, or a word. It opens the vault on this device only.'**
+  String get vaultCodeHint;
+
+  /// No description provided for @vaultCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get vaultCode;
+
+  /// No description provided for @vaultCodeAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'The same code again'**
+  String get vaultCodeAgain;
+
+  /// No description provided for @vaultCodeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 6 characters'**
+  String get vaultCodeShort;
+
+  /// No description provided for @vaultCodeDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'The two codes are not the same'**
+  String get vaultCodeDiffers;
+
+  /// No description provided for @vaultContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get vaultContinue;
+
+  /// No description provided for @vaultSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recovery sheet'**
+  String get vaultSheetTitle;
+
+  /// No description provided for @vaultSheetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If you lose all your devices, this key opens the vault from a backup. Nobody can give you another. Print it or copy it by hand, and put it away.'**
+  String get vaultSheetBody;
+
+  /// No description provided for @vaultSheetSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the sheet to print it (PDF)'**
+  String get vaultSheetSave;
+
+  /// No description provided for @vaultSheetSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheet saved. Once printed, delete the file.'**
+  String get vaultSheetSaved;
+
+  /// No description provided for @vaultSheetSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sheet could not be saved'**
+  String get vaultSheetSaveFailed;
+
+  /// No description provided for @vaultSheetFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal recovery sheet.pdf'**
+  String get vaultSheetFile;
+
+  /// No description provided for @vaultSheetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'I have it'**
+  String get vaultSheetDone;
+
+  /// No description provided for @vaultSheetLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get vaultSheetLater;
+
+  /// No description provided for @vaultSheetCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your sheet'**
+  String get vaultSheetCheckTitle;
+
+  /// No description provided for @vaultSheetCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Type group {number} of the key.'**
+  String vaultSheetCheck(int number);
+
+  /// No description provided for @vaultSheetCheckWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not what the sheet says'**
+  String get vaultSheetCheckWrong;
+
+  /// No description provided for @vaultSheetCheckBack.
+  ///
+  /// In en, this message translates to:
+  /// **'See the key again'**
+  String get vaultSheetCheckBack;
+
+  /// No description provided for @vaultSheetReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault is ready'**
+  String get vaultSheetReady;
+
+  /// No description provided for @vaultSheetMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not put a recovery sheet away yet. Without it, losing your devices is losing your passwords.'**
+  String get vaultSheetMissing;
+
+  /// No description provided for @vaultSheetMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the sheet'**
+  String get vaultSheetMake;
+
+  /// No description provided for @vaultSheetNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New recovery sheet'**
+  String get vaultSheetNew;
+
+  /// No description provided for @vaultSheetNewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The one before no longer opens the vault'**
+  String get vaultSheetNewHint;
+
+  /// No description provided for @vaultSheetNewConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a new sheet? The one before will no longer open the vault. A backup made until now still opens with it.'**
+  String get vaultSheetNewConfirm;
+
+  /// No description provided for @vaultPdfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery sheet - Cephal vault'**
+  String get vaultPdfTitle;
+
+  /// No description provided for @vaultPdfBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This key opens the vault of Cephal if every device that has it is lost. Keep it in a safe place, away from your devices.'**
+  String get vaultPdfBody;
+
+  /// No description provided for @vaultPdfHow.
+  ///
+  /// In en, this message translates to:
+  /// **'To use it: install Cephal, restore a backup or pair a device, open the vault, choose \"I have the recovery sheet\", then type the key or take a photo of this sheet. Capitals, spaces and dashes do not matter.'**
+  String get vaultPdfHow;
+
+  /// No description provided for @vaultPdfAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'The key alone is not enough: a device or a backup is needed too. But whoever has both can read everything.'**
+  String get vaultPdfAlone;
+
+  /// No description provided for @vaultPdfDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Made on {date}.'**
+  String vaultPdfDate(String date);
+
+  /// No description provided for @vaultAwayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault is on another device'**
+  String get vaultAwayTitle;
+
+  /// No description provided for @vaultAwayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for access: you allow it on a device where the vault is open.'**
+  String get vaultAwayBody;
+
+  /// No description provided for @vaultAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for access'**
+  String get vaultAsk;
+
+  /// No description provided for @vaultAskedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your other device'**
+  String get vaultAskedTitle;
+
+  /// No description provided for @vaultAskedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the vault there, both devices on the same network, and tap “Allow”.'**
+  String get vaultAskedBody;
+
+  /// No description provided for @vaultGivenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Access allowed'**
+  String get vaultGivenTitle;
+
+  /// No description provided for @vaultGivenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your other device let this one in.'**
+  String get vaultGivenBody;
+
+  /// No description provided for @vaultAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Open on this device'**
+  String get vaultAccept;
+
+  /// No description provided for @vaultHaveSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'I have the recovery sheet'**
+  String get vaultHaveSheet;
+
+  /// No description provided for @vaultSheetEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the key of the sheet'**
+  String get vaultSheetEnter;
+
+  /// No description provided for @vaultLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault is locked'**
+  String get vaultLockedTitle;
+
+  /// No description provided for @vaultUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get vaultUnlock;
+
+  /// No description provided for @vaultLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get vaultLock;
+
+  /// No description provided for @vaultWrongCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong code'**
+  String get vaultWrongCode;
+
+  /// No description provided for @vaultWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong codes. Try again in {time}.'**
+  String vaultWait(String time);
+
+  /// No description provided for @vaultWrongSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'This key does not open this vault'**
+  String get vaultWrongSheet;
+
+  /// No description provided for @vaultBadSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'A letter is wrong or missing'**
+  String get vaultBadSheet;
+
+  /// No description provided for @vaultKeyLost.
+  ///
+  /// In en, this message translates to:
+  /// **'This device no longer has the key of the vault. Ask another device for access, or use the recovery sheet.'**
+  String get vaultKeyLost;
+
+  /// No description provided for @vaultDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault cannot be read'**
+  String get vaultDamaged;
+
+  /// No description provided for @vaultNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault was made by a newer version of Cephal: update this device.'**
+  String get vaultNewer;
+
+  /// No description provided for @vaultFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'It did not work'**
+  String get vaultFailed;
+
+  /// No description provided for @vaultRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} asks to open the vault'**
+  String vaultRequest(String name);
+
+  /// No description provided for @vaultRequestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow it only if you have it at hand and just asked.'**
+  String get vaultRequestHint;
+
+  /// No description provided for @vaultAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get vaultAllow;
+
+  /// No description provided for @vaultRefuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse'**
+  String get vaultRefuse;
+
+  /// No description provided for @vaultAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can open the vault at the next sync'**
+  String vaultAllowed(String name);
+
+  /// No description provided for @vaultOnlyHere.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is only on this device.'**
+  String get vaultOnlyHere;
+
+  /// No description provided for @vaultUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 version of an item cannot be read} other{{count} versions of items cannot be read}}'**
+  String vaultUnreadable(int count);
+
+  /// No description provided for @vaultSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in the vault…'**
+  String get vaultSearch;
+
+  /// No description provided for @vaultEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the vault yet'**
+  String get vaultEmpty;
+
+  /// No description provided for @vaultEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your first password with the button at the bottom right.'**
+  String get vaultEmptyHint;
+
+  /// No description provided for @vaultNoResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found'**
+  String get vaultNoResult;
+
+  /// No description provided for @vaultAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get vaultAdd;
+
+  /// No description provided for @vaultLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get vaultLogin;
+
+  /// No description provided for @vaultLoginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A site or an app: name, user, password'**
+  String get vaultLoginHint;
+
+  /// No description provided for @vaultNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure note'**
+  String get vaultNote;
+
+  /// No description provided for @vaultNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A code, a licence key, anything secret'**
+  String get vaultNoteHint;
+
+  /// No description provided for @vaultFieldName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get vaultFieldName;
+
+  /// No description provided for @vaultFieldNameMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it a name'**
+  String get vaultFieldNameMissing;
+
+  /// No description provided for @vaultFieldNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: the electricity company'**
+  String get vaultFieldNameHint;
+
+  /// No description provided for @vaultFieldUser.
+  ///
+  /// In en, this message translates to:
+  /// **'User name or e-mail'**
+  String get vaultFieldUser;
+
+  /// No description provided for @vaultFieldPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get vaultFieldPassword;
+
+  /// No description provided for @vaultFieldSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Site'**
+  String get vaultFieldSite;
+
+  /// No description provided for @vaultFieldTotp.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code secret'**
+  String get vaultFieldTotp;
+
+  /// No description provided for @vaultFieldTotpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The letters the site shows under its QR code'**
+  String get vaultFieldTotpHint;
+
+  /// No description provided for @vaultFieldTotpBad.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not such a secret'**
+  String get vaultFieldTotpBad;
+
+  /// No description provided for @vaultFieldNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get vaultFieldNote;
+
+  /// No description provided for @vaultFieldSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret text'**
+  String get vaultFieldSecret;
+
+  /// No description provided for @vaultTotp.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code'**
+  String get vaultTotp;
+
+  /// No description provided for @vaultTotpLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s left'**
+  String vaultTotpLeft(int seconds);
+
+  /// No description provided for @vaultCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get vaultCopy;
+
+  /// No description provided for @vaultCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get vaultCopied;
+
+  /// No description provided for @vaultCopiedSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied, for 30 seconds'**
+  String get vaultCopiedSecret;
+
+  /// No description provided for @vaultShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get vaultShow;
+
+  /// No description provided for @vaultHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get vaultHide;
+
+  /// No description provided for @vaultOpenSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get vaultOpenSite;
+
+  /// No description provided for @vaultCopyPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the password'**
+  String get vaultCopyPassword;
+
+  /// No description provided for @vaultEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get vaultEdit;
+
+  /// No description provided for @vaultSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get vaultSave;
+
+  /// No description provided for @vaultDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Put in the vault\'s trash'**
+  String get vaultDelete;
+
+  /// No description provided for @vaultDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'In the vault\'s trash for 30 days'**
+  String get vaultDeleted;
+
+  /// No description provided for @vaultRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get vaultRestore;
+
+  /// No description provided for @vaultTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault\'s trash'**
+  String get vaultTrash;
+
+  /// No description provided for @vaultTrashEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault\'s trash is empty'**
+  String get vaultTrashEmpty;
+
+  /// No description provided for @vaultTrashHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Items are erased 30 days after they were deleted.'**
+  String get vaultTrashHint;
+
+  /// No description provided for @vaultHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Older passwords'**
+  String get vaultHistory;
+
+  /// No description provided for @vaultSince.
+  ///
+  /// In en, this message translates to:
+  /// **'since {date}'**
+  String vaultSince(String date);
+
+  /// No description provided for @vaultOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Another password was saved on {device} on {date}'**
+  String vaultOther(String device, String date);
+
+  /// No description provided for @vaultOtherUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use it'**
+  String get vaultOtherUse;
+
+  /// No description provided for @vaultOtherKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the current one'**
+  String get vaultOtherKeep;
+
+  /// No description provided for @vaultGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a password'**
+  String get vaultGenerate;
+
+  /// No description provided for @vaultGenerateLength.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} characters'**
+  String vaultGenerateLength(int count);
+
+  /// No description provided for @vaultGenerateSymbols.
+  ///
+  /// In en, this message translates to:
+  /// **'With symbols'**
+  String get vaultGenerateSymbols;
+
+  /// No description provided for @vaultGenerateAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Another one'**
+  String get vaultGenerateAnother;
+
+  /// No description provided for @vaultGenerateUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this one'**
+  String get vaultGenerateUse;
+
+  /// No description provided for @vaultLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave without saving?'**
+  String get vaultLeave;
+
+  /// No description provided for @vaultLeaveYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get vaultLeaveYes;
+
+  /// No description provided for @vaultSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault settings'**
+  String get vaultSettings;
+
+  /// No description provided for @vaultChangeCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the code of this device'**
+  String get vaultChangeCode;
+
+  /// No description provided for @vaultUseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with Face ID or the fingerprint'**
+  String get vaultUseDevice;
+
+  /// No description provided for @vaultWayDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This device opens the vault with Face ID, the fingerprint or its own code.'**
+  String get vaultWayDevice;
+
+  /// No description provided for @vaultWayCode.
+  ///
+  /// In en, this message translates to:
+  /// **'This device opens the vault with a code.'**
+  String get vaultWayCode;
+
+  /// No description provided for @vaultChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get vaultChanged;
+
+  /// No description provided for @vaultTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'There are two vaults: this one, and an older one made on another device.'**
+  String get vaultTwo;
+
+  /// No description provided for @vaultTwoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If you made both, join them to have everything in one place.'**
+  String get vaultTwoHint;
+
+  /// No description provided for @vaultJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join the vaults'**
+  String get vaultJoin;
+
+  /// No description provided for @vaultJoinAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'To join the two vaults, open the vault on the other device and tap \"Allow\".'**
+  String get vaultJoinAsked;
+
+  /// No description provided for @vaultJoinGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device agreed: the two vaults can be joined.'**
+  String get vaultJoinGiven;
+
+  /// No description provided for @vaultOtherApart.
+  ///
+  /// In en, this message translates to:
+  /// **'Another vault was made on another device. Open it there: it will offer to join them.'**
+  String get vaultOtherApart;
+
+  /// No description provided for @vaultJoinedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults are joined'**
+  String get vaultJoinedTitle;
+
+  /// No description provided for @vaultJoinedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The recovery sheet made on this device no longer opens everything. Keep the other device\'s, or make a new one.'**
+  String get vaultJoinedBody;
+
+  /// No description provided for @vaultJoinedKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'I have the other one'**
+  String get vaultJoinedKeep;
+
+  /// No description provided for @vaultSheetPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the sheet'**
+  String get vaultSheetPhoto;
+
+  /// No description provided for @vaultSheetPhotoUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'The key could not be read. Take the photo closer, or type it.'**
+  String get vaultSheetPhotoUnread;
+
+  /// No description provided for @vaultSheetPhotoCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the letters read: one of them is wrong'**
+  String get vaultSheetPhotoCheck;
+
+  /// No description provided for @vaultAutoLockHour.
+  ///
+  /// In en, this message translates to:
+  /// **'After 1 hour'**
+  String get vaultAutoLockHour;
+
+  /// No description provided for @vaultAutoLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock when not used'**
+  String get vaultAutoLock;
+
+  /// No description provided for @vaultAutoLockAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{After 1 minute} other{After {minutes} minutes}}'**
+  String vaultAutoLockAfter(int minutes);
+
+  /// No description provided for @vaultSearchFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Search \"{query}\" in the vault'**
+  String vaultSearchFor(String query);
+
+  /// No description provided for @slashSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret'**
+  String get slashSecret;
+
+  /// No description provided for @slashSecretHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A password or a code, kept in the vault'**
+  String get slashSecretHint;
+
+  /// No description provided for @secretPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose in the vault'**
+  String get secretPick;
+
+  /// No description provided for @secretNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New secret'**
+  String get secretNew;
+
+  /// No description provided for @secretCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret in the vault'**
+  String get secretCard;
+
+  /// No description provided for @secretGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This secret is no longer in the vault'**
+  String get secretGone;
+
+  /// No description provided for @secretOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get secretOpen;
+
+  /// No description provided for @secretRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken out of the note. The secret stays in the vault.'**
+  String get secretRemoved;
+
+  /// No description provided for @imageResize.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to resize'**
+  String get imageResize;
+
+  /// No description provided for @imageSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size of the image'**
+  String get imageSize;
+
+  /// No description provided for @imageSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get imageSmall;
+
+  /// No description provided for @imageMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get imageMedium;
+
+  /// No description provided for @imageLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get imageLarge;
+
+  /// No description provided for @imageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full width'**
+  String get imageFull;
+
+  /// No description provided for @vaultFillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill with Cephal'**
+  String get vaultFillTitle;
+
+  /// No description provided for @vaultFillSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save in the vault'**
+  String get vaultFillSaveTitle;
+
+  /// No description provided for @vaultFillSaveFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Password typed for {place}'**
+  String vaultFillSaveFor(String place);
+
+  /// No description provided for @vaultFillFor.
+  ///
+  /// In en, this message translates to:
+  /// **'For {place}'**
+  String vaultFillFor(String place);
+
+  /// No description provided for @vaultFillNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the vault for {place}'**
+  String vaultFillNothing(String place);
+
+  /// No description provided for @vaultFillOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Other passwords'**
+  String get vaultFillOthers;
+
+  /// No description provided for @vaultFillLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Open it to fill {place}.'**
+  String vaultFillLocked(String place);
+
+  /// No description provided for @vaultFillLockedSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Open it to save the password typed for {place}.'**
+  String vaultFillLockedSave(String place);
+
+  /// No description provided for @vaultFillKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in the vault'**
+  String get vaultFillKnown;
+
+  /// No description provided for @vaultFillSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is in the vault'**
+  String vaultFillSaved(String name);
+
+  /// No description provided for @vaultFillUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is up to date in the vault'**
+  String vaultFillUpdated(String name);
+
+  /// No description provided for @vaultFillChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Update “{name}”'**
+  String vaultFillChange(String name);
+
+  /// No description provided for @vaultFillNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as a new one'**
+  String get vaultFillNew;
+
+  /// No description provided for @vaultFillChangeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The one before stays in its “Older passwords”.'**
+  String get vaultFillChangeHint;
+
+  /// No description provided for @vaultFillUpdateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get vaultFillUpdateButton;
+
+  /// No description provided for @vaultFillOpenApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Cephal'**
+  String get vaultFillOpenApp;
+
+  /// No description provided for @vaultFillNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no vault on this device yet. Make it in Cephal.'**
+  String get vaultFillNone;
+
+  /// No description provided for @vaultFillAway.
+  ///
+  /// In en, this message translates to:
+  /// **'This device cannot open the vault yet. Ask for access in Cephal.'**
+  String get vaultFillAway;
+
+  /// No description provided for @vaultFillUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Cephal once to finish its update, then try again.'**
+  String get vaultFillUpdate;
+
+  /// No description provided for @vaultFillOtherTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill “{name}” on {place}?'**
+  String vaultFillOtherTitle(String name, String place);
+
+  /// No description provided for @vaultFillOtherNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is not linked to any site or app yet.'**
+  String get vaultFillOtherNone;
+
+  /// No description provided for @vaultFillOtherSite.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is for {places}, and the page is {place}. A fake site can look like the real one: if this surprises you, do not fill it.'**
+  String vaultFillOtherSite(String places, String place);
+
+  /// No description provided for @vaultFillOtherApp.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is for {places}, and {place} asks for it. If this surprises you, do not fill it.'**
+  String vaultFillOtherApp(String places, String place);
+
+  /// No description provided for @vaultFillOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill this time'**
+  String get vaultFillOnce;
+
+  /// No description provided for @vaultFillAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill and remember'**
+  String get vaultFillAlways;
+
+  /// No description provided for @vaultFillDoubtBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} says this page is {place}, which Cephal cannot check.'**
+  String vaultFillDoubtBrowser(String app, String place);
+
+  /// No description provided for @vaultFillDoubtFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'The page is {page}, but it is {place} that asks for the password.'**
+  String vaultFillDoubtFrame(String page, String place);
+
+  /// No description provided for @vaultFillDoubtApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal cannot check which app this is.'**
+  String get vaultFillDoubtApp;
+
+  /// No description provided for @vaultFieldApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get vaultFieldApp;
+
+  /// No description provided for @vaultFillSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill and save passwords'**
+  String get vaultFillSetting;
+
+  /// No description provided for @vaultFillSettingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On, in apps and sites'**
+  String get vaultFillSettingOn;
+
+  /// No description provided for @vaultFillSettingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'In apps and sites, on this phone'**
+  String get vaultFillSettingOff;
+
+  /// No description provided for @vaultFillIntroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords without copying'**
+  String get vaultFillIntroTitle;
+
+  /// No description provided for @vaultFillIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'When you sign in, Cephal offers to save the password you typed, then fills it the next time. It stays on your devices.'**
+  String get vaultFillIntro;
+
+  /// No description provided for @vaultFillStepPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Cephal on this phone'**
+  String get vaultFillStepPhone;
+
+  /// No description provided for @vaultFillStepPhoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Cephal then replaces the service in use, such as Google\'s or Samsung Pass.'**
+  String get vaultFillStepPhoneHint;
+
+  /// No description provided for @vaultFillStepChrome.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow it in Chrome'**
+  String get vaultFillStepChrome;
+
+  /// No description provided for @vaultFillStepChromeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In the page that opens, choose “Autofill using another service”. Chrome then stops offering to save passwords itself.'**
+  String get vaultFillStepChromeHint;
+
+  /// No description provided for @vaultFillStepDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get vaultFillStepDo;
+
+  /// No description provided for @vaultFillStepDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get vaultFillStepDone;
+
+  /// No description provided for @vaultFillReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready. Sign in somewhere to try it.'**
+  String get vaultFillReady;
+
+  /// No description provided for @vaultFillTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop using Cephal'**
+  String get vaultFillTurnOff;
+
+  /// No description provided for @vaultAppForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get vaultAppForget;
+
+  /// No description provided for @vaultFillOfferNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get vaultFillOfferNo;
+
+  /// No description provided for @vaultFillPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill'**
+  String get vaultFillPageTitle;
 }
 
 class _AppLocalizationsDelegate

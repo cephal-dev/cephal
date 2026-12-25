@@ -2,6 +2,7 @@ import 'package:Cephal/components/home_app_bar.dart';
 import 'package:Cephal/components/home_sidebar.dart';
 import 'package:Cephal/l10n/app_delegates.dart';
 import 'package:Cephal/l10n/app_localizations.dart';
+import 'package:Cephal/l10n/locale_provider.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/navigation_service.dart';
@@ -12,12 +13,15 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/support.dart';
+
 /// The home layout in small: the sidebar on wide windows, the bar's icons on
 /// narrow ones, as `home.dart` does.
 Widget _home(HomeStateManager stateManager, {required void Function() today}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ChangeNotifierProvider(create: (_) => LocaleProvider()),
       Provider(create: (_) => NavigationService(stateManager)),
     ],
     child: MaterialApp(
@@ -29,8 +33,6 @@ Widget _home(HomeStateManager stateManager, {required void Function() today}) {
           final page = Scaffold(
             appBar: CephalAppBar(
               stateManager: stateManager,
-              onCreateFolder: () {},
-              onOpenToday: today,
               showActions: !wide,
             ),
             body: const SizedBox.expand(),
@@ -58,13 +60,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: BlockDatabase.schemaVersion,
-        onCreate: BlockDatabase.onCreate,
-      ),
-    );
+    db = await openTestDatabase();
     BlockDatabase.useDatabaseForTesting(db);
   });
   tearDown(() async {
@@ -153,7 +149,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(AppBar),
-        matching: find.byKey(const ValueKey('open-today')),
+        matching: find.byKey(const ValueKey('open-tags')),
       ),
       findsOneWidget,
     );

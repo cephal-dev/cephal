@@ -17,7 +17,8 @@ ARCH=amd64
 BUNDLE=build/linux/x64/release/bundle
 OUT=build/deb
 ROOT=$OUT/cephal_${VERSION}_${ARCH}
-ICON=assets/icon/icon_1024x1024.png
+# Rounded with a margin, as the desktop's other app icons (the square one is for the stores).
+ICON=assets/icon/icon_linux.png
 
 [ -x "$BUNDLE/cephal" ] || { echo "no release build in $BUNDLE: run flutter build linux --release" >&2; exit 1; }
 if [ -z "$(ls assets/dictionaries/*.dic 2>/dev/null)" ]; then
@@ -38,7 +39,7 @@ for size in 512 256 128 64 48; do
     convert "$ICON" -resize "${size}x${size}" "$dir/fr.cephal.cephal.png"
   elif [ "$size" = 512 ]; then
     mkdir -p "$dir"
-    cp assets/icon/icon_512x512.png "$dir/fr.cephal.cephal.png"
+    cp assets/icon/icon_linux_512x512.png "$dir/fr.cephal.cephal.png"
   fi
 done
 
@@ -64,7 +65,7 @@ Architecture: $ARCH
 Maintainer: Cephal <noreply@github.com>
 Installed-Size: $size
 Depends: $depends
-Recommends: libhunspell-1.7-0, pulseaudio-utils, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, curl
+Recommends: libhunspell-1.7-0, pulseaudio-utils, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, avahi-daemon, curl
 Section: editors
 Priority: optional
 Homepage: https://github.com/cephal-dev/cephal
@@ -75,7 +76,8 @@ Description: Personal notes, kept on this device
  across updates.
  .
  Recommended packages: Hunspell for spell check, pulseaudio-utils to
- record voice notes, GStreamer plugins to play them, curl for cephal-update.
+ record voice notes, GStreamer plugins to play them, Avahi to find your
+ other devices for the sync, curl for cephal-update.
 EOF
 
 chmod -R u+rwX,go+rX,go-w "$ROOT"
