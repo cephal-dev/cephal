@@ -34,6 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cc -std=c11 -O3 -Wall -Werror client/native/kernels_check.c -lm -o check && ./check
+      # The encryption uses other instructions of the processor there too.
+      - run: cargo test --release --locked
+        working-directory: client/rust
 
   windows:
     # Flutter cannot cross-compile to Windows: the Windows app is built (and the tests run) here.

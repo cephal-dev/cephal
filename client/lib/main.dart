@@ -238,6 +238,7 @@ Future<void> main() async {
   );
   // The licences of the spell check dictionaries shipped (FR-3.25).
   LicenseRegistry.addLicense(_dictionaryLicences);
+  LicenseRegistry.addLicense(_rustLicences);
   runApp(
     MultiProvider(
       providers: [
@@ -319,4 +320,10 @@ Stream<LicenseEntry> _dictionaryLicences() async* {
       // Not shipped in this build.
     }
   }
+}
+
+/// The licences of the Rust libraries of the encryption (`rust/`).
+Stream<LicenseEntry> _rustLicences() async* {
+  final text = await rootBundle.loadString('assets/licences/rust.txt');
+  yield LicenseEntryWithLineBreaks(['RustCrypto and its libraries'], text);
 }

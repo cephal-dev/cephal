@@ -64,7 +64,7 @@ file of each package is the reference; this table only summarizes it.
 | [desktop_drop](https://pub.dev/packages/desktop_drop) | 0.8.4 | direct | Apache-2.0 | yes |
 | [equatable](https://pub.dev/packages/equatable) | 3.0.0 | transitive | MIT | yes |
 | [fake_async](https://pub.dev/packages/fake_async) | 1.3.3 | transitive | Apache-2.0 | yes |
-| [ffi](https://pub.dev/packages/ffi) | 2.2.0 | transitive | BSD-3-Clause | yes |
+| [ffi](https://pub.dev/packages/ffi) | 2.2.0 | direct | BSD-3-Clause | yes |
 | [file](https://pub.dev/packages/file) | 7.0.1 | transitive | BSD-3-Clause | yes |
 | [file_picker](https://pub.dev/packages/file_picker) | 11.0.3 | direct | MIT | yes |
 | [fixnum](https://pub.dev/packages/fixnum) | 1.1.1 | transitive | BSD-3-Clause | yes |
@@ -124,6 +124,7 @@ file of each package is the reference; this table only summarizes it.
 | [meta](https://pub.dev/packages/meta) | 1.19.0 | transitive | BSD-3-Clause | yes |
 | [native_toolchain_c](https://pub.dev/packages/native_toolchain_c) | 0.19.6 | direct | BSD-3-Clause | yes |
 | [native_toolchain_cmake](https://pub.dev/packages/native_toolchain_cmake) | 0.3.4 | transitive | Apache-2.0 | yes |
+| [native_toolchain_rust](https://pub.dev/packages/native_toolchain_rust) | 1.1.2 | direct | MIT | yes |
 | [nativeapi](https://pub.dev/packages/nativeapi) | 0.6.2 | transitive | MIT | yes |
 | [nativeapi_flutter](https://pub.dev/packages/nativeapi_flutter) | 0.6.2 | transitive | MIT | yes |
 | [nested](https://pub.dev/packages/nested) | 1.0.0 | transitive | MIT | yes |
@@ -196,6 +197,7 @@ file of each package is the reference; this table only summarizes it.
 | [term_glyph](https://pub.dev/packages/term_glyph) | 1.2.2 | transitive | BSD-3-Clause | yes |
 | [test_api](https://pub.dev/packages/test_api) | 0.7.14 | transitive | BSD-3-Clause | yes |
 | [timezone](https://pub.dev/packages/timezone) | 0.11.2 | direct | BSD-2-Clause | yes |
+| [toml](https://pub.dev/packages/toml) | 0.18.0 | transitive | MIT | yes |
 | [tray_manager](https://pub.dev/packages/tray_manager) | 0.9.1 | direct | MIT | yes |
 | [typed_data](https://pub.dev/packages/typed_data) | 1.4.0 | transitive | BSD-3-Clause | yes |
 | [uni_platform](https://pub.dev/packages/uni_platform) | 0.1.3 | transitive | MIT | yes |
@@ -229,6 +231,49 @@ file of each package is the reference; this table only summarizes it.
 | [yaml](https://pub.dev/packages/yaml) | 3.1.4 | transitive | MIT | yes |
 <!-- packages:end -->
 
+
+## Rust libraries
+
+The encryption of the sync and of the vault (`client/rust/`), built with the
+app. Every crate of `client/rust/Cargo.lock`, those for other systems and for
+the build included. The table and the texts shown in the app
+(`client/assets/licences/rust.txt`) are written by
+`client/tool/rust_licences.dart`: run it again after a change of the lock file.
+
+<!-- crates:begin -->
+| Crate | Version | License |
+|---|---|---|
+| [aead](https://crates.io/crates/aead) | 0.6.1 | MIT OR Apache-2.0 |
+| [aes](https://crates.io/crates/aes) | 0.9.4 | MIT OR Apache-2.0 |
+| [aes-gcm](https://crates.io/crates/aes-gcm) | 0.11.1 | Apache-2.0 OR MIT |
+| [argon2](https://crates.io/crates/argon2) | 0.6.0 | MIT OR Apache-2.0 |
+| [base64ct](https://crates.io/crates/base64ct) | 1.8.3 | Apache-2.0 OR MIT |
+| [blake2](https://crates.io/crates/blake2) | 0.11.0 | MIT OR Apache-2.0 |
+| [block-buffer](https://crates.io/crates/block-buffer) | 0.12.3 | MIT OR Apache-2.0 |
+| [cfg-if](https://crates.io/crates/cfg-if) | 1.0.5 | MIT OR Apache-2.0 |
+| [chacha20](https://crates.io/crates/chacha20) | 0.10.2 | MIT OR Apache-2.0 |
+| [chacha20poly1305](https://crates.io/crates/chacha20poly1305) | 0.11.0 | Apache-2.0 OR MIT |
+| [cipher](https://crates.io/crates/cipher) | 0.5.3 | MIT OR Apache-2.0 |
+| [cmov](https://crates.io/crates/cmov) | 0.5.4 | Apache-2.0 OR MIT |
+| [cpubits](https://crates.io/crates/cpubits) | 0.1.1 | MIT OR Apache-2.0 |
+| [cpufeatures](https://crates.io/crates/cpufeatures) | 0.3.2 | MIT OR Apache-2.0 |
+| [crypto-common](https://crates.io/crates/crypto-common) | 0.2.2 | MIT OR Apache-2.0 |
+| [ctr](https://crates.io/crates/ctr) | 0.10.1 | MIT OR Apache-2.0 |
+| [ctutils](https://crates.io/crates/ctutils) | 0.4.9 | Apache-2.0 OR MIT |
+| [digest](https://crates.io/crates/digest) | 0.11.3 | MIT OR Apache-2.0 |
+| [ghash](https://crates.io/crates/ghash) | 0.6.0 | Apache-2.0 OR MIT |
+| [hybrid-array](https://crates.io/crates/hybrid-array) | 0.4.16 | MIT OR Apache-2.0 |
+| [inout](https://crates.io/crates/inout) | 0.2.6 | MIT OR Apache-2.0 |
+| [libc](https://crates.io/crates/libc) | 0.2.192 | MIT OR Apache-2.0 |
+| [password-hash](https://crates.io/crates/password-hash) | 0.6.1 | MIT OR Apache-2.0 |
+| [phc](https://crates.io/crates/phc) | 0.6.1 | Apache-2.0 OR MIT |
+| [poly1305](https://crates.io/crates/poly1305) | 0.9.1 | Apache-2.0 OR MIT |
+| [polyval](https://crates.io/crates/polyval) | 0.7.3 | Apache-2.0 OR MIT |
+| [sha2](https://crates.io/crates/sha2) | 0.11.3 | MIT OR Apache-2.0 |
+| [typenum](https://crates.io/crates/typenum) | 1.20.1 | MIT OR Apache-2.0 |
+| [universal-hash](https://crates.io/crates/universal-hash) | 0.6.1 | MIT OR Apache-2.0 |
+| [zeroize](https://crates.io/crates/zeroize) | 1.9.2 | Apache-2.0 OR MIT |
+<!-- crates:end -->
 
 ## Native libraries and system components
 

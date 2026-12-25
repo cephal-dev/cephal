@@ -399,16 +399,7 @@ external void _rotate(
 );
 
 @Native<
-  Void Function(
-    _Floats,
-    _Floats,
-    _Floats,
-    _Floats,
-    Int32,
-    Int32,
-    Int32,
-    Float,
-  )
+  Void Function(_Floats, _Floats, _Floats, _Floats, Int32, Int32, Int32, Float)
 >(symbol: 'cephal_repel', isLeaf: true)
 external void _repel(
   _Floats x,

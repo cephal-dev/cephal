@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:Cephal/native/crypto.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -98,16 +99,16 @@ class AttachmentFiles {
         sha256: _unhex(cached.first['sha256'] as String),
       );
     }
-    final digest = await sha256.bind(file.openRead()).first;
-    await _remember(reference, size, digest.bytes);
-    return FileMeta(size: size, sha256: Uint8List.fromList(digest.bytes));
+    final hash = await NativeCrypto.sha256Of(file.openRead());
+    await _remember(reference, size, hash);
+    return FileMeta(size: size, sha256: hash);
   }
 
   Future<void> _remember(String reference, int size, List<int> hash) =>
       db.insert('attachment_meta', {
         'reference': reference,
         'size': size,
-        'sha256': _hex(hash),
+        'sha256': hexOf(hash),
       }, conflictAlgorithm: ConflictAlgorithm.replace);
 
   /// The file of [reference] from [offset], in chunks of [chunkSize].
@@ -159,15 +160,15 @@ class AttachmentFiles {
   Future<bool> complete(String reference, FileMeta meta) async {
     final file = partial(reference);
     final size = await file.length();
-    final digest = await sha256.bind(file.openRead()).first;
-    if (size != meta.size || !_equal(digest.bytes, meta.sha256)) {
+    final hash = await NativeCrypto.sha256Of(file.openRead());
+    if (size != meta.size || !_equal(hash, meta.sha256)) {
       await file.delete();
       return false;
     }
     final target = File(store.resolve(reference));
     await target.parent.create(recursive: true);
     await file.rename(target.path);
-    await _remember(reference, size, digest.bytes);
+    await _remember(reference, size, hash);
     AttachmentStore.notifyArrived(reference);
     return true;
   }
@@ -185,9 +186,6 @@ class AttachmentFiles {
     }
     return true;
   }
-
-  static String _hex(List<int> bytes) =>
-      [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')].join();
 
   static Uint8List _unhex(String hex) => Uint8List.fromList([
     for (var i = 0; i + 1 < hex.length; i += 2)

@@ -79,7 +79,7 @@ The first draft encrypted the items again into the older vault and deleted the n
 
 ## 4. Encryption
 
-Standard constructions only, from the `cryptography` package the sync already uses, and available natively on every platform, because the filling services of Android and iOS read the vault without Flutter (§8).
+Standard constructions only: AES-256-GCM and Argon2id from the RustCrypto libraries (`client/rust/`, since 2026-12-25; before, the Dart package `cryptography`, which still does the HKDF and gives the same bytes where the library is missing), and available natively on every platform, because the filling services of Android and iOS read the vault without Flutter (§8).
 
 ### 4.1 Keys
 
@@ -94,7 +94,7 @@ vault key ── HKDF (salt of the revision) ─► key of one revision
 
 - The **vault key** is random and made once. Changing a code or the recovery sheet wraps it again; no item is touched.
 - Only B is in the header, which syncs and is in the backups. What a device keeps stays on it.
-- **Argon2id** for the codes, 64 MiB, 3 passes, 1 lane, a random 16-byte salt; the settings are kept next to what they protect, so they can be raised later. OWASP asks for at least 19 MiB and 2 passes; Bitwarden uses 32 MiB and 6. On the development computer with the package's Dart code, compiled: 1.17 s.
+- **Argon2id** for the codes, 64 MiB, 3 passes, 1 lane, a random 16-byte salt; the settings are kept next to what they protect, so they can be raised later. OWASP asks for at least 19 MiB and 2 passes; Bitwarden uses 32 MiB and 6. On the development computer: 0.25 s in Rust, against 1.2 s before with the package's Dart code, compiled.
 - A new recovery sheet does not close old backups: they open with the old one. To shut out someone who had it, or a lost device, the vault key itself must be replaced (**rotation**): a new key, every item encrypted again, the old key kept wrapped by the new one so that revisions written meanwhile by an offline device still open. Every envelope names its key from the first version, so rotation can come in a later step without a new format.
 
 ### 4.2 One revision

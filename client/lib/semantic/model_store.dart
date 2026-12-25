@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
+import 'package:Cephal/native/crypto.dart';
 import 'package:path/path.dart' as p;
 
 /// One file of the model, pinned by its checksum.
@@ -102,8 +102,7 @@ class ModelStore {
           throw ModelDownloadException('HTTP ${response.statusCode}');
         }
         final sink = partial.openWrite();
-        final hashOut = _DigestSink();
-        final hasher = sha256.startChunkedConversion(hashOut);
+        final hash = Sha256Hash();
         var received = 0;
         try {
           await for (final chunk in response) {
@@ -112,14 +111,13 @@ class ModelStore {
               throw const ModelDownloadException('file too large');
             }
             sink.add(chunk);
-            hasher.add(chunk);
+            hash.add(chunk);
             onProgress?.call(done + received, totalBytes);
           }
         } finally {
           await sink.close();
         }
-        hasher.close();
-        if (received != f.bytes || hashOut.value.toString() != f.sha256) {
+        if (received != f.bytes || hexOf(hash.end()) != f.sha256) {
           await partial.delete();
           throw const ModelDownloadException('checksum mismatch');
         }
@@ -160,12 +158,4 @@ class ModelDownloadException implements Exception {
   final String message;
   @override
   String toString() => 'ModelDownloadException: $message';
-}
-
-class _DigestSink implements Sink<Digest> {
-  late Digest value;
-  @override
-  void add(Digest data) => value = data;
-  @override
-  void close() {}
 }

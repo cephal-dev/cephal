@@ -23,6 +23,7 @@ on:
     paths:
       - 'client/android/**'
       - 'client/native/**'
+      - 'client/rust/**'
       - 'client/hook/**'
       - 'client/pubspec.yaml'
       - '.github/workflows/android.yml'

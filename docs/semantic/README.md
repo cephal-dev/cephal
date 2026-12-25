@@ -23,7 +23,7 @@ The scripts are in [`ia/embeddings/`](../../ia/embeddings/): `multilingual_bench
 
 1. **Model.** granite-embedding-97m-multilingual-r2 (IBM, Apache 2.0), with its vocabulary cut to French and English (100 319 of 180 000 pieces) and its weights rounded to 8 bits. It is a ModernBERT with 12 layers and 384 dimensions, and a text's vector is its first token's output.
    - The download is 73 MB: `model.safetensors` + `tokenizer.json`, pinned to one commit of `simpet/granite-embedding-97m-r2-fr-en`, with each file's SHA-256 checked (`ModelStore`).
-   - Code: `lib/semantic/modern_bert.dart` (the layers), `kernels.dart` and `native/kernels.c` (the inner loops, in C, with the same in Dart to fall back on), `byte_pair.dart` (the tokenizer), `embedder.dart` (one background isolate).
+   - Code: `lib/semantic/modern_bert.dart` (the layers), `lib/native/kernels.dart` and `native/kernels.c` (the inner loops, in C, with the same in Dart to fall back on), `byte_pair.dart` (the tokenizer), `embedder.dart` (one background isolate).
 2. **What is embedded.** Each note is cut into passages of at most **128 tokens** (`NoteChunker`, `lib/semantic/note_chunks.dart`), one vector each. See [CHUNKING.md](CHUNKING.md) §6.
    - Text blocks are read: paragraph, headings, list item, quote, to-do (`SemanticIndex.textTypes`), without their markup (`SemanticText.prepare`). A block with fewer than 3 letters or digits is skipped (`worthEmbedding`).
    - Consecutive blocks are packed, with "Title › Heading › " in front; a heading starts a passage; a long block is cut at sentence ends; no overlap.
