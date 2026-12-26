@@ -162,6 +162,8 @@ void main() {
       SemanticText.prepare('See ~~old~~ ==new== [the guide](https://x.org).'),
       'See old new the guide.',
     );
+    // The sign that keeps a web page's # from making a tag is not read.
+    expect(SemanticText.prepare('See #\u2060flutter'), 'See flutter');
   });
 
   group('drawing', () {

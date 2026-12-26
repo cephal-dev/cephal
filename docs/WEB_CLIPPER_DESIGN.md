@@ -120,16 +120,17 @@ Out of reach: frames of another site, parts of a page closed to scripts (closed 
 
 ### 5.3 Text from outside must not make links and tags
 
-A page's text can hold `[[…]]`, `((…))` and `#word`, which Cephal reads as a link, a reference and a tag. **The capture of today already lets some through** (checked on 2026-12-26 on a test page):
+A page's text can hold `[[…]]`, `((…))` and `#word`, which Cephal reads as a link, a reference and a tag. Until 2026-12-26 the capture let some through (`[[Home]]` in a list item or a table, `((abc-1))` and `#12` anywhere). **Corrected on 2026-12-26**, before the extension, which would have multiplied the cases: every line of text of a page, its byline, its description and its title go through `lib/web/page_syntax.dart` (`PageSyntax`), wherever they stand.
 
-| In the page | Today |
+| In the page | In the note |
 |---|---|
-| `[[Home]]` in a paragraph | broken by a space, as intended |
-| `[[Home]]` in a list item or a table | **becomes a link** to the note "Home" |
-| `((abc-1))` | **becomes a block reference** |
-| `issue #12`, `#flutter` | **become the tags** `12` and `flutter` |
+| `[[Home]]` | `[ [Home] ]` |
+| `((abc-1))` | `( (abc-1) )`; a `))` that closes no reference is left alone |
+| `issue #12`, `#flutter` | the same to the eye: an invisible word joiner (U+2060) follows the `#` |
+| `#include` in inline code | `# include`: a space, which shows, since code is there to be copied |
+| `Issue #12 [[Home]]` as the title | `Issue 12 Home`: the signs go, since a title is typed in links |
 
-To correct in `readable_page.dart` before the extension, which would multiply the cases. Proposed: a space inside the double brackets and parentheses everywhere, as already done in paragraphs; and after the `#`, an invisible character (U+2060), so that the text looks the same and its words are still found. Code blocks are left alone: nothing is read in them.
+Code blocks are left alone: nothing is read in them. The address of a link leads to the same place; where it would itself make a tag (`?q=#section`), one character is percent-encoded. Notes captured before are not changed. The extension's articles and selections use the same conversion (§5.2), so they need nothing more.
 
 ## 6. Security and privacy
 
@@ -143,7 +144,7 @@ To correct in `readable_page.dart` before the extension, which would multiply th
 ## 7. Steps
 
 0. **Trial of the helper** (no feature): a helper that answers "hello", called by a test extension from Chrome and Firefox on Ubuntu, Windows and macOS, the Firefox snap included. It serves the vault as much. If the snap fails, the setting says so for that browser, and §4.1 is looked at again.
-1. **In the app:** the correction of §5.3, useful at once; a selection without looking for an article; the `clips/` folder; the setting and the manifests.
+1. **In the app:** ~~the correction of §5.3~~ (done on 2026-12-26); a selection without looking for an article; the `clips/` folder; the setting and the manifests.
 2. **The extension** for Chrome and Edge: article, selection, link, screenshot, folder, tags, comment. Published on their stores.
 3. **Firefox.**
 4. **Later** (FR-9.16): the article's images, the whole page in one file, a screenshot of the whole page or of a region, a highlighter.
@@ -173,6 +174,6 @@ The clipper is the easier half of the extension: it carries no secret. Building 
 ## 10. Open questions
 
 1. **Clipper or passwords first** in the extension. Proposed: the clipper, for the reason in §7.
-2. **The invisible character after `#`** (§5.3), or a visible change. To check: that search and copy behave with it.
+2. ~~**The invisible character after `#`** (§5.3), or a visible change.~~ Answered on 2026-12-26: invisible in text, a space in inline code, no sign at all in the title. Search finds the words: the character is left out of the full-text index (FTS4, on a phone without FTS5, would take it for a letter) and of the semantic text. It is copied with ordinary text, which was judged acceptable.
 3. **The snap and Flatpak browsers** (§4.3): what step 0 says.
 4. **The shortcut** that is free in every browser (§3.1).

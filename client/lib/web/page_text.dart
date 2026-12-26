@@ -11,6 +11,7 @@ import 'package:Cephal/services/factories/id_factory.dart';
 import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:Cephal/web/page_fetcher.dart';
+import 'package:Cephal/web/page_syntax.dart';
 import 'package:Cephal/web/readable_page.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -32,7 +33,8 @@ class PageText {
   }
 
   /// The page's text as Markdown: a line naming the site and the author,
-  /// then the article, or the description when no article was found.
+  /// then the article, or the description when no article was found. Nothing
+  /// in it is a link to a note, a reference or a tag ([PageSyntax]).
   static String markdownOf(ReadablePage page) {
     final byline = [
       if (page.siteName != null) page.siteName!,
@@ -40,11 +42,12 @@ class PageText {
       if (dayOf(page.published) case final day?) day,
     ].join(' · ');
     return [
-      if (byline.isNotEmpty) '*${byline.replaceAll('*', '')}*',
+      if (byline.isNotEmpty)
+        PageSyntax.plain('*${byline.replaceAll('*', '')}*'),
       if (page.hasArticle)
         page.markdown
       else if (page.description != null)
-        page.description!,
+        PageSyntax.plain(page.description!),
     ].join('\n');
   }
 
