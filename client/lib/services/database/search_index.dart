@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:Cephal/utils/block_parser.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// The full-text index of the blocks (FR-7.1): the only place that writes it.
@@ -134,7 +135,12 @@ END''';
         'SELECT r.id, e.content, e.block_id '
         'FROM entry e CROSS JOIN $_rows r ON r.block_id = e.block_id',
         [
-          for (final id in ids) ...[id, textByBlock[id]],
+          // FTS4, on an Android without FTS5, would take the invisible
+          // character for the first letter of the word after it.
+          for (final id in ids) ...[
+            id,
+            textByBlock[id]!.replaceAll(BlockParser.tagBreak, ''),
+          ],
         ],
       );
     }

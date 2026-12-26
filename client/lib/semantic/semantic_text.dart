@@ -1,3 +1,5 @@
+import 'package:Cephal/utils/block_parser.dart';
+
 /// How the text of a block is read by the semantic index (FR-7.8). Plain
 /// Dart, so tools can use it too.
 class SemanticText {
@@ -15,6 +17,7 @@ class SemanticText {
   /// out.
   static String prepare(String text) =>
       text
+          .replaceAll(BlockParser.tagBreak, '')
           .replaceAllMapped(_link, (m) => m.group(1)!)
           .replaceAllMapped(_namedLink, (m) => m.group(1)!)
           .replaceAll(_ref, ' ')

@@ -39,6 +39,11 @@ class BlockParser {
     unicode: true,
   );
 
+  /// An invisible character (word joiner) put between a `#` and a word that
+  /// are not a tag, in text the user did not write (a web page, FR-9.8). It
+  /// is not part of any word: searches and embeddings leave it out.
+  static const tagBreak = '\u2060';
+
   static final _blockRefPattern = RegExp(r'\(\(([A-Za-z0-9-]+)\)\)');
 
   /// Every `[[...]]` span in [text], in order.

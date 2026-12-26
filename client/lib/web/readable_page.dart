@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:Cephal/web/page_syntax.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 
@@ -26,7 +27,8 @@ class ReadablePage {
   /// The address of the page, after redirects.
   final Uri url;
 
-  /// The page's title, never empty: the host when the page has none.
+  /// The page's title as a note's title ([PageSyntax.title]), never empty:
+  /// the host when the page has none.
   final String title;
 
   final String? siteName;
@@ -37,6 +39,7 @@ class ReadablePage {
   final String? published;
 
   /// The article as Markdown, without the title; empty when none was found.
+  /// Its text holds no link to a note, reference or tag ([PageSyntax.plain]).
   final String markdown;
 
   /// Whether an article was found, rather than the description alone.
@@ -99,11 +102,11 @@ class ReadablePage {
     var title = meta(['og:title', 'twitter:title']);
     title ??= _documentTitle(doc, siteName);
     title ??= _clean(doc.querySelector('h1')?.text ?? '');
-    if (title.isEmpty) title = url.host;
+    final noteTitle = PageSyntax.title(title);
 
     final page = ReadablePage(
       url: url,
-      title: title,
+      title: noteTitle.isEmpty ? url.host : noteTitle,
       siteName: siteName,
       description: meta([
         'og:description',
@@ -429,6 +432,8 @@ class _Markdown {
     'address',
   };
 
+  static final _isFence = RegExp(r'^(```+|~~~+)$');
+
   String result() {
     // Not two of the same line in a row (a teaser repeating the heading).
     final out = <String>[];
@@ -439,9 +444,11 @@ class _Markdown {
     return out.join('\n');
   }
 
+  /// Adds a line of text: every one goes through here, those of a code block
+  /// do not.
   void _add(String line) {
     if (line.trim().isEmpty) return;
-    _lines.add(line);
+    _lines.add(PageSyntax.plain(line));
   }
 
   /// Writes [e] as blocks; [depth] is the nesting of lists.
@@ -475,14 +482,29 @@ class _Markdown {
       case 'blockquote':
         final before = _lines.length;
         _flow(e, depth);
+        String? fence;
         for (var i = before; i < _lines.length; i++) {
+          // Code in a quote stays a code block: quoted line by line it would
+          // be text, read for links and tags.
+          if (fence != null) {
+            if (_lines[i] == fence) fence = null;
+            continue;
+          }
+          if (_isFence.hasMatch(_lines[i])) {
+            fence = _lines[i];
+            continue;
+          }
           final line = _lines[i].trimLeft();
           _lines[i] = '> ${line.startsWith('> ') ? line.substring(2) : line}';
         }
       case 'pre':
         final code = e.text.replaceAll(RegExp(r'\s+$'), '');
         if (code.trim().isEmpty) return;
-        final fence = code.contains('```') ? '~~~' : '```';
+        // Longer than any in the code, which would end the block early.
+        var fence = code.contains('```') ? '~~~' : '```';
+        while (code.contains(fence)) {
+          fence += fence[0];
+        }
         _lines.add(fence);
         _lines.addAll(code.split('\n'));
         _lines.add(fence);
@@ -547,7 +569,7 @@ class _Markdown {
       }
     }
     final text = ReadablePage._clean(inline.toString());
-    if (text.isNotEmpty) _lines.add('$indent$marker $text');
+    if (text.isNotEmpty) _add('$indent$marker $text');
     for (final list in nested) {
       block(list, text.isEmpty ? depth : depth + 1);
     }
@@ -574,10 +596,10 @@ class _Markdown {
     }
     String line(List<String> r) =>
         '| ${[...r, ...List.filled(width - r.length, '')].join(' | ')} |';
-    _lines.add(line(cells.first));
+    _add(line(cells.first));
     _lines.add('|${List.filled(width, ' --- ').join('|')}|');
     for (final r in cells.skip(1)) {
-      _lines.add(line(r));
+      _add(line(r));
     }
   }
 
@@ -640,14 +662,10 @@ class _Markdown {
     }
   }
 
-  /// The page's `[[` and `]]` would make links to notes of the workspace;
-  /// a fence or a rule at the start of a paragraph would swallow the lines
-  /// after it. Both are broken by a space.
-  static String _escapeStart(String text) {
-    var t = text.replaceAll('[[', '[ [').replaceAll(']]', '] ]');
-    if (RegExp(r'^(```|~~~|---|\*\*\*|___)').hasMatch(t)) {
-      t = '${t.substring(0, 1)} ${t.substring(1)}';
-    }
-    return t;
-  }
+  /// A fence or a rule at the start of a paragraph would swallow the lines
+  /// after it: it is broken by a space.
+  static String _escapeStart(String text) =>
+      RegExp(r'^(```|~~~|---|\*\*\*|___)').hasMatch(text)
+          ? '${text.substring(0, 1)} ${text.substring(1)}'
+          : text;
 }
