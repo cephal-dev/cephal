@@ -16,7 +16,11 @@ class SpellWords {
   );
   static final _code = RegExp(r'`[^`\n]+`');
   static final _url = RegExp(r'(?:https?://|www\.)\S+|\S+@\S+\.\S+');
-  static final _namedLinkUrl = RegExp(r'\]\((https?://[^\s()]+)\)');
+  static final _namedLinkUrl = RegExp(
+    r'\]\(('
+    '${BlockParser.linkAddress}'
+    r')\)',
+  );
   static final _digit = RegExp(r'\d');
   static final _innerCapital = RegExp(r'\p{Ll}\p{Lu}', unicode: true);
 

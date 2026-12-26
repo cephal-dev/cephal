@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:Cephal/utils/block_parser.dart';
 import 'package:Cephal/web/page_syntax.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
@@ -653,7 +654,7 @@ class _Markdown {
         if (resolved.scheme != 'http' && resolved.scheme != 'https') {
           return inner;
         }
-        final link = resolved.toString().replaceAll(')', '%29');
+        final link = BlockParser.encodeLinkAddress(resolved.toString());
         final lead = inner.startsWith(' ') ? ' ' : '';
         final trail = inner.endsWith(' ') ? ' ' : '';
         return '$lead[$text]($link)$trail';

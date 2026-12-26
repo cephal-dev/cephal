@@ -1,3 +1,5 @@
+import 'package:Cephal/utils/block_parser.dart';
+
 import 'package:flutter/services.dart';
 
 /// A run of styled text: `**bold**`, `*italic*`, `***both***`, `` `code` ``
@@ -70,7 +72,9 @@ class InlineStyles {
   static final _code = RegExp(r'`([^`\n]+)`');
   // `[text](https://…)`, not an image (`![…]`) nor inside `[[…]]`.
   static final _namedLink = RegExp(
-    r'(?<![!\[])\[([^\[\]\n]+)\]\((https?://[^\s()]+)\)',
+    r'(?<![!\[])\[([^\[\]\n]+)\]\(('
+    '${BlockParser.linkAddress}'
+    r')\)',
   );
   static final _strike = RegExp(r'~~(?![\s~])(.+?)(?<![\s~])~~');
   static final _highlight = RegExp(r'==(?![\s=])(.+?)(?<![\s=])==');
@@ -197,7 +201,7 @@ class InlineStyles {
     return null;
   }
 
-  static final _url = RegExp(r'^https?://[^\s()\[\]]+$');
+  static final _url = RegExp(r'^https?://[^\s\[\]]+$');
 
   /// A named link `[selected](url)` when [pasted] is a lone web address
   /// pasted over [selected] text of one line (FR-3.26), else null.
@@ -211,7 +215,7 @@ class InlineStyles {
         _url.hasMatch(selected.trim())) {
       return null;
     }
-    return '[$selected]($url)';
+    return '[$selected](${BlockParser.encodeLinkAddress(url)})';
   }
 
   /// Puts [marker] around the selection of [value], or takes it away when the
