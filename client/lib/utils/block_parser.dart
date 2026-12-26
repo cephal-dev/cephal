@@ -151,6 +151,17 @@ class BlockParser {
     unicode: true,
   );
 
+  /// The address of a named link, `[text](https://…)` (FR-3.26), as the source
+  /// of a pattern. Its parentheses go by pairs, one inside another at most, as
+  /// in `…/wiki/Mercury_(planet)`: the one that ends the link has no pair.
+  static const linkAddress =
+      r'https?://(?:[^\s()]|\((?:[^\s()]|\([^\s()]*\))*\))+';
+
+  /// [url] as the address of a named link: with its parentheses encoded, it
+  /// leads to the same place and is read whether they go by pairs or not.
+  static String encodeLinkAddress(String url) =>
+      url.replaceAll('(', '%28').replaceAll(')', '%29');
+
   /// Whether [text] is a single http(s) URL with a host.
   static bool isUrl(String text) {
     final trimmed = text.trim();

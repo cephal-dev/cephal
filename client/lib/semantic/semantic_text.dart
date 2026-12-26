@@ -8,7 +8,11 @@ class SemanticText {
   static final _link = RegExp(r'\[\[([^\]\n]+)\]\]');
   static final _ref = RegExp(r'\(\([A-Za-z0-9-]+\)\)');
   static final _tag = RegExp(r'#([\p{L}\p{N}_/-]+)', unicode: true);
-  static final _namedLink = RegExp(r'\[([^\[\]\n]+)\]\(https?://[^\s()]+\)');
+  static final _namedLink = RegExp(
+    r'\[([^\[\]\n]+)\]\('
+    '${BlockParser.linkAddress}'
+    r'\)',
+  );
   static final _markers = RegExp(r'\*{1,3}|`|~~|==');
   static final _spaces = RegExp(r'\s+');
 
