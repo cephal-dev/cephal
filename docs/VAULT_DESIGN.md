@@ -267,7 +267,7 @@ Not done: the suggestion in the keyboard itself (the line is under the field), a
 
 ### 8.3 Computers
 
-A browser extension (Chrome and Edge, then Firefox) that holds **no secret**. It asks a small helper program for the logins of the current page, through the browsers' [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging); the helper asks the running app over a local socket; the app applies §8.1 and answers for that site only. The first connection is confirmed in the app. If the app is closed or the vault locked, the extension says so and opens it.
+A browser extension (Chrome and Edge, then Firefox) that holds **no secret**. It asks a small helper program for the logins of the current page, through the browsers' [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging); the helper asks the running app over a local socket; the app applies §8.1 and answers for that site only. The first connection is confirmed in the app. The same extension and helper also keep web pages as notes (FR-9.14, `docs/WEB_CLIPPER_DESIGN.md`); seeing the sign-in pages, to offer to save, is an optional permission, asked for when that function is turned on. If the app is closed or the vault locked, the extension says so and opens it.
 
 Two known traps:
 
