@@ -148,6 +148,11 @@ class EditorBlock {
     onInput: (text) => Future.microtask(() => onRangeInput?.call(text)),
   );
 
+  /// The handles of its field, by platform (`fieldHandlesOf`): kept, since a
+  /// field starts its own again when they change.
+  TextSelectionControls? androidHandles;
+  TextSelectionControls? iosHandles;
+
   /// The row the block is drawn in, set by it.
   RenderBox? rowBox;
 
@@ -167,13 +172,17 @@ class EditorBlock {
   /// The text the key being handled types, if any.
   String? typedCharacter;
 
-  /// The text drawn in the block's field, while it is on screen.
-  RenderEditable? get renderEditable {
+  /// The block's field, while it is built: its handles and its menu.
+  EditableTextState? get fieldState {
     final context = focusNode.context;
     if (context == null || !context.mounted) return null;
+    return context.findAncestorStateOfType<EditableTextState>();
+  }
+
+  /// The text drawn in the block's field, while it is on screen.
+  RenderEditable? get renderEditable {
     if (rowBox != null && row == null) return null;
-    final render =
-        context.findAncestorStateOfType<EditableTextState>()?.renderEditable;
+    final render = fieldState?.renderEditable;
     return render != null && render.attached && render.hasSize ? render : null;
   }
 

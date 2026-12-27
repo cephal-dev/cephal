@@ -1,5 +1,6 @@
 import 'package:Cephal/l10n/app_localizations.dart';
 import 'package:Cephal/editor/editor_block.dart';
+import 'package:Cephal/editor/widgets/field_handles.dart';
 import 'package:Cephal/editor/widgets/range_highlight.dart';
 import 'package:Cephal/models/block.dart';
 import 'package:Cephal/utils/inline_styles.dart';
@@ -71,6 +72,7 @@ Widget buildTextField(EditorBlock editorBlock, BuildContext context) {
   final field = TextField(
     controller: editorBlock.controller,
     focusNode: editorBlock.focusNode,
+    selectionControls: fieldHandlesOf(editorBlock, context),
     // Code is typed as is: none of the shortcuts below apply to it, only
     // the Backspace of an empty block on iOS.
     inputFormatters:

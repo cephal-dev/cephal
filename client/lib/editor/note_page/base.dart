@@ -52,6 +52,10 @@ abstract class _NoteBase extends State<Editor> implements OpenEditor {
 
   final BlockDragController _drag = BlockDragController();
 
+  /// A selection over several blocks was made with a finger (FR-3.34): the bar
+  /// at the bottom is about it.
+  final ValueNotifier<bool> _touchRange = ValueNotifier(false);
+
   /// The headings of the note (FR-4.13).
   final NoteOutline _outline = NoteOutline();
 

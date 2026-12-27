@@ -30,6 +30,8 @@ import 'package:Cephal/editor/find_replace.dart';
 import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/note_outline.dart';
 import 'package:Cephal/editor/todo_view.dart';
+import 'package:Cephal/editor/widgets/field_handles.dart';
+import 'package:Cephal/editor/widgets/range_handles.dart';
 import 'package:Cephal/editor/widgets/range_highlight.dart';
 import 'package:Cephal/editor/widgets/resizable_image.dart';
 import 'package:Cephal/services/note_sections.dart';
@@ -86,6 +88,7 @@ part 'rich_text/references.dart';
 part 'rich_text/spelling.dart';
 part 'rich_text/tables.dart';
 part 'rich_text/todos.dart';
+part 'rich_text/touch_ranges.dart';
 part 'rich_text/undo.dart';
 part 'rich_text/voice.dart';
 
@@ -136,6 +139,10 @@ class RichTextEditor extends StatefulWidget {
   /// other notes to drop it on (FR-3.4).
   final BlockDragController? drag;
 
+  /// Set to true while a selection over several blocks made with a finger is
+  /// there (FR-3.34), so that the page shows what can be done with it.
+  final ValueNotifier<bool>? touchRange;
+
   const RichTextEditor({
     super.key,
     required this.node,
@@ -148,6 +155,7 @@ class RichTextEditor extends StatefulWidget {
     this.onRefactor,
     this.history,
     this.drag,
+    this.touchRange,
     this.outline,
     this.onEdited,
   });
@@ -158,7 +166,7 @@ class RichTextEditor extends StatefulWidget {
 
 /// The state of the editor, in parts by what they are about: each file of
 /// `rich_text/` holds one, with the data only it needs.
-class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown, _Spelling, _Tables, _Media, _Completion, _Todos, _Voice, _Folding, _Find, _Moving, _Outline, _References, _Editing, _Undo, _Focus, _Links, _Ranges, _RangeEdits, _Commands {
+class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown, _Spelling, _Tables, _Media, _Completion, _Todos, _Voice, _Folding, _Find, _Moving, _Outline, _References, _Editing, _Undo, _Focus, _Links, _Ranges, _TouchRanges, _RangeEdits, _Commands {
   StreamSubscription<BlockTextChanged>? _textEvents;
 
   @override
@@ -424,13 +432,20 @@ class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown,
     }
     return NotificationListener<ScrollNotification>(
       onNotification: _hideKeyboardOnSwipeDown,
-      child: Listener(
-        key: _listKey,
-        onPointerDown: _onRangePointerDown,
-        onPointerMove: _onRangePointerMove,
-        onPointerUp: _onRangePointerUp,
-        onPointerCancel: _onRangePointerUp,
-        child: _blockList(shown),
+      child: Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          Listener(
+            key: _listKey,
+            onPointerDown: _onRangePointerDown,
+            onPointerMove: _onRangePointerMove,
+            onPointerUp: _onRangePointerUp,
+            onPointerCancel: _onRangePointerUp,
+            child: _blockList(shown),
+          ),
+          Positioned.fill(child: _rangeHandles()),
+        ],
       ),
     );
   }
@@ -449,6 +464,9 @@ class RichTextEditorState extends _EditorBase with _Images, _Nesting, _Markdown,
       OverscrollNotification(:final dragDetails?) => dragDetails.delta.dy,
       _ => null,
     };
+    if (notification case ScrollStartNotification(dragDetails: _?)) {
+      _onTouchScroll();
+    }
     if (notification is ScrollStartNotification ||
         notification is ScrollEndNotification) {
       _swipedDown = 0;

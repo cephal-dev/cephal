@@ -12,6 +12,7 @@ import 'package:Cephal/editor/newer_note_view.dart';
 import 'package:Cephal/editor/note_history.dart';
 import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
+import 'package:Cephal/editor/widgets/range_bar.dart';
 import 'package:Cephal/editor/widgets/file_drop_area.dart';
 import 'package:Cephal/editor/widgets/note_add_bar.dart';
 import 'package:Cephal/editor/widgets/find_replace_bar.dart';
@@ -189,6 +190,7 @@ class _EditorState extends _NoteBase with _Saving, _Incoming, _Refactoring, _Rea
         onRefactor: _onRefactorRequested,
         history: _history,
         drag: _drag,
+        touchRange: _touchRange,
         outline: _outline,
         onEdited: _onEdited,
         autofocus: widget.node.blockContent.content == null,
@@ -305,7 +307,12 @@ class _EditorState extends _NoteBase with _Saving, _Incoming, _Refactoring, _Rea
                   ),
                 Expanded(child: editorArea),
                 if (_focusMode)
-                  _FocusBar(stats: _stats, onExit: () => _setFocusMode(false))
+                  _orRangeBar(
+                    _FocusBar(
+                      stats: _stats,
+                      onExit: () => _setFocusMode(false),
+                    ),
+                  )
                 else ...[
                   BacklinksPanel(
                     key: ValueKey(
@@ -331,12 +338,15 @@ class _EditorState extends _NoteBase with _Saving, _Incoming, _Refactoring, _Rea
                   // At the very bottom, right above the keyboard: nothing of the
                   // note nor of the panels is under it (#152, #184, #224).
                   // Hidden in focus mode, like the bar.
-                  NoteAddBar(
-                    noteId: widget.node.id,
-                    onPhoto:
-                        (path, previous) async => _editorKey.currentState
-                            ?.insertPhoto(path, previous: previous),
-                    onDictate: () => _editorKey.currentState?.recordVoiceHere(),
+                  _orRangeBar(
+                    NoteAddBar(
+                      noteId: widget.node.id,
+                      onPhoto:
+                          (path, previous) async => _editorKey.currentState
+                              ?.insertPhoto(path, previous: previous),
+                      onDictate:
+                          () => _editorKey.currentState?.recordVoiceHere(),
+                    ),
                   ),
                 ],
               ],
@@ -348,6 +358,22 @@ class _EditorState extends _NoteBase with _Saving, _Incoming, _Refactoring, _Rea
 
     return _pageAround(page);
   }
+
+  /// [bar], or what can be done with a selection over several blocks while a
+  /// finger made one (FR-3.34).
+  Widget _orRangeBar(Widget bar) => ValueListenableBuilder(
+    valueListenable: _touchRange,
+    child: bar,
+    builder:
+        (context, touched, bar) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Kept: a photo may be on its way to the note.
+            Visibility(visible: !touched, maintainState: true, child: bar!),
+            if (touched) RangeBar(editor: () => _editorKey.currentState),
+          ],
+        ),
+  );
 
   /// [page] as the note in use when tapped (FR-4.12), saved on the way back
   /// unless it is in a pane.

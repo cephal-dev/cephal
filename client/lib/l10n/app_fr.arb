@@ -1047,5 +1047,11 @@
   "vaultFillTurnOff": "Ne plus utiliser Cephal",
   "vaultAppForget": "Ne plus lier",
   "vaultFillOfferNo": "Pas maintenant",
-  "vaultFillPageTitle": "Saisie automatique"
+  "vaultFillPageTitle": "Saisie automatique",
+  "selectionStyle": "Style",
+  "styleBold": "Gras",
+  "styleItalic": "Italique",
+  "styleStrike": "Barré",
+  "styleHighlight": "Surligné",
+  "styleCode": "Code"
 }

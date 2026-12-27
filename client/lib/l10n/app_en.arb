@@ -1399,5 +1399,11 @@
   "vaultFillTurnOff": "Stop using Cephal",
   "vaultAppForget": "Unlink",
   "vaultFillOfferNo": "Not now",
-  "vaultFillPageTitle": "Autofill"
+  "vaultFillPageTitle": "Autofill",
+  "selectionStyle": "Style",
+  "styleBold": "Bold",
+  "styleItalic": "Italic",
+  "styleStrike": "Strike",
+  "styleHighlight": "Highlight",
+  "styleCode": "Code"
 }

@@ -3834,4 +3834,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultFillPageTitle => 'Autofill';
+
+  @override
+  String get selectionStyle => 'Style';
+
+  @override
+  String get styleBold => 'Bold';
+
+  @override
+  String get styleItalic => 'Italic';
+
+  @override
+  String get styleStrike => 'Strike';
+
+  @override
+  String get styleHighlight => 'Highlight';
+
+  @override
+  String get styleCode => 'Code';
 }
