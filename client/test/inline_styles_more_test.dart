@@ -2,7 +2,9 @@ import 'package:Cephal/editor/controllers/custom_text_controller.dart';
 import 'package:Cephal/editor/formatters/header.dart';
 import 'package:Cephal/editor/formatters/paste.dart';
 import 'package:Cephal/semantic/semantic_text.dart';
+import 'package:Cephal/spell/spell_words.dart';
 import 'package:Cephal/utils/inline_styles.dart';
+import 'package:Cephal/utils/markdown_parser.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -154,6 +156,70 @@ void main() {
         selection: TextSelection.collapsed(offset: 18),
       );
       expect(formatter.formatEditUpdate(_value('read ', 5), next), next);
+    });
+  });
+
+  group('an address with parentheses', () {
+    String? urlIn(String text) =>
+        InlineStyles.parse(text).where((s) => s.isLink).singleOrNull?.url;
+
+    test('is read as Markdown does, by pairs', () {
+      for (final address in [
+        'https://x.org/wiki/Mercury_(planet)',
+        'https://x.org/a_(b)_c_(d)#e_(f)',
+        'https://x.org/a(b(c)d)',
+      ]) {
+        expect(urlIn('see [it]($address).'), address);
+        // Inside parentheses of the sentence, and with more after it.
+        expect(urlIn('(see [it]($address)) (and more)'), address);
+        expect(SemanticText.prepare('see [it]($address).'), 'see it.');
+        expect(SpellWords.of('see [it]($address).').map((w) => w.$3), [
+          'see',
+          'it',
+        ]);
+      }
+      final two = InlineStyles.parse(
+        '[a](https://x.org/a_(b)) and [c](https://x.org/d)(e)',
+      );
+      expect(
+        [for (final s in two) s.url],
+        ['https://x.org/a_(b)', 'https://x.org/d'],
+      );
+    });
+
+    test('without its pair, is not an address', () {
+      expect(urlIn('[it](https://x.org/a(b)'), isNull);
+    });
+
+    test('pasted over words makes a link, by pairs or not', () {
+      for (final address in [
+        'https://x.org/wiki/Mercury_(planet)',
+        'https://x.org/?q=(1',
+        'https://x.org/?q=1)',
+      ]) {
+        final link = InlineStyles.namedLinkFor('it', address)!;
+        expect(link, isNot(contains(address)));
+        expect(Uri.decodeFull(urlIn(link)!), address);
+      }
+      // An address is not made the text of another.
+      expect(
+        InlineStyles.namedLinkFor('https://x.org/a_(b)', 'https://x.org'),
+        isNull,
+      );
+    });
+
+    test('a link of an imported note keeps its address', () {
+      const line = 'See [Mercury](https://x.org/wiki/Mercury_(planet)) here.';
+      final text = MarkdownParser.parse('# Note\n$line').blocks.last.text;
+      expect(text, line);
+      expect(urlIn(text), 'https://x.org/wiki/Mercury_(planet)');
+    });
+
+    test('a long text of open parentheses is read at once', () {
+      final watch = Stopwatch()..start();
+      InlineStyles.parse('[x](https://x.org/${'(a' * 20000}');
+      InlineStyles.parse('[x](https://x.org/${'((a)' * 20000}');
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
     });
   });
 

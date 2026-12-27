@@ -138,6 +138,27 @@ void main() {
     expect(ReadablePage.decode(utf8.encode('<p>Été</p>')), '<p>Été</p>');
   });
 
+  test('an address with parentheses is still a link', () {
+    const text =
+        'Un paragraphe assez long, avec des virgules, des mots et des liens.';
+    for (final (address, written) in [
+      ('/wiki/Mercury_(planet)', '/wiki/Mercury_%28planet%29'),
+      ('/wiki/Mercury_%28planet%29', '/wiki/Mercury_%28planet%29'),
+      ('/a(b(c)d)', '/a%28b%28c%29d%29'),
+      ('/q?x=(1', '/q?x=%281'),
+      ('/wiki/Plain#S_(t)', '/wiki/Plain#S_%28t%29'),
+    ]) {
+      final page = ReadablePage.parse(
+        '<html><body><article><p>$text</p><p>$text '
+        '(<a href="$address">Mercure</a>)</p></article></body></html>',
+        Uri.parse('https://fr.example/'),
+      );
+      final line = page.markdown.split('\n').last;
+      expect(line, endsWith('([Mercure](https://fr.example$written))'));
+      expect(InlineStyles.parse(line).single.url, 'https://fr.example$written');
+    }
+  });
+
   group('the text of a page makes no link, reference or tag', () {
     // What the page writes, and what the note keeps.
     const syntaxes = {
