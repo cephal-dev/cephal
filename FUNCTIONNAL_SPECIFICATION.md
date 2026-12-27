@@ -142,7 +142,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 ### 3.3 Insertion
 
-**FR-3.15** Images and PDFs can be inserted from inside a note (not only from the home screen). Under every note, a centred row of buttons stays right above the keyboard (2026-12-23): **choose photos** (one or several at once, in the phone's photo library; image files on a computer), **take a photo** (phones only) and the microphone (FR-9.7). Photos go below the block that has, or last had, the caret, in their order, in place of an empty line; writing goes on after them. The row is hidden in focus mode (FR-3.27). [x]
+**FR-3.15** Images and PDFs can be inserted from inside a note (not only from the home screen). Under every note, a centred row of buttons stays right above the keyboard (2026-12-23): **choose photos** (one or several at once, in the phone's photo library; image files on a computer), **take a photo** (phones only) and the microphone (FR-9.7). Photos go below the block that has, or last had, the caret, in their order, in place of an empty line; writing goes on after them. The panels of the linked and related notes (FR-5.8, FR-5.9, FR-7.10) are under the row, and hide while the keyboard is up (2026-12-27). The row is hidden in focus mode (FR-3.27). [x]
 
 **FR-3.16** A slash menu (`/`) lists block types and actions, filterable by typing. [x]
 

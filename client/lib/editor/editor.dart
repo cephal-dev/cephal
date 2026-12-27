@@ -14,6 +14,7 @@ import 'package:Cephal/editor/refactor_action.dart';
 import 'package:Cephal/editor/rich_text_editor.dart';
 import 'package:Cephal/editor/widgets/range_bar.dart';
 import 'package:Cephal/editor/widgets/file_drop_area.dart';
+import 'package:Cephal/editor/widgets/hidden_by_keyboard.dart';
 import 'package:Cephal/editor/widgets/note_add_bar.dart';
 import 'package:Cephal/editor/widgets/find_replace_bar.dart';
 import 'package:Cephal/editor/widgets/refactoring_dialogs.dart';
@@ -313,42 +314,8 @@ class _EditorState extends _NoteBase with _Saving, _Incoming, _Refactoring, _Rea
                       onExit: () => _setFocusMode(false),
                     ),
                   )
-                else ...[
-                  BacklinksPanel(
-                    key: ValueKey(
-                      'backlinks-${widget.node.id}-$_backlinksVersion',
-                    ),
-                    noteId: widget.node.id,
-                    noteTitle: _savedTitle,
-                    onOpenNote: _onNavigateToNote,
-                    onOpenBeside:
-                        (id, {blockId}) => _onNavigateToNote(
-                          id,
-                          blockId: blockId,
-                          beside: true,
-                        ),
-                  ),
-                  RelatedNotesPanel(
-                    key: ValueKey(
-                      'related-${widget.node.id}-$_backlinksVersion',
-                    ),
-                    noteId: widget.node.id,
-                    onOpenNote: _onNavigateToNote,
-                  ),
-                  // At the very bottom, right above the keyboard: nothing of the
-                  // note nor of the panels is under it (#152, #184, #224).
-                  // Hidden in focus mode, like the bar.
-                  _orRangeBar(
-                    NoteAddBar(
-                      noteId: widget.node.id,
-                      onPhoto:
-                          (path, previous) async => _editorKey.currentState
-                              ?.insertPhoto(path, previous: previous),
-                      onDictate:
-                          () => _editorKey.currentState?.recordVoiceHere(),
-                    ),
-                  ),
-                ],
+                else
+                  _underNote(),
               ],
             ),
           ),
@@ -358,6 +325,53 @@ class _EditorState extends _NoteBase with _Saving, _Incoming, _Refactoring, _Rea
 
     return _pageAround(page);
   }
+
+  /// What is under the text, hidden in focus mode: what is added to the note,
+  /// then the notes linked and close to it. The buttons stay right above the
+  /// keyboard, nothing over them nor the panels (#152, #184, #224): the panels
+  /// are for reading, and hide while it is up (#283).
+  Widget _underNote() => SafeArea(
+    top: false,
+    left: false,
+    right: false,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _orRangeBar(
+          NoteAddBar(
+            noteId: widget.node.id,
+            onPhoto:
+                (path, previous) async => _editorKey.currentState?.insertPhoto(
+                  path,
+                  previous: previous,
+                ),
+            onDictate: () => _editorKey.currentState?.recordVoiceHere(),
+          ),
+        ),
+        HiddenByKeyboard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BacklinksPanel(
+                key: ValueKey('backlinks-${widget.node.id}-$_backlinksVersion'),
+                noteId: widget.node.id,
+                noteTitle: _savedTitle,
+                onOpenNote: _onNavigateToNote,
+                onOpenBeside:
+                    (id, {blockId}) =>
+                        _onNavigateToNote(id, blockId: blockId, beside: true),
+              ),
+              RelatedNotesPanel(
+                key: ValueKey('related-${widget.node.id}-$_backlinksVersion'),
+                noteId: widget.node.id,
+                onOpenNote: _onNavigateToNote,
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 
   /// [bar], or what can be done with a selection over several blocks while a
   /// finger made one (FR-3.34).
