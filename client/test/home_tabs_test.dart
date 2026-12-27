@@ -16,6 +16,7 @@ import 'package:Cephal/models/home_sort.dart';
 import 'package:Cephal/services/attachment_store.dart';
 import 'package:Cephal/services/auto_backup_service.dart';
 import 'package:Cephal/services/calendar_settings.dart';
+import 'package:Cephal/services/daily_note_service.dart';
 import 'package:Cephal/services/database/block_database.dart';
 import 'package:Cephal/services/home_state_manager.dart';
 import 'package:Cephal/services/media_picker_service.dart';
@@ -178,6 +179,45 @@ void main() {
     await _back(tester);
     expect(find.byType(Editor), findsNothing);
     expect(manager.currentPath, ['Outer', 'Inner']);
+    await closeApp(tester);
+  });
+
+  testWidgets('the notes linked to today\'s are under its buttons, and leave '
+      'their place to the keyboard', (tester) async {
+    await _open(tester);
+    await tester.runAsync(() async {
+      final today = await DailyNoteService.instance.today();
+      final other = await addBlock(BlockType.note, 'Other', null);
+      final line = await addBlock(BlockType.paragraph, 'see today', other);
+      await db.insert('links', {
+        'id': 'l',
+        'source_block_id': line,
+        'target_note_id': today,
+        'created_at': 0,
+      });
+    });
+    await tap(tester, 'tab-today');
+    final voice = find.byKey(const ValueKey('editor-voice'));
+    final backlinks = find.byType(ExpansionTile);
+    final search = find.byType(CephalSearchBar);
+    expect(
+      tester.getRect(backlinks).top,
+      greaterThanOrEqualTo(tester.getRect(voice).bottom),
+    );
+    expect(
+      tester.getRect(backlinks).bottom,
+      lessThanOrEqualTo(tester.getRect(search).top),
+    );
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    addTearDown(tester.view.resetViewInsets);
+    await settle(tester);
+    expect(backlinks, findsNothing);
+    expect(voice.hitTestable(), findsOneWidget);
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await settle(tester);
+    expect(backlinks, findsOneWidget);
     await closeApp(tester);
   });
 

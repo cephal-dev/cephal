@@ -6386,6 +6386,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Autofill'**
   String get vaultFillPageTitle;
+
+  /// No description provided for @selectionStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get selectionStyle;
+
+  /// No description provided for @styleBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get styleBold;
+
+  /// No description provided for @styleItalic.
+  ///
+  /// In en, this message translates to:
+  /// **'Italic'**
+  String get styleItalic;
+
+  /// No description provided for @styleStrike.
+  ///
+  /// In en, this message translates to:
+  /// **'Strike'**
+  String get styleStrike;
+
+  /// No description provided for @styleHighlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight'**
+  String get styleHighlight;
+
+  /// No description provided for @styleCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get styleCode;
 }
 
 class _AppLocalizationsDelegate

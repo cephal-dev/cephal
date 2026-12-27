@@ -34,7 +34,8 @@ BlockNode _node(String id, BlockType type, String text, double order) {
 }
 
 /// The buttons of a note that add a photo or a dictation stay right above the
-/// keyboard, and never over the backlinks (#152, #184, #224).
+/// keyboard, and never over the backlinks (#152, #184, #224), which are under
+/// them and hide while the keyboard is up.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -105,15 +106,28 @@ void main() {
     expect(voice, findsOneWidget);
     expect(backlinks, findsOneWidget);
 
+    // The panels are under the buttons, at the very bottom.
+    expect(
+      tester.getRect(backlinks).top,
+      greaterThanOrEqualTo(tester.getRect(voice).bottom),
+    );
+    expect(tester.getRect(backlinks).bottom, 844);
+    await tester.tap(backlinks);
+    await settle(tester, rounds: 20);
+    expect(find.text('see [[Plan]]'), findsOneWidget);
+
+    // Not between the buttons and the keyboard.
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await settle(tester);
     expect(voice, findsOneWidget);
-    expect(tester.getRect(voice).overlaps(tester.getRect(backlinks)), isFalse);
+    expect(backlinks, findsNothing);
     expect(tester.getRect(voice).bottom, inInclusiveRange(530, 544));
 
+    // Back as they were once it is down.
     tester.view.viewInsets = FakeViewPadding.zero;
     await settle(tester);
     expect(voice, findsOneWidget);
+    expect(find.text('see [[Plan]]'), findsOneWidget);
   });
 
   testWidgets('the voice button stays clear of the mentions\' Link button '

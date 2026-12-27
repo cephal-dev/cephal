@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Text that comes in while a selection goes over several blocks (FR-3.34)
@@ -32,8 +33,12 @@ class RangeInputFormatter extends TextInputFormatter {
                 value.endsWith(after)
             ? value.substring(before.length, value.length - after.length)
             : '';
-    // A word being composed is not text yet.
-    onInput(newValue.composing.isValid ? '' : inserted);
+    // A word being composed is not text yet, except on Android, whose
+    // keyboards compose every word: its first letter would be lost.
+    final composing =
+        newValue.composing.isValid &&
+        defaultTargetPlatform != TargetPlatform.android;
+    onInput(composing ? '' : inserted);
     return oldValue;
   }
 }

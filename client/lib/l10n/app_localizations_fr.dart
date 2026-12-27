@@ -3863,4 +3863,22 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get vaultFillPageTitle => 'Saisie automatique';
+
+  @override
+  String get selectionStyle => 'Style';
+
+  @override
+  String get styleBold => 'Gras';
+
+  @override
+  String get styleItalic => 'Italique';
+
+  @override
+  String get styleStrike => 'Barré';
+
+  @override
+  String get styleHighlight => 'Surligné';
+
+  @override
+  String get styleCode => 'Code';
 }

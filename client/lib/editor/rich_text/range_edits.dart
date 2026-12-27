@@ -2,7 +2,7 @@ part of '../rich_text_editor.dart';
 
 /// What a selection over several blocks takes (FR-3.34): its keys, copy, cut,
 /// paste, delete, styles, nesting and moves.
-mixin _RangeEdits on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables, _Media, _Completion, _Todos, _Voice, _Folding, _Find, _Moving, _Outline, _References, _Editing, _Undo, _Focus, _Links, _Ranges {
+mixin _RangeEdits on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables, _Media, _Completion, _Todos, _Voice, _Folding, _Find, _Moving, _Outline, _References, _Editing, _Undo, _Focus, _Links, _Ranges, _TouchRanges {
   /// Whether [key] types something, so that it replaces the selection. A dead
   /// key does (GTK gives them values of their own): the accent it starts is
   /// composed in the text that is left.
@@ -64,7 +64,7 @@ mixin _RangeEdits on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tabl
         _ => null,
       };
       if (marker != null) {
-        _styleRange(marker);
+        styleRange(marker);
         return true;
       }
       switch (key) {
@@ -202,6 +202,14 @@ mixin _RangeEdits on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tabl
           parts.last.isText && parts.last.end < parts.last.block.text.length,
     );
     await Clipboard.setData(ClipboardData(text: text));
+  }
+
+  /// Copies what is selected, then ends the selection as a phone does: that
+  /// is what shows that it was copied.
+  Future<void> copyRangeAndEnd() async {
+    final copied = copyRange();
+    _collapseRange(toEnd: true);
+    await copied;
   }
 
   Future<void> cutRange() async {
@@ -398,7 +406,7 @@ mixin _RangeEdits on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tabl
 
   /// Puts [marker] around the selected text of each block, or takes it away
   /// when all of it has it (FR-3.13).
-  void _styleRange(String marker) {
+  void styleRange(String marker) {
     final m = marker.length;
     final changes = <(RangePart, TextEditingValue, bool)>[];
     for (final p in _range.parts) {

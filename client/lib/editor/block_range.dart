@@ -15,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// What it covers is told to the blocks ([EditorBlock.rangePart]), which draw
 /// it without the note being built again.
-class BlockRange {
+class BlockRange extends ChangeNotifier {
   BlockRange({
     required this.blocks,
     required this.isHidden,
@@ -76,6 +76,7 @@ class BlockRange {
       b.rangePart.value = null;
     }
     _told = now;
+    notifyListeners();
   }
 
   /// What is selected, in document order; empty when nothing is, or when an

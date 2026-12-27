@@ -142,7 +142,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 ### 3.3 Insertion
 
-**FR-3.15** Images and PDFs can be inserted from inside a note (not only from the home screen). Under every note, a centred row of buttons stays right above the keyboard (2026-12-23): **choose photos** (one or several at once, in the phone's photo library; image files on a computer), **take a photo** (phones only) and the microphone (FR-9.7). Photos go below the block that has, or last had, the caret, in their order, in place of an empty line; writing goes on after them. The row is hidden in focus mode (FR-3.27). [x]
+**FR-3.15** Images and PDFs can be inserted from inside a note (not only from the home screen). Under every note, a centred row of buttons stays right above the keyboard (2026-12-23): **choose photos** (one or several at once, in the phone's photo library; image files on a computer), **take a photo** (phones only) and the microphone (FR-9.7). Photos go below the block that has, or last had, the caret, in their order, in place of an empty line; writing goes on after them. The panels of the linked and related notes (FR-5.8, FR-5.9, FR-7.10) are under the row, and hide while the keyboard is up (2026-12-27). The row is hidden in focus mode (FR-3.27). [x]
 
 **FR-3.16** A slash menu (`/`) lists block types and actions, filterable by typing. [x]
 
@@ -240,7 +240,7 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 
 **FR-3.33** **Size of an image:** in a note, an image is drawn at the full width of the text, or at the size the user gives it: with the button on it (small, medium, large, full width) or, in its bottom right corner, a grip to drag, with a finger or the mouse; on a phone, two fingers on the image (a pinch) do the same. The size is a share of the text's width, so that it suits a phone and a computer; it is saved with the note and synced. The file is not touched, and an image is never drawn larger than it is. [x]
 
-**FR-3.34** **Selecting text over several blocks** (computers): dragging the mouse from the text of one block to another selects the text between, as in any document; the note scrolls while the mouse is held at its top or bottom edge. Shift+click in another block, and Shift with the arrows (Ctrl/Cmd or Alt for a word), do the same from the caret. A block with no text to select in (an image, a file, a recording, a bookmark, a table, a query, a block shown from another note) is selected whole. On the selection:
+**FR-3.34** **Selecting text over several blocks**: dragging the mouse from the text of one block to another selects the text between, as in any document; the note scrolls while the mouse is held at its top or bottom edge. Shift+click in another block, and Shift with the arrows (Ctrl/Cmd or Alt for a word), do the same from the caret. A block with no text to select in (an image, a file, a recording, a bookmark, a table, a query, a block shown from another note) is selected whole. On the selection:
 
 - **Copy** puts it on the clipboard as Markdown, the first and last blocks cut where the selection starts and ends, a style that is cut through closed again (`**words**`, not `words**`). Pasted in Cephal, the same blocks come back, images and nesting included, and the two ends join the text around the caret.
 - **Backspace, Delete, cut, typing, Enter and paste** take the place of all of it: what is left of the first and the last block becomes one block (a code block is never joined with ordinary text). It is one step to undo (FR-3.6).
@@ -248,7 +248,12 @@ Everything below is in scope for **v1** unless explicitly marked **Later**. Feat
 - Bold, italic and the other styles apply to each block's part; Tab, Shift+Tab and the shortcuts that move a block act on all the selected blocks.
 - The right-click menu on the selection has cut, copy and paste for all of it. A click, an arrow or Escape ends it.
 
-On phones the selection stays inside one block. [x]
+With a finger, on phones and tablets:
+
+- A long press selects a word, as in any field. A handle dragged out of the block goes on selecting in the next or previous ones, and so does the finger of the long press, slid without being lifted (the whole word stays selected whichever way it goes). The note scrolls while the finger is held at its top or bottom edge.
+- The selection then has a handle at each end, which can be moved past the other one. Brought back in one block, it is that field's own selection again.
+- While it is there, a bar at the bottom of the note, right above the keyboard, takes the place of the photo and dictation buttons: Cut, Copy, Paste, Delete, and Style (bold, italic, strikethrough, highlight, code), each with its name. Copy ends the selection.
+- Scrolling keeps the selection, a tap in the note ends it. What is typed takes its place. [x]
 
 ---
 

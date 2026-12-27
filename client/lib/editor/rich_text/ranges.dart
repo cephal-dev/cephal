@@ -1,7 +1,8 @@
 part of '../rich_text_editor.dart';
 
 /// Selecting text over several blocks (FR-3.34): the selection itself, made
-/// with the mouse or the keyboard. What is done to it is in `range_edits.dart`.
+/// with the mouse or the keyboard. Making it with a finger is in
+/// `touch_ranges.dart`, what is done to it in `range_edits.dart`.
 mixin _Ranges on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables, _Media, _Completion, _Todos, _Voice, _Folding, _Find, _Moving, _Outline, _References, _Editing, _Undo, _Focus, _Links {
   // Dragging the mouse out of a block, Shift+click in another one or Shift with
   // the arrows makes a [BlockRange]. The first block with text it covers keeps
@@ -31,6 +32,10 @@ mixin _Ranges on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables, 
   EditorBlock? _dragFrom;
   int _dragOffset = 0;
   Offset _dragAt = Offset.zero;
+
+  /// The word the drag began on, all of it selected whichever way it goes;
+  /// null when it began at [_dragOffset].
+  TextRange? _dragWord;
   Timer? _dragScroll;
 
   /// The column the up and down arrows keep to.
@@ -111,9 +116,13 @@ mixin _Ranges on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables, 
         (Offset.zero & render.size).contains(render.globalToLocal(global));
   }
 
+  /// A finger is put on the note (`touch_ranges.dart`).
+  void _onTouchInNote(PointerDownEvent event);
+
   void _onRangePointerDown(PointerDownEvent event) {
     _endRangeDrag();
-    if (event.kind != PointerDeviceKind.mouse) return _clearRange();
+    if (event.kind != PointerDeviceKind.mouse) return _onTouchInNote(event);
+    _dragWord = null;
     final at = event.position;
     if (event.buttons & kSecondaryMouseButton != 0) {
       // The menu of a right click on the selection is about the selection.
@@ -197,13 +206,22 @@ mixin _Ranges on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables, 
     final to = _rowAt(at);
     if (to == null) return;
     if (identical(to, from)) {
-      // Back in the block it started in: the field's own selection.
-      if (_range.active) _clearRange();
+      _onDragBackInField(from, at);
       return;
     }
     if (!_range.active) _closeOverlays();
+    if (_dragWord case final word?) {
+      final down = _shown.indexOf(to) > _shown.indexOf(from);
+      _dragOffset = down ? word.start : word.end;
+    }
     _setRange(from, _dragOffset, to, _offsetIn(to, at));
     _syncDragField();
+  }
+
+  /// The drag is back in the block it started in: the selection is the
+  /// field's own.
+  void _onDragBackInField(EditorBlock from, Offset at) {
+    if (_range.active) _clearRange();
   }
 
   /// The field the drag started in goes on selecting as if it were alone, up
@@ -248,6 +266,8 @@ mixin _Ranges on _EditorBase, _Images, _Nesting, _Markdown, _Spelling, _Tables, 
   }
 
   void _onRangePointerUp(PointerEvent event) {
+    // A finger is followed on its own (`touch_ranges.dart`).
+    if (event.kind != PointerDeviceKind.mouse) return;
     // A menu open on a block closes when that block loses the focus.
     final menu = _rangeClick && event.pointer != _dragPointer;
     if (event.pointer == _dragPointer) {
