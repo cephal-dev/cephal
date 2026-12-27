@@ -1,0 +1,10 @@
+# Replace with your domain; Caddy gets and renews the certificate itself.
+sync.example.com {
+	# Entries and files can be big, and /v1/events stays open.
+	request_body {
+		max_size 2GB
+	}
+	reverse_proxy cephal:8080 {
+		flush_interval -1
+	}
+}
